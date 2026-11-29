@@ -37,6 +37,8 @@ export async function POST(req: Request) {
       message: body.message,
       locale: body.locale === 'es' ? 'es' : 'en',
       userId: user?.id ?? null,
+      // A counter-back from the private counter page (2026-11-29).
+      counterToken: typeof body.counterToken === 'string' && body.counterToken ? body.counterToken : null,
     });
     if (!result.ok) {
       return NextResponse.json({ error: result.error, code: result.code ?? null }, { status: result.status });

@@ -7,6 +7,7 @@ import { buildAddressObject, generateOrderNumber } from '@/lib/sales';
 import { buildSaleItemPayloads, bullionInternalNote, bullionNotReadyError, createOrderErrorStatus, markBullionLines } from '@/lib/instant-sale-server';
 import { IN_STORE_SHIPPING_LABELS } from '@/lib/in-store-sale';
 import { normalizeRemoteSaleInput, remoteLinkExpiry } from '@/lib/remote-sale';
+import { legacyRemoteLinkDays } from '@/lib/link-hours';
 import { upsertOrderInvoice } from '@/lib/order-invoices';
 import {
   cardData,
@@ -123,24 +124,39 @@ export async function POST(req: Request) {
   }
 
   const now = new Date();
-  const { data: invoice, error: invoiceError } = await service
+  // The link's length in whole hours (owner, 2026-11-29). link_days only allows
+  // 3 / 7 / 14 and stays for older rows; before the 2026-11-29 SQL adds
+  // link_hours the insert is retried without it (the deadline itself is exact
+  // either way — only Resend's period falls back to link_days).
+  const invoiceRow = {
+    order_id: orderId,
+    pay_token: newPayToken(),
+    expires_at: remoteLinkExpiry(now, sale.linkHours).toISOString(),
+    link_days: legacyRemoteLinkDays(sale.linkHours),
+    link_hours: sale.linkHours,
+    pay_online: sale.pay.online,
+    pay_zelle: sale.pay.zelle,
+    pay_check: sale.pay.check,
+    pay_phone: sale.pay.phone,
+    message: sale.message,
+    sent_count: 0,
+    created_by: admin.user.id,
+    created_by_email: admin.user.email ?? null,
+  };
+  let { data: invoice, error: invoiceError } = await service
     .from('remote_sale_invoices')
-    .insert({
-      order_id: orderId,
-      pay_token: newPayToken(),
-      expires_at: remoteLinkExpiry(now, sale.linkDays).toISOString(),
-      link_days: sale.linkDays,
-      pay_online: sale.pay.online,
-      pay_zelle: sale.pay.zelle,
-      pay_check: sale.pay.check,
-      pay_phone: sale.pay.phone,
-      message: sale.message,
-      sent_count: 0,
-      created_by: admin.user.id,
-      created_by_email: admin.user.email ?? null,
-    })
+    .insert(invoiceRow)
     .select(REMOTE_INVOICE_COLUMNS)
     .single();
+  if (invoiceError && /link_hours/.test(invoiceError.message ?? '')) {
+    const withoutHours: Partial<typeof invoiceRow> = { ...invoiceRow };
+    delete withoutHours.link_hours;
+    ({ data: invoice, error: invoiceError } = await service
+      .from('remote_sale_invoices')
+      .insert(withoutHours)
+      .select(REMOTE_INVOICE_COLUMNS)
+      .single());
+  }
   if (invoiceError || !invoice) {
     console.error('remote_sale_invoices insert error:', invoiceError);
     // No invoice row = no way to pay: take the order back out of the open list.

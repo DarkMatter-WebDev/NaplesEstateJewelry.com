@@ -162,3 +162,11 @@ shows no button, and ticking **Accept offers** says "Run supabase/make-offer-202
   refused the release and the sweep is retrying.
 - **Counter email did not send** → the notice shows the link; send it yourself,
   or **Send the link again** (the old link stops working).
+
+## Link length you set + buyer counter-backs (2026-11-29)
+
+- **Counter → "Buy link good for":** 1 hour · 24 hours · 48 hours · 3 days · 7 days · Custom hours (any whole number 1–720). Starts on 3 days (the old fixed 72 h). The email states the exact end time.
+- **Change deadline / Reopen link** on a countered card: new end = N hours from now; reopens an expired link while the piece is for sale. "Email the buyer the new deadline" (ticked) sends a **fresh** link — the old one stops; unticked keeps the same link and sends nothing.
+- **Counter-back:** the buyer's counter page offers **Buy now** or **Make a counter-offer** (any amount above their last offer — at or above your counter is allowed, 2026-11-29 (2)). It is a new offer held through PayPal like the first; the answered counter shows "They countered back" (All tab) and its link stops. The new card reads **Counter-offer · round N** with the back-and-forth; your next Counter must be between their new offer and your last counter (or, if they already met or beat your counter, below today's price — normally you would just Accept). At most **3** counter-backs, then the page says call / text.
+- **Before the SQL** (`supabase/offer-counter-back-link-hours-2026-11.sql`): everything works except the counter-back box, which stays hidden.
+- **Troubleshooting:** "Send the link again" / Change-deadline emails each get their own email key (before 2026-11-29 a resend within 24 h of the counter was silently dropped as a duplicate).

@@ -3,13 +3,19 @@ import { requireAdmin } from '@/lib/admin-auth';
 import { createServiceClient } from '@/lib/supabase/service';
 import { recordOfflinePayment } from '@/lib/instant-sale-server';
 import { normalizeSalePayments, remotePaymentMethodValue, salePaymentReference } from '@/lib/in-store-sale';
-import { remoteLinkExpiry, type RemoteLinkDays } from '@/lib/remote-sale';
+import { invoiceLinkHours, remoteLinkExpiry } from '@/lib/remote-sale';
+import { legacyRemoteLinkDays, linkHoursProblem, parseLinkHours } from '@/lib/link-hours';
 import { cardData, findRemoteInvoiceById, sendRemoteInvoiceEmail } from '@/lib/remote-sale-server';
 
 /**
  * POST { action } on one remote-sale invoice (the card on Admin → Instant Sale):
- *   resend — a fresh link period (`link_days` from now; the link itself stays
+ *   resend — a fresh link period (the invoice's own length from now —
+ *            `link_hours`, else the older `link_days`; the link itself stays
  *            the same) and the invoice email again;
+ *   deadline — `{ hours, notify }` (owner, 2026-11-29): the link now works for
+ *            `hours` (whole hours 1–720) from now, which also reopens an
+ *            expired one; `notify` emails the invoice again with the new time
+ *            (the same link);
  *   cancel — the invoice and its unpaid order are cancelled; the link stops;
  *   record — paid outside the site (Zelle, check, …): recorded exactly like an
  *            in-store sale (items sold, listings end, receipt emailed), with
@@ -39,11 +45,31 @@ export async function POST(req: Request, { params }: Props) {
   if (found.state === 'paid') return NextResponse.json({ error: 'This invoice is already paid.', invoice: cardData(found) }, { status: 409 });
   if (found.state === 'cancelled') return NextResponse.json({ error: 'This invoice was cancelled.', invoice: cardData(found) }, { status: 409 });
 
-  if (action === 'resend') {
-    const expiresAt = remoteLinkExpiry(new Date(), found.invoice.link_days as RemoteLinkDays).toISOString();
-    const { error } = await service.from('remote_sale_invoices').update({ expires_at: expiresAt }).eq('id', id);
+  if (action === 'resend' || action === 'deadline') {
+    let hours: number;
+    if (action === 'deadline') {
+      const picked = parseLinkHours(body?.hours);
+      if (picked == null) return NextResponse.json({ error: linkHoursProblem(body?.hours) }, { status: 400 });
+      hours = picked;
+    } else {
+      // link_hours is read on its own: before the 2026-11-29 SQL the column is not there.
+      const { data: lengthRow } = await service.from('remote_sale_invoices').select('link_hours').eq('id', id).maybeSingle();
+      hours = invoiceLinkHours({ link_hours: (lengthRow as { link_hours?: number | null } | null)?.link_hours ?? null, link_days: found.invoice.link_days });
+    }
+    const expiresAt = remoteLinkExpiry(new Date(), hours).toISOString();
+    let { error } = await service
+      .from('remote_sale_invoices')
+      .update(action === 'deadline' ? { expires_at: expiresAt, link_hours: hours, link_days: legacyRemoteLinkDays(hours) } : { expires_at: expiresAt })
+      .eq('id', id);
+    if (error && action === 'deadline' && /link_hours/.test(error.message ?? '')) {
+      ({ error } = await service.from('remote_sale_invoices').update({ expires_at: expiresAt }).eq('id', id));
+    }
     if (error) return NextResponse.json({ error: 'Could not update the invoice.' }, { status: 500 });
     found.invoice.expires_at = expiresAt;
+    if (action === 'deadline' && body?.notify !== true) {
+      const refreshed = await findRemoteInvoiceById(service, id);
+      return NextResponse.json({ invoice: refreshed ? cardData(refreshed) : null, emailed: false });
+    }
     const sent = await sendRemoteInvoiceEmail(service, found.invoice, found.order, { id: admin.user.id, email: admin.user.email ?? null });
     if (!sent.ok) return NextResponse.json({ error: sent.error }, { status: 502 });
     const sentCount = found.invoice.sent_count + 1;

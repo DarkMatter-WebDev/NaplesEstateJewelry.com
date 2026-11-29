@@ -150,7 +150,8 @@ describe('rules', () => {
     expect(open).toContain('Answer this request first');
     expect(open).not.toContain('PayPal');
     const live = offerDeleteBlock({ status: 'countered', kind: 'availability', counter_expires_at: new Date(Date.now() + 3_600_000).toISOString() });
-    expect(live).toContain('48 hours');
+    // The link's length is the owner's pick since 2026-11-29 — the words no longer name hours.
+    expect(live).toContain('once it runs out');
     expect(offerDeleteBlock({ status: 'declined', kind: 'availability', hold_status: 'none' })).toBeNull();
   });
 });
@@ -256,7 +257,7 @@ describe('wiring guards', () => {
     const server = read('src/lib/offers-server.ts');
     expect(server).toContain("if (offer.kind === 'availability') return fail(409, 'An availability check holds no payment");
     expect(server).toContain("if (offer.kind === 'availability') return fail(409, 'This is an availability check");
-    expect(server).toContain('counter_expires_at: availabilityLinkExpiresAt(sentAt).toISOString(),');
+    expect(server).toContain('counter_expires_at: availabilityLinkExpiresAt(sentAt, hours).toISOString(),');
     const route = read('src/app/api/admin/offers/[id]/route.ts');
     expect(route).toContain("action === 'unavailable'");
     expect(route).toContain("await adminUpdateProductStatus(result.offer.product_id, 'sold')");

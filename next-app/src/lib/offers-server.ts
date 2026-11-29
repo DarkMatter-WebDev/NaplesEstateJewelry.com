@@ -36,6 +36,7 @@ import {
   type SpotData,
 } from '@/types/product';
 import { calcSpotMeltValue } from '@/lib/pricing';
+import { linkDeadline, linkHoursOrDefault, linkHoursProblem, parseLinkHours } from '@/lib/link-hours';
 import { normalizePersonName } from '@/lib/person-name';
 import { normalizePhoneNumber } from '@/lib/phone';
 import { validateUsShippingAddress } from '@/lib/us-address';
@@ -57,7 +58,15 @@ import {
   computeOfferTotals,
   counterAmountMessage,
   counterAmountProblem,
+  counterBackMessage,
+  counterBackProblem,
+  counterBacksLeft,
   counterExpiresAt,
+  COUNTER_WINDOW_HOURS,
+  AVAILABILITY_LINK_HOURS,
+  offerThreadSteps,
+  type OfferThreadLink,
+  type OfferThreadStep,
   isCounterLive,
   isOfferLive,
   isOfferStatus,
@@ -189,6 +198,118 @@ function newCounterToken(): string {
 }
 
 // ---------------------------------------------------------------------------
+// The back-and-forth (buyer counter-backs, owner 2026-11-29)
+// ---------------------------------------------------------------------------
+
+/**
+ * parent_offer_id + round per offer. Read on their own (never in OFFER_COLUMNS)
+ * so every other offer read keeps working before
+ * supabase/offer-counter-back-link-hours-2026-11.sql runs: null = the columns
+ * are not there yet, and counter-backs stay off.
+ */
+type ThreadInfo = { parentId: string | null; round: number };
+
+async function loadThreadInfo(service: SupabaseClient, ids: string[]): Promise<Map<string, ThreadInfo> | null> {
+  const unique = Array.from(new Set(ids.filter(Boolean)));
+  const map = new Map<string, ThreadInfo>();
+  if (unique.length === 0) return map;
+  const { data, error } = await service.from('product_offers').select('id, parent_offer_id, round').in('id', unique);
+  if (error) {
+    if (!/parent_offer_id|round/.test(error.message ?? '')) console.error('Offer thread read error:', error.message);
+    return null;
+  }
+  for (const row of (data ?? []) as { id: string; parent_offer_id: string | null; round: number | null }[]) {
+    map.set(String(row.id), { parentId: row.parent_offer_id ? String(row.parent_offer_id) : null, round: Number(row.round) || 1 });
+  }
+  return map;
+}
+
+/** The offers before this one, oldest first (at most 8 steps up). Empty for a first offer or before the SQL. */
+async function loadThreadAncestors(service: SupabaseClient, parentId: string | null): Promise<OfferThreadLink[]> {
+  const chain: OfferThreadLink[] = [];
+  let next = parentId;
+  for (let guard = 0; next && guard < 8; guard += 1) {
+    const { data, error } = await service
+      .from('product_offers')
+      .select('id, parent_offer_id, round, amount, counter_amount')
+      .eq('id', next)
+      .maybeSingle();
+    if (error || !data) break;
+    const row = data as { id: string; parent_offer_id: string | null; round: number | null; amount: unknown; counter_amount: unknown };
+    chain.unshift({
+      id: String(row.id),
+      parentId: row.parent_offer_id ? String(row.parent_offer_id) : null,
+      amount: toNumber(row.amount),
+      counterAmount: row.counter_amount == null ? null : toNumber(row.counter_amount),
+      round: Number(row.round) || 1,
+    });
+    next = row.parent_offer_id;
+  }
+  return chain;
+}
+
+/** The owner's counter this offer answers (a counter-back), else null. */
+async function lastOwnerCounter(service: SupabaseClient, offerId: string): Promise<number | null> {
+  const info = await loadThreadInfo(service, [offerId]);
+  const parentId = info?.get(offerId)?.parentId ?? null;
+  if (!parentId) return null;
+  return (await loadThreadAncestors(service, parentId)).at(-1)?.counterAmount ?? null;
+}
+
+export type CounterBackOptions = {
+  /** The page shows the "Make a counter-offer" box. */
+  allowed: boolean;
+  /** Their last (highest) offer — the counter-back must be above it. */
+  lastOffer: number;
+  /** The owner's counter (shown beside the choice; a counter-back may be above it). */
+  counterAmount: number;
+  /** Counter-backs still allowed after this one is sent counts as one. */
+  left: number;
+};
+
+/** What the buyer's counter page may offer for this live counter; null = no counter-back at all. */
+export async function counterBackOptions(service: SupabaseClient, offer: OfferRow): Promise<CounterBackOptions | null> {
+  if (offer.kind !== 'offer' || offer.counter_amount == null) return null;
+  const info = await loadThreadInfo(service, [offer.id]).catch(() => null);
+  if (!info) return null;
+  const left = counterBacksLeft(info.get(offer.id)?.round ?? 1);
+  // No upper limit (2026-11-29 (2)): any amount above their last offer is fine.
+  return { allowed: left > 0, lastOffer: offer.amount, counterAmount: offer.counter_amount, left };
+}
+
+/** A counter-back's token → the countered offer it answers, or the reason it cannot be answered online. */
+async function counterBackParent(
+  service: SupabaseClient,
+  token: string,
+  isEs: boolean,
+): Promise<{ ok: true; offer: OfferRow; round: number } | { ok: false; status: number; error: string; code?: string }> {
+  const lookup = await findCounterByToken(service, token);
+  if (lookup.state !== 'live') {
+    return fail(409, isEs ? 'Esta contraoferta ya no está disponible.' : 'This counter-offer is no longer available.', 'counter_unavailable');
+  }
+  const offer = lookup.counter.offer;
+  const options = await counterBackOptions(service, offer);
+  if (!options) {
+    return fail(
+      409,
+      isEs ? 'Esta pieza no acepta contraofertas en línea. Llámenos al (239) 404-8505.' : 'This piece cannot take a counter-offer online. Please call (239) 404-8505.',
+      'counter_back_unavailable',
+    );
+  }
+  if (!options.allowed) {
+    return fail(
+      409,
+      isEs
+        ? 'Ya no se pueden hacer más contraofertas en línea. Llámenos o envíenos un texto al (239) 404-8505.'
+        : 'No more counter-offers online on this piece — call or text us at (239) 404-8505.',
+      'counter_back_limit',
+    );
+  }
+  const info = await loadThreadInfo(service, [offer.id]);
+  return { ok: true, offer, round: info?.get(offer.id)?.round ?? 1 };
+}
+
+// ---------------------------------------------------------------------------
 // Products
 // ---------------------------------------------------------------------------
 
@@ -253,6 +374,12 @@ export type CreateOfferInput = {
   message: unknown;
   locale: string;
   userId: string | null;
+  /**
+   * A counter-back (2026-11-29): the token of the counter-offer page it was
+   * made on. The offer then answers that counter — above the buyer's last
+   * offer, any amount above that — and is held through PayPal like any offer.
+   */
+  counterToken?: string | null;
 };
 
 export async function createOffer(
@@ -260,17 +387,26 @@ export async function createOffer(
   input: CreateOfferInput,
 ): Promise<OfferResult<{ offerId: string; paypalOrderId: string }>> {
   const isEs = input.locale === 'es';
+  let parent: { offer: OfferRow; round: number } | null = null;
+  if (input.counterToken) {
+    const answered = await counterBackParent(service, input.counterToken, isEs);
+    if (!answered.ok) return answered;
+    if (answered.offer.product_id !== input.productId) return fail(400, 'That counter-offer is for a different piece.');
+    parent = { offer: answered.offer, round: answered.round };
+  }
   const loaded = await loadOfferProduct(service, input.productId).catch((error) => {
     if (isMissingOffersSchemaError(error)) return null;
     throw error;
   });
-  if (!loaded || !loaded.acceptsOffers) {
+  // A counter-back answers the owner's own counter, so it does not need the
+  // item's "Accept offers" box to still be on.
+  if (!loaded || (!loaded.acceptsOffers && !parent)) {
     return fail(404, isEs ? 'Esta pieza no acepta ofertas.' : 'This piece is not taking offers.', 'not_accepting');
   }
   if (!loaded.purchasable) {
     return fail(409, isEs ? 'Esta pieza ya no está disponible.' : 'This piece is no longer available.', 'unavailable');
   }
-  if (loaded.listedPrice == null) {
+  if (loaded.listedPrice == null && !parent) {
     return fail(
       503,
       isEs
@@ -281,10 +417,18 @@ export async function createOffer(
   }
 
   const amount = parseOfferAmount(input.amount);
-  const amountProblem = offerAmountProblem(amount, loaded.listedPrice);
-  if (amountProblem || amount == null) {
-    return fail(400, offerAmountMessage(amountProblem ?? 'missing', loaded.listedPrice, isEs), 'amount');
+  if (parent) {
+    const backProblem = counterBackProblem(amount, parent.offer.amount);
+    if (backProblem || amount == null) {
+      return fail(400, counterBackMessage(backProblem ?? 'missing', parent.offer.amount, isEs), 'amount');
+    }
+  } else {
+    const amountProblem = offerAmountProblem(amount, loaded.listedPrice);
+    if (amountProblem || amount == null) {
+      return fail(400, offerAmountMessage(amountProblem ?? 'missing', loaded.listedPrice, isEs), 'amount');
+    }
   }
+  if (amount == null) return fail(400, offerAmountMessage('missing', loaded.listedPrice, isEs), 'amount');
 
   const shippingMethod = input.shippingMethod;
   if (!isCheckoutShippingMethod(shippingMethod)) return fail(400, 'Invalid shipping method.');
@@ -295,7 +439,9 @@ export async function createOffer(
   if (!name) return fail(400, isEs ? 'Escriba su nombre y apellido.' : 'Enter both a first and last name.');
   const phone = normalizePhoneNumber(customer.phone);
   if (!phone) return fail(400, isEs ? 'Escriba un teléfono válido.' : 'Enter a valid phone number.');
-  const email = String(customer.email ?? '').trim();
+  // A counter-back stays on the email the negotiation began with (where the
+  // counter went), so the back-and-forth is one buyer.
+  const email = parent ? parent.offer.customer_email : String(customer.email ?? '').trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return fail(400, isEs ? 'Escriba un correo electrónico válido.' : 'Enter a valid email address.');
   }
@@ -366,7 +512,8 @@ export async function createOffer(
       product_id: input.productId,
       status: 'pending',
       amount,
-      listed_price: loaded.listedPrice,
+      listed_price: loaded.listedPrice ?? parent?.offer.listed_price ?? null,
+      ...(parent ? { parent_offer_id: parent.offer.id, round: parent.round + 1 } : {}),
       shipping_method: shippingMethod,
       subtotal: draft.subtotal,
       tax: draft.tax,
@@ -677,6 +824,18 @@ export async function authorizeOffer(
   }
 
   const openOffer = normalizeOfferRow(opened as unknown as Record<string, unknown>);
+  // A counter-back is now held: the counter it answers stops (its Buy-now link
+  // no longer works — the buyer chose to counter instead).
+  const thread = await loadThreadInfo(service, [openOffer.id]).catch(() => null);
+  const parentId = thread?.get(openOffer.id)?.parentId ?? null;
+  if (parentId) {
+    const { error: answerError } = await service
+      .from('product_offers')
+      .update({ status: 'counter_answered', notified_status: 'counter_answered', decided_at: now.toISOString() })
+      .eq('id', parentId)
+      .in('status', ['countered', 'counter_expired']);
+    if (answerError) console.error('Counter-back: could not close the answered counter:', answerError.message);
+  }
   await Promise.allSettled([
     notifyOwnerOfOffer(service, openOffer, product),
     sendBuyerEmailForStatus(service, openOffer, product.product.title, product.product.title_es ?? null),
@@ -715,6 +874,20 @@ async function sendResend(input: { to: string; subject: string; html: string; te
 async function notifyOwnerOfOffer(service: SupabaseClient, offer: OfferRow, product: OfferProduct): Promise<void> {
   if (offer.owner_notified_at) return;
   const inventoryNumber = product.product.inventory_number != null ? String(product.product.inventory_number) : null;
+  // A counter-back (2026-11-29): name it as one, with the counter it answers.
+  let counterBack: { yourCounter: number | null; steps: OfferThreadStep[] | null; round: number } | null = null;
+  if (offer.kind !== 'availability') {
+    const info = await loadThreadInfo(service, [offer.id]).catch(() => null);
+    const parentId = info?.get(offer.id)?.parentId ?? null;
+    if (parentId) {
+      const ancestors = await loadThreadAncestors(service, parentId);
+      counterBack = {
+        yourCounter: ancestors.at(-1)?.counterAmount ?? null,
+        steps: offerThreadSteps(ancestors, offer),
+        round: info?.get(offer.id)?.round ?? 2,
+      };
+    }
+  }
   const built = offer.kind === 'availability'
     ? buildOwnerAvailabilityEmail({
         productTitle: product.product.title,
@@ -740,6 +913,7 @@ async function notifyOwnerOfOffer(service: SupabaseClient, offer: OfferRow, prod
     message: offer.message,
     expiresAt: offer.expires_at,
     adminUrl: adminOffersUrl(),
+    counterBack,
   });
   const [emailed] = await Promise.allSettled([
     sendResend({
@@ -758,15 +932,16 @@ async function notifyOwnerOfOffer(service: SupabaseClient, offer: OfferRow, prod
           customerName: offer.customer_name,
           adminUrl: adminOffersUrl(),
         }))
-      : textOwnerAboutOffer(offer, product.product.title, inventoryNumber),
+      : textOwnerAboutOffer(offer, product.product.title, inventoryNumber, counterBack?.yourCounter ?? null),
   ]);
   if (emailed.status === 'fulfilled' && emailed.value) {
     await service.from('product_offers').update({ owner_notified_at: new Date().toISOString() }).eq('id', offer.id);
   }
 }
 
-async function textOwnerAboutOffer(offer: OfferRow, title: string, inventoryNumber: string | null): Promise<void> {
+async function textOwnerAboutOffer(offer: OfferRow, title: string, inventoryNumber: string | null, yourCounter: number | null = null): Promise<void> {
   await textOwner(ownerOfferTextBody({
+    yourCounter,
     amount: offer.amount,
     title,
     inventoryNumber,
@@ -797,6 +972,7 @@ async function sendBuyerEmailForStatus(
   title: string,
   titleEs: string | null,
   counterToken?: string,
+  options: { idempotencyKey?: string } = {},
 ): Promise<boolean> {
   const kind = buyerEmailForStatus(offer.status);
   if (!kind || offer.notified_status === offer.status) return true;
@@ -804,6 +980,10 @@ async function sendBuyerEmailForStatus(
   // A counter email needs the raw token, which only exists at the moment the
   // counter is made; a retry without it cannot rebuild the link.
   if (kind === 'countered' && !counterToken) return false;
+  // "…or make us a counter-offer from the same page" — only while one is still allowed.
+  const counterBack = kind === 'countered' && offer.kind !== 'availability'
+    ? await counterBackOptions(service, offer).catch(() => null)
+    : null;
   const productTitle = (isEs ? titleEs : null) || title;
   const built = offer.kind === 'availability'
     ? buildAvailabilityBuyerEmail({
@@ -830,13 +1010,16 @@ async function sendBuyerEmailForStatus(
     ownerNote: offer.counter_note,
     counterUrl: counterToken ? counterUrl(counterToken, isEs) : null,
     counterExpiresAt: offer.counter_expires_at,
+    counterBackAllowed: counterBack?.allowed === true,
   });
   const sent = await sendResend({
     to: offer.customer_email,
     subject: built.subject,
     html: built.html,
     text: built.text,
-    idempotencyKey: `offer-${offer.id}-${offer.status}`,
+    // A fresh link (Send the link again / Change deadline) needs its own key:
+    // with the status key Resend would treat it as the same email and drop it.
+    idempotencyKey: options.idempotencyKey ?? `offer-${offer.id}-${offer.status}`,
   }).catch(() => false);
   if (sent) {
     await service.from('product_offers').update({ notified_status: offer.status }).eq('id', offer.id);
@@ -922,8 +1105,10 @@ export async function declineOffer(
 export async function counterOffer(
   service: SupabaseClient,
   offerId: string,
-  input: { amount: unknown; note: unknown },
+  input: { amount: unknown; note: unknown; hours?: unknown },
 ): Promise<OfferResult<{ offer: OfferRow; emailed: boolean; link: string }>> {
+  const hours = linkHoursOrDefault(input.hours, COUNTER_WINDOW_HOURS);
+  if (hours == null) return fail(400, linkHoursProblem(input.hours) ?? 'Pick how long the link works.');
   const offer = await loadOffer(service, 'id', offerId);
   if (!offer) return fail(404, 'Offer not found.');
   if (offer.kind === 'availability') return fail(409, 'This is an availability check — use “Available — send Buy link”.');
@@ -932,8 +1117,10 @@ export async function counterOffer(
   if (!product?.purchasable) return fail(409, 'This item is no longer available.');
   const listedPrice = product.listedPrice ?? offer.listed_price;
   const amount = parseOfferAmount(input.amount);
-  const problem = counterAmountProblem(amount, offer.amount, listedPrice);
-  if (problem || amount == null) return fail(400, counterAmountMessage(problem ?? 'missing', offer.amount, listedPrice));
+  // On a counter-back the next counter must also come down from the last one.
+  const lastCounter = await lastOwnerCounter(service, offer.id);
+  const problem = counterAmountProblem(amount, offer.amount, listedPrice, lastCounter);
+  if (problem || amount == null) return fail(400, counterAmountMessage(problem ?? 'missing', offer.amount, listedPrice, lastCounter));
 
   const token = newCounterToken();
   const sentAt = new Date();
@@ -942,7 +1129,7 @@ export async function counterOffer(
     counter_note: cleanOfferText(input.note, OWNER_NOTE_MAX),
     counter_token_hash: hashCounterToken(token),
     counter_sent_at: sentAt.toISOString(),
-    counter_expires_at: counterExpiresAt(sentAt).toISOString(),
+    counter_expires_at: counterExpiresAt(sentAt, hours).toISOString(),
   });
   if (!countered) return fail(409, 'The offer changed while countering. Reload the page.');
   const emailed = await sendBuyerEmailForStatus(service, countered, product.product.title, product.product.title_es ?? null, token);
@@ -972,8 +1159,60 @@ export async function resendCounter(
     .maybeSingle();
   if (error || !data) return fail(409, 'The offer changed. Reload the page.');
   const updated = normalizeOfferRow(data as unknown as Record<string, unknown>);
-  const emailed = await sendBuyerEmailForStatus(service, updated, product.product.title, product.product.title_es ?? null, token);
+  const emailed = await sendBuyerEmailForStatus(service, updated, product.product.title, product.product.title_es ?? null, token, {
+    idempotencyKey: `offer-${updated.id}-resend-${hashCounterToken(token).slice(0, 16)}`,
+  });
   return { ok: true, offer: updated, emailed, link: counterUrl(token, updated.locale === 'es') };
+}
+
+/**
+ * "Change deadline" on a counter-offer or Check Availability Buy link (owner,
+ * 2026-11-29): the link now works for `hours` from now (1–720). An expired link
+ * comes back to life while the piece is still for sale. With `notify` the buyer
+ * is emailed the new deadline with a FRESH link (only the hash of a link is
+ * kept, so an email needs a new one — the old link stops); without it the same
+ * link keeps working and nobody is emailed.
+ */
+export async function changeLinkDeadline(
+  service: SupabaseClient,
+  offerId: string,
+  input: { hours: unknown; notify?: unknown },
+): Promise<OfferResult<{ offer: OfferRow; emailed: boolean | null; link: string | null; revived: boolean }>> {
+  const hours = parseLinkHours(input.hours);
+  if (hours == null) return fail(400, linkHoursProblem(input.hours) ?? 'Pick how long the link works.');
+  const offer = await loadOffer(service, 'id', offerId);
+  if (!offer) return fail(404, 'Not found.');
+  if (offer.status !== 'countered' && offer.status !== 'counter_expired') {
+    return fail(
+      409,
+      offer.status === 'counter_answered'
+        ? 'They already countered back — answer their new offer instead.'
+        : 'This link is closed (bought, sold or no longer sent).',
+    );
+  }
+  const product = await loadOfferProduct(service, offer.product_id);
+  if (!product?.purchasable) return fail(409, 'This item is no longer for sale, so its link cannot be changed or reopened.');
+  const notify = input.notify === true;
+  const token = notify ? newCounterToken() : null;
+  const { data, error } = await service
+    .from('product_offers')
+    .update({
+      status: 'countered',
+      counter_expires_at: linkDeadline(new Date(), hours).toISOString(),
+      ...(token ? { counter_token_hash: hashCounterToken(token), notified_status: null } : {}),
+    })
+    .eq('id', offer.id)
+    .eq('status', offer.status)
+    .select(OFFER_COLUMNS)
+    .maybeSingle();
+  if (error || !data) return fail(409, 'The link changed while saving. Reload the page.');
+  const updated = normalizeOfferRow(data as unknown as Record<string, unknown>);
+  const revived = offer.status === 'counter_expired';
+  if (!token) return { ok: true, offer: updated, emailed: null, link: null, revived };
+  const emailed = await sendBuyerEmailForStatus(service, updated, product.product.title, product.product.title_es ?? null, token, {
+    idempotencyKey: `offer-${updated.id}-deadline-${hashCounterToken(token).slice(0, 16)}`,
+  });
+  return { ok: true, offer: updated, emailed, link: counterUrl(token, updated.locale === 'es'), revived };
 }
 
 /**
@@ -987,8 +1226,10 @@ export async function resendCounter(
 export async function sendAvailabilityLink(
   service: SupabaseClient,
   offerId: string,
-  input: { note?: unknown } = {},
+  input: { note?: unknown; hours?: unknown } = {},
 ): Promise<OfferResult<{ offer: OfferRow; emailed: boolean; link: string }>> {
+  const hours = linkHoursOrDefault(input.hours, AVAILABILITY_LINK_HOURS);
+  if (hours == null) return fail(400, linkHoursProblem(input.hours) ?? 'Pick how long the link works.');
   const offer = await loadOffer(service, 'id', offerId);
   if (!offer) return fail(404, 'Request not found.');
   if (offer.kind !== 'availability') return fail(409, 'This is an offer, not an availability check.');
@@ -1005,7 +1246,7 @@ export async function sendAvailabilityLink(
     counter_note: cleanOfferText(input.note, OWNER_NOTE_MAX),
     counter_token_hash: hashCounterToken(token),
     counter_sent_at: sentAt.toISOString(),
-    counter_expires_at: availabilityLinkExpiresAt(sentAt).toISOString(),
+    counter_expires_at: availabilityLinkExpiresAt(sentAt, hours).toISOString(),
   });
   if (!sent) return fail(409, 'The request changed while sending. Reload the page.');
   const emailed = await sendBuyerEmailForStatus(service, sent, product.product.title, product.product.title_es ?? null, token);
@@ -1153,7 +1394,8 @@ export type LiveCounter = {
 
 export type CounterLookup =
   | { state: 'live'; counter: LiveCounter }
-  | { state: 'expired' | 'sold' | 'used' | 'missing'; kind?: OfferKind };
+  // 'answered' = the buyer countered back from this page (2026-11-29).
+  | { state: 'expired' | 'sold' | 'used' | 'answered' | 'missing'; kind?: OfferKind };
 
 export async function findCounterByToken(service: SupabaseClient, token: string): Promise<CounterLookup> {
   if (!token || token.length < 16 || token.length > 128) return { state: 'missing' };
@@ -1171,6 +1413,7 @@ export async function findCounterByToken(service: SupabaseClient, token: string)
   const kind = offer.kind;
   if (offer.status === 'counter_bought') return { state: 'used', kind };
   if (offer.status === 'item_sold') return { state: 'sold', kind };
+  if (offer.status === 'counter_answered') return { state: 'answered', kind };
   if (!isCounterLive(offer)) return { state: 'expired', kind };
   const product = await loadOfferProduct(service, offer.product_id);
   if (!product?.purchasable) return { state: 'sold', kind };
@@ -1348,6 +1591,12 @@ export type AdminOfferView = OfferRow & {
   order_number: string | null;
   /** The card's "Item details" dropdown (2026-10-18); null when the product is gone. */
   product_details: OfferItemDetails | null;
+  /** 1 = a first offer; 2+ = a counter-back (2026-11-29). */
+  round: number;
+  /** The back-and-forth, oldest first; null for a first offer. */
+  thread: OfferThreadStep[] | null;
+  /** On a counter-back: the owner's last counter (the next one must be below it). */
+  last_counter: number | null;
 };
 
 // Only for the "Item details" dropdown: what the checkout columns leave out.
@@ -1411,7 +1660,17 @@ export async function listOffersForAdmin(service: SupabaseClient, filter: OfferF
     const { data: orders } = await service.from('orders').select('id, order_number').in('id', orderIds);
     for (const order of orders ?? []) orderNumbers.set(String(order.id), String(order.order_number));
   }
+  // The back-and-forth (2026-11-29) — nothing before the SQL, and nothing for first offers.
+  const threadInfo = await loadThreadInfo(service, offers.map((offer) => offer.id)).catch(() => null);
+  const ancestorsById = new Map<string, OfferThreadLink[]>();
+  if (threadInfo) {
+    await Promise.all(offers.map(async (offer) => {
+      const parentId = threadInfo.get(offer.id)?.parentId ?? null;
+      if (parentId) ancestorsById.set(offer.id, await loadThreadAncestors(service, parentId));
+    }));
+  }
   return offers.map((offer) => {
+    const ancestors = ancestorsById.get(offer.id) ?? [];
     const product = products.get(offer.product_id);
     const images = product ? [...(product.product.image_urls ?? []), ...(product.product.images ?? [])] : [];
     return {
@@ -1423,6 +1682,9 @@ export async function listOffersForAdmin(service: SupabaseClient, filter: OfferF
       product_available: product?.purchasable ?? false,
       order_number: offer.order_id ? orderNumbers.get(offer.order_id) ?? null : null,
       product_details: product ? offerItemDetails(product.product, details.get(offer.product_id), spotData) : null,
+      round: threadInfo?.get(offer.id)?.round ?? 1,
+      thread: offerThreadSteps(ancestors, offer),
+      last_counter: ancestors.at(-1)?.counterAmount ?? null,
     };
   });
 }

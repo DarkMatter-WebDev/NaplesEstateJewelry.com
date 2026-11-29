@@ -5,7 +5,6 @@ import {
   OFFER_DESCRIPTION_CLAMP_CHARS,
   OFFER_FILTERS,
   OFFER_FILTER_LABELS,
-  AVAILABILITY_LINK_HOURS,
   OWNER_NOTE_MAX,
   displayBuyerName,
   formatOfferDeadline,
@@ -24,7 +23,9 @@ import {
 import { MEASUREMENT_CHIP_STYLE, NEUTRAL_CHIP_STYLE, getPurityChipStyle } from '@/lib/product-spec-chips';
 import type { Product } from '@/types/product';
 import { formatCheckoutCurrency } from '@/lib/checkout-pricing';
+import { AVAILABILITY_LINK_HOURS_DEFAULT, COUNTER_LINK_HOURS_DEFAULT, formatLinkHours } from '@/lib/link-hours';
 import AdminModal from '@/components/admin/AdminModal';
+import LinkHoursPicker from '@/components/admin/LinkHoursPicker';
 import { AppIcon } from '@/components/AppIcon';
 
 /**
@@ -82,9 +83,15 @@ type AdminOffer = {
   product_available: boolean;
   order_number: string | null;
   product_details: OfferItemDetails | null;
+  /** 1 = first offer; 2+ = a counter-back (2026-11-29). Absent before the SQL. */
+  round?: number;
+  /** The back-and-forth, oldest first; null for a first offer. */
+  thread?: { who: 'buyer' | 'owner'; amount: number }[] | null;
+  /** On a counter-back: your last counter (the next one must be below it). */
+  last_counter?: number | null;
 };
 
-type PanelKind = 'accept' | 'counter' | 'decline' | 'available' | 'unavailable';
+type PanelKind = 'accept' | 'counter' | 'decline' | 'available' | 'unavailable' | 'deadline';
 type Panel = { id: string; kind: PanelKind } | null;
 type Deleting = { ids: string[]; title: string; first: string | null; body: string; confirm: string } | null;
 
@@ -140,6 +147,10 @@ export default function OffersPanel({ adminBasePath }: { adminBasePath: string }
   const [note, setNote] = useState('');
   // "Not available → also mark this item Sold" — ticked by default (mockup 1).
   const [markSold, setMarkSold] = useState(true);
+  // How long the Buy link works (owner, 2026-11-29): whole hours 1–720; null while a custom entry is unfinished.
+  const [linkHours, setLinkHours] = useState<number | null>(COUNTER_LINK_HOURS_DEFAULT);
+  // "Change deadline": email the buyer the new time (with a fresh link) — ticked by default.
+  const [deadlineNotify, setDeadlineNotify] = useState(true);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
   const [deleting, setDeleting] = useState<Deleting>(null);
@@ -179,11 +190,13 @@ export default function OffersPanel({ adminBasePath }: { adminBasePath: string }
     void run();
   }, [filter, load]);
 
-  function openPanel(id: string, kind: PanelKind) {
+  function openPanel(id: string, kind: PanelKind, hours: number = COUNTER_LINK_HOURS_DEFAULT) {
     setPanel({ id, kind });
     setCounterAmount('');
     setNote('');
     setMarkSold(true);
+    setLinkHours(kind === 'available' ? AVAILABILITY_LINK_HOURS_DEFAULT : hours);
+    setDeadlineNotify(true);
   }
 
   function askDeleteOne(offer: AdminOffer) {
@@ -242,14 +255,22 @@ export default function OffersPanel({ adminBasePath }: { adminBasePath: string }
     }
   }
 
-  async function act(offer: AdminOffer, action: 'accept' | 'decline' | 'counter' | 'resend-counter' | 'available' | 'unavailable') {
+  async function act(offer: AdminOffer, action: 'accept' | 'decline' | 'counter' | 'resend-counter' | 'available' | 'unavailable' | 'deadline') {
     setBusy(true);
     setNotice(null);
     try {
+      const sendsHours = action === 'counter' || action === 'available' || action === 'deadline';
       const res = await fetch(`/api/admin/offers/${encodeURIComponent(offer.id)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action, amount: counterAmount, note, markSold: action === 'unavailable' ? markSold : undefined }),
+        body: JSON.stringify({
+          action,
+          amount: counterAmount,
+          note,
+          markSold: action === 'unavailable' ? markSold : undefined,
+          hours: sendsHours ? linkHours : undefined,
+          notify: action === 'deadline' ? deadlineNotify : undefined,
+        }),
       });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.ok) throw new Error(data?.error ?? 'That did not work.');
@@ -276,17 +297,29 @@ export default function OffersPanel({ adminBasePath }: { adminBasePath: string }
           ok: data.emailed !== false,
           text: data.emailed === false
             ? `The Buy link is saved, but the email did not send. Send ${first} this link yourself:`
-            : `Buy link sent — ${first} can buy it at ${formatCheckoutCurrency(data.offer?.counter_amount ?? offer.amount)} for the next ${AVAILABILITY_LINK_HOURS} hours${note.trim() ? ' (with your message)' : ''}. Nobody else can buy it meanwhile.`,
+            : `Buy link sent — ${first} can buy it at ${formatCheckoutCurrency(data.offer?.counter_amount ?? offer.amount)} until ${formatOfferDeadline(data.offer?.counter_expires_at ?? null)}${note.trim() ? ' (with your message)' : ''}. Nobody else can buy it meanwhile.`,
           link: data.link,
         });
+      } else if (action === 'deadline') {
+        const until = formatOfferDeadline(data.offer?.counter_expires_at ?? null);
+        setNotice({
+          ok: data.emailed !== false,
+          text: data.emailed === false
+            ? `The link now works until ${until}, but the email did not send. Send ${first} this link yourself:`
+            : data.emailed
+              ? `${data.revived ? 'Reopened — ' : ''}${first}'s link now works until ${until}. They were emailed the new time with a fresh link (the old link no longer works).`
+              : `${data.revived ? 'Reopened — ' : ''}${first}'s link now works until ${until}. Same link; nobody was emailed.`,
+          link: data.link ?? undefined,
+        });
       } else {
+        const until = formatOfferDeadline(data.offer?.counter_expires_at ?? null);
         setNotice({
           ok: data.emailed !== false,
           text: data.emailed === false
             ? `Counter saved and ${first}'s hold released, but the email did not send. Send them this link yourself:`
             : action === 'resend-counter'
               ? `A fresh Buy-now link was emailed to ${first} (the old one no longer works).`
-              : `Counter sent — ${first}'s hold was released and they were emailed a Buy-now link for 72 hours${note.trim() ? ' with your message' : ''}.`,
+              : `Counter sent — ${first}'s hold was released and they were emailed a Buy-now link until ${until}${note.trim() ? ' with your message' : ''}.`,
           link: data.link,
         });
       }
@@ -428,7 +461,24 @@ export default function OffersPanel({ adminBasePath }: { adminBasePath: string }
                         {countered ? 'Buy link sent' : offer.status === 'counter_bought' ? 'Bought' : 'Availability check'}
                       </span>
                     )}
+                    {!availability && (offer.round ?? 1) > 1 && (
+                      <span className="offer-kind-chip" style={{ background: '#fffbea', color: '#6b5200', border: '1px solid #e9c349' }}>
+                        Counter-offer · round {offer.round}
+                      </span>
+                    )}
                     <p className="font-bold leading-snug" style={{ color: 'var(--color-on-surface)' }}>{offer.product_title}</p>
+                    {offer.thread && offer.thread.length > 0 && (
+                      <p className="offer-thread" aria-label="The back-and-forth so far">
+                        {offer.thread.map((step, index) => (
+                          <span key={`${step.who}-${index}`} className="offer-thread-step-wrap">
+                            {index > 0 && <span aria-hidden="true" className="offer-thread-arrow">→</span>}
+                            <span className="offer-thread-step" data-who={step.who} data-now={index === offer.thread!.length - 1 ? 'true' : 'false'}>
+                              {step.who === 'owner' ? 'You' : first} {formatCheckoutCurrency(step.amount)}
+                            </span>
+                          </span>
+                        ))}
+                      </p>
+                    )}
                     {offer.product_inventory_number && (
                       <p className="text-xs" style={{ color: 'var(--color-on-surface-variant)' }}>#{offer.product_inventory_number}</p>
                     )}
@@ -585,7 +635,7 @@ export default function OffersPanel({ adminBasePath }: { adminBasePath: string }
                     )}
                   </div>
 
-                  {(open || (countered && left > 0)) && (
+                  {(open || countered || (offer.status === 'counter_expired' && offer.product_available)) && (
                     <div className="offer-actions">
                       {open && availability && (
                         <>
@@ -604,8 +654,18 @@ export default function OffersPanel({ adminBasePath }: { adminBasePath: string }
                           <button type="button" className="outline-button" disabled={busy} onClick={() => openPanel(offer.id, 'decline')}>Decline</button>
                         </>
                       )}
-                      {countered && (
+                      {countered && left > 0 && (
                         <button type="button" className="outline-button offer-accept" disabled={busy} onClick={() => void act(offer, 'resend-counter')}>Send the link again</button>
+                      )}
+                      {(countered || offer.status === 'counter_expired') && offer.product_available && (
+                        <button
+                          type="button"
+                          className="outline-button"
+                          disabled={busy}
+                          onClick={() => openPanel(offer.id, 'deadline', availability ? AVAILABILITY_LINK_HOURS_DEFAULT : COUNTER_LINK_HOURS_DEFAULT)}
+                        >
+                          {countered && left > 0 ? 'Change deadline' : 'Reopen link'}
+                        </button>
                       )}
                     </div>
                   )}
@@ -631,11 +691,12 @@ export default function OffersPanel({ adminBasePath }: { adminBasePath: string }
                   <div className="offer-panel" style={{ borderColor: '#9cc2a8', background: '#f4f8f5' }}>
                     <strong>Send {first} a Buy link?</strong>{' '}
                     {first} gets an email with a private <strong>Buy now</strong> button at today&apos;s price
-                    {listed != null ? <> (<strong>{formatCheckoutCurrency(listed)}</strong>)</> : null}, good for <strong>{AVAILABILITY_LINK_HOURS} hours</strong>. Nobody else can buy the piece meanwhile; {first} picks pickup or shipping and pays the normal way.
+                    {listed != null ? <> (<strong>{formatCheckoutCurrency(listed)}</strong>)</> : null}, good for <strong>{linkHours != null ? formatLinkHours(linkHours) : '…'}</strong>. Nobody else can buy the piece until the link ends; {first} picks pickup or shipping and pays the normal way.
                     {!offer.product_available && <p className="mt-1" style={{ color: 'var(--color-error)' }}>This item is no longer marked available — mark it Available first.</p>}
                     <MessageBox id={`available-note-${offer.id}`} first={first} value={note} onChange={setNote} />
+                    <LinkHoursPicker value={linkHours} onChange={setLinkHours} help={`the piece is held for ${first} until then`} />
                     <div className="offer-panel-buttons">
-                      <button type="button" className="gold-button" disabled={busy} onClick={() => void act(offer, 'available')}>{busy ? 'Sending…' : 'Yes, send the Buy link'}</button>
+                      <button type="button" className="gold-button" disabled={busy || linkHours == null} onClick={() => void act(offer, 'available')}>{busy ? 'Sending…' : 'Yes, send the Buy link'}</button>
                       <button type="button" className="outline-button" disabled={busy} onClick={() => setPanel(null)}>Cancel</button>
                     </div>
                   </div>
@@ -691,14 +752,54 @@ export default function OffersPanel({ adminBasePath }: { adminBasePath: string }
                         onChange={(event) => setCounterAmount(event.target.value)}
                       />
                     </span>
-                    {listed != null && <p className="mt-1 text-xs" style={{ color: 'var(--color-on-surface-variant)' }}>Between {formatCheckoutCurrency(offer.amount)} and today&apos;s {formatCheckoutCurrency(listed)}.</p>}
+                    {offer.last_counter != null && offer.last_counter > offer.amount ? (
+                      <p className="mt-1 text-xs" style={{ color: 'var(--color-on-surface-variant)' }}>
+                        Between {formatCheckoutCurrency(offer.amount)} and your last counter of {formatCheckoutCurrency(listed != null ? Math.min(listed, offer.last_counter) : offer.last_counter)}.
+                      </p>
+                    ) : listed != null && (
+                      <p className="mt-1 text-xs" style={{ color: 'var(--color-on-surface-variant)' }}>Between {formatCheckoutCurrency(offer.amount)} and today&apos;s {formatCheckoutCurrency(listed)}.</p>
+                    )}
                     <MessageBox id={`counter-note-${offer.id}`} first={first} value={note} onChange={setNote} />
+                    <LinkHoursPicker value={linkHours} onChange={setLinkHours} help={`shown to ${first} in the email`} />
                     <p className="mt-2">
-                      Sending this <strong>releases {first}&apos;s {formatCheckoutCurrency(offer.total)} hold</strong> and emails a private link: <strong>Buy now</strong> at your price, good for <strong>72 hours</strong>. {first} pays the normal way and the sale completes by itself. Until someone pays, the item stays for sale to everyone.
+                      Sending this <strong>releases {first}&apos;s {formatCheckoutCurrency(offer.total)} hold</strong> and emails a private link: <strong>Buy now</strong> at your price until the time above — or send you a counter-offer back (any amount above their {formatCheckoutCurrency(offer.amount)}; up to 3 times). {first} pays the normal way and the sale completes by itself. Until someone pays, the item stays for sale to everyone.
                     </p>
                     <div className="offer-panel-buttons">
-                      <button type="button" className="gold-button" disabled={busy || !counterAmount.trim()} onClick={() => void act(offer, 'counter')}>
+                      <button type="button" className="gold-button" disabled={busy || !counterAmount.trim() || linkHours == null} onClick={() => void act(offer, 'counter')}>
                         {busy ? 'Sending…' : 'Send counter-offer'}
+                      </button>
+                      <button type="button" className="outline-button" disabled={busy} onClick={() => setPanel(null)}>Cancel</button>
+                    </div>
+                  </div>
+                )}
+
+                {panelOpen && panel.kind === 'deadline' && (
+                  <div className="offer-panel" style={{ borderColor: '#e9c349', background: '#fffbea' }}>
+                    <strong>{countered && left > 0 ? `Change when ${first}'s Buy link ends` : `Reopen ${first}'s Buy link`}</strong>
+                    <p className="mt-1 text-xs" style={{ color: 'var(--color-on-surface-variant)' }}>
+                      {countered && left > 0
+                        ? `Now ends ${formatOfferDeadline(offer.counter_expires_at)}.`
+                        : `It ran out ${formatOfferDeadline(offer.counter_expires_at)}.`}
+                      {' '}Price {formatCheckoutCurrency(offer.counter_amount ?? 0)}{availability ? ' — nobody else can buy the piece while it is open.' : '.'}
+                    </p>
+                    <LinkHoursPicker label="New deadline — from now" value={linkHours} onChange={setLinkHours} />
+                    <label className="mt-3 flex items-start gap-2 text-sm" style={{ color: 'var(--color-on-surface)' }}>
+                      <input
+                        type="checkbox"
+                        checked={deadlineNotify}
+                        onChange={(event) => setDeadlineNotify(event.target.checked)}
+                        style={{ accentColor: 'var(--color-primary)', marginTop: '0.2rem' }}
+                      />
+                      <span>
+                        Email {first} the new deadline{' '}
+                        <span className="text-xs" style={{ color: 'var(--color-on-surface-variant)' }}>
+                          (with a fresh link — the old one stops. Untick to keep the same link and send nothing.)
+                        </span>
+                      </span>
+                    </label>
+                    <div className="offer-panel-buttons">
+                      <button type="button" className="gold-button" disabled={busy || linkHours == null} onClick={() => void act(offer, 'deadline')}>
+                        {busy ? 'Saving…' : countered && left > 0 ? 'Save new deadline' : 'Reopen the link'}
                       </button>
                       <button type="button" className="outline-button" disabled={busy} onClick={() => setPanel(null)}>Cancel</button>
                     </div>
@@ -792,6 +893,11 @@ export default function OffersPanel({ adminBasePath }: { adminBasePath: string }
         .offer-your-note { font-style: normal; }
         .offer-phone-only { display: none; }
         .offer-panel { margin-top: 0.75rem; border: 1px solid; padding: 0.75rem 1rem; font-size: 0.875rem; }
+        .offer-thread { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.35rem; margin-top: 0.3rem; font-size: 0.72rem; color: var(--color-on-surface-variant); }
+        .offer-thread-step-wrap { display: inline-flex; align-items: center; gap: 0.35rem; }
+        .offer-thread-step { border: 1px solid var(--color-outline-variant); border-radius: 999px; padding: 0.05rem 0.5rem; background: #fff; white-space: nowrap; }
+        .offer-thread-step[data-who='owner'] { border-color: #9cc2a8; background: #f4f8f5; }
+        .offer-thread-step[data-now='true'] { border-color: #e9c349; background: #fffbea; font-weight: 700; color: var(--color-on-surface); }
         .offer-panel-buttons { margin-top: 0.75rem; display: flex; flex-wrap: wrap; gap: 0.5rem; }
         .offer-panel :global(.offer-message-box) { width: 100%; min-height: 5rem; resize: vertical; }
 

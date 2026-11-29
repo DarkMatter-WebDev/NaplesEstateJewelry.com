@@ -4,7 +4,7 @@ import SiteFooter from '@/components/layout/SiteFooter';
 import OfferCheckoutClient from '@/components/offers/OfferCheckoutClient';
 import OfferUnavailable from '@/components/offers/OfferUnavailable';
 import { createServiceClient } from '@/lib/supabase/service';
-import { findCounterByToken, type CounterLookup } from '@/lib/offers-server';
+import { counterBackOptions, findCounterByToken, type CounterBackOptions, type CounterLookup } from '@/lib/offers-server';
 import { formatOfferDeadline } from '@/lib/offers';
 import { getProductImages } from '@/lib/sales';
 import { parseFullName } from '@/lib/person-name';
@@ -34,15 +34,20 @@ function text(value: unknown): string {
 /**
  * /offer/counter/[token] — the private Buy-now link from a counter-offer email
  * (owner, 2026-10-15). One piece, the agreed price, paid at once through the
- * normal checkout route; the link works once and for 72 hours.
+ * normal checkout route; the link works once and until the deadline the owner
+ * picked (2026-11-29: 1–720 hours). On a counter-offer the buyer may instead
+ * make a counter-offer back (above their last offer, below the counter).
  */
 export default async function CounterOfferPage({ params }: Props) {
   const { locale, token } = await params;
   const isEs = locale === 'es';
 
   let lookup: CounterLookup = { state: 'missing' };
+  let counterBack: CounterBackOptions | null = null;
   try {
-    lookup = await findCounterByToken(createServiceClient(), decodeURIComponent(token));
+    const service = createServiceClient();
+    lookup = await findCounterByToken(service, decodeURIComponent(token));
+    if (lookup.state === 'live') counterBack = await counterBackOptions(service, lookup.counter.offer);
   } catch (error) {
     console.error('Counter page lookup error:', error);
   }
@@ -71,6 +76,9 @@ export default async function CounterOfferPage({ params }: Props) {
           amount: offer.counter_amount ?? 0,
           until: formatOfferDeadline(offer.counter_expires_at, isEs),
           note: offer.counter_note,
+          counterBack: counterBack?.allowed
+            ? { lastOffer: counterBack.lastOffer, counterAmount: counterBack.counterAmount, left: counterBack.left }
+            : null,
           prefill: {
             first_name: name.first,
             last_name: name.last,
@@ -104,9 +112,15 @@ export default async function CounterOfferPage({ params }: Props) {
       ? (isEs ? 'Lo sentimos, esta pieza se vendió' : 'Sorry, this piece has sold')
       : lookup.state === 'used'
         ? (isEs ? 'Esta contraoferta ya se pagó' : 'This counter-offer has been paid')
-        : (isEs ? 'Esta contraoferta ya no está disponible' : 'This counter-offer is no longer available');
+        : lookup.state === 'answered'
+          ? (isEs ? 'Recibimos su contraoferta' : 'We have your counter-offer')
+          : (isEs ? 'Esta contraoferta ya no está disponible' : 'This counter-offer is no longer available');
     const body = lookup.state === 'used'
       ? (isEs ? 'Su recibo está en su correo electrónico.' : 'Your receipt is in your email.')
+      : lookup.state === 'answered'
+        ? (isEs
+            ? 'Este enlace se cerró cuando nos envió su contraoferta. Le responderemos por correo electrónico.'
+            : 'This link closed when you sent us your counter-offer. We’ll answer by email.')
       : (isEs
           ? 'No se le ha cobrado nada. Llámenos si desea hablar de otra pieza o de una nueva oferta.'
           : 'You have not been charged. Call us if you would like to talk about this or another piece.');

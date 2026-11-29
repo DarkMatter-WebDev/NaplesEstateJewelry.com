@@ -13,6 +13,7 @@
 // 2026-07-03 "whoever pays first" rule, as with counter-offers).
 // Pure — no I/O; the routes and pages import it.
 import { round2 } from '@/lib/checkout-pricing';
+import { REMOTE_LINK_HOURS_DEFAULT as REMOTE_LINK_HOURS_DEFAULT_SHARED, parseLinkHours } from '@/lib/link-hours';
 import {
   IN_STORE_METALS,
   IN_STORE_NOTE_MAX,
@@ -47,10 +48,18 @@ export const ZELLE_PAY_TO = '(239) 304-6229';
 export const CHECK_PAYABLE_TO = 'Naples Estate Jewelry';
 export const PAY_BY_PHONE = '(239) 404-8505';
 
-/** How long the Pay online link works. Resend starts the clock again. */
-export const REMOTE_LINK_DAYS = [3, 7, 14] as const;
-export type RemoteLinkDays = (typeof REMOTE_LINK_DAYS)[number];
-export const REMOTE_LINK_DAYS_DEFAULT: RemoteLinkDays = 7;
+/**
+ * How long the Pay online link works: whole hours 1–720, picked per invoice
+ * (owner, 2026-11-29 — was 3 / 7 / 14 days). Resend starts the same length
+ * again; "Change deadline" on the invoice card sets a new one.
+ */
+export const REMOTE_LINK_HOURS_DEFAULT = REMOTE_LINK_HOURS_DEFAULT_SHARED;
+
+/** A draft or request from before 2026-11-29 carried days (3 / 7 / 14) → hours. */
+function legacyLinkDaysToHours(value: unknown): number | null {
+  const days = Number(value);
+  return [3, 7, 14].includes(days) ? days * 24 : null;
+}
 export const REMOTE_MESSAGE_MAX = IN_STORE_NOTE_MAX;
 
 export type RemotePayOptions = { online: boolean; zelle: boolean; check: boolean; phone: boolean };
@@ -60,7 +69,7 @@ export type RemoteSaleInput = {
   customer: { name: string; phone: string | null; email: string };
   delivery: InStoreDelivery;
   pay: RemotePayOptions;
-  linkDays: RemoteLinkDays;
+  linkHours: number;
   message: string | null;
   note: string | null;
   /** "Tax-exempt sale" (owner, 2026-10-27): no Florida tax on the invoice or the pay page. */
@@ -130,8 +139,12 @@ export function normalizeRemoteSaleInput(body: unknown): { value: RemoteSaleInpu
   };
   if (!pay.online && !pay.zelle && !pay.check && !pay.phone) return { error: 'Tick at least one way for the customer to pay.' };
 
-  const days = Number(source.linkDays ?? REMOTE_LINK_DAYS_DEFAULT) as RemoteLinkDays;
-  if (!REMOTE_LINK_DAYS.includes(days)) return { error: 'Pick how long the link works.' };
+  const hours = source.linkHours !== undefined && source.linkHours !== null
+    ? parseLinkHours(source.linkHours)
+    : source.linkDays !== undefined && source.linkDays !== null
+      ? legacyLinkDaysToHours(source.linkDays)
+      : REMOTE_LINK_HOURS_DEFAULT;
+  if (hours == null) return { error: 'Pick how long the link works — whole hours from 1 to 720.' };
 
   const message = String(source.message ?? '').trim();
   if (message.length > REMOTE_MESSAGE_MAX) return { error: `Keep the message under ${REMOTE_MESSAGE_MAX} characters.` };
@@ -148,7 +161,7 @@ export function normalizeRemoteSaleInput(body: unknown): { value: RemoteSaleInpu
       customer: { ...customer.value, email: customer.value.email as string },
       delivery: delivery.value,
       pay,
-      linkDays: days,
+      linkHours: hours,
       // Line breaks are kept in the message; runs of spaces are not.
       message: message ? message.replace(/[ \t]+/g, ' ') : null,
       note: text(source.note, IN_STORE_NOTE_MAX),
@@ -189,7 +202,7 @@ export type RemoteDraftForm = {
     customFee: string;
   };
   pay: RemotePayOptions;
-  linkDays: RemoteLinkDays;
+  linkHours: number;
   message: string;
   /** "Receipt language" (2026-11-21); a draft saved before it reopens on English. */
   receiptLanguage?: 'en' | 'es';
@@ -225,7 +238,7 @@ export function sanitizeRemoteDraft(raw: unknown): RemoteDraftForm {
   const address = (delivery.address && typeof delivery.address === 'object' ? delivery.address : {}) as Record<string, unknown>;
   const pay = (source.pay && typeof source.pay === 'object' ? source.pay : {}) as Record<string, unknown>;
   const shipping = IN_STORE_SHIPPING_CHOICES.includes(delivery.shipping as InStoreShippingChoice) ? (delivery.shipping as InStoreShippingChoice) : 'insured';
-  const days = Number(source.linkDays) as RemoteLinkDays;
+  const hours = parseLinkHours(source.linkHours) ?? legacyLinkDaysToHours(source.linkDays) ?? REMOTE_LINK_HOURS_DEFAULT;
   return {
     items,
     customer: {
@@ -251,7 +264,7 @@ export function sanitizeRemoteDraft(raw: unknown): RemoteDraftForm {
     pay: [pay.online, pay.zelle, pay.check, pay.phone].some((v) => v === true)
       ? { online: pay.online === true, zelle: pay.zelle === true, check: pay.check === true, phone: pay.phone === true }
       : { online: true, zelle: true, check: false, phone: false },
-    linkDays: REMOTE_LINK_DAYS.includes(days) ? days : REMOTE_LINK_DAYS_DEFAULT,
+    linkHours: hours,
     message: draftText(source.message, REMOTE_MESSAGE_MAX),
     receiptLanguage: source.receiptLanguage === 'es' ? 'es' : 'en',
   };
@@ -276,13 +289,27 @@ export function remoteDraftPhotoUrls(raw: unknown): string[] {
   return sanitizeRemoteDraft(raw).items.flatMap((item) => (item.photoUrl ? [item.photoUrl] : []));
 }
 
-export function remoteLinkExpiry(from: Date, days: RemoteLinkDays): Date {
-  return new Date(from.getTime() + days * 24 * 60 * 60 * 1000);
+export function remoteLinkExpiry(from: Date, hours: number): Date {
+  return new Date(from.getTime() + hours * 60 * 60 * 1000);
 }
 
-/** "Oct 28" in Naples time. */
+/** The hours an invoice's link runs for: link_hours, else the older link_days. */
+export function invoiceLinkHours(invoice: { link_hours?: number | null; link_days?: number | null }): number {
+  const hours = parseLinkHours(invoice.link_hours);
+  if (hours != null) return hours;
+  const days = Number(invoice.link_days);
+  return Number.isFinite(days) && days > 0 ? Math.min(days * 24, 720) : REMOTE_LINK_HOURS_DEFAULT;
+}
+
+/**
+ * "Oct 28, 4:15 PM" in Naples time. The time is shown since links can run for
+ * as little as one hour (2026-11-29); it was the date alone before.
+ */
 export function formatRemoteDue(iso: string | Date, isEs = false): string {
-  return new Date(iso).toLocaleDateString(isEs ? 'es-US' : 'en-US', { month: 'short', day: 'numeric', timeZone: 'America/New_York' });
+  const date = new Date(iso);
+  const day = date.toLocaleDateString(isEs ? 'es-US' : 'en-US', { month: 'short', day: 'numeric', timeZone: 'America/New_York' });
+  const time = date.toLocaleTimeString(isEs ? 'es-US' : 'en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' });
+  return `${day}, ${time}`;
 }
 
 export type RemoteInvoiceState = 'open' | 'expired' | 'paid' | 'cancelled';

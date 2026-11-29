@@ -84,6 +84,8 @@ export type OfferPayload = {
   customer: Record<string, unknown>;
   message: string;
   locale: string;
+  /** A counter-back (2026-11-29): the counter page's token. */
+  counterToken?: string | null;
 };
 
 export type OfferHeld = { total: number; amount: number; deadline: string };

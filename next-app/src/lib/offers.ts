@@ -28,8 +28,23 @@ import { formatProductPurityLabel } from '@/types/product';
 
 /** How long the owner has to answer — PayPal's full 3-day guaranteed hold. */
 export const OFFER_WINDOW_HOURS = 72;
-/** How long a counter-offer's Buy-now link works. */
+/**
+ * How long a counter-offer's Buy-now link works when nothing else is chosen.
+ * Since 2026-11-29 the owner picks it per counter (lib/link-hours.ts, 1–720
+ * whole hours); this is the picker's starting choice and the default for an
+ * older page that does not send one.
+ */
 export const COUNTER_WINDOW_HOURS = 72;
+/**
+ * Buyer counter-backs (owner, 2026-11-29: "allow them to counteroffer back,
+ * like ebay's back and forth… dont let them counteroffer the same or lower than
+ * previous offers"). A counter-back is a NEW offer with its own PayPal hold,
+ * linked to the one it answers (parent_offer_id); its amount must be above the
+ * buyer's last offer — with NO upper limit (2026-11-29 (2): "if they want to
+ * offer more than my counter, let them"). At most this many per negotiation;
+ * after that the counter page says "call or text us".
+ */
+export const OFFER_COUNTER_BACKS_MAX = 3;
 /** A pending offer whose PayPal window was never approved is closed after this. */
 export const OFFER_ABANDON_AFTER_MINUTES = 180;
 export const OFFER_MESSAGE_MAX = 500;
@@ -54,11 +69,11 @@ export function normalizeOfferKind(value: unknown): OfferKind {
   return value === 'availability' ? 'availability' : 'offer';
 }
 
-/** How long an availability Buy link holds the piece for the buyer (owner default, mockup 1). */
+/** How long an availability Buy link holds the piece when nothing else is chosen (the picker's start, 2026-11-29). */
 export const AVAILABILITY_LINK_HOURS = 48;
 
-export function availabilityLinkExpiresAt(sentAt: Date): Date {
-  return new Date(sentAt.getTime() + AVAILABILITY_LINK_HOURS * HOUR_MS);
+export function availabilityLinkExpiresAt(sentAt: Date, hours: number = AVAILABILITY_LINK_HOURS): Date {
+  return new Date(sentAt.getTime() + hours * HOUR_MS);
 }
 
 /** The admin's words for an availability request's status (the offer words would mislead). */
@@ -67,6 +82,7 @@ export const AVAILABILITY_STATUS_LABELS: Partial<Record<OfferStatus, string>> = 
   countered: 'Buy link sent',
   counter_bought: 'Bought',
   counter_expired: 'Link expired',
+  counter_answered: 'Link replaced',
   declined: 'Not available',
   expired: 'Not answered in time',
   item_sold: 'Item sold',
@@ -98,6 +114,8 @@ export const OFFER_STATUSES = [
   'countered',
   'counter_bought',
   'counter_expired',
+  // The buyer answered the counter with a counter-back (2026-11-29); the link stopped.
+  'counter_answered',
   'item_sold',
   'failed',
   'abandoned',
@@ -118,6 +136,7 @@ export const OFFER_STATUS_LABELS: Record<OfferStatus, string> = {
   countered: 'Countered',
   counter_bought: 'Bought at counter',
   counter_expired: 'Counter expired',
+  counter_answered: 'They countered back',
   item_sold: 'Item sold',
   failed: 'Payment failed',
   abandoned: 'Not completed',
@@ -250,8 +269,8 @@ export function offerExpiresAt(authorizedAt: Date): Date {
   return new Date(authorizedAt.getTime() + OFFER_WINDOW_HOURS * HOUR_MS);
 }
 
-export function counterExpiresAt(sentAt: Date): Date {
-  return new Date(sentAt.getTime() + COUNTER_WINDOW_HOURS * HOUR_MS);
+export function counterExpiresAt(sentAt: Date, hours: number = COUNTER_WINDOW_HOURS): Date {
+  return new Date(sentAt.getTime() + hours * HOUR_MS);
 }
 
 /** Whole hours left, rounded down, never negative (the Offers page clock). */
@@ -281,29 +300,113 @@ export function isCounterLive(
   return offer.status === 'countered' && !isPast(offer.counter_expires_at, now);
 }
 
-export type CounterAmountProblem = 'missing' | 'not_above_offer' | 'not_below_price';
+export type CounterAmountProblem = 'missing' | 'not_above_offer' | 'not_below_price' | 'not_below_last_counter';
 
-/** A counter sits strictly between the buyer's offer and today's price. */
+/**
+ * A counter sits strictly between the buyer's offer and today's price — and,
+ * on a counter-back (2026-11-29), below the owner's own last counter, so the
+ * price only ever comes down to meet them. When the counter-back already
+ * reached or passed that last counter (allowed since 2026-11-29 (2)), there is
+ * nothing to come down from: only today's price caps the next counter (the
+ * owner would normally just Accept).
+ */
 export function counterAmountProblem(
   counter: number | null,
   offerAmount: number,
   listedPrice: number | null,
+  lastCounter: number | null = null,
 ): CounterAmountProblem | null {
   if (counter == null) return 'missing';
   if (counter <= offerAmount) return 'not_above_offer';
+  if (lastCounter != null && lastCounter > offerAmount && counter >= lastCounter) return 'not_below_last_counter';
   if (listedPrice != null && listedPrice > 0 && counter >= listedPrice) return 'not_below_price';
   return null;
 }
 
-export function counterAmountMessage(problem: CounterAmountProblem, offerAmount: number, listedPrice: number | null): string {
+export function counterAmountMessage(
+  problem: CounterAmountProblem,
+  offerAmount: number,
+  listedPrice: number | null,
+  lastCounter: number | null = null,
+): string {
   switch (problem) {
     case 'missing':
       return 'Enter the counter-offer amount.';
     case 'not_above_offer':
       return `The counter must be above their offer of ${formatCheckoutCurrency(offerAmount)}.`;
+    case 'not_below_last_counter':
+      return `The counter must be below your last counter of ${formatCheckoutCurrency(lastCounter ?? 0)}.`;
     case 'not_below_price':
       return `The counter must be below today's price of ${formatCheckoutCurrency(listedPrice ?? 0)}.`;
   }
+}
+
+/**
+ * The highest price the owner's next counter may be: below today's price, and
+ * below their last counter while the buyer's offer is still under it.
+ */
+export function counterCeiling(listedPrice: number | null, lastCounter: number | null, offerAmount: number = 0): number | null {
+  const caps = [listedPrice, lastCounter != null && lastCounter > offerAmount ? lastCounter : null]
+    .filter((value): value is number => value != null && value > 0);
+  return caps.length ? Math.min(...caps) : null;
+}
+
+export type CounterBackProblem = 'missing' | 'not_above_last';
+
+/**
+ * A buyer's counter-back (2026-11-29): more than every offer they already made
+ * (the last one is the highest — each had to beat the one before). No upper
+ * limit (owner, 2026-11-29 (2): "dont limit their counteroffer to be less than
+ * my counter... if they want to offer more than my counter, let them").
+ */
+export function counterBackProblem(amount: number | null, lastBuyerOffer: number): CounterBackProblem | null {
+  if (amount == null) return 'missing';
+  if (amount <= lastBuyerOffer) return 'not_above_last';
+  return null;
+}
+
+export function counterBackMessage(problem: CounterBackProblem, lastBuyerOffer: number, isEs: boolean): string {
+  const last = formatCheckoutCurrency(lastBuyerOffer);
+  switch (problem) {
+    case 'missing':
+      return isEs ? 'Escriba el monto de su contraoferta.' : 'Enter the amount of your counter-offer.';
+    case 'not_above_last':
+      return isEs
+        ? `Su contraoferta tiene que ser mayor que su última oferta de ${last}.`
+        : `Your counter-offer has to be more than your last offer of ${last}.`;
+  }
+}
+
+/** Counter-backs the buyer still has, from the round of the offer the owner countered (1 = first offer). */
+export function counterBacksLeft(round: number): number {
+  return Math.max(0, OFFER_COUNTER_BACKS_MAX - (Math.max(1, round) - 1));
+}
+
+/** One step of a negotiation, oldest first: "Mary $1,200 → You $1,450 → Mary $1,325". */
+export type OfferThreadStep = { who: 'buyer' | 'owner'; amount: number };
+
+/** An earlier offer in a negotiation, as the thread read returns it. */
+export type OfferThreadLink = { id: string; parentId: string | null; amount: number; counterAmount: number | null; round: number };
+
+/**
+ * The back-and-forth for the admin card: each earlier offer and the owner's
+ * counter to it, then this offer (and this offer's counter, once sent). Null
+ * for a first offer — the card then looks exactly as before.
+ */
+export function offerThreadSteps(
+  ancestors: readonly OfferThreadLink[],
+  current: { amount: number; counter_amount: number | null; status: string },
+): OfferThreadStep[] | null {
+  if (ancestors.length === 0) return null;
+  const steps: OfferThreadStep[] = [];
+  for (const link of ancestors) {
+    steps.push({ who: 'buyer', amount: link.amount });
+    if (link.counterAmount != null) steps.push({ who: 'owner', amount: link.counterAmount });
+  }
+  steps.push({ who: 'buyer', amount: current.amount });
+  const countered = ['countered', 'counter_expired', 'counter_answered', 'counter_bought'].includes(current.status);
+  if (countered && current.counter_amount != null) steps.push({ who: 'owner', amount: current.counter_amount });
+  return steps;
 }
 
 /** 1100 of 1240 → 89. Null when there is no listed price to compare with. */
@@ -386,11 +489,16 @@ export function ownerOfferTextBody(input: {
   shippingMethod: string;
   expiresAt: string | Date | null;
   adminUrl: string;
+  /** A counter-back (2026-11-29): the owner's counter it answers. */
+  yourCounter?: number | null;
 }): string {
   const item = input.inventoryNumber ? `${input.title} (#${input.inventoryNumber})` : input.title;
   const listed = input.listedPrice ? `, listed ${formatCheckoutCurrency(input.listedPrice)}` : '';
   const delivery = input.shippingMethod === 'local-pickup' ? 'pickup' : 'shipping';
-  return `NEJ offer: ${formatCheckoutCurrency(input.amount)} on ${item}${listed}. ${input.customerName}, ${delivery}. Answer by ${formatOfferDeadline(input.expiresAt)}: ${input.adminUrl}`;
+  const head = input.yourCounter != null
+    ? `NEJ counter-back: ${formatCheckoutCurrency(input.amount)} on ${item} (your counter ${formatCheckoutCurrency(input.yourCounter)})`
+    : `NEJ offer: ${formatCheckoutCurrency(input.amount)} on ${item}${listed}`;
+  return `${head}. ${input.customerName}, ${delivery}. Answer by ${formatOfferDeadline(input.expiresAt)}: ${input.adminUrl}`;
 }
 
 /**
@@ -418,8 +526,8 @@ export function offerDeleteBlock(
   }
   if (offer.status === 'countered' && isCounterLive({ status: offer.status, counter_expires_at: offer.counter_expires_at ?? null }, now)) {
     return availability
-      ? `This Buy link is still live. It can be deleted once the ${AVAILABILITY_LINK_HOURS} hours pass.`
-      : "This counter's Buy-now link is still live. It can be deleted once the 72 hours pass.";
+      ? 'This Buy link is still live. It can be deleted once it runs out.'
+      : "This counter's Buy-now link is still live. It can be deleted once it runs out.";
   }
   if (offer.hold_status === 'held' || offer.hold_status === 'release_failed') {
     return 'PayPal has not released this hold yet — it can be deleted once the release goes through.';

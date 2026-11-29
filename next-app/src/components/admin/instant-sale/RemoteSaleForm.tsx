@@ -21,15 +21,14 @@ import {
 import {
   CHECK_PAYABLE_TO,
   PAY_BY_PHONE,
-  REMOTE_LINK_DAYS,
-  REMOTE_LINK_DAYS_DEFAULT,
+  REMOTE_LINK_HOURS_DEFAULT,
   REMOTE_MESSAGE_MAX,
   ZELLE_PAY_TO,
   remoteTotals,
   type RemoteDraftForm,
   type RemoteInvoiceCardData,
-  type RemoteLinkDays,
 } from '@/lib/remote-sale';
+import LinkHoursPicker from '@/components/admin/LinkHoursPicker';
 import { normalizeUsState } from '@/lib/us-address';
 import SaleItemsEditor, { newSaleItem, saleItemLabel, saleItemPayload, saleItemsProblem, saleItemsTaxFree, type InStoreProduct, type SaleItemDraft } from './SaleItemsEditor';
 import SaleDeliverySection, { EMPTY_SALE_ADDRESS, type DeliveryMethod, type SaleAddressDraft } from './SaleDeliverySection';
@@ -111,7 +110,8 @@ export default function RemoteSaleForm({
   const [payZelle, setPayZelle] = useState(start?.pay.zelle ?? true);
   const [payCheck, setPayCheck] = useState(start?.pay.check ?? false);
   const [payPhone, setPayPhone] = useState(start?.pay.phone ?? false);
-  const [linkDays, setLinkDays] = useState<RemoteLinkDays>(start?.linkDays ?? REMOTE_LINK_DAYS_DEFAULT);
+  // How long the Pay online link works (owner, 2026-11-29): whole hours 1–720; null while a custom entry is unfinished.
+  const [linkHours, setLinkHours] = useState<number | null>(start?.linkHours ?? REMOTE_LINK_HOURS_DEFAULT);
   const [message, setMessage] = useState(start?.message ?? '');
   // "Receipt language" (owner, 2026-11-21): the invoice email, the Pay page it links to and the receipt.
   const [receiptLanguage, setReceiptLanguage] = useState<OrderLanguage>(start?.receiptLanguage === 'es' ? 'es' : 'en');
@@ -166,7 +166,7 @@ export default function RemoteSaleForm({
       customer: { firstName, lastName, email, phone },
       delivery: { method: delivery, mailingOn, address, shipping, customFee },
       pay: { online: payOnline, zelle: payZelle, check: payCheck, phone: payPhone },
-      linkDays,
+      linkHours: linkHours ?? REMOTE_LINK_HOURS_DEFAULT,
       message,
       receiptLanguage,
     };
@@ -215,7 +215,7 @@ export default function RemoteSaleForm({
     setItems([newSaleItem()]);
     setFirstName(''); setLastName(''); setEmail(''); setPhone('');
     setDelivery('pickup'); setMailingOn(false); setAddress(EMPTY_SALE_ADDRESS); setShipping('insured'); setCustomFee('');
-    setPayOnline(true); setPayZelle(true); setPayCheck(false); setPayPhone(false); setLinkDays(REMOTE_LINK_DAYS_DEFAULT); setMessage(''); setReceiptLanguage('en');
+    setPayOnline(true); setPayZelle(true); setPayCheck(false); setPayPhone(false); setLinkHours(REMOTE_LINK_HOURS_DEFAULT); setMessage(''); setReceiptLanguage('en');
     setTaxBox(newTaxExemptBox());
     setError(null); setSent(null);
   }
@@ -248,7 +248,7 @@ export default function RemoteSaleForm({
             shippingFee: customFee,
           },
           pay: { online: payOnline, zelle: payZelle, check: payCheck, phone: payPhone },
-          linkDays,
+          linkHours,
           message,
           receiptLanguage,
           taxExempt: taxExemptPayload(taxBox),
@@ -370,16 +370,9 @@ export default function RemoteSaleForm({
           {check(payZelle, setPayZelle, <><strong>Zelle</strong> to {ZELLE_PAY_TO}</>, 'They put the order number in the memo; then press Record payment on the invoice.')}
           {check(payCheck, setPayCheck, <><strong>Check</strong> payable to {CHECK_PAYABLE_TO}, mailed or brought in</>)}
           {check(payPhone, setPayPhone, <><strong>Call to pay by card</strong> — {PAY_BY_PHONE}</>)}
-          <div className="grid gap-3 sm:grid-cols-2">
-            {payOnline && (
-              <label className="block">
-                <span className={label} style={labelStyle}>Link good for</span>
-                <select className="form-field" value={linkDays} onChange={(e) => setLinkDays(Number(e.target.value) as RemoteLinkDays)}>
-                  {REMOTE_LINK_DAYS.map((days) => <option key={days} value={days}>{days} days</option>)}
-                </select>
-              </label>
-            )}
-          </div>
+          {payOnline && (
+            <LinkHoursPicker label="Link good for" value={linkHours} onChange={setLinkHours} help="printed on the invoice email" />
+          )}
           <label className="block">
             <span className={label} style={labelStyle}>Message to the customer<Optional /></span>
             <textarea className="form-field" rows={3} value={message} maxLength={REMOTE_MESSAGE_MAX} onChange={(e) => setMessage(e.target.value)} placeholder="Here is the invoice for the pieces we talked about. Thank you!" />
@@ -431,7 +424,7 @@ export default function RemoteSaleForm({
           )}
           <div className="flex gap-2 pt-1">
             <button type="button" className="outline-button text-xs" onClick={() => void saveDraft()} disabled={busy || draftBusy}>{draftBusy ? 'Saving…' : 'Save draft'}</button>
-            <button type="submit" className="gold-button text-xs flex-1" disabled={busy || draftBusy}>{busy ? 'Sending…' : totals ? `Email invoice · ${formatCurrency(totals.total)}` : 'Email invoice'}</button>
+            <button type="submit" className="gold-button text-xs flex-1" disabled={busy || draftBusy || (payOnline && linkHours == null)}>{busy ? 'Sending…' : totals ? `Email invoice · ${formatCurrency(totals.total)}` : 'Email invoice'}</button>
           </div>
           {draftNote && (
             <span className="text-xs" role={draftNote.ok ? 'status' : 'alert'} style={{ color: draftNote.ok ? 'var(--color-primary)' : 'var(--color-error)' }}>{draftNote.text}</span>

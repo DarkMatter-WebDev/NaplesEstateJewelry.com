@@ -34,6 +34,8 @@ export type OfferEmailInput = {
   ownerNote?: string | null;
   counterUrl?: string | null;
   counterExpiresAt?: string | null;
+  /** The counter page also takes a counter-back (2026-11-29) — say so under the button. */
+  counterBackAllowed?: boolean;
 };
 
 export type BuiltEmail = { subject: string; html: string; text: string };
@@ -174,8 +176,14 @@ export function buildOfferBuyerEmail(input: OfferEmailInput): BuiltEmail {
       ];
       const label = isEs ? `Comprar ahora por ${counter}` : `Buy now at ${counter}`;
       const signed = Boolean(input.ownerNote);
-      const html = frame(isEs ? 'Contraoferta' : 'Counter-offer', heading, lines.map(p).join('') + button(input.counterUrl ?? input.productUrl, label) + signatureHtml(signed, isEs), isEs);
-      const text = [heading, '', ...lines.map(stripTags), '', `${label}: ${input.counterUrl ?? input.productUrl}`, ...signatureText(signed, isEs), '', ...textFooter].join('\n');
+      const back = input.counterBackAllowed
+        ? (isEs
+            ? `¿Prefiere hacernos una contraoferta? Puede hacerlo en la misma página, antes del ${until}.`
+            : `Rather make us a counter-offer? You can from the same page, before ${until}.`)
+        : null;
+      const backHtml = back ? `<p style="margin:12px 0 0;font-size:14px;color:#4d4635;">${escapeHtml(back)}</p>` : '';
+      const html = frame(isEs ? 'Contraoferta' : 'Counter-offer', heading, lines.map(p).join('') + button(input.counterUrl ?? input.productUrl, label) + backHtml + signatureHtml(signed, isEs), isEs);
+      const text = [heading, '', ...lines.map(stripTags), '', `${label}: ${input.counterUrl ?? input.productUrl}`, ...(back ? [back] : []), ...signatureText(signed, isEs), '', ...textFooter].join('\n');
       return { subject, html, text };
     }
   }
@@ -195,6 +203,8 @@ export type OwnerOfferEmailInput = {
   message: string | null;
   expiresAt: string | null;
   adminUrl: string;
+  /** A buyer counter-back (2026-11-29): the counter it answers and the back-and-forth so far. */
+  counterBack?: { yourCounter: number | null; steps: { who: 'buyer' | 'owner'; amount: number }[] | null; round: number } | null;
 };
 
 export function buildOwnerOfferEmail(input: OwnerOfferEmailInput): BuiltEmail {
@@ -205,18 +215,35 @@ export function buildOwnerOfferEmail(input: OwnerOfferEmailInput): BuiltEmail {
     ? `Listed at ${formatCheckoutCurrency(input.listedPrice)}${pct != null ? ` (${pct}%)` : ''}.`
     : '';
   const deadline = formatOfferDeadline(input.expiresAt);
-  const subject = `New offer: ${amount} on ${input.productTitle}`;
+  const back = input.counterBack ?? null;
+  const first = firstName(input.customerName);
+  const subject = back
+    ? `${first} countered back: ${amount} on ${input.productTitle}`
+    : `New offer: ${amount} on ${input.productTitle}`;
+  const heading = back ? `${first} countered back — ${amount}` : `New offer — ${amount}`;
   const contact = `${input.customerName} · ${input.customerPhone} · ${input.customerEmail} · ${shippingMethodLabel(input.shippingMethod)}`;
+  const steps = back?.steps?.length
+    ? back.steps.map((step) => `${step.who === 'owner' ? 'You' : first} ${formatCheckoutCurrency(step.amount)}`).join(' → ')
+    : null;
+  // At or above your last counter (allowed since 2026-11-29 (2)): there is nothing left to counter — say so.
+  const metYou = back?.yourCounter != null && input.amount >= back.yourCounter;
+  const backLine = back
+    ? `${steps ? `${steps}. ` : ''}${metYou
+        ? `That is at or above your last counter of ${formatCheckoutCurrency(back.yourCounter ?? 0)} — Accept charges it.`
+        : `Your next counter must be between ${amount} and ${formatCheckoutCurrency(back.yourCounter ?? 0)}.`}`
+    : null;
   const lines = [
     `<strong>${escapeHtml(item)}</strong>`,
+    ...(backLine ? [escapeHtml(backLine)] : []),
     `${escapeHtml(listed)} ${escapeHtml(contact)}`,
     ...(input.message ? [`&ldquo;${escapeHtml(input.message)}&rdquo;`] : []),
     `PayPal is holding <strong>${escapeHtml(formatCheckoutCurrency(input.total))}</strong>. Answer by <strong>${escapeHtml(deadline)}</strong> or it expires.`,
   ];
-  const html = frame('NaplesEstateJewelry.com — New Offer', `New offer — ${amount}`, lines.map(p).join('') + button(input.adminUrl, 'Open Offers'), false);
+  const html = frame(back ? 'NaplesEstateJewelry.com — Counter-back' : 'NaplesEstateJewelry.com — New Offer', heading, lines.map(p).join('') + button(input.adminUrl, 'Open Offers'), false);
   const text = [
-    `New offer — ${amount}`,
+    heading,
     item,
+    ...(backLine ? [backLine] : []),
     listed,
     contact,
     ...(input.message ? [`"${input.message}"`] : []),

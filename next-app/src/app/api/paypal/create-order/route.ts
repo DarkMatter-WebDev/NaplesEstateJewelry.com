@@ -224,7 +224,9 @@ export async function POST(req: Request) {
         ? (isEs ? 'Lo sentimos, esta pieza se vendió.' : 'Sorry, this piece has sold.')
         : lookup.state === 'used'
           ? (isEs ? 'Esta contraoferta ya se pagó.' : 'This counter-offer has already been paid.')
-          : (isEs ? 'Esta contraoferta venció.' : 'This counter-offer has expired.');
+          : lookup.state === 'answered'
+            ? (isEs ? 'Usted nos envió una contraoferta en su lugar — le responderemos por correo electrónico.' : 'You sent us a counter-offer instead — we’ll answer it by email.')
+            : (isEs ? 'Esta contraoferta venció.' : 'This counter-offer has expired.');
       return NextResponse.json({ error: message, code: 'counter_unavailable' }, { status: 409 });
     }
     const { offer } = lookup.counter;

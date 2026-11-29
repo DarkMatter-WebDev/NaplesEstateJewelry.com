@@ -18,6 +18,8 @@ import {
   OFFER_MESSAGE_MAX,
   OFFER_WINDOW_HOURS,
   computeOfferTotals,
+  counterBackMessage,
+  counterBackProblem,
   offerAmountMessage,
   offerAmountProblem,
   parseOfferAmount,
@@ -34,6 +36,9 @@ import { composeFullName, formatFullName } from '@/lib/person-name';
  *  - `counter`: /offer/counter/[token] — the owner's counter-offer price for
  *    that one piece, paid at once through the NORMAL checkout route
  *    (PayPalCheckoutButton + /api/paypal/create-order with the token).
+ *    Since 2026-11-29 the buyer may instead "Make a counter-offer": above their
+ *    last offer, below the counter, held through PayPal exactly like an offer
+ *    (PayPalOfferButton with the token) — eBay's back and forth.
  * Totals come from computeOfferTotals — the checkout's own arithmetic.
  */
 
@@ -53,6 +58,12 @@ export type CounterDetails = {
   amount: number;
   until: string;
   note: string | null;
+  /**
+   * The buyer may counter back (2026-11-29): more than `lastOffer`, no upper
+   * limit (2026-11-29 (2)). Null/absent = Buy now only (an availability link,
+   * the round limit reached, or before the SQL).
+   */
+  counterBack?: { lastOffer: number; counterAmount: number; left: number } | null;
   prefill: {
     first_name: string;
     last_name: string;
@@ -100,6 +111,11 @@ export default function OfferCheckoutClient({
   const productHref = `${prefix}/shop/${encodeURIComponent(item.id)}`;
   const prefill = counter?.prefill;
   const availabilityLink = mode === 'counter' && counter?.kind === 'availability';
+  const counterBack = mode === 'counter' && !availabilityLink ? counter?.counterBack ?? null : null;
+  // On a counter page: Buy now at the counter price, or make a counter-offer back.
+  const [choice, setChoice] = useState<'buy' | 'counter'>('buy');
+  // The offer flow (amount + PayPal HOLD): Make an Offer, or a counter-back.
+  const offerFlow = mode === 'offer' || (counterBack != null && choice === 'counter');
 
   const [amountText, setAmountText] = useState('');
   const [message, setMessage] = useState('');
@@ -129,8 +145,14 @@ export default function OfferCheckoutClient({
   }, [held, paidOrder]);
   const orderIdRef = useRef<string | null>(null);
 
-  const amount = mode === 'counter' ? counter?.amount ?? null : parseOfferAmount(amountText);
-  const amountProblem = mode === 'counter' ? null : offerAmountProblem(amount, item.listedPrice);
+  const amount = offerFlow ? parseOfferAmount(amountText) : counter?.amount ?? null;
+  const backProblem = offerFlow && counterBack ? counterBackProblem(amount, counterBack.lastOffer) : null;
+  const amountProblem = !offerFlow ? null : counterBack ? backProblem : offerAmountProblem(amount, item.listedPrice);
+  const amountMessage = (): string => {
+    if (counterBack && backProblem) return counterBackMessage(backProblem, counterBack.lastOffer, isEs);
+    if (!counterBack && amountProblem) return offerAmountMessage(amountProblem as Parameters<typeof offerAmountMessage>[0], item.listedPrice, isEs);
+    return '';
+  };
   // The shipping tier keys off the merchandise value: the offer once typed,
   // the listed price until then.
   const tierBase = amount ?? item.listedPrice;
@@ -150,7 +172,7 @@ export default function OfferCheckoutClient({
   );
 
   const missing = [
-    mode === 'offer' && amountProblem ? (isEs ? 'Su oferta' : 'Your offer') : null,
+    offerFlow && amountProblem ? (isEs ? 'Su oferta' : 'Your offer') : null,
     customer.first_name.trim() === '' ? (isEs ? 'Nombre' : 'First Name') : null,
     customer.last_name.trim() === '' ? (isEs ? 'Apellido' : 'Last Name') : null,
     !emailOk ? (isEs ? 'Correo electrónico' : 'Email') : null,
@@ -177,7 +199,7 @@ export default function OfferCheckoutClient({
       <div className="max-w-2xl mx-auto px-6 py-16 text-center">
         <AppIcon name="check_circle" style={{ fontSize: '44px', color: GOLD }} />
         <h1 className="text-3xl md:text-4xl font-bold mt-4 mb-4" style={{ fontFamily: 'var(--font-headline)', color: 'var(--color-on-surface)' }}>
-          {isEs ? 'Oferta enviada' : 'Offer sent'}
+          {counterBack ? (isEs ? 'Contraoferta enviada' : 'Counter-offer sent') : (isEs ? 'Oferta enviada' : 'Offer sent')}
         </h1>
         <p className="mb-3" style={{ color: 'var(--color-on-surface)' }}>
           {isEs
@@ -277,9 +299,28 @@ export default function OfferCheckoutClient({
                 </div>
               </div>
 
-              {mode === 'offer' && (
+              {mode === 'counter' && counter?.note && (
+                <p className="text-sm italic" style={{ color: 'var(--color-on-surface)' }}>&ldquo;{counter.note}&rdquo; — Chris</p>
+              )}
+              {counterBack && (
+                <div className="offer-choice" role="radiogroup" aria-label={isEs ? '¿Qué desea hacer?' : 'What would you like to do?'}>
+                  <button type="button" role="radio" aria-checked={choice === 'buy'} className="offer-choice-btn" data-on={choice === 'buy' ? 'true' : 'false'} onClick={() => setChoice('buy')}>
+                    <strong>{isEs ? `Comprar ahora por ${formatCheckoutCurrency(counterBack.counterAmount)}` : `Buy now at ${formatCheckoutCurrency(counterBack.counterAmount)}`}</strong>
+                    <span>{isEs ? 'Pague abajo y es suya.' : 'Pay below and it’s yours.'}</span>
+                  </button>
+                  <button type="button" role="radio" aria-checked={choice === 'counter'} className="offer-choice-btn" data-on={choice === 'counter' ? 'true' : 'false'} onClick={() => setChoice('counter')}>
+                    <strong>{isEs ? 'Hacer una contraoferta' : 'Make a counter-offer'}</strong>
+                    <span>
+                      {isEs
+                        ? `Cualquier monto mayor que ${formatCheckoutCurrency(counterBack.lastOffer)}.`
+                        : `Any amount above ${formatCheckoutCurrency(counterBack.lastOffer)}.`}
+                    </span>
+                  </button>
+                </div>
+              )}
+              {offerFlow && (
                 <>
-                  <label className="form-label mt-4" htmlFor="offer-amount">{isEs ? 'Su oferta' : 'Your offer'} *</label>
+                  <label className="form-label mt-4" htmlFor="offer-amount">{counterBack ? (isEs ? 'Su contraoferta' : 'Your counter-offer') : (isEs ? 'Su oferta' : 'Your offer')} *</label>
                   <div className="offer-money">
                     <span aria-hidden="true">$</span>
                     <input
@@ -295,10 +336,14 @@ export default function OfferCheckoutClient({
                   </div>
                   <p className="text-xs mt-1" style={{ color: amountText.trim() !== '' && amountProblem ? 'var(--color-error)' : 'var(--color-on-surface-variant)' }}>
                     {amountText.trim() !== '' && amountProblem
-                      ? offerAmountMessage(amountProblem, item.listedPrice, isEs)
-                      : (isEs
-                          ? `Debe ser menor que ${formatCheckoutCurrency(item.listedPrice)}. Si aceptamos, se le cobra este monto más envío e impuestos.`
-                          : `Must be below ${formatCheckoutCurrency(item.listedPrice)}. If we accept, you'll be charged this amount plus shipping and tax.`)}
+                      ? amountMessage()
+                      : counterBack
+                        ? (isEs
+                            ? `Más que su última oferta de ${formatCheckoutCurrency(counterBack.lastOffer)}. Como su primera oferta, PayPal retiene el monto (más envío e impuestos) — solo se cobra si aceptamos. Respondemos en ${OFFER_WINDOW_HOURS} horas. Al enviarla, el enlace de ${formatCheckoutCurrency(counterBack.counterAmount)} deja de funcionar.`
+                            : `More than your last offer of ${formatCheckoutCurrency(counterBack.lastOffer)}. Like your first offer, PayPal holds the amount (plus shipping and tax) — charged only if we accept. We answer within ${OFFER_WINDOW_HOURS} hours. Sending it ends the ${formatCheckoutCurrency(counterBack.counterAmount)} link.`)
+                        : (isEs
+                            ? `Debe ser menor que ${formatCheckoutCurrency(item.listedPrice)}. Si aceptamos, se le cobra este monto más envío e impuestos.`
+                            : `Must be below ${formatCheckoutCurrency(item.listedPrice)}. If we accept, you'll be charged this amount plus shipping and tax.`)}
                   </p>
                   <label className="form-label mt-4" htmlFor="offer-message">{isEs ? 'Mensaje (opcional)' : 'Message (optional)'}</label>
                   <textarea
@@ -310,9 +355,6 @@ export default function OfferCheckoutClient({
                     onChange={(event) => setMessage(event.target.value)}
                   />
                 </>
-              )}
-              {mode === 'counter' && counter?.note && (
-                <p className="mt-3 text-sm italic" style={{ color: 'var(--color-on-surface)' }}>&ldquo;{counter.note}&rdquo; — Chris</p>
               )}
             </section>
 
@@ -367,8 +409,18 @@ export default function OfferCheckoutClient({
               <div className="responsive-form-grid">
                 <div>
                   <label className="form-label" htmlFor="offer-email">{isEs ? 'Correo electrónico' : 'Email'} *</label>
-                  <input id="offer-email" type="email" className="form-field" autoComplete="email" value={customer.email} onChange={setField('email')} aria-describedby={mode === 'offer' ? 'offer-email-hint' : undefined} />
-                  {mode === 'offer' && (
+                  <input
+                    id="offer-email"
+                    type="email"
+                    className="form-field"
+                    autoComplete="email"
+                    value={customer.email}
+                    onChange={setField('email')}
+                    // A counter-back stays on the email the counter went to (the server keeps that one).
+                    readOnly={offerFlow && counterBack != null}
+                    aria-describedby={offerFlow ? 'offer-email-hint' : undefined}
+                  />
+                  {offerFlow && (
                     <p id="offer-email-hint" className="offer-email-hint">
                       <AppIcon name="mail" style={{ fontSize: '14px', color: GOLD, flexShrink: 0, marginTop: '0.1rem' }} aria-hidden="true" />
                       <span>{isEs ? 'Le respondemos por correo electrónico — normalmente en menos de una hora.' : 'Our answer comes by email — usually within an hour.'}</span>
@@ -441,12 +493,12 @@ export default function OfferCheckoutClient({
           <aside className="offer-aside">
             <div className="offer-card offer-summary">
               <h2 className="offer-h2">
-                {mode === 'offer' ? (isEs ? 'Si aceptamos' : 'If we accept') : (isEs ? 'Su pedido' : 'Your order')}
+                {offerFlow ? (isEs ? 'Si aceptamos' : 'If we accept') : (isEs ? 'Su pedido' : 'Your order')}
               </h2>
               <table className="offer-totals">
                 <tbody>
                   <tr>
-                    <td>{mode === 'offer' ? (isEs ? 'Su oferta' : 'Your offer') : (isEs ? 'Artículo' : 'Item')}</td>
+                    <td>{offerFlow ? (counterBack ? (isEs ? 'Su contraoferta' : 'Your counter-offer') : (isEs ? 'Su oferta' : 'Your offer')) : (isEs ? 'Artículo' : 'Item')}</td>
                     <td>{amount != null ? formatCheckoutCurrency(amount) : '—'}</td>
                   </tr>
                   <tr>
@@ -462,7 +514,7 @@ export default function OfferCheckoutClient({
                     <td>{totals ? formatCheckoutCurrency(totals.tax) : '—'}</td>
                   </tr>
                   <tr className="offer-sum">
-                    <td>{mode === 'offer' ? (isEs ? 'Retenido hoy, cobrado si aceptamos' : 'Held today, charged if accepted') : 'Total'}</td>
+                    <td>{offerFlow ? (isEs ? 'Retenido hoy, cobrado si aceptamos' : 'Held today, charged if accepted') : 'Total'}</td>
                     <td>{totals ? formatCheckoutCurrency(totals.total) : '—'}</td>
                   </tr>
                 </tbody>
@@ -477,7 +529,7 @@ export default function OfferCheckoutClient({
                   style={{ accentColor: GOLD, width: '1.05rem', height: '1.05rem', flexShrink: 0, marginTop: '0.15rem' }}
                 />
                 <span>
-                  {mode === 'offer'
+                  {offerFlow
                     ? (isEs
                         ? `Entiendo que esta oferta es vinculante: si Naples Estate Jewelry la acepta dentro de ${OFFER_WINDOW_HOURS} horas, el monto retenido se cobra automáticamente. Si se rechaza o no se responde, la retención se libera y no se me cobra.`
                         : `I understand this offer is binding: if Naples Estate Jewelry accepts within ${OFFER_WINDOW_HOURS} hours, the held amount is charged automatically. If it is declined or not answered, the hold is released and I am not charged.`)
@@ -500,7 +552,7 @@ export default function OfferCheckoutClient({
                 <p className="text-sm" style={{ color: 'var(--color-error)' }}>
                   {isEs ? 'El pago en línea no está disponible ahora. Llámenos al (239) 404-8505.' : 'Online payment is unavailable right now. Please call (239) 404-8505.'}
                 </p>
-              ) : mode === 'offer' ? (
+              ) : offerFlow ? (
                 <PayPalOfferButton
                   clientId={paypalClientId}
                   amount={totals?.total ?? null}
@@ -514,6 +566,7 @@ export default function OfferCheckoutClient({
                     customer: customerPayload,
                     message,
                     locale,
+                    counterToken: counterBack ? counter?.token ?? null : null,
                   })}
                   onHeld={setHeld}
                 />
@@ -538,7 +591,7 @@ export default function OfferCheckoutClient({
                   onSuccess={({ orderNumber }) => setPaidOrder(orderNumber)}
                 />
               )}
-              {mode === 'offer' && (
+              {offerFlow && (
                 <p className="text-xs leading-relaxed" style={{ color: 'var(--color-on-surface-variant)' }}>
                   {isEs
                     ? 'Su banco puede mostrar una retención pendiente hasta que respondamos.'
@@ -683,6 +736,30 @@ export default function OfferCheckoutClient({
           font-weight: 800;
           font-size: 1rem;
         }
+        .offer-choice {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+          gap: 0.6rem;
+        }
+        .offer-choice-btn {
+          display: flex;
+          flex-direction: column;
+          gap: 0.15rem;
+          text-align: left;
+          padding: 0.8rem 0.95rem;
+          border: 1px solid rgba(216, 208, 194, 0.94);
+          border-radius: var(--radius-lg);
+          background: rgba(255, 253, 248, 0.9);
+          color: var(--color-on-surface);
+          cursor: pointer;
+          transition: transform 0.15s, box-shadow 0.15s, border-color 0.15s;
+        }
+        .offer-choice-btn strong { font-size: 0.92rem; }
+        .offer-choice-btn span { font-size: 0.76rem; color: var(--color-on-surface-variant); }
+        .offer-choice-btn:hover { transform: translateY(-1px); box-shadow: 0 8px 18px rgba(75, 60, 24, 0.08); }
+        .offer-choice-btn:active { transform: scale(0.97); transition-duration: 0.05s; }
+        .offer-choice-btn:focus-visible { outline: 2px solid #b5890c; outline-offset: 2px; }
+        .offer-choice-btn[data-on='true'] { border-color: #b5890c; box-shadow: 0 0 0 1px #b5890c inset; background: #fffbea; }
         .offer-agree {
           display: flex;
           align-items: flex-start;

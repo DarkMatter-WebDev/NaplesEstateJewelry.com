@@ -4,6 +4,7 @@ import { createServiceClient } from '@/lib/supabase/service';
 import { adminUpdateProductStatus } from '@/app/actions/admin-products';
 import {
   acceptOffer,
+  changeLinkDeadline,
   closeOffersForProducts,
   counterOffer,
   declineOffer,
@@ -22,10 +23,15 @@ type Context = { params: Promise<{ id: string }> };
  * private Buy-now link) or `resend-counter` (a fresh link for a live counter).
  *
  * Check Availability (2026-11-05): `available` emails the private Buy link at
- * today's price (48 hours); `unavailable` is a decline with the "this piece
+ * today's price; `unavailable` is a decline with the "this piece
  * has sold" email and, when `markSold` is ticked, marks the item Sold the
  * owner's normal way (adminUpdateProductStatus) and closes any other request
  * on it at once.
+ *
+ * Deadlines (owner, 2026-11-29): `counter` and `available` take `hours` (whole
+ * hours 1–720, lib/link-hours.ts; 72 / 48 when missing); `deadline` moves a
+ * live or expired link's end to `hours` from now, emailing the buyer a fresh
+ * link when `notify` is true.
  */
 export async function POST(req: Request, context: Context) {
   const auth = await requireAdmin();
@@ -58,12 +64,14 @@ export async function POST(req: Request, context: Context) {
       : action === 'decline'
         ? await declineOffer(service, id, { note: body?.note })
         : action === 'counter'
-          ? await counterOffer(service, id, { amount: body?.amount, note: body?.note })
+          ? await counterOffer(service, id, { amount: body?.amount, note: body?.note, hours: body?.hours })
           : action === 'resend-counter'
             ? await resendCounter(service, id)
             : action === 'available'
-              ? await sendAvailabilityLink(service, id, { note: body?.note })
-              : null;
+              ? await sendAvailabilityLink(service, id, { note: body?.note, hours: body?.hours })
+              : action === 'deadline'
+                ? await changeLinkDeadline(service, id, { hours: body?.hours, notify: body?.notify })
+                : null;
     if (!result) return NextResponse.json({ error: 'Unknown action.' }, { status: 400 });
     if (!result.ok) return NextResponse.json({ error: result.error, code: result.code ?? null }, { status: result.status });
     return NextResponse.json(result);

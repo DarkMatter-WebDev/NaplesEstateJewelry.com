@@ -7,6 +7,8 @@ import { IN_STORE_PAYMENT_LABELS, type SalePaidBy } from '@/lib/in-store-sale';
 import SalePaymentsEditor, { newSalePayments, salePaymentsPayload, salePaymentsProblem } from '@/components/admin/instant-sale/SalePaymentsEditor';
 import { formatRemoteDue, type RemoteInvoiceCardData } from '@/lib/remote-sale';
 import { copyTextToClipboard } from '@/lib/clipboard';
+import { REMOTE_LINK_HOURS_DEFAULT } from '@/lib/link-hours';
+import LinkHoursPicker from '@/components/admin/LinkHoursPicker';
 
 const hintStyle = { color: 'var(--color-on-surface-variant)' } as const;
 const cardStyle = { borderColor: 'var(--color-outline-variant)' } as const;
@@ -25,12 +27,15 @@ export default function RemoteInvoiceCard({ invoice: initial, adminBasePath }: {
   const [invoice, setInvoice] = useState(initial);
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
-  const [panel, setPanel] = useState<'record' | 'cancel' | null>(null);
+  const [panel, setPanel] = useState<'record' | 'cancel' | 'deadline' | null>(null);
+  // "Change deadline" (owner, 2026-11-29): whole hours 1–720 from now; also reopens an expired link.
+  const [deadlineHours, setDeadlineHours] = useState<number | null>(REMOTE_LINK_HOURS_DEFAULT);
+  const [deadlineNotify, setDeadlineNotify] = useState(true);
   const [payments, setPayments] = useState(() => newSalePayments('zelle'));
   const paymentsProblem = salePaymentsProblem(payments, invoice.total);
   const [done, setDone] = useState<Done | null>(null);
 
-  async function act(action: 'resend' | 'cancel' | 'record') {
+  async function act(action: 'resend' | 'cancel' | 'record' | 'deadline') {
     if (busy) return;
     setBusy(action);
     setMessage(null);
@@ -38,13 +43,28 @@ export default function RemoteInvoiceCard({ invoice: initial, adminBasePath }: {
       const res = await fetch(`/api/admin/remote-sales/${invoice.id}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(action === 'record' ? { action, ...salePaymentsPayload(payments, invoice.total) } : { action }),
+        body: JSON.stringify(
+          action === 'record'
+            ? { action, ...salePaymentsPayload(payments, invoice.total) }
+            : action === 'deadline'
+              ? { action, hours: deadlineHours, notify: deadlineNotify }
+              : { action },
+        ),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) { setMessage({ text: data.error ?? 'That did not work. Try again.', ok: false }); return; }
       if (action === 'resend') {
         if (data.invoice) setInvoice(data.invoice);
         setMessage({ text: `Sent again to ${invoice.email ?? 'the customer'}.`, ok: true });
+      } else if (action === 'deadline') {
+        if (data.invoice) setInvoice(data.invoice);
+        const until = data.invoice ? formatRemoteDue(data.invoice.expiresAt) : '';
+        setMessage({
+          text: deadlineNotify
+            ? `The link now works until ${until}. The invoice was emailed again with the new time (same link).`
+            : `The link now works until ${until}. Same link; nothing was emailed.`,
+          ok: true,
+        });
       } else if (action === 'cancel') {
         setDone({ kind: 'cancelled' });
       } else {
@@ -121,12 +141,37 @@ export default function RemoteInvoiceCard({ invoice: initial, adminBasePath }: {
             <button type="button" className="outline-button text-xs" disabled={Boolean(busy)} onClick={() => void act('resend')}>
               {busy === 'resend' ? 'Sending…' : 'Resend email'}
             </button>
+            {invoice.payOnline && (
+              <button
+                type="button"
+                className="outline-button text-xs"
+                disabled={Boolean(busy)}
+                onClick={() => { setPanel(panel === 'deadline' ? null : 'deadline'); setDeadlineHours(REMOTE_LINK_HOURS_DEFAULT); setDeadlineNotify(true); }}
+              >
+                {expired ? 'Reopen link' : 'Change deadline'}
+              </button>
+            )}
             <button type="button" className="outline-button text-xs" disabled={Boolean(busy)} onClick={() => setPanel(panel === 'record' ? null : 'record')}>Record payment</button>
             <button type="button" className="outline-button text-xs" style={{ color: 'var(--color-error)', borderColor: '#e6b4b4' }} disabled={Boolean(busy)} onClick={() => setPanel(panel === 'cancel' ? null : 'cancel')}>
               Cancel invoice
             </button>
           </div>
           {expired && <span className="text-xs" style={hintStyle}>The link ran out. Resend email gives it a fresh {invoice.payOnline ? 'period' : 'copy'}.</span>}
+          {panel === 'deadline' && (
+            <div className="grid gap-2 rounded-xl border p-3" style={{ borderColor: '#e9c349', background: '#fffbea' }}>
+              <span className="text-xs" style={{ color: 'var(--color-on-surface)' }}>
+                {expired ? `The link ran out ${formatRemoteDue(invoice.expiresAt)}.` : `The link now ends ${formatRemoteDue(invoice.expiresAt)}.`} The same link keeps working — only the deadline moves.
+              </span>
+              <LinkHoursPicker label="New deadline — from now" value={deadlineHours} onChange={setDeadlineHours} />
+              <label className="flex items-start gap-2 text-xs" style={{ color: 'var(--color-on-surface)' }}>
+                <input type="checkbox" checked={deadlineNotify} onChange={(e) => setDeadlineNotify(e.target.checked)} style={{ accentColor: 'var(--color-primary)', marginTop: '0.15rem' }} />
+                <span>Email {invoice.customer} the invoice again with the new time</span>
+              </label>
+              <button type="button" className="gold-button text-xs" disabled={Boolean(busy) || deadlineHours == null} onClick={() => void act('deadline')}>
+                {busy === 'deadline' ? 'Saving…' : expired ? 'Reopen the link' : 'Save new deadline'}
+              </button>
+            </div>
+          )}
           {panel === 'record' && (
             <div className="grid gap-2 rounded-xl border p-3" style={{ ...cardStyle, background: 'var(--color-surface-container-low)' }}>
               <span className="text-xs" style={hintStyle}>Paid outside the site? Pick how, then record it. The items are marked sold and the customer gets the receipt.</span>

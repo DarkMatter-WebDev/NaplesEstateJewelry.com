@@ -35,7 +35,7 @@ describe('normalizeRemoteSaleInput', () => {
     expect('value' in result && result.value).toMatchObject({
       customer: { name: 'Margaret Collins', email: 'm.collins@example.com', phone: null },
       delivery: { method: 'pickup', address: null },
-      linkDays: 7,
+      linkHours: 168,
       subtotal: 2610,
       tax: 156.6,
       total: 2766.6,
@@ -61,8 +61,14 @@ describe('normalizeRemoteSaleInput', () => {
   it('needs at least one way to pay and a known link length', () => {
     expect(normalizeRemoteSaleInput({ items: [chain], customer, pay: { online: false, zelle: false, check: false, phone: false } }))
       .toEqual({ error: 'Tick at least one way for the customer to pay.' });
-    expect(normalizeRemoteSaleInput({ items: [chain], customer, pay, linkDays: 30 })).toEqual({ error: 'Pick how long the link works.' });
-    expect(normalizeRemoteSaleInput({ items: [chain], customer, pay, linkDays: 14 })).toHaveProperty('value.linkDays', 14);
+    // Whole hours 1–720 since 2026-11-29; an older page's 3 / 7 / 14 days still work.
+    const tooLong = { error: 'Pick how long the link works — whole hours from 1 to 720.' };
+    expect(normalizeRemoteSaleInput({ items: [chain], customer, pay, linkHours: 721 })).toEqual(tooLong);
+    expect(normalizeRemoteSaleInput({ items: [chain], customer, pay, linkHours: 1.5 })).toEqual(tooLong);
+    expect(normalizeRemoteSaleInput({ items: [chain], customer, pay, linkDays: 30 })).toEqual(tooLong);
+    expect(normalizeRemoteSaleInput({ items: [chain], customer, pay, linkHours: 1 })).toHaveProperty('value.linkHours', 1);
+    expect(normalizeRemoteSaleInput({ items: [chain], customer, pay, linkHours: '36' })).toHaveProperty('value.linkHours', 36);
+    expect(normalizeRemoteSaleInput({ items: [chain], customer, pay, linkDays: 14 })).toHaveProperty('value.linkHours', 336);
     expect(normalizeRemoteSaleInput({ items: [chain], customer, pay, message: 'x'.repeat(301) })).toHaveProperty('error');
   });
 });
@@ -87,7 +93,9 @@ describe('remote invoice rules', () => {
     expect(remoteInvoiceState(row, { payment_status: 'paid', order_status: 'completed' }, now)).toBe('paid');
     expect(remoteInvoiceState({ ...row, cancelled_at: '2026-10-22T00:00:00Z' }, { payment_status: 'unpaid', order_status: 'cancelled' }, now)).toBe('cancelled');
     expect(remoteInvoiceState(row, { payment_status: 'unpaid', order_status: 'open' }, new Date('2026-10-29T00:00:00Z'))).toBe('expired');
-    expect(remoteLinkExpiry(now, 7).toISOString()).toBe('2026-10-28T12:00:00.000Z');
+    // Whole hours since 2026-11-29 (was days): 168 hours = 7 days.
+    expect(remoteLinkExpiry(now, 168).toISOString()).toBe('2026-10-28T12:00:00.000Z');
+    expect(remoteLinkExpiry(now, 1).toISOString()).toBe('2026-10-21T13:00:00.000Z');
   });
 
   it('prints the owner\'s Zelle number and check payee exactly (owner, 2026-10-21)', () => {
@@ -216,7 +224,7 @@ describe('Save draft (owner, 2026-10-21)', () => {
       customer: { firstName: 'Margaret', email: 'm@example.com' },
       delivery: { method: 'ship', shipping: 'drone', address: { state: 'FL' } },
       pay: { online: false, zelle: false },
-      linkDays: 30,
+      linkHours: 999,
       message: 'x'.repeat(400),
     });
     expect(form.items).toEqual([
@@ -227,7 +235,10 @@ describe('Save draft (owner, 2026-10-21)', () => {
     expect(form.delivery).toEqual({ method: 'ship', mailingOn: false, address: { line1: '', line2: '', city: '', state: 'FL', zip: '' }, shipping: 'insured', customFee: '' });
     // Every box off → the defaults come back (the form cannot send with none ticked).
     expect(form.pay).toEqual({ online: true, zelle: true, check: false, phone: false });
-    expect(form.linkDays).toBe(7);
+    // Out of range (999 hours) → the default 7 days; an older draft's 3 / 7 / 14 days still load.
+    expect(form.linkHours).toBe(168);
+    expect(sanitizeRemoteDraft({ linkDays: 3 }).linkHours).toBe(72);
+    expect(sanitizeRemoteDraft({ linkHours: 5 }).linkHours).toBe(5);
     expect(form.message).toHaveLength(300);
     expect(sanitizeRemoteDraft(null).items).toEqual([]);
     expect(sanitizeRemoteDraft({ items: Array.from({ length: 30 }, () => ({ mode: 'unlisted', title: 'x' })) }).items).toHaveLength(20);

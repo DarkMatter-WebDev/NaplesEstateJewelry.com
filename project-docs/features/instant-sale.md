@@ -92,7 +92,7 @@
    - **Check** payable to **Naples Estate Jewelry**, mailed to the showroom
      address or brought in.
    - **Call to pay by card** — (239) 404-8505.
-   - **Link good for** 3 / 7 / 14 days (default 7). **Message** (optional,
+   - **Link good for** 1 hour · 24 hours · 48 hours · 3 days · 7 days · Custom hours (whole hours 1–720; default 7 days — 2026-11-29, was 3 / 7 / 14 days). **Message** (optional,
      ≤ 300 characters) is printed in the email, which then ends with Chris's signature block (`lib/email-signature.ts`, 2026-11-26).
 5. **Email invoice.** It becomes an **unpaid order** in Orders at once, and its
    card appears under Open invoices.
@@ -113,6 +113,9 @@
 - **Copy pay link** — paste it into a text if the customer cannot find the email.
 - **Resend email** — sends it again and gives the link a fresh period (the link
   itself stays the same).
+- **Change deadline / Reopen link** (2026-11-29) — the link now works for the
+  hours you pick (1–720) from now, reopening an expired one; tick "Email … the
+  invoice again" to send the new time (same link).
 - **Record payment** — for Zelle, a check, cash… Pick how it was paid and
   record it: items sold, listings end, the customer gets the receipt. The order
   then reads "Invoice · Zelle". **＋ Split payment** (2026-11-16) works as on

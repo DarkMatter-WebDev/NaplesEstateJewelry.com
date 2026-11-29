@@ -97,3 +97,7 @@ test `lib/__tests__/availability-check.test.ts`.
 Untick the box on each item (they go back to Add to Cart at once). Removing the
 feature entirely means reverting the files above; leave the two columns — they
 are harmless.
+
+## Link length you set (2026-11-29)
+
+"Available — send Buy link" has the same **Buy link good for** picker as a counter (1–720 whole hours; starts on 48 hours). The piece stays held for the buyer until the link ends — a long link keeps it off the shop longer. **Change deadline / Reopen link** on the card works the same as on a counter. No counter-back on these links.

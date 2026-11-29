@@ -157,9 +157,12 @@ describe('statuses, filters, emails', () => {
     const all = statusesForFilter('all');
     expect(all).not.toContain('pending');
     expect(all).not.toContain('abandoned');
-    for (const status of OFFER_STATUSES.filter((s) => s !== 'pending' && s !== 'abandoned')) {
+    // 'counter_answered' (2026-11-29) is a counter the buyer answered with a counter-back: it shows
+    // under All, and as the back-and-forth on the new offer's card — never as its own open card.
+    for (const status of OFFER_STATUSES.filter((s) => s !== 'pending' && s !== 'abandoned' && s !== 'counter_answered')) {
       expect(OFFER_FILTERS.filter((f) => f !== 'all').some((f) => statusesForFilter(f).includes(status))).toBe(true);
     }
+    expect(all).toContain('counter_answered');
     expect(statusesForFilter('accepted')).toEqual(['accepted', 'counter_bought']);
   });
 
@@ -218,7 +221,8 @@ describe('statuses, filters, emails', () => {
     expect(client).toContain("' — we usually reply within an hour.'");
     expect(client).toContain('<strong className="offer-watch-email">{customer.email.trim()}</strong>');
     expect(client).toMatch(/\.offer-watch-note \{[^}]*align-items: center;[^}]*text-align: center;/);
-    expect(client).toContain("{mode === 'offer' && (\n                    <p id=\"offer-email-hint\"");
+    // The hint shows in the offer flow — Make an Offer, and a counter-back (2026-11-29).
+    expect(client).toContain("{offerFlow && (\n                    <p id=\"offer-email-hint\"");
     expect(client).not.toContain("'A copy is in your email.'");
     // The success screens start at the top (a phone was left on the footer, 2026-10-18).
     expect(client).toContain("if (held || paidOrder) window.scrollTo({ top: 0, behavior: 'auto' });");
@@ -459,7 +463,7 @@ describe('source guards', () => {
   it('Decline and Counter take the same optional message, kept on the offer (counter_note)', () => {
     const action = read('src', 'app', 'api', 'admin', 'offers', '[id]', 'route.ts');
     expect(action).toContain('await declineOffer(service, id, { note: body?.note })');
-    expect(action).toContain('await counterOffer(service, id, { amount: body?.amount, note: body?.note })');
+    expect(action).toContain('await counterOffer(service, id, { amount: body?.amount, note: body?.note, hours: body?.hours })');
     const server = read('src', 'lib', 'offers-server.ts');
     const decline = server.slice(server.indexOf('export async function declineOffer('));
     expect(decline.slice(0, 900)).toContain("counter_note: cleanOfferText(input.note, OWNER_NOTE_MAX),");
