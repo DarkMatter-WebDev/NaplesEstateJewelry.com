@@ -42,10 +42,11 @@ import { normalizePhoneNumber } from '@/lib/phone';
 import { validateUsShippingAddress } from '@/lib/us-address';
 import { getSiteUrl } from '@/lib/order-email-branding';
 import { ownerNotificationRecipient } from '@/lib/order-owner-notification';
-import { buildAvailabilityBuyerEmail, buildOfferBuyerEmail, buildOwnerAvailabilityEmail, buildOwnerOfferEmail } from '@/lib/offer-emails';
+import { buildAvailabilityBuyerEmail, buildLinkCancelledEmail, buildOfferBuyerEmail, buildOwnerAvailabilityEmail, buildOwnerOfferEmail } from '@/lib/offer-emails';
 import {
   OWNER_NOTE_MAX,
   OFFER_ABANDON_AFTER_MINUTES,
+  LINK_CANCELLED_MARK,
   availabilityLinkExpiresAt,
   formatOfferDeadline,
   normalizeOfferKind,
@@ -1199,7 +1200,8 @@ export async function changeLinkDeadline(
     .update({
       status: 'countered',
       counter_expires_at: linkDeadline(new Date(), hours).toISOString(),
-      ...(token ? { counter_token_hash: hashCounterToken(token), notified_status: null } : {}),
+      // A reopened cancelled link loses its "cancelled" mark (no email: mark it as already told).
+      ...(token ? { counter_token_hash: hashCounterToken(token), notified_status: null } : { notified_status: 'countered' }),
     })
     .eq('id', offer.id)
     .eq('status', offer.status)
@@ -1213,6 +1215,61 @@ export async function changeLinkDeadline(
     idempotencyKey: `offer-${updated.id}-deadline-${hashCounterToken(token).slice(0, 16)}`,
   });
   return { ok: true, offer: updated, emailed, link: counterUrl(token, updated.locale === 'es'), revived };
+}
+
+/**
+ * "Cancel Buy link" (owner, 2026-11-29): a counter-offer's or Check
+ * Availability Buy link stops working at once (status 'counter_expired',
+ * marked LINK_CANCELLED_MARK — "Reopen link" can still bring it back). No money
+ * is held on a link, so nothing is released. With `notify` the buyer gets a
+ * short "no longer available — you have not been charged" email.
+ */
+export async function cancelBuyLink(
+  service: SupabaseClient,
+  offerId: string,
+  input: { notify?: unknown } = {},
+): Promise<OfferResult<{ offer: OfferRow; emailed: boolean | null }>> {
+  const offer = await loadOffer(service, 'id', offerId);
+  if (!offer) return fail(404, 'Not found.');
+  if (offer.status !== 'countered') {
+    return fail(
+      409,
+      offer.status === 'counter_answered'
+        ? 'They already countered back — answer their new offer instead.'
+        : offer.status === 'counter_bought'
+          ? 'This link was already paid.'
+          : 'This link is no longer live.',
+    );
+  }
+  const now = new Date().toISOString();
+  const { data, error } = await service
+    .from('product_offers')
+    .update({ status: 'counter_expired', counter_expires_at: now, decided_at: now, notified_status: LINK_CANCELLED_MARK })
+    .eq('id', offer.id)
+    .eq('status', 'countered')
+    .select(OFFER_COLUMNS)
+    .maybeSingle();
+  if (error || !data) return fail(409, 'The link changed while cancelling. Reload the page.');
+  const cancelled = normalizeOfferRow(data as unknown as Record<string, unknown>);
+  if (input.notify !== true) return { ok: true, offer: cancelled, emailed: null };
+  const isEs = cancelled.locale === 'es';
+  const product = await loadOfferProduct(service, cancelled.product_id).catch(() => null);
+  const built = buildLinkCancelledEmail({
+    isEs,
+    customerName: cancelled.customer_name,
+    productTitle: (isEs ? product?.product.title_es : null) || product?.product.title || cancelled.order_snapshot?.[0]?.title_snapshot || 'your piece',
+    productUrl: productUrl(cancelled.product_id, isEs),
+    price: cancelled.counter_amount,
+    kind: cancelled.kind,
+  });
+  const emailed = await sendResend({
+    to: cancelled.customer_email,
+    subject: built.subject,
+    html: built.html,
+    text: built.text,
+    idempotencyKey: `offer-${cancelled.id}-cancelled-${now}`,
+  }).catch(() => false);
+  return { ok: true, offer: cancelled, emailed };
 }
 
 /**

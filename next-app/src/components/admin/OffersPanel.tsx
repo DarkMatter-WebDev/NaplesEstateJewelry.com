@@ -8,6 +8,7 @@ import {
   OWNER_NOTE_MAX,
   displayBuyerName,
   formatOfferDeadline,
+  isCancelledLink,
   formatWholeDollars,
   offerDeleteBlock,
   offerItemChips,
@@ -89,6 +90,8 @@ type AdminOffer = {
   thread?: { who: 'buyer' | 'owner'; amount: number }[] | null;
   /** On a counter-back: your last counter (the next one must be below it). */
   last_counter?: number | null;
+  /** 'counter_cancelled' on a link the owner cancelled (2026-11-29). */
+  notified_status?: string | null;
 };
 
 type PanelKind = 'accept' | 'counter' | 'decline' | 'available' | 'unavailable' | 'deadline';
@@ -151,6 +154,9 @@ export default function OffersPanel({ adminBasePath }: { adminBasePath: string }
   const [linkHours, setLinkHours] = useState<number | null>(COUNTER_LINK_HOURS_DEFAULT);
   // "Change deadline": email the buyer the new time (with a fresh link) — ticked by default.
   const [deadlineNotify, setDeadlineNotify] = useState(true);
+  // "Cancel Buy link" inside the deadline panel (owner, 2026-11-29): a confirm step + "email them" (ticked).
+  const [cancelConfirm, setCancelConfirm] = useState(false);
+  const [cancelNotify, setCancelNotify] = useState(true);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
   const [deleting, setDeleting] = useState<Deleting>(null);
@@ -197,6 +203,8 @@ export default function OffersPanel({ adminBasePath }: { adminBasePath: string }
     setMarkSold(true);
     setLinkHours(kind === 'available' ? AVAILABILITY_LINK_HOURS_DEFAULT : hours);
     setDeadlineNotify(true);
+    setCancelConfirm(false);
+    setCancelNotify(true);
   }
 
   function askDeleteOne(offer: AdminOffer) {
@@ -255,7 +263,7 @@ export default function OffersPanel({ adminBasePath }: { adminBasePath: string }
     }
   }
 
-  async function act(offer: AdminOffer, action: 'accept' | 'decline' | 'counter' | 'resend-counter' | 'available' | 'unavailable' | 'deadline') {
+  async function act(offer: AdminOffer, action: 'accept' | 'decline' | 'counter' | 'resend-counter' | 'available' | 'unavailable' | 'deadline' | 'cancel-link') {
     setBusy(true);
     setNotice(null);
     try {
@@ -269,7 +277,7 @@ export default function OffersPanel({ adminBasePath }: { adminBasePath: string }
           note,
           markSold: action === 'unavailable' ? markSold : undefined,
           hours: sendsHours ? linkHours : undefined,
-          notify: action === 'deadline' ? deadlineNotify : undefined,
+          notify: action === 'deadline' ? deadlineNotify : action === 'cancel-link' ? cancelNotify : undefined,
         }),
       });
       const data = await res.json().catch(() => null);
@@ -299,6 +307,13 @@ export default function OffersPanel({ adminBasePath }: { adminBasePath: string }
             ? `The Buy link is saved, but the email did not send. Send ${first} this link yourself:`
             : `Buy link sent — ${first} can buy it at ${formatCheckoutCurrency(data.offer?.counter_amount ?? offer.amount)} until ${formatOfferDeadline(data.offer?.counter_expires_at ?? null)}${note.trim() ? ' (with your message)' : ''}. Nobody else can buy it meanwhile.`,
           link: data.link,
+        });
+      } else if (action === 'cancel-link') {
+        setNotice({
+          ok: data.emailed !== false,
+          text: data.emailed === false
+            ? `${first}'s Buy link is cancelled (it no longer works), but the email did not send — let ${first} know yourself.`
+            : `${first}'s Buy link is cancelled — it no longer works${data.emailed ? ` and ${first} was emailed that it's no longer available` : '; nobody was emailed'}. Reopen link on the Expired tab brings it back.`,
         });
       } else if (action === 'deadline') {
         const until = formatOfferDeadline(data.offer?.counter_expires_at ?? null);
@@ -605,7 +620,7 @@ export default function OffersPanel({ adminBasePath }: { adminBasePath: string }
                       <>
                         <p>
                           <span className="offer-clock-label">
-                            {offerStatusLabel(offer.status, offer.kind)}
+                            {isCancelledLink(offer) ? 'Link cancelled' : offerStatusLabel(offer.status, offer.kind)}
                             {offer.status === 'counter_bought' && offer.counter_amount ? ` · ${formatCheckoutCurrency(offer.counter_amount)}` : ''}
                           </span>
                           {offer.decided_at && <> · {formatOfferDeadline(offer.decided_at)}</>}
@@ -801,8 +816,54 @@ export default function OffersPanel({ adminBasePath }: { adminBasePath: string }
                       <button type="button" className="gold-button" disabled={busy || linkHours == null} onClick={() => void act(offer, 'deadline')}>
                         {busy ? 'Saving…' : countered && left > 0 ? 'Save new deadline' : 'Reopen the link'}
                       </button>
-                      <button type="button" className="outline-button" disabled={busy} onClick={() => setPanel(null)}>Cancel</button>
+                      <button type="button" className="outline-button" disabled={busy} onClick={() => setPanel(null)}>Close</button>
                     </div>
+                    {countered && (
+                      <div className="offer-cancel-link">
+                        <strong>{availability ? 'Cancel this Buy link' : 'Cancel this counter-offer'}</strong>
+                        <p className="mt-1 text-xs" style={{ color: 'var(--color-on-surface-variant)' }}>
+                          The link stops working at once. Nothing is charged or held, so nothing to refund. Changed your mind? Reopen link on the Expired tab brings it back.
+                        </p>
+                        <label className="mt-2 flex items-start gap-2 text-sm" style={{ color: 'var(--color-on-surface)' }}>
+                          <input
+                            type="checkbox"
+                            checked={cancelNotify}
+                            onChange={(event) => setCancelNotify(event.target.checked)}
+                            style={{ accentColor: 'var(--color-primary)', marginTop: '0.2rem' }}
+                          />
+                          <span>
+                            Email {first} that it&apos;s no longer available{' '}
+                            <span className="text-xs" style={{ color: 'var(--color-on-surface-variant)' }}>(&ldquo;…its link has been closed. You have not been charged.&rdquo;)</span>
+                          </span>
+                        </label>
+                        <div className="offer-panel-buttons">
+                          {cancelConfirm ? (
+                            <>
+                              <button
+                                type="button"
+                                className="gold-button"
+                                style={{ background: '#a32d2d', boxShadow: 'none' }}
+                                disabled={busy}
+                                onClick={() => void act(offer, 'cancel-link')}
+                              >
+                                {busy ? 'Cancelling…' : `Yes, cancel ${first}'s link${cancelNotify ? ' and email them' : ''}`}
+                              </button>
+                              <button type="button" className="outline-button" disabled={busy} onClick={() => setCancelConfirm(false)}>Keep the link</button>
+                            </>
+                          ) : (
+                            <button
+                              type="button"
+                              className="outline-button"
+                              style={{ color: 'var(--color-error)', borderColor: 'var(--color-error)' }}
+                              disabled={busy}
+                              onClick={() => setCancelConfirm(true)}
+                            >
+                              Cancel Buy link
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -893,6 +954,7 @@ export default function OffersPanel({ adminBasePath }: { adminBasePath: string }
         .offer-your-note { font-style: normal; }
         .offer-phone-only { display: none; }
         .offer-panel { margin-top: 0.75rem; border: 1px solid; padding: 0.75rem 1rem; font-size: 0.875rem; }
+        .offer-cancel-link { margin-top: 0.9rem; padding-top: 0.75rem; border-top: 1px dashed #e0c98a; }
         .offer-thread { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.35rem; margin-top: 0.3rem; font-size: 0.72rem; color: var(--color-on-surface-variant); }
         .offer-thread-step-wrap { display: inline-flex; align-items: center; gap: 0.35rem; }
         .offer-thread-step { border: 1px solid var(--color-outline-variant); border-radius: 999px; padding: 0.05rem 0.5rem; background: #fff; white-space: nowrap; }

@@ -4,6 +4,7 @@ import { createServiceClient } from '@/lib/supabase/service';
 import { adminUpdateProductStatus } from '@/app/actions/admin-products';
 import {
   acceptOffer,
+  cancelBuyLink,
   changeLinkDeadline,
   closeOffersForProducts,
   counterOffer,
@@ -31,7 +32,8 @@ type Context = { params: Promise<{ id: string }> };
  * Deadlines (owner, 2026-11-29): `counter` and `available` take `hours` (whole
  * hours 1–720, lib/link-hours.ts; 72 / 48 when missing); `deadline` moves a
  * live or expired link's end to `hours` from now, emailing the buyer a fresh
- * link when `notify` is true.
+ * link when `notify` is true. `cancel-link` ends a live counter / Buy link at
+ * once ("Cancel Buy link"), emailing the buyer when `notify` is true.
  */
 export async function POST(req: Request, context: Context) {
   const auth = await requireAdmin();
@@ -71,7 +73,9 @@ export async function POST(req: Request, context: Context) {
               ? await sendAvailabilityLink(service, id, { note: body?.note, hours: body?.hours })
               : action === 'deadline'
                 ? await changeLinkDeadline(service, id, { hours: body?.hours, notify: body?.notify })
-                : null;
+                : action === 'cancel-link'
+                  ? await cancelBuyLink(service, id, { notify: body?.notify })
+                  : null;
     if (!result) return NextResponse.json({ error: 'Unknown action.' }, { status: 400 });
     if (!result.ok) return NextResponse.json({ error: result.error, code: result.code ?? null }, { status: result.status });
     return NextResponse.json(result);

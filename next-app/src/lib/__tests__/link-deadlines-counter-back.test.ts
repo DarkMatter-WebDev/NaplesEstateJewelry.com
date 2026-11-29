@@ -26,12 +26,14 @@ import {
   counterBacksLeft,
   counterCeiling,
   counterExpiresAt,
+  isCancelledLink,
+  LINK_CANCELLED_MARK,
   offerDeleteBlock,
   offerStatusLabel,
   offerThreadSteps,
   ownerOfferTextBody,
 } from '@/lib/offers';
-import { buildOfferBuyerEmail, buildOwnerOfferEmail } from '@/lib/offer-emails';
+import { buildLinkCancelledEmail, buildOfferBuyerEmail, buildOwnerOfferEmail } from '@/lib/offer-emails';
 import { formatRemoteDue, invoiceLinkHours } from '@/lib/remote-sale';
 
 const read = (...parts: string[]) => readFileSync(join(process.cwd(), ...parts), 'utf8');
@@ -230,5 +232,47 @@ describe('wiring', () => {
     expect(sql).toContain('add column if not exists parent_offer_id uuid references public.product_offers(id) on delete set null');
     expect(sql).toMatch(/'counter_expired', 'counter_answered', 'item_sold'/);
     expect(sql).toContain('check (link_hours is null or link_hours between 1 and 720)');
+  });
+});
+
+// Owner, 2026-11-29: "add a button within the change deadline area .. that
+// allows admin to cancel buy link (basically cancels the counteroffer)... and
+// also gives them a checkbox for the option to email customer letting them know".
+describe('Cancel Buy link', () => {
+  it('a cancelled link is an ended link with a mark — no new status, Reopen still works, deletable', () => {
+    expect(LINK_CANCELLED_MARK).toBe('counter_cancelled');
+    expect(isCancelledLink({ status: 'counter_expired', notified_status: 'counter_cancelled' })).toBe(true);
+    expect(isCancelledLink({ status: 'counter_expired', notified_status: 'counter_expired' })).toBe(false);
+    expect(isCancelledLink({ status: 'countered', notified_status: 'counter_cancelled' })).toBe(false);
+    expect(offerDeleteBlock({ status: 'counter_expired', hold_status: 'released' })).toBeNull();
+  });
+
+  it('the email: no longer available, not charged — counter and availability words, EN + ES', () => {
+    const base = { isEs: false, customerName: 'Mary Smith', productTitle: '14K Rope Chain', productUrl: 'https://x/shop/1', price: 1450 };
+    const counter = buildLinkCancelledEmail({ ...base, kind: 'offer' });
+    expect(counter.subject).toBe('This counter-offer is no longer available — 14K Rope Chain');
+    expect(counter.text).toContain("We're writing to let you know the counter-offer of $1,450.00 we sent you on 14K Rope Chain is no longer available, so its link has been closed.");
+    expect(counter.text).toContain('You have not been charged.');
+    const availability = buildLinkCancelledEmail({ ...base, kind: 'availability' });
+    expect(availability.subject).toBe('This Buy link is no longer available — 14K Rope Chain');
+    expect(availability.text).toContain('the Buy link at $1,450.00 we sent you for 14K Rope Chain');
+    const es = buildLinkCancelledEmail({ ...base, isEs: true, kind: 'offer' });
+    expect(es.subject).toBe('Esta contraoferta ya no está disponible — 14K Rope Chain');
+    expect(es.text).toContain('No se le cobró nada.');
+  });
+
+  it('wiring: only a live link; the email only when ticked; reopening clears the mark', () => {
+    const server = read('src', 'lib', 'offers-server.ts');
+    const fn = server.slice(server.indexOf('export async function cancelBuyLink('));
+    expect(fn).toContain("if (offer.status !== 'countered') {");
+    expect(fn).toContain(".update({ status: 'counter_expired', counter_expires_at: now, decided_at: now, notified_status: LINK_CANCELLED_MARK })");
+    expect(fn).toContain('if (input.notify !== true) return { ok: true, offer: cancelled, emailed: null };');
+    expect(server).toContain(": { notified_status: 'countered' }),");
+    expect(read('src', 'app', 'api', 'admin', 'offers', '[id]', 'route.ts')).toContain("await cancelBuyLink(service, id, { notify: body?.notify })");
+    const panel = read('src', 'components', 'admin', 'OffersPanel.tsx');
+    expect(panel).toContain('Cancel Buy link');
+    expect(panel).toContain("Email {first} that it&apos;s no longer available");
+    expect(panel).toContain("notify: action === 'deadline' ? deadlineNotify : action === 'cancel-link' ? cancelNotify : undefined,");
+    expect(panel).toContain("{isCancelledLink(offer) ? 'Link cancelled' : offerStatusLabel(offer.status, offer.kind)}");
   });
 });

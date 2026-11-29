@@ -45,6 +45,18 @@ export const COUNTER_WINDOW_HOURS = 72;
  * after that the counter page says "call or text us".
  */
 export const OFFER_COUNTER_BACKS_MAX = 3;
+
+/**
+ * "Cancel Buy link" (owner, 2026-11-29): the link ends at once — status
+ * 'counter_expired' with this mark in `notified_status`, so no new status (and
+ * no SQL) is needed and "Reopen link" still works if the owner changes their
+ * mind. The card then reads "Link cancelled".
+ */
+export const LINK_CANCELLED_MARK = 'counter_cancelled';
+
+export function isCancelledLink(offer: { status: string; notified_status?: string | null }): boolean {
+  return offer.status === 'counter_expired' && offer.notified_status === LINK_CANCELLED_MARK;
+}
 /** A pending offer whose PayPal window was never approved is closed after this. */
 export const OFFER_ABANDON_AFTER_MINUTES = 180;
 export const OFFER_MESSAGE_MAX = 500;

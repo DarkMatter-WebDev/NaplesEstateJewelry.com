@@ -1,6 +1,17 @@
 
 # Changelog
 
+## 2026-11-29 (4) — ✖️ "Cancel Buy link" inside Change deadline (+ "Email … that it's no longer available" box) — BUILT + STAGED, not pushed; NO SQL, no env vars
+
+- **Owner:** *"add a button within the 'change deadline' area .. that allows admin to cancel buy link (basically cancels the counteroffer)... and also gives them a checkbox for the option to email customer letting them know"*. Built straight from that description (a button + box inside an existing panel; no mockup).
+- **Offers → Change deadline** (live counter or Check Availability link): under Save / **Close** (was "Cancel" — renamed so it is not confused with the new button), a dashed-off section **"Cancel this counter-offer"** / **"Cancel this Buy link"**: one line of what happens, **☑ Email {first} that it's no longer available** (ticked by default), **Cancel Buy link** (red outline) → confirm **"Yes, cancel Mary's link and email them"** / **Keep the link**.
+- **What it does** (`offers-server.ts` `cancelBuyLink`, action `cancel-link`): only a live `countered` link; sets `counter_expired`, `counter_expires_at = now`, `notified_status = 'counter_cancelled'` (`LINK_CANCELLED_MARK`) — **no new status, no SQL**; the link stops at once (the buyer's page then says "no longer available"). Nothing is held on a link, so nothing is released. The card reads **Link cancelled** on the Expired tab, where **Reopen link** still brings it back (reopening clears the mark). Ticked → `buildLinkCancelledEmail` (EN + ES; counter and availability wording): "…is no longer available, so its link has been closed. **You have not been charged.**" + View the piece; own idempotency key.
+- **Tests:** `link-deadlines-counter-back.test.ts` +3 (mark rules, the email EN/ES/availability, wiring). **Gate (from `next-app`):** `npx tsc --noEmit` 0 · `npm run lint` 0 errors (4 old warnings) · `npx vitest run` **2684/2684** · `npm run build` exit 0 (dev stopped first; restarted after). **Dev check** on a temporary page with the admin API answered inside the tab (page deleted, `.next/dev` cleared, tsc re-run 0): Countered card → Change deadline → the section + ticked box → Cancel Buy link → confirm → posted `{ action: 'cancel-link', notify: true }`, notice "…cancelled — it no longer works and Mary was emailed…", Expired tab shows **LINK CANCELLED** + **Reopen link**. Not seen: the real admin behind the sign-in, a real email.
+
+## 2026-11-29 (3) — 🚀 Owner: SQL `offer-counter-back-link-hours-2026-11.sql` RUN, then 2026-11-29 (1) + (2) PUSHED + deployed (owner-reported; not checked live by Claude)
+
+- Owner: *"SQL run, pushed"*. Production not checked (not asked — say "verify it live" for a Chrome check). Open: the first real uses in `TASKS.md` 2026-11-29 (1) items 3–5 and the ~Dec 14 check-up. No env vars.
+
 ## 2026-11-29 (2) — 🔁 Counter-backs: no upper limit (may be at or above your counter) — BUILT + STAGED with (1), not pushed; same SQL as (1); no env vars
 
 - **Owner:** *"dont limit their counteroffer to be less than my counter... if they want to offer more than my counter, let them"*. A counter-back now only has to be **more than the buyer's last offer** (`counterBackProblem(amount, lastBuyerOffer)`; the `not_below_counter` refusal and the "no room" check are gone). Buyer page: "Any amount above $1,200.00" / "More than your last offer of $1,200.00…" (EN + ES).

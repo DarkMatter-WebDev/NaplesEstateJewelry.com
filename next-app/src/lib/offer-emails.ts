@@ -408,3 +408,53 @@ function stripTags(html: string): string {
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>');
 }
+
+// ---------------------------------------------------------------------------
+// The owner cancelled a Buy link (owner, 2026-11-29: "cancel buy link
+// (basically cancels the counteroffer)… a checkbox … to email customer").
+// Sent only when the owner ticks the box. No money was ever held on a counter
+// or an availability link, so the email says nothing was charged.
+// ---------------------------------------------------------------------------
+
+export type LinkCancelledEmailInput = {
+  isEs: boolean;
+  customerName: string;
+  productTitle: string;
+  productUrl: string;
+  /** The link's price (the counter, or today's price on an availability link). */
+  price: number | null;
+  /** 'availability' = a Check Availability Buy link; otherwise a counter-offer. */
+  kind: 'offer' | 'availability';
+};
+
+export function buildLinkCancelledEmail(input: LinkCancelledEmailInput): BuiltEmail {
+  const { isEs } = input;
+  const name = escapeHtml(firstName(input.customerName));
+  const item = escapeHtml(input.productTitle);
+  const price = input.price != null ? escapeHtml(formatCheckoutCurrency(input.price)) : null;
+  const counter = input.kind !== 'availability';
+  const heading = counter
+    ? (isEs ? 'Esta contraoferta ya no está disponible' : 'This counter-offer is no longer available')
+    : (isEs ? 'Este enlace de compra ya no está disponible' : 'This Buy link is no longer available');
+  const subject = `${heading} — ${input.productTitle}`;
+  const what = counter
+    ? (isEs
+        ? `la contraoferta${price ? ` de <strong>${price}</strong>` : ''} que le enviamos por <strong>${item}</strong>`
+        : `the counter-offer${price ? ` of <strong>${price}</strong>` : ''} we sent you on <strong>${item}</strong>`)
+    : (isEs
+        ? `el enlace de compra${price ? ` de <strong>${price}</strong>` : ''} que le enviamos por <strong>${item}</strong>`
+        : `the Buy link${price ? ` at <strong>${price}</strong>` : ''} we sent you for <strong>${item}</strong>`);
+  const lines = [
+    isEs ? `Hola ${name},` : `Hi ${name},`,
+    isEs
+      ? `Le escribimos para avisarle que ${what} ya no está disponible, así que su enlace se cerró.`
+      : `We're writing to let you know ${what} is no longer available, so its link has been closed.`,
+    isEs
+      ? '<strong>No se le cobró nada.</strong> Si desea hablar de esta u otra pieza, llámenos o envíenos un texto.'
+      : '<strong>You have not been charged.</strong> If you would like to talk about this or another piece, call or text us.',
+  ];
+  const textFooter = [isEs ? `¿Preguntas? Llame o envíe un texto al ${BUSINESS_PHONE}.` : `Questions? Call or text ${BUSINESS_PHONE}.`, SITE_DOMAIN_LABEL];
+  const html = frame(counter ? (isEs ? 'Contraoferta' : 'Counter-offer') : (isEs ? 'Enlace de compra' : 'Buy link'), heading, lines.map(p).join('') + button(input.productUrl, isEs ? 'Ver la pieza' : 'View the piece'), isEs);
+  const text = [heading, '', ...lines.map(stripTags), '', input.productUrl, '', ...textFooter].join('\n');
+  return { subject, html, text };
+}
