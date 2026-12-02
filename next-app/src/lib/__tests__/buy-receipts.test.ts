@@ -491,7 +491,8 @@ describe('buy receipts: routes', () => {
     // The thumbprint (2026-10-06), "Fill form from ID" (2026-10-09) and the seller's-copy email viewer
     // ([id]/email-copy, 2026-11-21) are among them. The customer-input-mode route (2026-10-03) was
     // removed on 2026-11-25.
-    expect(files).toHaveLength(10);
+    // TEMPORARY (2026-12-02): + test-print ("Print test (No. 1)") = 11; back to 10 when it is removed.
+    expect(files).toHaveLength(11);
   });
 
   it('gates every handler on requireAdmin and never reaches for the service role', () => {

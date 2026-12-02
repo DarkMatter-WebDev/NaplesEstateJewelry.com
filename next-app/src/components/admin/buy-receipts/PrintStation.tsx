@@ -38,6 +38,8 @@ import {
 import { useReceiptPrinter } from './BuyReceiptPrintHost';
 import { printableIdPhoto, printableThumbprint, type PrintableIdPhoto } from './buy-receipt-client';
 import StationSetupHelp from './StationSetupHelp';
+// TEMPORARY (2026-12-02): "Print test (No. 1)" requests — see runTestPrint.
+import { readTestPrintPaper } from '@/lib/buy-receipt-test-print';
 
 /**
  * Admin → Buy Receipts → Print station (owner mockup 2026-09-29).
@@ -285,6 +287,26 @@ export default function PrintStation({ adminBasePath, adminEmail }: { adminBaseP
     [client, printReceipt, refreshToday, stationId],
   );
 
+  // TEMPORARY START (owner, 2026-12-02): "Print test (No. 1)" from the New receipt form arrives as a
+  // `sale_print_requests` row with no order whose paper carries the receipt (lib/buy-receipt-test-print.ts).
+  // It prints through runPrint, exactly like a buy receipt, as `test-print` — which runPrint never records.
+  // Answers false for every other row, which then prints as a sale receipt as before.
+  const runTestPrint = useCallback(
+    async (row: SalePrintRequestRow, claimed: boolean): Promise<boolean> => {
+      const test = readTestPrintPaper(row.paper);
+      if (!test) return false;
+      await runPrint(test.receipt, test.copies, false);
+      if (claimed) {
+        const printedAt = new Date().toISOString();
+        const { error } = await client().from(SALE_PRINT_TABLE).update({ printed_at: printedAt }).eq('id', row.id).eq('claimed_by', stationId());
+        if (error) pendingSaleMarksRef.current.set(row.id, printedAt);
+      }
+      return true;
+    },
+    [client, runPrint, stationId],
+  );
+  // TEMPORARY END
+
   const poll = useCallback(async () => {
     if (tickingRef.current || printingRef.current || stoppedRef.current) return;
     tickingRef.current = true;
@@ -380,7 +402,8 @@ export default function PrintStation({ adminBasePath, adminEmail }: { adminBaseP
             .or(`claimed_at.is.null,claimed_at.lt.${staleBefore}`)
             .select('id');
           if (wonSale && wonSale.length > 0) {
-            await runSalePrint(sale, true);
+            // TEMPORARY (2026-12-02): a "Print test (No. 1)" request prints as a buy receipt; back to `await runSalePrint(sale, true);` when removed.
+            if (!(await runTestPrint(sale, true))) await runSalePrint(sale, true);
             delay = 250;
           }
         }
@@ -398,7 +421,7 @@ export default function PrintStation({ adminBasePath, adminEmail }: { adminBaseP
       nextPollAtRef.current = Date.now() + delay;
       tickingRef.current = false;
     }
-  }, [client, refreshToday, runPrint, runSalePrint, signedOut, stationId]);
+  }, [client, refreshToday, runPrint, runSalePrint, runTestPrint, signedOut, stationId]);
 
   useEffect(() => {
     if (armed !== 'armed') return;
@@ -444,7 +467,10 @@ export default function PrintStation({ adminBasePath, adminEmail }: { adminBaseP
   function printSaleAgain(row: SalePrintRequestRow) {
     if (printingRef.current) return;
     setNotice(null);
-    void runSalePrint(row, false);
+    // TEMPORARY (2026-12-02): back to `void runSalePrint(row, false);` when "Print test (No. 1)" is removed.
+    void runTestPrint(row, false).then((done) => {
+      if (!done) void runSalePrint(row, false);
+    });
   }
 
   const pageStyle = { minHeight: '100vh', background: 'var(--color-background, #fafaf8)', color: 'var(--color-on-surface)' } as const;
