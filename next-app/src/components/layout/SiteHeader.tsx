@@ -395,6 +395,9 @@ export default function SiteHeader() {
     { key: 'estateJewelry' as const, path: '/estate-jewelry' },
     { key: 'goldServices' as const, path: '/gold-services' },
     { key: 'silverServices' as const, path: '/silver-services' },
+    // 2026-12-02 (owner, menu mockup 1): coins got their own page, so the old
+    // "Sell Us Bullion & Coins" item is now two, side by side.
+    { key: 'coins' as const, path: '/gold-silver-coins' },
     { key: 'bullion' as const, path: '/bullion' },
     { key: 'tradeIn' as const, path: '/trade-in' },
     { key: 'freeEvaluation' as const, path: '/free-evaluation' },

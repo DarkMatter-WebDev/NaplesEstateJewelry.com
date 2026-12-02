@@ -1,0 +1,133 @@
+import type { CSSProperties } from 'react';
+
+// "Bars We Buy" on /bullion (2026-12-02, owner-approved mockup). Its own file so
+// the ranking page only gains one import + one line — the /bullion title, H1
+// and copy stay exactly as they were.
+//
+// The bars are DRAWN (CSS) until the owner supplies real photos: free bar
+// photos online are almost all CC BY-SA, and refiners' bars carry their own
+// marks. When photos arrive, swap a card's `faces` for a next/image (new file
+// name, WebP verified — AGENTS.md → Optimization defaults).
+
+type Metal = 'gold' | 'silver' | 'platinum';
+type Shape = 'minted' | 'cast';
+
+interface Face {
+  shape: Shape;
+  metal: Metal;
+  weight: string;
+  en: string;
+  es: string;
+}
+
+interface BarCard {
+  faces: [Face, Face];
+  titleEn: string;
+  titleEs: string;
+  bodyEn: string;
+  bodyEs: string;
+}
+
+const CARDS: BarCard[] = [
+  {
+    faces: [
+      { shape: 'minted', metal: 'gold', weight: '1 oz', en: 'FINE GOLD', es: 'ORO FINO' },
+      { shape: 'cast', metal: 'gold', weight: '1 kg', en: 'GOLD', es: 'ORO' },
+    ],
+    titleEn: 'Gold bars', titleEs: 'Barras de oro',
+    bodyEn: '1 gram to 1 kilo, any refiner.', bodyEs: 'De 1 gramo a 1 kilo, de cualquier refinería.',
+  },
+  {
+    faces: [
+      { shape: 'minted', metal: 'silver', weight: '10 oz', en: 'FINE SILVER', es: 'PLATA FINA' },
+      { shape: 'cast', metal: 'silver', weight: '100 oz', en: 'SILVER', es: 'PLATA' },
+    ],
+    titleEn: 'Silver bars', titleEs: 'Barras de plata',
+    bodyEn: '1 oz, 10 oz, 100 oz and kilo bars.', bodyEs: 'De 1 oz, 10 oz, 100 oz y de kilo.',
+  },
+  {
+    faces: [
+      { shape: 'minted', metal: 'platinum', weight: '1 oz', en: 'PLATINUM', es: 'PLATINO' },
+      { shape: 'minted', metal: 'platinum', weight: '1 oz', en: 'PALLADIUM', es: 'PALADIO' },
+    ],
+    titleEn: 'Platinum & palladium bars', titleEs: 'Barras de platino y paladio',
+    bodyEn: 'Any size, any refiner.', bodyEs: 'Cualquier tamaño, de cualquier refinería.',
+  },
+  {
+    faces: [
+      { shape: 'minted', metal: 'gold', weight: '10 g', en: 'REFINER', es: 'REFINERÍA' },
+      { shape: 'cast', metal: 'silver', weight: '5 oz', en: 'POURED', es: 'FUNDIDA' },
+    ],
+    titleEn: 'Name-brand & poured bars', titleEs: 'Barras de marca y fundidas',
+    bodyEn: 'PAMP, Valcambi, Engelhard, Johnson Matthey and more — poured and unbranded bars too.',
+    bodyEs: 'PAMP, Valcambi, Engelhard, Johnson Matthey y más; también barras fundidas y sin marca.',
+  },
+];
+
+const METAL: Record<Metal, CSSProperties> = {
+  gold: { background: 'linear-gradient(135deg, #fff3b8, #e9c349 35%, #a8841c 75%, #7a5e0c)', color: '#5a4500' },
+  silver: { background: 'linear-gradient(135deg, #ffffff, #d9dbdd 38%, #9da2a6 75%, #73787c)', color: '#3e4246' },
+  platinum: { background: 'linear-gradient(135deg, #ffffff, #e4e6ea 38%, #aab0b8 75%, #7d838c)', color: '#3a3f46' },
+};
+
+const BAR_SHADOW = '0 8px 14px rgba(38,28,6,0.2), inset 0 0 0 4px rgba(255,255,255,0.28), inset 0 0 0 5px rgba(0,0,0,0.15)';
+
+function DrawnBar({ face, isEs }: { face: Face; isEs: boolean }) {
+  const cast = face.shape === 'cast';
+  return (
+    <div
+      className={
+        'flex flex-col items-center justify-center font-[family-name:var(--font-headline)] font-bold ' +
+        (cast ? 'h-[46px] w-[64px] md:h-[62px] md:w-[92px] rounded-[4px]' : 'h-[78px] w-[44px] md:h-[104px] md:w-[62px] rounded-md')
+      }
+      style={{
+        ...METAL[face.metal],
+        boxShadow: BAR_SHADOW,
+        clipPath: cast ? 'polygon(8% 0, 92% 0, 100% 100%, 0 100%)' : undefined,
+      }}
+    >
+      <span className="text-xs md:text-base leading-none">{face.weight}</span>
+      <span className="mt-1 text-[6.5px] md:text-[8.5px] tracking-[0.14em] text-center leading-tight">{isEs ? face.es : face.en}</span>
+      {!cast && <span className="mt-0.5 text-[6px] md:text-[8px] tracking-[0.1em] opacity-85">999.9</span>}
+    </div>
+  );
+}
+
+export default function BarsWeBuy({ isEs }: { isEs: boolean }) {
+  return (
+    <section id="bars-we-buy" className="scroll-mt-28 py-14 md:py-20">
+      <div className="ultrawide-page max-w-6xl mx-auto px-4 md:px-8">
+        <div className="mb-10 text-center">
+          <span className="text-[#735c00] text-xs font-bold uppercase tracking-[0.4em]">
+            {isEs ? 'Barras y Lingotes' : 'Bars & Bullion'}
+          </span>
+          <h2 className="text-3xl md:text-4xl font-[family-name:var(--font-headline)] font-bold mt-3 mb-3 tracking-tight">
+            {isEs ? 'Barras que Compramos' : 'Bars We Buy'}
+          </h2>
+          <p className="text-[#4d4635] text-sm md:text-base leading-relaxed max-w-2xl mx-auto">
+            {isEs
+              ? 'Barras de oro, plata, platino y paladio de cualquier tamaño. Cada barra se pesa y se prueba frente a usted.'
+              : 'Gold, silver, platinum and palladium bars of any size. Every bar is weighed and tested in front of you.'}
+          </p>
+        </div>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-5">
+          {CARDS.map((card) => (
+            <div
+              key={card.titleEn}
+              className="rounded-2xl border border-[#d0c5af]/60 bg-white p-4 md:p-6 text-center shadow-[0_14px_38px_rgba(38,28,6,0.06)]"
+            >
+              <div aria-hidden="true" className="flex h-[100px] md:h-[128px] items-end justify-center gap-2 md:gap-3">
+                <DrawnBar face={card.faces[0]} isEs={isEs} />
+                <DrawnBar face={card.faces[1]} isEs={isEs} />
+              </div>
+              <h3 className="mt-3 mb-1.5 font-[family-name:var(--font-headline)] font-bold text-[15px] md:text-lg">
+                {isEs ? card.titleEs : card.titleEn}
+              </h3>
+              <p className="text-[#4d4635] text-[13px] md:text-sm leading-snug">{isEs ? card.bodyEs : card.bodyEn}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}

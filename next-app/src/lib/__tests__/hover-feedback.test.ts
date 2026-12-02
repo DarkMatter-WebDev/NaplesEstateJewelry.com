@@ -56,9 +56,19 @@ describe('attached where the audit found nothing', () => {
   });
 });
 
-describe('Sell menu label (owner, 2026-11-01)', () => {
-  it('"Sell Us Bullion & Coins" / "Lingotes y Monedas"', () => {
-    expect(JSON.parse(read('messages', 'en.json')).nav.bullion).toBe('Sell Us Bullion & Coins');
-    expect(JSON.parse(read('messages', 'es.json')).nav.bullion).toBe('Lingotes y Monedas');
+describe('Sell menu labels (owner, 2026-11-01; split 2026-12-02)', () => {
+  it('"Sell Us Coins" + "Sell Us Bullion" / "Monedas" + "Lingotes"', () => {
+    const en = JSON.parse(read('messages', 'en.json')).nav;
+    const es = JSON.parse(read('messages', 'es.json')).nav;
+    expect([en.coins, en.bullion]).toEqual(['Sell Us Coins', 'Sell Us Bullion']);
+    expect([es.coins, es.bullion]).toEqual(['Monedas', 'Lingotes']);
+  });
+
+  it('coins sits right before bullion in the Sell menu, and both are in the footer', () => {
+    const header = read('src', 'components', 'layout', 'SiteHeader.tsx');
+    expect(header).toMatch(/key: 'coins' as const, path: '\/gold-silver-coins' \},\s*\{ key: 'bullion' as const, path: '\/bullion' \}/);
+    const footer = read('src', 'components', 'layout', 'SiteFooter.tsx');
+    expect(footer).toContain("href: p('/gold-silver-coins')");
+    expect(footer).toContain("href: p('/bullion')");
   });
 });

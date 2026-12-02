@@ -34,6 +34,9 @@ export default function SiteFooter({ locale }: Props) {
     // "Esterlina" restored 2026-09-01: the page's own ES title is "Vender Plata
     // Esterlina" and this is the one link to it on EVERY page.
     { label: isEs ? 'Vender Plata Esterlina' : 'Sell Sterling Silver', href: p('/silver-services') },
+    // 2026-12-02 (owner, menu mockup 1): coins + bullion, neither was in the footer.
+    { label: isEs ? 'Vender Monedas' : 'Sell Coins', href: p('/gold-silver-coins') },
+    { label: isEs ? 'Vender Lingotes' : 'Sell Bullion', href: p('/bullion') },
     { label: isEs ? 'Vender Joyería' : 'Sell Estate Jewelry', href: p('/estate-jewelry') },
     { label: isEs ? 'Vender Relojes' : 'Sell Watches', href: p('/watch-buyers') },
     { label: isEs ? 'Programa de Intercambio' : 'Trade-In Program', href: p('/trade-in') },

@@ -17,6 +17,7 @@ export const CONTACT_BAR_SECTIONS = [
   '/estate-jewelry',
   '/estate-services',
   '/bullion',
+  '/gold-silver-coins',
   '/sell',
   '/free-evaluation',
   '/diamond-buyers',

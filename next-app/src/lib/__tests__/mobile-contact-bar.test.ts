@@ -17,6 +17,7 @@ describe('phone contact bar: which pages', () => {
     '/estate-jewelry/native-american-jewelry',
     '/estate-services/selling-inherited-jewelry',
     '/bullion',
+    '/gold-silver-coins',
     '/sell',
     '/sell/naples',
     '/sell/dont-melt-it',

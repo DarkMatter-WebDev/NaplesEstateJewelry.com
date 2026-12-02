@@ -12,6 +12,7 @@ import { AppIcon } from '@/components/AppIcon';
 import ClayMark from '@/components/ClayMark';
 import { phoneHoursLabel } from '@/lib/business-location';
 import GoogleWordmark from '@/components/GoogleWordmark';
+import BarsWeBuy from '@/components/bullion/BarsWeBuy';
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
@@ -132,6 +133,9 @@ export default async function BullionPage({ params }: Props) {
           <TradingViewTicker />
         </section>
 
+        {/* 2026-12-02: owner-approved addition — what bars we buy, before the charts. */}
+        <BarsWeBuy isEs={isEs} />
+
         {/* 4-up Charts */}
         <section id="live-charts" className="py-12 md:py-20 bg-[#f3f3f3]">
           <div className="ultrawide-page max-w-6xl mx-auto px-6 md:px-8">
@@ -233,6 +237,13 @@ export default async function BullionPage({ params }: Props) {
                   : "if you want a quick sense of what's worth bringing in."}
               </p>
             </div>
+            {/* 2026-12-02: the ONE owner-approved addition (Mockup 3, question
+                5) — a link to the coins page. Title, H1 and copy unchanged. */}
+            <p className="mt-6 text-center text-sm">
+              <Link href={isEs ? '/es/gold-silver-coins' : '/gold-silver-coins'} className="font-semibold text-[#735c00] underline underline-offset-2 hover:text-[#1a1c1c] transition-colors">
+                {isEs ? '¿Vende monedas? Vea qué monedas de oro y plata compramos →' : 'Selling coins? See which gold & silver coins we buy →'}
+              </Link>
+            </p>
           </div>
         </section>
 

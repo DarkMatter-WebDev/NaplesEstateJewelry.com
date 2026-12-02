@@ -41,6 +41,10 @@ import {
   uploadThumbprint,
   useIdPhotoUrl,
 } from './buy-receipt-client';
+// TEMPORARY (owner, 2026-12-02): "Print test (No. 1)" — see lib/buy-receipt-test-print.ts.
+import { BUY_RECEIPT_PRINT_SETS } from '@/lib/buy-receipts';
+import { testPrintReceipt } from '@/lib/buy-receipt-test-print';
+import { useReceiptPrinter } from './BuyReceiptPrintHost';
 
 /**
  * Admin → Buy Receipts → New receipt (owner mockups 2026-09-29/30).
@@ -182,6 +186,8 @@ export default function BuyReceiptForm({
   const [listState, setListState] = useState<'added' | 'failed' | null>(null);
   /** The after-save panel's automatic print (or send) of the buy receipt has finished. */
   const [buyPrintDone, setBuyPrintDone] = useState(false);
+  // TEMPORARY (owner, 2026-12-02): the "Print test (No. 1)" printer. Prints only — never saves.
+  const testPrinter = useReceiptPrinter();
 
   const hasPhoto = linked ? Boolean(linked.seller_id_photo_path) : photo !== null;
   // A trade: what the gold is worth against what they buy (null until the purchase is priced).
@@ -543,6 +549,24 @@ export default function BuyReceiptForm({
     setSaved({ ...saved, receipt: uploaded.receipt });
   }
 
+  // TEMPORARY START (owner, 2026-12-02): "Print test (No. 1)". The form as typed, printed as receipt
+  // No. 1 with the copies the "Print:" box says — nothing saved, numbered, uploaded or emailed.
+  // The pictures print from this browser (a saved draft's from its signed link). Remove this function,
+  // `testPrinter`, the strip under the buttons and lib/buy-receipt-test-print.ts (+ its test).
+  async function printTest() {
+    if (busy !== null || draftBusy || testPrinter.printing) return;
+    const copies = BUY_RECEIPT_PRINT_SETS[setKey];
+    const idPhotoUrl = linked ? storedPhotoUrl : (photo?.url ?? null);
+    const thumbprintUrl = linked ? storedThumbprintUrl : (thumbprint?.url ?? null);
+    await testPrinter.print(
+      testPrintReceipt(draft, new Date().toISOString()),
+      { plain: copies.plain, withId: copies.withId, seller: copies.seller },
+      idPhotoUrl,
+      thumbprintUrl,
+    );
+  }
+  // TEMPORARY END
+
   async function emailNow() {
     if (!saved || emailing) return;
     setEmailing(true);
@@ -815,6 +839,28 @@ export default function BuyReceiptForm({
           {linked ? 'This draft keeps its number when it is finished.' : 'The number is assigned when the receipt is saved.'} The buttons and the ID photo and thumbprint strips are not printed; the thumbprint itself prints on the shop copy only.
         </p>
       </div>
+
+      {/* TEMPORARY START (owner, 2026-12-02, mockup 1): "Print test (No. 1)" strip — remove with printTest() above. */}
+      <div
+        className="brs-test-print mx-auto mt-3 flex flex-col items-stretch gap-2.5 px-3 py-2.5 text-center sm:flex-row sm:items-center sm:text-left"
+        style={{ width: 'min(8.5in, 100%)', border: '1px dashed var(--color-outline-variant)', borderRadius: '0.75rem', background: '#fcfbf7' }}
+      >
+        <span className="self-center rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase" style={{ letterSpacing: '0.14em', color: '#5c4a00', background: '#fbf5dd' }}>
+          Temporary
+        </span>
+        <button
+          type="button"
+          className="outline-button text-xs min-h-[44px] sm:min-h-0"
+          disabled={working || testPrinter.printing}
+          title="Prints what is on the form as receipt No. 1. Nothing is saved."
+          onClick={() => void printTest()}
+        >
+          {testPrinter.printing ? 'Printing…' : 'Print test (No. 1)'}
+        </button>
+        <span className="text-xs" style={hintStyle}>Prints this form as receipt No. 1. Nothing is saved.</span>
+        {testPrinter.host}
+      </div>
+      {/* TEMPORARY END */}
     </form>
     )}
     </>

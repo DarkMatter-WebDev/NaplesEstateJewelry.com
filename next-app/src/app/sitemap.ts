@@ -82,6 +82,9 @@ const STATIC_PAGES = [
   { path: '/estate-jewelry/native-american-jewelry', priority: 0.6, changeFrequency: 'monthly' },
   { path: '/sell/dont-melt-it', priority: 0.6, changeFrequency: 'monthly' },
   { path: '/bullion', priority: 0.7, changeFrequency: 'weekly' },
+  // 2026-12-02: gold / silver / platinum coins we buy (the Gold & Silver Coins
+  // ads land here; /bullion keeps bars and bullion).
+  { path: '/gold-silver-coins', priority: 0.7, changeFrequency: 'monthly' },
   // 2026-09-06: live-prices destination page (social + About menu); low
   // priority on purpose — a link target, not a ranking page.
   { path: '/spot-prices', priority: 0.5, changeFrequency: 'daily' },
