@@ -16,8 +16,9 @@
  * Pure: no React, no Supabase client — `buy-receipt-test-print.test.ts` pins that.
  *
  * To remove: delete this file, its test, `app/api/admin/buy-receipts/test-print/`,
- * and every `TEMPORARY` piece in `BuyReceiptForm.tsx` and `PrintStation.tsx`
- * (search "TEMPORARY"); the SQL file says how to put `order_id` back.
+ * and every `TEMPORARY` piece in `BuyReceiptForm.tsx`, `PrintStation.tsx` and
+ * `SaleStationPrint.tsx` (search "TEMPORARY"); empty the `test-print/` folder of
+ * the `buy-receipt-ids` bucket; the SQL file says how to put `order_id` back.
  */
 import {
   BUY_RECEIPT_DEFAULT_PRINT_SET,
@@ -48,6 +49,34 @@ export const TEST_PRINT_ID = 'test-print';
 export const TEST_PRINT_ORDER_NUMBER = 'TEST No. 1';
 /** Said when the SQL file has not been run yet (Postgres 23502: `order_id` still NOT NULL). */
 export const TEST_PRINT_NEEDS_SQL = 'The desktop test print needs supabase/buy-receipt-test-print-2026-12.sql run in Supabase first.';
+
+/**
+ * 2026-12-03 (owner: "it needs to print out" the ID photo and thumbprint): on a
+ * form that was never saved, the ID photo and thumbprint exist only in the
+ * laptop's browser, so the desktop could not print them. The test print now
+ * sends them along; the route stores them in the PRIVATE `buy-receipt-ids`
+ * bucket under this folder (never on a receipt), and the station loads them by
+ * path exactly like a real receipt's. Each new test print clears the folder's
+ * pictures older than `TEST_PRINT_PICTURE_KEEP_MS`; removing the feature
+ * empties the folder (TASKS.md 2026-12-02 (13)).
+ */
+export const TEST_PRINT_PICTURE_FOLDER = 'test-print';
+/** Long enough for the station to print (and "Print again") it; short enough that an ID photo does not linger. */
+export const TEST_PRINT_PICTURE_KEEP_MS = 60 * 60 * 1000;
+
+export function testPrintPicturePath(kind: 'id' | 'thumbprint', fileId: string): string {
+  return `${TEST_PRINT_PICTURE_FOLDER}/${fileId}-${kind}.webp`;
+}
+
+/** The folder's pictures to clear: listed objects created before `nowMs - TEST_PRINT_PICTURE_KEEP_MS` (no date → kept). */
+export function staleTestPrintPictures(files: { name: string; created_at?: string | null }[], nowMs: number): string[] {
+  return files
+    .filter((file) => {
+      const made = Date.parse(String(file.created_at ?? ''));
+      return file.name.endsWith('.webp') && Number.isFinite(made) && made < nowMs - TEST_PRINT_PICTURE_KEEP_MS;
+    })
+    .map((file) => `${TEST_PRINT_PICTURE_FOLDER}/${file.name}`);
+}
 
 function text(value: string | null | undefined): string | null {
   const trimmed = String(value ?? '').trim();

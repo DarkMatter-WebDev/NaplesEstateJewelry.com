@@ -13,11 +13,15 @@ import { BUY_RECEIPT_PRINT_SETS, blankBuyReceiptDraft, buyReceiptContentColumns,
 import { isPaperReceipt } from '../sale-print-requests';
 import {
   TEST_PRINT_ID,
+  TEST_PRINT_PICTURE_FOLDER,
+  TEST_PRINT_PICTURE_KEEP_MS,
   TEST_PRINT_RECEIPT_NUMBER,
   coerceTestDraft,
   readTestPrintPaper,
+  staleTestPrintPictures,
   testPrintCopies,
   testPrintPaper,
+  testPrintPicturePath,
   testPrintReceipt,
 } from '../buy-receipt-test-print';
 
@@ -119,19 +123,55 @@ describe('temporary "Print test (No. 1)"', () => {
     // buy_receipts is only READ (a saved draft's picture paths).
     expect(ROUTE.match(/\.from\('buy_receipts'\)\s*\.(\w+)/g)).toEqual([".from('buy_receipts')\n      .select"]);
     // Calls only (the comments may name what it does NOT do).
-    for (const word of ['.update(', '.upsert(', '.delete(', '.rpc(', '.storage', 'uploadIdPhoto', 'uploadThumbprint', 'sendBuyReceiptEmail', 'buy-receipt-mailer', 'resend', 'createReceipt', 'createServiceClient', 'fetch(']) {
+    for (const word of ['.update(', '.upsert(', '.delete(', '.rpc(', 'getPublicUrl', 'createSignedUrl', 'product-images', 'uploadIdPhoto', 'uploadThumbprint', 'sendBuyReceiptEmail', 'buy-receipt-mailer', 'resend', 'createReceipt', 'createServiceClient', 'fetch(']) {
       expect(ROUTE, word).not.toContain(word);
     }
     expect(ROUTE.match(/\.insert\(/g)).toHaveLength(1);
+  });
+
+  it('2026-12-03: an unsaved form\'s ID photo + thumbprint go to the PRIVATE bucket under test-print/ only, verified WebP', () => {
+    expect(ROUTE).toContain('admin.supabase.storage.from(BUY_RECEIPT_ID_BUCKET)');
+    expect(ROUTE.match(/\.upload\(/g)).toHaveLength(1);
+    expect(ROUTE).toContain('const path = testPrintPicturePath(kind, crypto.randomUUID());');
+    expect(ROUTE).toContain("bucket.upload(path, encoded, { contentType: 'image/webp', cacheControl: '0', upsert: false })");
+    expect(ROUTE.match(/produced\.format !== 'webp'/g)).toHaveLength(2);
+    expect(ROUTE).toContain('.webp({ lossless: true })');
+    // The sweep lists and clears only the test folder.
+    expect(ROUTE).toContain('bucket.list(TEST_PRINT_PICTURE_FOLDER');
+    expect(testPrintPicturePath('id', 'abc')).toBe('test-print/abc-id.webp');
+    expect(testPrintPicturePath('thumbprint', 'abc')).toBe('test-print/abc-thumbprint.webp');
+    expect(TEST_PRINT_PICTURE_FOLDER).toBe('test-print');
+  });
+
+  it('clears test pictures older than an hour, keeps newer ones and anything undated or not a picture', () => {
+    const now = Date.parse(NOW);
+    const at = (ms: number) => new Date(now - ms).toISOString();
+    const stale = staleTestPrintPictures(
+      [
+        { name: 'old-id.webp', created_at: at(TEST_PRINT_PICTURE_KEEP_MS + 1000) },
+        { name: 'new-id.webp', created_at: at(60_000) },
+        { name: 'nodate-id.webp', created_at: null },
+        { name: '.emptyFolderPlaceholder', created_at: at(TEST_PRINT_PICTURE_KEEP_MS * 5) },
+      ],
+      now,
+    );
+    expect(stale).toEqual(['test-print/old-id.webp']);
   });
 
   it('the form button goes to the test route and nowhere else', () => {
     const strip = temporary(FORM, '{/* TEMPORARY START', '{/* TEMPORARY END');
     expect(strip).toContain('endpoint="/api/admin/buy-receipts/test-print"');
     expect(strip).toContain('label="Print test (No. 1)"');
+    expect(strip).toContain('formBody={testPrintForm}');
     for (const call of ['createReceipt', 'finishDraftReceipt', 'saveDraftReceipt', 'uploadIdPhoto', 'uploadThumbprint', 'emailReceipt', 'requestPrint', 'submit(', 'saveDraft(', 'onClick']) {
       expect(strip, call).not.toContain(call);
     }
+    // It sends the browser-held pictures with the form, and only for an unsaved form.
+    const builder = temporary(FORM, 'function testPrintForm(): FormData {', '\n  }\n');
+    expect(builder).toContain("form.append('payload', JSON.stringify({ draft, setKey, draftId: linked?.id ?? null }));");
+    expect(builder).toContain("if (!linked && photo) form.append('photo', photo.blob");
+    expect(builder).toContain("if (!linked && thumbprint) form.append('print', thumbprint.blob");
+    for (const call of ['fetch(', 'uploadIdPhoto', 'uploadThumbprint', 'createReceipt']) expect(builder, call).not.toContain(call);
   });
 
   it('the station prints a test request as the never-recorded `test-print`, then marks only the request', () => {

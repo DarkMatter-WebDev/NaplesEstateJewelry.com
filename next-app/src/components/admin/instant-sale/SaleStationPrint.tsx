@@ -29,6 +29,7 @@ export default function SaleStationPrint({
   initialError = null,
   endpoint,
   body,
+  formBody,
   label = 'Send to desktop printer',
   buttonClassName = 'outline-button text-xs',
 }: {
@@ -39,6 +40,11 @@ export default function SaleStationPrint({
   endpoint?: string;
   /** JSON sent to that route (e.g. which pickup copies). */
   body?: unknown;
+  /**
+   * TEMPORARY (2026-12-03, buy receipt "Print test (No. 1)"): a multipart body built
+   * at the moment of sending (it carries pictures); wins over `body`. Remove with the test print.
+   */
+  formBody?: () => FormData;
   label?: string;
   buttonClassName?: string;
 }) {
@@ -56,7 +62,11 @@ export default function SaleStationPrint({
     try {
       const res = await fetch(endpoint ?? `/api/admin/in-store-sales/${orderId}/print-request`, {
         method: 'POST',
-        ...(body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
+        ...(formBody
+          ? { body: formBody() }
+          : body === undefined
+            ? {}
+            : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.request) {
@@ -70,7 +80,7 @@ export default function SaleStationPrint({
     } finally {
       setBusy(false);
     }
-  }, [orderId, endpoint, body]);
+  }, [orderId, endpoint, body, formBody]);
 
   // Watch the row until the station marks it printed.
   useEffect(() => {

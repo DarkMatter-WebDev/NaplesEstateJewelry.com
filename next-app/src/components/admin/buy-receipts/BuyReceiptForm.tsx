@@ -295,6 +295,20 @@ export default function BuyReceiptForm({
     else setLinked(result.receipt);
   }
 
+  /**
+   * TEMPORARY (owner, 2026-12-03): "Print test (No. 1)" also prints the ID photo and thumbprint.
+   * An unsaved form holds them only here in the browser, so they go with the request
+   * (app/api/admin/buy-receipts/test-print stores them under test-print/ for the station).
+   * A saved draft's are already stored and are read there by `draftId`.
+   */
+  function testPrintForm(): FormData {
+    const form = new FormData();
+    form.append('payload', JSON.stringify({ draft, setKey, draftId: linked?.id ?? null }));
+    if (!linked && photo) form.append('photo', photo.blob, 'seller-id.jpg');
+    if (!linked && thumbprint) form.append('print', thumbprint.blob, 'seller-thumbprint.png');
+    return form;
+  }
+
   /** The address bar follows the form: a draft's own address while it is one, the plain New receipt address otherwise. A refresh then opens the same thing. */
   function showAddress(path: string) {
     try {
@@ -830,11 +844,11 @@ export default function BuyReceiptForm({
         <SaleStationPrint
           orderId=""
           endpoint="/api/admin/buy-receipts/test-print"
-          body={{ draft, setKey, draftId: linked?.id ?? null }}
+          formBody={testPrintForm}
           label="Print test (No. 1)"
           buttonClassName="outline-button text-xs min-h-[44px] sm:min-h-0"
         />
-        <span className="text-xs" style={hintStyle}>Prints this form on the desktop printer as receipt No. 1. Nothing is saved.</span>
+        <span className="text-xs" style={hintStyle}>Prints this form on the desktop printer as receipt No. 1, with the ID photo and thumbprint. Nothing is saved.</span>
       </div>
       {/* TEMPORARY END */}
     </form>
