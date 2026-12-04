@@ -35,7 +35,8 @@ const now = new Date('2026-11-21T19:00:00Z');
 function receipt(items: { description: string; amount: string }[], extra: Record<string, unknown> = {}) {
   return {
     ...blankBuyReceiptDraft(),
-    sellerName: 'Maria Alvarez',
+    sellerFirstName: 'Maria',
+    sellerLastName: 'Alvarez',
     sellerPhone: '(239) 555-0134',
     sellerEmail: 'maria@example.com',
     items: items.map((item) => ({ qty: '', ...item })),

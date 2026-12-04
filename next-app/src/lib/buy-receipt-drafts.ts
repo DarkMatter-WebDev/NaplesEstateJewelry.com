@@ -6,7 +6,11 @@ import {
   BUY_RECEIPT_MAX_PAYMENTS,
   BUY_RECEIPT_NOTES_MAX,
   BUY_RECEIPT_REFERENCE_MAX,
+  blankDraftItem,
+  blankSellerFields,
+  draftSellerName,
   draftTotal,
+  splitSellerName,
   type BuyReceiptDraft,
   type BuyReceiptRow,
 } from '@/lib/buy-receipts';
@@ -52,18 +56,8 @@ export const DRAFT_NOT_SAVED = 'Could not save the draft. Nothing was recorded.'
 const SELLER_TEXT_MAX = 200;
 const SHORT_TEXT_MAX = 30;
 
-const SELLER_FIELDS = [
-  'sellerName',
-  'sellerPhone',
-  'sellerEmail',
-  'sellerStreet',
-  'sellerCity',
-  'sellerState',
-  'sellerZip',
-  'sellerIdType',
-  'sellerIdLast4',
-  'sellerDob',
-] as const;
+/** Every seller box of the form (2026-12-04: the name in three boxes, one ID number box, the FinderPawn details). */
+const SELLER_FIELDS = Object.keys(blankSellerFields()) as (keyof ReturnType<typeof blankSellerFields>)[];
 
 function text(value: unknown, max: number): string {
   return typeof value === 'string' ? value.slice(0, max) : '';
@@ -83,11 +77,28 @@ export function sanitizeBuyReceiptDraft(raw: unknown): BuyReceiptDraft {
   const source = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const seller = {} as Record<(typeof SELLER_FIELDS)[number], string>;
   for (const key of SELLER_FIELDS) seller[key] = text(source[key], SELLER_TEXT_MAX);
+  // A draft saved before 2026-12-04 has one name box and a "last 4" box: carried into the new boxes.
+  const hasNameParts = ['sellerFirstName', 'sellerMiddleName', 'sellerLastName'].some((key) => typeof source[key] === 'string');
+  if (!hasNameParts && typeof source.sellerName === 'string') {
+    const split = splitSellerName(source.sellerName.slice(0, SELLER_TEXT_MAX));
+    seller.sellerFirstName = split.first;
+    seller.sellerMiddleName = split.middle;
+    seller.sellerLastName = split.last;
+  }
+  if (typeof source.sellerIdNumber !== 'string' && typeof source.sellerIdLast4 === 'string') {
+    seller.sellerIdNumber = text(source.sellerIdLast4, SELLER_TEXT_MAX);
+  }
+  // Country starts 'US' on a new form; an old draft never had the box.
+  if (typeof source.sellerCountry !== 'string') seller.sellerCountry = blankSellerFields().sellerCountry;
 
   const items = rows(source.items, BUY_RECEIPT_MAX_ITEMS).map((row) => ({
     qty: text(row.qty, SHORT_TEXT_MAX),
     description: text(row.description, BUY_RECEIPT_DESCRIPTION_MAX),
     amount: text(row.amount, SHORT_TEXT_MAX),
+    type: text(row.type, SHORT_TEXT_MAX),
+    metal: text(row.metal, SHORT_TEXT_MAX),
+    karat: text(row.karat, SHORT_TEXT_MAX),
+    grams: text(row.grams, SHORT_TEXT_MAX),
   }));
   const payments = rows(source.payments, BUY_RECEIPT_MAX_PAYMENTS).map((row) => ({
     method: text(row.method, SHORT_TEXT_MAX),
@@ -98,7 +109,7 @@ export function sanitizeBuyReceiptDraft(raw: unknown): BuyReceiptDraft {
   return {
     ...seller,
     // The paper always has at least one row of each to type in.
-    items: items.length > 0 ? items : [{ qty: '', description: '', amount: '' }],
+    items: items.length > 0 ? items : [blankDraftItem()],
     payments: payments.length > 0 ? payments : [{ method: '', reference: '', amount: '' }],
     notes: text(source.notes, BUY_RECEIPT_NOTES_MAX),
     // Seller's copy language (2026-11-19). A draft saved before it existed opens in English.
@@ -134,7 +145,7 @@ export type BuyReceiptDraftSave = {
 export function normalizeBuyReceiptDraftSave(body: unknown): { value: BuyReceiptDraftSave } | { error: string } {
   const source = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
   const draft = sanitizeBuyReceiptDraft(source);
-  const sellerName = draft.sellerName.replace(/\s+/g, ' ').trim();
+  const sellerName = draftSellerName(draft);
   if (!sellerName) return { error: BUY_RECEIPT_DRAFT_NAME_NEEDED };
   return {
     value: {

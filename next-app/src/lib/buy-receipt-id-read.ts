@@ -1,4 +1,20 @@
-import { BUY_RECEIPT_ID_TYPES, easternDayKey, type BuyReceiptDraft, type BuyReceiptIdType } from '@/lib/buy-receipts';
+import {
+  SELLER_EYES,
+  SELLER_GENDERS,
+  SELLER_HAIR,
+  SELLER_HEIGHT_MAX_IN,
+  SELLER_HEIGHT_MIN_IN,
+  SELLER_WEIGHT_MAX_LB,
+  type CodeChoice,
+} from '@/lib/buy-receipt-details';
+import {
+  BUY_RECEIPT_ID_TYPES,
+  SELLER_ID_NUMBER_MAX,
+  easternDayKey,
+  splitSellerName,
+  type BuyReceiptDraft,
+  type BuyReceiptIdType,
+} from '@/lib/buy-receipts';
 
 /**
  * "Fill form from ID" on the buy receipt (owner, 2026-10-09).
@@ -6,6 +22,11 @@ import { BUY_RECEIPT_ID_TYPES, easternDayKey, type BuyReceiptDraft, type BuyRece
  * With the box ticked, the photo of the seller's ID is read by the AI and the
  * seller boxes that are still EMPTY are filled in. Anything already typed is left
  * exactly as it is. Phone and email are not on a license, so they are never filled.
+ *
+ * 2026-12-04 (FinderPawn): the name comes back in its three parts, the WHOLE ID
+ * number (it fills the one ID number box; the paper still prints only its last
+ * 4), the issuing state, and — when the card prints them — sex, height, weight,
+ * hair and eyes. Race and employer are never read: the owner picks those.
  *
  * This file is the pure half: what the AI is asked for, how its answer is
  * checked, and which boxes may be written. The call itself lives in
@@ -18,7 +39,9 @@ import { BUY_RECEIPT_ID_TYPES, easternDayKey, type BuyReceiptDraft, type BuyRece
 
 /** What can be read off an ID, in the form's own shapes. `null` = not read; the box stays as it is. */
 export type IdReadFields = {
-  name: string | null;
+  lastName: string | null;
+  firstName: string | null;
+  middleName: string | null;
   street: string | null;
   city: string | null;
   /** Two capital letters. */
@@ -26,42 +49,70 @@ export type IdReadFields = {
   /** `12345` or `12345-6789`. */
   zip: string | null;
   idType: BuyReceiptIdType | null;
-  /** The last four letters or digits of the ID number; the full number never leaves the server. */
-  idLast4: string | null;
+  /** The whole ID number as printed (letters, digits, spaces, dashes). Kept internally; the paper prints its last 4. */
+  idNumber: string | null;
+  /** Two capital letters: the state that issued the card. */
+  issuedBy: string | null;
+  /** `SELLER_GENDERS` code. */
+  gender: string | null;
+  /** Total inches. */
+  heightIn: number | null;
+  /** Pounds. */
+  weightLb: number | null;
+  /** `SELLER_HAIR` code. */
+  hair: string | null;
+  /** `SELLER_EYES` code. */
+  eyes: string | null;
   /** `YYYY-MM-DD`. */
   dob: string | null;
 };
 
 export const EMPTY_ID_READ: IdReadFields = {
-  name: null,
+  lastName: null,
+  firstName: null,
+  middleName: null,
   street: null,
   city: null,
   state: null,
   zip: null,
   idType: null,
-  idLast4: null,
+  idNumber: null,
+  issuedBy: null,
+  gender: null,
+  heightIn: null,
+  weightLb: null,
+  hair: null,
+  eyes: null,
   dob: null,
 };
 
 /** The state a blank receipt starts with (`blankBuyReceiptDraft`). */
 const DEFAULT_STATE = 'FL';
 
-export const ID_READ_PROMPT_VERSION = 'buy-receipt-id-read-v1';
+export const ID_READ_PROMPT_VERSION = 'buy-receipt-id-read-v2';
 
 export const ID_READ_SYSTEM_PROMPT = `You transcribe the printed text of a government-issued photo ID for a licensed secondhand-goods dealer in Florida. The dealer must record the seller's identity on every purchase receipt. A staff member photographed the ID with the seller present and checks every value against the card afterwards.
 
 Transcribe only what is printed on the card. Never guess: if a value is missing, cut off, blurred or you are not sure of every character, return null for that value. A wrong digit is worse than an empty box.
 
 Respond with a single raw JSON object (no markdown, no commentary), shaped exactly:
-{"name": string|null, "street": string|null, "city": string|null, "state": string|null, "zip": string|null, "idType": string|null, "idNumber": string|null, "dob": string|null}
+{"lastName": string|null, "firstName": string|null, "middleName": string|null, "street": string|null, "city": string|null, "state": string|null, "zip": string|null, "idType": string|null, "idNumber": string|null, "issuedBy": string|null, "sex": string|null, "height": string|null, "weight": string|null, "hair": string|null, "eyes": string|null, "dob": string|null}
 
-- name: the holder's full name in natural order, "First Middle Last" (cards usually print LAST, FIRST MIDDLE), including a suffix such as Jr or III. Normal capitalisation, e.g. "Maria T Lopez", not capitals.
+- lastName: the holder's last name, with any suffix such as Jr or III. Normal capitalisation, e.g. "Lopez", not capitals.
+- firstName: the holder's first name, normal capitalisation.
+- middleName: the middle name or initial as printed, or null when there is none.
 - street: the street line of the address, with any apartment or unit. Normal capitalisation, e.g. "1250 Pine Ridge Rd Apt 4".
 - city: the city of the address, normal capitalisation.
 - state: the two-letter postal abbreviation of the state in the ADDRESS, in capitals.
 - zip: the ZIP code of the address, "12345" or "12345-6789".
 - idType: exactly one of ${BUY_RECEIPT_ID_TYPES.map((type) => `"${type}"`).join(', ')}. A driver license or learner permit is "Driver license"; a state identification card is "State ID"; use "Other" for any other government ID.
-- idNumber: the license or ID number exactly as printed.
+- idNumber: the license or ID number exactly as printed, including any dashes.
+- issuedBy: the two-letter postal abbreviation of the state that ISSUED the card, in capitals.
+- sex: "M", "F" or "U" as printed in the SEX field; null when the card has none.
+- height: as printed in the HGT field, e.g. "5-04" or "5'04\"" (feet and inches); null when the card has none.
+- weight: the WGT field in pounds, digits only, e.g. "135"; null when the card has none.
+- hair: the HAIR field as printed, e.g. "BRO"; null when the card has none.
+- eyes: the EYES field as printed, e.g. "HAZ"; null when the card has none.
 - dob: the date of birth as YYYY-MM-DD (US cards print MM/DD/YYYY).
 
 If the picture does not show an ID, or nothing on it can be read, return the object with every value null.`;
@@ -101,10 +152,48 @@ function cleanIdType(value: unknown): BuyReceiptIdType | null {
   return BUY_RECEIPT_ID_TYPES.find((type) => type.toLowerCase() === text) ?? null;
 }
 
-/** The whole number comes back from the model; only its last four characters are kept. */
-function cleanIdLast4(value: unknown): string | null {
-  const characters = collapse(value).replace(/[^A-Za-z0-9]/g, '');
-  return characters.length >= 4 ? characters.slice(-4).toUpperCase() : null;
+/** The whole number, as the form's one ID number box accepts it. A number of 4 or fewer characters is not a real one. */
+function cleanIdNumber(value: unknown): string | null {
+  const text = collapse(value).toUpperCase();
+  if (!/^[A-Z0-9 -]+$/.test(text) || text.length > SELLER_ID_NUMBER_MAX) return null;
+  return text.replace(/[^A-Z0-9]/g, '').length > 4 ? text : null;
+}
+
+/** "M" / "Male" → the list's code. */
+function cleanCode(value: unknown, list: readonly CodeChoice[]): string | null {
+  const text = collapse(value).toUpperCase();
+  if (!text) return null;
+  return list.find((choice) => choice.code === text || choice.label.toUpperCase() === text)?.code ?? null;
+}
+
+/**
+ * Card hair/eye wording → the NCIC code. Cards print the code ("BRO") or the
+ * word ("BROWN"); a few use other spellings ("BLN"/"BLD" for blond, "BAL" for bald).
+ */
+const HAIR_ALIASES: Record<string, string> = { BAL: 'BLD', BALD: 'BLD', BLOND: 'BLN', BLONDE: 'BLN', GREY: 'GRY', SAN: 'SDY', WHT: 'WHI', BRN: 'BRO', BLACK: 'BLK' };
+const EYE_ALIASES: Record<string, string> = { BRN: 'BRO', GREY: 'GRY', HAZEL: 'HAZ', BLUE: 'BLU', GREEN: 'GRN', BLACK: 'BLK', BROWN: 'BRO', MULTI: 'MUL' };
+
+function cleanColor(value: unknown, list: readonly CodeChoice[], aliases: Record<string, string>): string | null {
+  const text = collapse(value).toUpperCase();
+  if (!text) return null;
+  return cleanCode(aliases[text] ?? text, list);
+}
+
+/** "5-04", "5'04\"", "5' 4", "504" → 64 inches; anything else → null. */
+function cleanHeight(value: unknown): number | null {
+  const text = collapse(value);
+  const match = /^(\d)\s*(?:'|ft|-|\s)\s*(\d{1,2})\s*(?:"|''|in)?$/i.exec(text) ?? /^(\d)(\d{2})$/.exec(text);
+  if (!match) return null;
+  const inches = Number(match[1]) * 12 + Number(match[2]);
+  if (Number(match[2]) > 11 || inches < SELLER_HEIGHT_MIN_IN || inches > SELLER_HEIGHT_MAX_IN) return null;
+  return inches;
+}
+
+function cleanWeight(value: unknown): number | null {
+  const text = collapse(value).replace(/\s*(lbs?|pounds?)\.?$/i, '');
+  if (!/^\d{2,3}$/.test(text)) return null;
+  const pounds = Number(text);
+  return pounds >= 1 && pounds <= SELLER_WEIGHT_MAX_LB ? pounds : null;
 }
 
 function cleanDob(value: unknown, now: Date): string | null {
@@ -135,14 +224,26 @@ export function parseIdReadJson(text: string): Record<string, unknown> | null {
 export function coerceIdRead(raw: unknown, now: Date = new Date()): IdReadFields {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ...EMPTY_ID_READ };
   const source = raw as Record<string, unknown>;
+  // The name in parts; an answer in the old shape ("name") is split.
+  const legacy = source.lastName === undefined && source.firstName === undefined && typeof source.name === 'string'
+    ? splitSellerName(source.name)
+    : null;
   return {
-    name: cleanText(source.name, 120),
+    lastName: cleanText(legacy ? legacy.last : source.lastName, 60),
+    firstName: cleanText(legacy ? legacy.first : source.firstName, 60),
+    middleName: cleanText(legacy ? legacy.middle : source.middleName, 60),
     street: cleanText(source.street, 120),
     city: cleanText(source.city, 80),
     state: cleanState(source.state),
     zip: cleanZip(source.zip),
     idType: cleanIdType(source.idType),
-    idLast4: cleanIdLast4(source.idNumber ?? source.idLast4),
+    idNumber: cleanIdNumber(source.idNumber),
+    issuedBy: cleanState(source.issuedBy),
+    gender: cleanCode(source.sex ?? source.gender, SELLER_GENDERS),
+    heightIn: cleanHeight(source.height),
+    weightLb: cleanWeight(source.weight),
+    hair: cleanColor(source.hair, SELLER_HAIR, HAIR_ALIASES),
+    eyes: cleanColor(source.eyes, SELLER_EYES, EYE_ALIASES),
     dob: cleanDob(source.dob, now),
   };
 }
@@ -164,16 +265,37 @@ export function applyIdReadToDraft(draft: BuyReceiptDraft, fields: IdReadFields)
   const fill = (current: string, read: string | null) => (empty(current) && read ? read : current);
   const addressUntouched = empty(draft.sellerStreet) && empty(draft.sellerCity) && empty(draft.sellerZip);
   const stateOpen = empty(draft.sellerState) || (draft.sellerState.trim().toUpperCase() === DEFAULT_STATE && addressUntouched);
+  const number = (current: string, read: number | null) => (empty(current) && read != null ? String(read) : current);
 
   return {
     ...draft,
-    sellerName: fill(draft.sellerName, fields.name),
+    sellerLastName: fill(draft.sellerLastName, fields.lastName),
+    sellerFirstName: fill(draft.sellerFirstName, fields.firstName),
+    sellerMiddleName: fill(draft.sellerMiddleName, fields.middleName),
     sellerStreet: fill(draft.sellerStreet, fields.street),
     sellerCity: fill(draft.sellerCity, fields.city),
     sellerState: stateOpen && fields.state ? fields.state : draft.sellerState,
     sellerZip: fill(draft.sellerZip, fields.zip),
     sellerIdType: fill(draft.sellerIdType, fields.idType),
-    sellerIdLast4: fill(draft.sellerIdLast4, fields.idLast4),
+    sellerIdNumber: fill(draft.sellerIdNumber, fields.idNumber),
+    sellerIdIssuedBy: fill(draft.sellerIdIssuedBy, fields.issuedBy),
+    sellerGender: fill(draft.sellerGender, fields.gender),
+    sellerHeight: number(draft.sellerHeight, fields.heightIn),
+    sellerWeight: number(draft.sellerWeight, fields.weightLb),
+    sellerHair: fill(draft.sellerHair, fields.hair),
+    sellerEyes: fill(draft.sellerEyes, fields.eyes),
     sellerDob: fill(draft.sellerDob, fields.dob),
   };
+}
+
+/** "First Middle Last" from what was read — for the Local Pickup log, which keeps one name. */
+export function idReadFullName(fields: Pick<IdReadFields, 'firstName' | 'middleName' | 'lastName'>): string | null {
+  const name = [fields.firstName, fields.middleName, fields.lastName].filter(Boolean).join(' ');
+  return name || null;
+}
+
+/** The last four letters or digits of the number read — the Local Pickup log keeps only these. */
+export function idReadLast4(fields: Pick<IdReadFields, 'idNumber'>): string | null {
+  const characters = (fields.idNumber ?? '').replace(/[^A-Za-z0-9]/g, '');
+  return characters.length >= 4 ? characters.slice(-4).toUpperCase() : null;
 }

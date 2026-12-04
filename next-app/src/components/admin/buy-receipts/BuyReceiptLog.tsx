@@ -76,6 +76,8 @@ function Tag({ children, tone }: { children: React.ReactNode; tone: 'gold' | 're
 export default function BuyReceiptLog({ adminBasePath, initialRows }: { adminBasePath: string; initialRows: BuyReceiptRow[] }) {
   const [rows, setRows] = useState(initialRows);
   const [query, setQuery] = useState('');
+  /** "Not in FinderPawn yet" (2026-12-04): only recorded receipts not marked "Done in FinderPawn". */
+  const [notEntered, setNotEntered] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sendingId, setSendingId] = useState<string | null>(null);
@@ -98,7 +100,7 @@ export default function BuyReceiptLog({ adminBasePath, initialRows }: { adminBas
       setLoading(true);
       setError(null);
       try {
-        const res = await fetch(`/api/admin/buy-receipts?q=${encodeURIComponent(query.trim())}`, { signal: controller.signal });
+        const res = await fetch(`/api/admin/buy-receipts?q=${encodeURIComponent(query.trim())}${notEntered ? '&finderpawn=pending' : ''}`, { signal: controller.signal });
         const data = (await res.json().catch(() => ({}))) as { receipts?: BuyReceiptRow[]; error?: string };
         if (!res.ok || !data.receipts) setError(data.error ?? 'Could not load the receipts.');
         else setRows(data.receipts);
@@ -112,7 +114,7 @@ export default function BuyReceiptLog({ adminBasePath, initialRows }: { adminBas
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [query]);
+  }, [query, notEntered]);
 
   // Watch the rows that are waiting for the desktop. Keyed by WHICH rows are
   // waiting, so a row that prints (or a new send) restarts or ends the watch.
@@ -264,6 +266,10 @@ export default function BuyReceiptLog({ adminBasePath, initialRows }: { adminBas
           aria-label="Search receipts"
           onChange={(event) => setQuery(event.target.value)}
         />
+        <label className="flex cursor-pointer items-center gap-2 text-sm" title="Recorded receipts not yet marked Done in FinderPawn">
+          <input type="checkbox" className="h-4 w-4" style={{ accentColor: 'var(--color-primary)' }} checked={notEntered} onChange={(event) => setNotEntered(event.target.checked)} />
+          <span>Not in FinderPawn yet</span>
+        </label>
         <span className="text-sm" style={hintStyle}>
           {loading ? 'Searching…' : `${rows.length} ${rows.length === 1 ? 'receipt' : 'receipts'}`}
         </span>
@@ -283,12 +289,12 @@ export default function BuyReceiptLog({ adminBasePath, initialRows }: { adminBas
       {rows.length === 0 ? (
         <div className="border bg-white px-5 py-10 text-center" style={{ borderColor: 'var(--color-outline-variant)' }}>
           <p className="text-lg" style={{ fontFamily: 'var(--font-headline)' }}>
-            {query.trim() ? 'No receipts match that search' : 'No receipts yet'}
+            {notEntered && !query.trim() ? 'Every receipt is in FinderPawn' : query.trim() || notEntered ? 'No receipts match that search' : 'No receipts yet'}
           </p>
           <p className="mt-1 text-sm" style={hintStyle}>
-            {query.trim() ? 'Try a seller name, a phone number or a receipt number.' : 'Saved receipts appear here, newest first.'}
+            {notEntered && !query.trim() ? 'Nothing is waiting to be entered.' : query.trim() ? 'Try a seller name, a phone number or a receipt number.' : 'Saved receipts appear here, newest first.'}
           </p>
-          {!query.trim() && (
+          {!query.trim() && !notEntered && (
             <Link href={`${adminBasePath}/buy-receipts`} className="gold-button mt-4 inline-flex text-xs">
               New receipt
             </Link>
@@ -366,6 +372,7 @@ export default function BuyReceiptLog({ adminBasePath, initialRows }: { adminBas
                         )}
                         {!row.seller_id_photo_path && <Tag tone="grey">No ID photo</Tag>}
                         {row.emailed_at && <Tag tone="green">Emailed</Tag>}
+                        {row.finderpawn_entered_at && <Tag tone="green">In FinderPawn</Tag>}
                       </div>
                     </td>
                     <td className="brl-actions px-4 py-3 text-right whitespace-nowrap">

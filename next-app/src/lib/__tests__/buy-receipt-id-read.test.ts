@@ -1,13 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { blankBuyReceiptDraft, BUY_RECEIPT_ID_TYPES, normalizeBuyReceiptInput } from '@/lib/buy-receipts';
+import { blankBuyReceiptDraft, blankDraftItem, BUY_RECEIPT_ID_TYPES, normalizeBuyReceiptInput } from '@/lib/buy-receipts';
 import {
   EMPTY_ID_READ,
   ID_READ_SYSTEM_PROMPT,
   applyIdReadToDraft,
   coerceIdRead,
+  idReadFullName,
   idReadIsEmpty,
+  idReadLast4,
   parseIdReadJson,
   type IdReadFields,
 } from '@/lib/buy-receipt-id-read';
@@ -15,24 +17,40 @@ import {
 const NOW = new Date('2026-10-09T15:00:00Z');
 
 const CARD = {
-  name: 'Maria T Lopez',
+  lastName: 'Lopez',
+  firstName: 'Maria',
+  middleName: 'T',
   street: '1250 Pine Ridge Rd Apt 4',
   city: 'Naples',
   state: 'FL',
   zip: '34109',
   idType: 'Driver license',
   idNumber: 'L123-456-78-901-0',
+  issuedBy: 'FL',
+  sex: 'F',
+  height: '5-04',
+  weight: '135',
+  hair: 'BRO',
+  eyes: 'HAZ',
   dob: '1958-03-14',
 };
 
 const READ: IdReadFields = {
-  name: 'Maria T Lopez',
+  lastName: 'Lopez',
+  firstName: 'Maria',
+  middleName: 'T',
   street: '1250 Pine Ridge Rd Apt 4',
   city: 'Naples',
   state: 'FL',
   zip: '34109',
   idType: 'Driver license',
-  idLast4: '9010',
+  idNumber: 'L123-456-78-901-0',
+  issuedBy: 'FL',
+  gender: 'F',
+  heightIn: 64,
+  weightLb: 135,
+  hair: 'BRO',
+  eyes: 'HAZ',
   dob: '1958-03-14',
 };
 
@@ -41,19 +59,41 @@ describe('coerceIdRead', () => {
     expect(coerceIdRead(CARD, NOW)).toEqual(READ);
   });
 
-  it('keeps only the last four characters of the ID number', () => {
-    expect(coerceIdRead({ idNumber: 'L123-456-78-901-0' }, NOW).idLast4).toBe('9010');
-    expect(coerceIdRead({ idNumber: 'ab 12 cd' }, NOW).idLast4).toBe('12CD');
-    // Fewer than four characters is not an ID number.
-    expect(coerceIdRead({ idNumber: 'A1' }, NOW).idLast4).toBeNull();
+  it('keeps the whole ID number (2026-12-04), and refuses one too short or odd to be real', () => {
+    expect(coerceIdRead({ idNumber: 'L123-456-78-901-0' }, NOW).idNumber).toBe('L123-456-78-901-0');
+    expect(coerceIdRead({ idNumber: 'ab 12 cd' }, NOW).idNumber).toBe('AB 12 CD');
+    for (const bad of ['A1', '1234', 'A1#23-4', 'x'.repeat(31)]) expect(coerceIdRead({ idNumber: bad }, NOW).idNumber, bad).toBeNull();
+  });
+
+  it('reads the card codes the sheriff asks for, however the card words them', () => {
+    expect(coerceIdRead({ sex: 'Female', height: '5\' 04"', weight: '135 lbs', hair: 'BROWN', eyes: 'Hazel' }, NOW)).toMatchObject({
+      gender: 'F',
+      heightIn: 64,
+      weightLb: 135,
+      hair: 'BRO',
+      eyes: 'HAZ',
+    });
+    expect(coerceIdRead({ height: '510', hair: 'BAL', eyes: 'BRN' }, NOW)).toMatchObject({ heightIn: 70, hair: 'BLD', eyes: 'BRO' });
+    expect(coerceIdRead({ height: '5-13', weight: '5000', hair: 'PLAID', eyes: 'X', sex: 'Q', issuedBy: 'Florida' }, NOW)).toEqual(EMPTY_ID_READ);
+  });
+
+  it('splits an answer in the old shape (one name)', () => {
+    expect(coerceIdRead({ name: 'Maria T Lopez' }, NOW)).toMatchObject({ firstName: 'Maria', middleName: 'T', lastName: 'Lopez' });
+  });
+
+  it('gives the Local Pickup log its one name and the last 4 only', () => {
+    expect(idReadFullName(READ)).toBe('Maria T Lopez');
+    expect(idReadFullName(EMPTY_ID_READ)).toBeNull();
+    expect(idReadLast4(READ)).toBe('9010');
+    expect(idReadLast4(EMPTY_ID_READ)).toBeNull();
   });
 
   it('puts an all-capitals answer into normal capitalisation and leaves a mixed-case one alone', () => {
-    const read = coerceIdRead({ name: 'MARIA T LOPEZ-O’NEIL', street: '1250 PINE RIDGE RD APT 4', city: 'BONITA SPRINGS' }, NOW);
-    expect(read.name).toBe('Maria T Lopez-O’Neil');
+    const read = coerceIdRead({ lastName: 'LOPEZ-O’NEIL', street: '1250 PINE RIDGE RD APT 4', city: 'BONITA SPRINGS' }, NOW);
+    expect(read.lastName).toBe('Lopez-O’Neil');
     expect(read.street).toBe('1250 Pine Ridge Rd Apt 4');
     expect(read.city).toBe('Bonita Springs');
-    expect(coerceIdRead({ name: 'Sean McDonald' }, NOW).name).toBe('Sean McDonald');
+    expect(coerceIdRead({ lastName: 'McDonald' }, NOW).lastName).toBe('McDonald');
   });
 
   it('drops a value that does not have the shape the form accepts', () => {
@@ -108,16 +148,27 @@ describe('applyIdReadToDraft', () => {
     const blank = blankBuyReceiptDraft();
     const filled = applyIdReadToDraft(blank, READ);
     expect(filled).toMatchObject({
-      sellerName: 'Maria T Lopez',
+      sellerLastName: 'Lopez',
+      sellerFirstName: 'Maria',
+      sellerMiddleName: 'T',
       sellerStreet: '1250 Pine Ridge Rd Apt 4',
       sellerCity: 'Naples',
       sellerState: 'FL',
       sellerZip: '34109',
       sellerIdType: 'Driver license',
-      sellerIdLast4: '9010',
+      sellerIdNumber: 'L123-456-78-901-0',
+      sellerIdIssuedBy: 'FL',
+      sellerGender: 'F',
+      sellerHeight: '64',
+      sellerWeight: '135',
+      sellerHair: 'BRO',
+      sellerEyes: 'HAZ',
       sellerDob: '1958-03-14',
       sellerPhone: '',
       sellerEmail: '',
+      // Never read off a card: the owner fills these.
+      sellerRace: '',
+      sellerEmployer: '',
     });
     // The owner's part of the receipt is untouched.
     expect(filled.items).toEqual(blank.items);
@@ -128,22 +179,31 @@ describe('applyIdReadToDraft', () => {
   it('never overwrites a box that already has something in it (owner, 2026-10-09)', () => {
     const typed = {
       ...blankBuyReceiptDraft(),
-      sellerName: 'M. Lopez',
+      sellerLastName: 'Lopez',
+      sellerFirstName: 'M.',
+      sellerMiddleName: 'X',
+      sellerIdIssuedBy: 'NY',
+      sellerGender: 'M',
+      sellerHeight: '70',
+      sellerWeight: '180',
+      sellerHair: 'BLK',
+      sellerEyes: 'BLU',
       sellerStreet: '9 Gulf Shore Blvd',
       sellerCity: 'Marco Island',
       sellerState: 'FL',
       sellerZip: '34145',
       sellerIdType: 'State ID',
-      sellerIdLast4: '0000',
+      sellerIdNumber: '0000',
       sellerDob: '1960-01-01',
     };
     expect(applyIdReadToDraft(typed, READ)).toEqual(typed);
   });
 
   it('fills only the boxes the seller left empty', () => {
-    const half = { ...blankBuyReceiptDraft(), sellerName: 'Maria Lopez', sellerStreet: '9 Gulf Shore Blvd' };
+    const half = { ...blankBuyReceiptDraft(), sellerFirstName: 'Mary', sellerStreet: '9 Gulf Shore Blvd' };
     const filled = applyIdReadToDraft(half, READ);
-    expect(filled.sellerName).toBe('Maria Lopez');
+    expect(filled.sellerFirstName).toBe('Mary');
+    expect(filled.sellerLastName).toBe('Lopez');
     expect(filled.sellerStreet).toBe('9 Gulf Shore Blvd');
     expect(filled.sellerCity).toBe('Naples');
     expect(filled.sellerDob).toBe('1958-03-14');
@@ -162,15 +222,15 @@ describe('applyIdReadToDraft', () => {
   });
 
   it('leaves a box alone when the card gave nothing for it', () => {
-    const filled = applyIdReadToDraft(blankBuyReceiptDraft(), { ...EMPTY_ID_READ, name: 'Maria T Lopez' });
-    expect(filled).toEqual({ ...blankBuyReceiptDraft(), sellerName: 'Maria T Lopez' });
+    const filled = applyIdReadToDraft(blankBuyReceiptDraft(), { ...EMPTY_ID_READ, lastName: 'Lopez', heightIn: 64 });
+    expect(filled).toEqual({ ...blankBuyReceiptDraft(), sellerLastName: 'Lopez', sellerHeight: '64' });
   });
 
   it('produces values the receipt itself accepts', () => {
     const filled = applyIdReadToDraft(blankBuyReceiptDraft(), READ);
     const check = normalizeBuyReceiptInput({
       ...filled,
-      items: [{ qty: '1', description: '14K ring', amount: '100' }],
+      items: [{ ...blankDraftItem(), qty: '1', description: '14K ring', amount: '100' }],
       payments: [{ method: 'cash', reference: '', amount: '100' }],
     });
     expect('error' in check ? check.error : null).toBeNull();
@@ -190,9 +250,12 @@ describe('fill form from ID: where the photo goes and what is kept', () => {
   const detail = read('src', 'components', 'admin', 'buy-receipts', 'BuyReceiptDetail.tsx');
 
   it('asks the model for every box a card can fill, and for the ID types the form lists', () => {
-    for (const key of ['name', 'street', 'city', 'state', 'zip', 'idType', 'idNumber', 'dob']) {
+    for (const key of ['lastName', 'firstName', 'middleName', 'street', 'city', 'state', 'zip', 'idType', 'idNumber', 'issuedBy', 'sex', 'height', 'weight', 'hair', 'eyes', 'dob']) {
       expect(ID_READ_SYSTEM_PROMPT, key).toContain(`"${key}"`);
     }
+    // Race and employer are the owner's to pick: never asked of the model.
+    expect(ID_READ_SYSTEM_PROMPT).not.toContain('"race"');
+    expect(ID_READ_SYSTEM_PROMPT).not.toContain('"employer"');
     for (const type of BUY_RECEIPT_ID_TYPES) expect(ID_READ_SYSTEM_PROMPT, type).toContain(`"${type}"`);
     expect(ID_READ_SYSTEM_PROMPT).toContain('Never guess');
   });

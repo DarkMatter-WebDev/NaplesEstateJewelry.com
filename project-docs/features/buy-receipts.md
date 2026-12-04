@@ -1,5 +1,6 @@
 # Feature: Buy Receipts (Admin)
 
+> 2026-12-04 — 🟡 **FinderPawn (sheriff's reporting)** BUILT + STAGED, ⛔ SQL first — see *FinderPawn (sheriff's reporting)*.
 > Status: **DEPLOYED 2026-09-30** (SQL run and pushed by the owner; signed-out
 > checks pass on production). Everything behind the admin login (saving, the webcam,
 > the photo upload, the print station's live loop, the real printer) is
@@ -44,6 +45,44 @@ Admin → **Buy Receipts** has three tabs:
 
 A saved receipt has its own page, `/admin/buy-receipts/<id>`: print it again,
 edit it, duplicate it, void it, add or replace the ID photo.
+
+## FinderPawn (sheriff's reporting) (2026-12-04)
+
+> 🟡 BUILT + STAGED 2026-12-04, not pushed. ⛔ Run `supabase/buy-receipts-finderpawn-2026-12.sql` BEFORE the push. The bookmark has never run on the live FinderPawn page; the first real receipt is its test. `CHANGELOG.md` 2026-12-04 (3), rules in `DECISIONS.md` → *Buy receipts → the sheriff's FinderPawn ticket*.
+
+Every buy is also entered as a ticket on the Collier County Sheriff's **FinderPawn** site (finderpawn.org → Create Ticket). The receipt now holds everything that ticket asks for.
+
+**On the form — one Seller area** (laptop rows):
+
+| Row | Boxes |
+|---|---|
+| 1 | Last name · First name · Middle · Date of birth ▲ · Gender ◇ |
+| 2 | Phone · Email (optional) · Employer ◇ ("Retired" is fine) |
+| 3 | Street · City · State · ZIP · Country ◇ |
+| 4 | ID type ▲ · ID number (prints last 4 ▲) · Issued by ◇ · Race ◇ (you pick) |
+| 5 | Height ◇ · Weight ◇ · Hair ◇ · Eyes ◇ |
+
+No mark = both copies · ▲ = shop copy only · ◇ = kept internally, never printed (dashed box). A **grey** box is empty and FinderPawn will ask for it. Items add **Type · Metal · Karat · Wt (g) ▲**. On a 768 tablet "Date of birth" shrinks to "DOB"; on a phone the item line folds onto two lines.
+
+**Fill form from ID** also reads the name in parts, the full ID number, where it was issued, sex, height, weight, hair and eyes. It fills only EMPTY boxes. ⛔ It never reads race or employer.
+
+**What prints:** the seller's copy has no ID, no date of birth, and items with the description only. The shop copy adds ID type · last 4 · DOB and a detail line under each item ("Chain · Yellow gold · 14K · 18.6 g"). The seller email has no ID line.
+
+**Sending it to FinderPawn (on a saved receipt):**
+
+1. Press **Copy for FinderPawn** (gold button in the FinderPawn card). A "Missing for FinderPawn" line names any empty box; Copy still works.
+2. Open FinderPawn → **Create Ticket** (link in the green note).
+3. Click **🖊 Fill FinderPawn** in the bookmarks bar. It types the seller boxes, picks the lists, adds each item through FinderPawn's own Jewelry / Article window, then shows a summary. It stops at the first item it cannot place.
+4. Check the page, add photos there if wanted, press **Submit Ticket yourself**. ⛔ The bookmark never submits.
+5. Tick **Done in FinderPawn** on the receipt (records who and when; can be unticked; works on a void receipt).
+
+**Bookmark setup, once per computer:** on a saved receipt open "Set up the bookmark", press Ctrl+Shift+B, and drag the **🖊 Fill FinderPawn** button onto the bar. Clicking it in Admin only says to drag it. React blocks a `javascript:` link, so its address is set after the page draws.
+
+**What goes where on the ticket:** Transaction type B (Purchase/Trade) · date and time of the receipt · seller boxes · Employee "Christopher Surette" · ⛔ Control Number is FinderPawn's own (read-only); the **BUY number goes in each item's Owner Number**. Jewelry → Jewelry window (type, metal, karat, weight "18.6 g"). Coins → Article "Coin Sets (Commerative/Collector)", bars → "Bar (Gold or Silver)", silver bowl / figurine / clock / painting / vase → their article types, with metal, karat and grams added to the description. A line with no type goes as jewelry "Other".
+
+**Log:** tick **Not in FinderPawn yet** to list recorded receipts without the Done tick (it includes every older receipt). Entered receipts show a green "In FinderPawn" tag.
+
+**Code:** `lib/buy-receipt-details.ts` (FinderPawn's code lists, read 2026-12-04) · `lib/finderpawn.ts` (ticket builder, clipboard text, bookmark source) · `FinderPawnCard.tsx` · `PUT /api/admin/buy-receipts/[id]/finderpawn` · Log `?finderpawn=pending` · tests `src/lib/__tests__/finderpawn.test.ts`. **Database:** 13 `seller_*` columns + `finderpawn_entered_at/_by`, a check constraint, and the void guard `buy_receipts_finderpawn_guard` (a void receipt's seller details are frozen; the Done mark is not).
 
 ## Trade-in toward a purchase (2026-11-21)
 

@@ -4,7 +4,38 @@
 > reasoning remain in `CHANGELOG.md`. Older runbooks that cite a dated
 > `DECISIONS.md` "session" or "addendum" should follow the same date/label in
 > `CHANGELOG.md`; those historical entries moved there during the 2026-07-23
-> compaction. Last reconciled: **2026-12-02 (1)**. Before that **2026-11-29 (1)**. Before that **2026-11-27 (4)**. Before that **2026-11-27 (1)**. Before that **2026-11-26 (6)**. Before that **2026-11-26 (5)**. Before that **2026-11-25 (5)**. Before that **2026-11-25 (1)**. Before that **2026-11-24 (11)**. Before that **2026-11-24 (10)**. Before that **2026-11-24 (9)**. Before that **2026-11-24 (4)**. Before that **2026-11-24 (3)**. Before that **2026-11-24 (2)** (docs only, no new decision). Before that **2026-11-24 (1)**. Before that **2026-11-23 (1)**. Before that **2026-11-22 (2)**. Before that **2026-11-22 (1)**. Before that **2026-11-21 (6)**. Before that **2026-11-21 (5)**. Before that, **2026-11-21 (3)**. Before that, **2026-11-21 (2)**. Before that, **2026-11-19 (7)**. Before that, **2026-11-19 (2)**. Before that, **2026-11-18 (12)**. Before that, **2026-11-18 (10)**. Before that, **2026-11-18 (6)**. Before that, **2026-11-18 (4)**. Before that, **2026-11-18 (2)**. Before that, **2026-11-16 (5)**. Before that, **2026-11-16 (1)**. Before that, **2026-11-10 (2)**. Before that, **2026-11-09 (3)**. Before that, **2026-11-09 (1)**. Before that, **2026-11-08 (1)**. Before that, **2026-11-05 (5)**. Before that, **2026-11-05 (2)**. Before that, **2026-11-02 (2)**.
+> compaction. Last reconciled: **2026-12-04 (3)**. Before that **2026-12-04 (2)**. Before that **2026-12-02 (1)**. Before that **2026-11-29 (1)**. Before that **2026-11-27 (4)**. Before that **2026-11-27 (1)**. Before that **2026-11-26 (6)**. Before that **2026-11-26 (5)**. Before that **2026-11-25 (5)**. Before that **2026-11-25 (1)**. Before that **2026-11-24 (11)**. Before that **2026-11-24 (10)**. Before that **2026-11-24 (9)**. Before that **2026-11-24 (4)**. Before that **2026-11-24 (3)**. Before that **2026-11-24 (2)** (docs only, no new decision). Before that **2026-11-24 (1)**. Before that **2026-11-23 (1)**. Before that **2026-11-22 (2)**. Before that **2026-11-22 (1)**. Before that **2026-11-21 (6)**. Before that **2026-11-21 (5)**. Before that, **2026-11-21 (3)**. Before that, **2026-11-21 (2)**. Before that, **2026-11-19 (7)**. Before that, **2026-11-19 (2)**. Before that, **2026-11-18 (12)**. Before that, **2026-11-18 (10)**. Before that, **2026-11-18 (6)**. Before that, **2026-11-18 (4)**. Before that, **2026-11-18 (2)**. Before that, **2026-11-16 (5)**. Before that, **2026-11-16 (1)**. Before that, **2026-11-10 (2)**. Before that, **2026-11-09 (3)**. Before that, **2026-11-09 (1)**. Before that, **2026-11-08 (1)**. Before that, **2026-11-05 (5)**. Before that, **2026-11-05 (2)**. Before that, **2026-11-02 (2)**.
+
+## Buy receipts → the sheriff's FinderPawn ticket (2026-12-04 (3))
+
+- **Owner:** "update the buy receipt form to match our new reporting requirement with the Collier sheriff's dept"; "limit what goes on the customer copy"; "limit what gets printed at all, most we will keep internally"; one seller area, no redundant name boxes; mockup 2 → "Yes, build it".
+- **What prints:**
+  - Seller's copy: name, phone, email, address, items (description only) and money. ⛔ No ID type, no ID last 4, no date of birth, no item weight.
+  - Shop copy: the same, plus ID type · last 4 · DOB, and the item detail line (type · metal · karat · grams).
+  - ⛔ Never printed or emailed: the full ID number, issued-by, country, gender, race, height, weight, hair, eyes, employer.
+- **Stored as FinderPawn's own codes** (NCIC: M/F/U, W/B/H/I/A/U, BRO, HAZ …, height in inches) so the ticket gets exactly what its lists hold. If FinderPawn changes a list, update `lib/buy-receipt-details.ts` after reading the page again.
+- **Full ID number kept internally** (admin-only RLS row). The paper prints the last 4 only. The pickup log still keeps the last 4 only.
+- ⛔ **AI never reads race or employer** off an ID; the owner picks them. The ID read fills only empty boxes.
+- **Transfer = the bookmark,** owner's choice. The ticket goes to the clipboard of the computer in use, never to a server. ⛔ The bookmark never presses Submit and never touches photo boxes; the owner checks and submits. No automation submits anything on FinderPawn.
+- **Employee** = "Christopher Surette" on every ticket (owner).
+- **BUY number → each item's Owner Number,** because FinderPawn's Control Number is read-only and FinderPawn numbers its own tickets. The owner asked for the Control Number "if that's acceptable"; it is not possible.
+- **Coins** → "Coin Sets (Commerative/Collector)" and **bars** → "Bar (Gold or Silver)" (owner). Rose gold → "Other", with "(rose gold)" in the description.
+- **Evidence:** `CHANGELOG.md` 2026-12-04 (3).
+
+## No awkward wraps in card titles and text (2026-12-04 (2))
+
+- **Owner:** "we dont want awkward wraps".
+- **What counts as awkward:**
+  - a card title over 2 lines at 375 px or wider;
+  - one word left alone on a last line;
+  - a narrow multi-column grid that breaks a title into a stack of single words.
+- **Fixes, in this order:**
+  1. Fewer columns at that width.
+  2. `text-balance` for titles and centred intro lines; `text-pretty` for body text.
+  3. Shrink in place by about 1 px (see the compact-labels rule).
+- **Never:** reword, move or stack labels to fix a wrap.
+- **Before building:** check wraps on new card grids at 375 / 768 / 1024 px, EN + ES. 320 px may run to 3 lines.
+- **Evidence:** `CHANGELOG.md` 2026-12-04 (2).
 
 ## Coins get their own page, `/gold-silver-coins`; `/bullion` keeps bars (2026-12-02)
 

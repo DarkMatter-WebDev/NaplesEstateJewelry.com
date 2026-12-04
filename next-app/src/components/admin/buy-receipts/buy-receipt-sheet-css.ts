@@ -13,10 +13,11 @@
 // reads, and how the signature lines already worked). Table column headings
 // stay on top — they head a column, they do not label one blank.
 //
-// The form (edit mode) differs from the printed paper in ONE thing (owner,
-// 2026-10-03, "layout B"): the Email box is one column wider and the Name box
-// one narrower, so the two small boxes "Email copy" and "Mailing list" fit on
-// the Email label's line. The printed paper keeps Name 5 / Phone 3 / Email 4.
+// The form's Seller section (`.brs-seller`, mockup 2, 2026-12-04) holds more
+// boxes than the paper prints: the name in three parts, the full ID number and
+// the sheriff's FinderPawn details. Its Email box is five columns, so the two
+// small boxes "Email copy" and "Mailing list" fit on the Email label's line.
+// The printed paper keeps Name 5 / Phone 3 / Email 4.
 
 export const BUY_RECEIPT_SHEET_CSS = `
 .buy-receipt-sheet {
@@ -131,6 +132,28 @@ export const BUY_RECEIPT_SHEET_CSS = `
   .buy-receipt-sheet .brs-two .brs-opt { display: none; }
 }
 
+/* The Seller section of the form (mockup 2, 2026-12-04). ▲ = prints on the shop copy only, ◇ = kept
+   internally and never printed (dashed boxes). A grey box is empty and the sheriff's FinderPawn ticket
+   still needs it. The legend sits on the section title's line. */
+.buy-receipt-sheet .brs-seller-title { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; }
+.buy-receipt-sheet .brs-legend { font-family: var(--font-body, Arial), Arial, Helvetica, sans-serif; font-size: 10.5px; font-weight: 400; color: #746b5b; }
+.buy-receipt-sheet .brs-mark { margin-left: 4px; font-size: 8.5px; letter-spacing: 0; vertical-align: 1px; }
+.buy-receipt-sheet .brs-legend .brs-mark { margin-left: 0; }
+.buy-receipt-sheet .brs-mark-shop { color: #735c00; }
+.buy-receipt-sheet .brs-mark-internal { color: #746b5b; font-size: 10px; vertical-align: 0; }
+.buy-receipt-sheet .brs-hint { text-transform: none; letter-spacing: 0; font-style: italic; }
+.buy-receipt-sheet .brs-seller .brs-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* "Date of birth" shrinks in place to "DOB" when its cell is narrow (94px at a 768 tablet; the full words need 96px and fit the 110px desktop cell). */
+.buy-receipt-sheet .brs-f-dob { container-type: inline-size; }
+.buy-receipt-sheet .brs-dob-short { display: none; }
+@container (max-width: 100px) {
+  .buy-receipt-sheet .brs-dob-long { display: none; }
+  .buy-receipt-sheet .brs-dob-short { display: inline; }
+}
+.buy-receipt-sheet .is-internal .sheet-input { background: #f6f4ee; border-bottom-style: dashed; }
+.buy-receipt-sheet .is-missing .sheet-input { background: #e6e4dd; border-bottom: 1px solid #a79e8b; }
+.buy-receipt-sheet .is-missing .sheet-input:focus { background: #fffdf3; border-bottom-color: #735c00; }
+
 .buy-receipt-sheet .brs-value {
   display: block;
   min-height: 24px;
@@ -157,6 +180,14 @@ export const BUY_RECEIPT_SHEET_CSS = `
 .buy-receipt-sheet .brs-items .brs-amount { width: 118px; text-align: right; }
 .buy-receipt-sheet .brs-items .brs-tools { width: 30px; padding-left: 0; padding-right: 0; text-align: center; border-bottom-color: transparent; }
 .buy-receipt-sheet .brs-items td.brs-text { height: 30px; overflow-wrap: anywhere; }
+/* The form's item row (mockup 2): Description · Type · Metal · Karat · Wt (g) · Amount. */
+.buy-receipt-sheet .brs-items-edit th { white-space: nowrap; }
+.buy-receipt-sheet .brs-items-edit .brs-type { width: 96px; }
+.buy-receipt-sheet .brs-items-edit .brs-metal { width: 100px; }
+.buy-receipt-sheet .brs-items-edit .brs-karat { width: 58px; }
+.buy-receipt-sheet .brs-items-edit .brs-grams { width: 74px; }
+/* The shop copy's line under an item: "Chain · Yellow gold · 14K · 18.6 g". */
+.buy-receipt-sheet .brs-item-detail { display: block; margin-top: 1px; font-size: 11px; line-height: 1.35; color: #746b5b; }
 
 .buy-receipt-sheet .brs-icon-button {
   display: inline-flex;
@@ -308,10 +339,8 @@ export const BUY_RECEIPT_SHEET_CSS = `
 }
 .buy-receipt-sheet .brs-void-line { margin: 8px 0 0; font-size: 12px; font-weight: 600; color: #a32d2d; }
 
-/* Layout B (see the top of this file): only where the paper has its full twelve columns. The two
-   narrower layouts below keep their rows exactly as they were. */
+/* The form's Email box: five columns where the paper has its full twelve (see the top of this file). */
 @media screen and (min-width: 761px) {
-  .buy-receipt-sheet .brs-grid > .brs-cell-name { grid-column: span 4; }
   .buy-receipt-sheet .brs-grid > .brs-cell-email { grid-column: span 5; }
 }
 
@@ -325,6 +354,18 @@ export const BUY_RECEIPT_SHEET_CSS = `
   .buy-receipt-sheet .brs-meta { text-align: left; white-space: normal; }
   .buy-receipt-sheet .brs-grid > * { grid-column: span 6; }
   .buy-receipt-sheet .brs-grid > .brs-c5, .buy-receipt-sheet .brs-grid > .brs-c6 { grid-column: span 12; }
+  /* The form's Seller section, three to a row: Last · First · Middle / DOB · Gender · Phone /
+     Email · Employer / Street · City / State · ZIP · Country · ID type / ID number · Issued by · Race /
+     Height · Weight · Hair · Eyes. */
+  .buy-receipt-sheet .brs-seller > * { grid-column: span 4; }
+  .buy-receipt-sheet .brs-seller > .brs-f-email,
+  .buy-receipt-sheet .brs-seller > .brs-f-street { grid-column: span 8; }
+  .buy-receipt-sheet .brs-seller > .brs-f-state,
+  .buy-receipt-sheet .brs-seller > .brs-f-zip { grid-column: span 2; }
+  .buy-receipt-sheet .brs-seller > .brs-f-height,
+  .buy-receipt-sheet .brs-seller > .brs-f-weight,
+  .buy-receipt-sheet .brs-seller > .brs-f-hair,
+  .buy-receipt-sheet .brs-seller > .brs-f-eyes { grid-column: span 3; }
 }
 
 /* Under 640px the shop's half of the signature row is narrower than the signature itself (it needs
@@ -341,10 +382,17 @@ export const BUY_RECEIPT_SHEET_CSS = `
   .buy-receipt-sheet { padding: 14px 10px; font-size: 14px; }
   .buy-receipt-sheet .brs-grid { gap: 8px; }
   .buy-receipt-sheet .brs-grid > * { grid-column: span 12; }
-  .buy-receipt-sheet .brs-grid > .brs-cell-state { grid-column: span 4; }
-  .buy-receipt-sheet .brs-grid > .brs-cell-zip { grid-column: span 8; }
-  .buy-receipt-sheet .brs-grid > .brs-cell-idtype { grid-column: span 7; }
-  .buy-receipt-sheet .brs-grid > .brs-cell-idlast4 { grid-column: span 5; }
+  /* The form's Seller section, two to a row; the long boxes across; State · ZIP · Country three. */
+  .buy-receipt-sheet .brs-seller > * { grid-column: span 6; }
+  .buy-receipt-sheet .brs-seller > .brs-f-email,
+  .buy-receipt-sheet .brs-seller > .brs-f-employer,
+  .buy-receipt-sheet .brs-seller > .brs-f-street,
+  .buy-receipt-sheet .brs-seller > .brs-f-city { grid-column: span 12; }
+  .buy-receipt-sheet .brs-seller > .brs-f-state,
+  .buy-receipt-sheet .brs-seller > .brs-f-zip,
+  .buy-receipt-sheet .brs-seller > .brs-f-country { grid-column: span 4; }
+  /* Half a phone is too narrow for "ID number · prints last 4": the hint gives way in place. */
+  .buy-receipt-sheet .brs-f-idnumber .brs-hint { display: none; }
   /* "Items purchased by Naples Estate Jewelry" stays on ONE line (owner, 2026-10-20): it shrinks in
      place with the screen (13.5px at 375 px wide) instead of wrapping. */
   .buy-receipt-sheet .brs-items-title { white-space: nowrap; font-size: min(15px, 3.6vw); }
@@ -425,6 +473,34 @@ export const BUY_RECEIPT_SHEET_CSS = `
   .brs-actions .brs-act-send { grid-column: 1 / -1; order: 6; }
   .brs-actions .outline-button,
   .brs-actions .gold-button { width: 100%; min-height: 44px; }
+}
+
+/* The form's item rows below 640px: two lines each — number, description, amount, remove; then
+   type, metal, karat, grams under the description (the table's fixed widths would leave the
+   description a sliver). screen ONLY, as above. */
+@media screen and (max-width: 640px) {
+  .buy-receipt-sheet .brs-items-edit thead { display: none; }
+  .buy-receipt-sheet .brs-items-edit,
+  .buy-receipt-sheet .brs-items-edit tbody { display: block; }
+  .buy-receipt-sheet .brs-items-edit tr {
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1.25fr) minmax(0, 1.25fr) minmax(0, 0.75fr) minmax(0, 0.75fr) 24px;
+    grid-template-areas: 'num desc desc amount amount tools' '. type metal karat grams .';
+    align-items: center;
+    gap: 6px;
+    padding: 6px 0;
+    border-bottom: 1px solid #eadfbd;
+  }
+  /* .brs-items twice: it must out-rank the computer's fixed column widths (.brs-items .brs-amount …). */
+  .buy-receipt-sheet .brs-items.brs-items-edit td { display: block; width: auto; min-width: 0; padding: 0; border: 0; }
+  .buy-receipt-sheet .brs-items-edit td.brs-num { grid-area: num; }
+  .buy-receipt-sheet .brs-items-edit td.brs-desc { grid-area: desc; }
+  .buy-receipt-sheet .brs-items-edit td.brs-type { grid-area: type; }
+  .buy-receipt-sheet .brs-items-edit td.brs-metal { grid-area: metal; }
+  .buy-receipt-sheet .brs-items-edit td.brs-karat { grid-area: karat; }
+  .buy-receipt-sheet .brs-items-edit td.brs-grams { grid-area: grams; }
+  .buy-receipt-sheet .brs-items-edit td.brs-amount { grid-area: amount; }
+  .buy-receipt-sheet .brs-items-edit td.brs-tools { grid-area: tools; text-align: right; }
 }
 
 /* Touch screens: 16px inputs, or iOS zooms the page on every tap into a field. */

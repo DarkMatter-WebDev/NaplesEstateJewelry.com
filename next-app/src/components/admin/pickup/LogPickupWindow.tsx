@@ -3,6 +3,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import IdPhotoField from '@/components/admin/buy-receipts/IdPhotoField';
 import { readIdPhoto, useIdPhotoUrl } from '@/components/admin/buy-receipts/buy-receipt-client';
+import { idReadFullName, idReadLast4 } from '@/lib/buy-receipt-id-read';
 import {
   cleanIdLast4,
   cleanPickupEmail,
@@ -111,14 +112,17 @@ export default function LogPickupWindow({
       return;
     }
     const fields = read.fields;
+    // The pickup keeps one name and the last 4 only (never the full number).
+    const name = idReadFullName(fields);
+    const last4 = idReadLast4(fields);
     // Only boxes that are still empty — the same rule as the buy receipt.
     setIdType((current) => current || fields.idType || '');
-    setIdLast4((current) => current || fields.idLast4 || '');
-    if (fields.name) {
-      setIdName(fields.name);
-      setOtherName((current) => current || (!buyer ? fields.name ?? '' : current));
+    setIdLast4((current) => current || last4 || '');
+    if (name) {
+      setIdName(name);
+      setOtherName((current) => current || (!buyer ? name : current));
     }
-    setIdNote({ text: fields.name ? `Read from the ID: ${fields.name}. Check the boxes against the card.` : 'Read from the ID. Check the boxes against the card.', ok: true });
+    setIdNote({ text: name ? `Read from the ID: ${name}. Check the boxes against the card.` : 'Read from the ID. Check the boxes against the card.', ok: true });
   }
 
   function dropPhoto() {

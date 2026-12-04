@@ -9,6 +9,10 @@ import Image from 'next/image';
 // (cut out, transparent WebP under /assets/images/pages/bars/). The drawn CSS
 // bars (`faces`) stay as the fallback for a card without a `photo`. A changed
 // photo = a NEW file name (immutable caching); verify RIFF/WEBP.
+//
+// 2026-12-04 (2): 2 columns until lg (4 narrow columns at 768–1023 broke
+// "Name-brand & poured bars" over 4 lines); titles text-balance, bodies
+// text-pretty — no one-word last lines.
 
 type Metal = 'gold' | 'silver' | 'platinum';
 type Shape = 'minted' | 'cast';
@@ -120,13 +124,13 @@ export default function BarsWeBuy({ isEs }: { isEs: boolean }) {
           <h2 className="text-3xl md:text-4xl font-[family-name:var(--font-headline)] font-bold mt-3 mb-3 tracking-tight">
             {isEs ? 'Barras que Compramos' : 'Bars We Buy'}
           </h2>
-          <p className="text-[#4d4635] text-sm md:text-base leading-relaxed max-w-2xl mx-auto">
+          <p className="text-[#4d4635] text-sm md:text-base leading-relaxed max-w-2xl mx-auto text-balance">
             {isEs
               ? 'Barras de oro, plata, platino y paladio de cualquier tamaño. Cada barra se pesa y se prueba frente a usted.'
               : 'Gold, silver, platinum and palladium bars of any size. Every bar is weighed and tested in front of you.'}
           </p>
         </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-5">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-5">
           {CARDS.map((card) => (
             <div
               key={card.titleEn}
@@ -149,10 +153,10 @@ export default function BarsWeBuy({ isEs }: { isEs: boolean }) {
                   <DrawnBar face={card.faces[1]} isEs={isEs} />
                 </div>
               )}
-              <h3 className="mt-3 mb-1.5 font-[family-name:var(--font-headline)] font-bold text-[15px] md:text-lg">
+              <h3 className="mt-3 mb-1.5 font-[family-name:var(--font-headline)] font-bold text-[14px] min-[400px]:text-[15px] md:text-lg text-balance">
                 {isEs ? card.titleEs : card.titleEn}
               </h3>
-              <p className="text-[#4d4635] text-[13px] md:text-sm leading-snug">{isEs ? card.bodyEs : card.bodyEn}</p>
+              <p className="text-[#4d4635] text-[13px] md:text-sm leading-snug text-pretty">{isEs ? card.bodyEs : card.bodyEn}</p>
             </div>
           ))}
         </div>

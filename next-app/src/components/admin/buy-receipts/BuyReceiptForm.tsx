@@ -13,6 +13,7 @@ import {
   buyReceiptLanguage,
   defaultPrintSet,
   draftPaperLines,
+  draftSellerName,
   draftTotal,
   formatReceiptDateTime,
   normalizeBuyReceiptInput,
@@ -758,7 +759,7 @@ export default function BuyReceiptForm({
           <trade.Side
             context={{
               tradeValue,
-              seller: { name: draft.sellerName, phone: draft.sellerPhone, email: draft.sellerEmail },
+              seller: { name: draftSellerName(draft), phone: draft.sellerPhone, email: draft.sellerEmail },
               emailCopy: emailCopy && Boolean(draft.sellerEmail.trim()),
               busy,
               error,

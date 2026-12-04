@@ -20,6 +20,7 @@ import {
   BUY_RECEIPT_ATTESTATION,
   BUY_RECEIPT_COLUMNS,
   blankBuyReceiptDraft,
+  blankDraftItem,
   buyReceiptContentColumns,
   buyReceiptLanguage,
   draftFromReceipt,
@@ -47,8 +48,9 @@ const ROW = {
 
 const filled = () => ({
   ...blankBuyReceiptDraft(),
-  sellerName: 'Maria Gonzalez',
-  items: [{ qty: '', description: '14K rope chain', amount: '520' }],
+  sellerFirstName: 'Maria',
+  sellerLastName: 'Gonzalez',
+  items: [{ ...blankDraftItem(), description: '14K rope chain', amount: '520' }],
   payments: [{ method: 'cash', reference: '', amount: '' }],
 });
 

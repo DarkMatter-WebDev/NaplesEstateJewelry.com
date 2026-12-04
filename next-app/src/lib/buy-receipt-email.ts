@@ -24,9 +24,7 @@ import { BUSINESS_NAME, addressOneLine } from '@/lib/business-location';
 import {
   BUY_RECEIPT_ATTESTATION_SELLER_ES,
   BUY_RECEIPT_EMAIL_WORDS,
-  idTypeLabel,
   type BuyReceiptEmailWords,
-  type BuyReceiptLanguage,
 } from '@/lib/buy-receipt-language';
 import { escapeHtml } from '@/lib/marketing-email-html';
 import { BUSINESS_PHONE, SITE_DOMAIN_LABEL, getSiteUrl } from '@/lib/order-email-branding';
@@ -35,7 +33,6 @@ import {
   BUY_RECEIPT_SIGNER_NAME,
   buyReceiptLanguage,
   buyReceiptShowsQty,
-  formatDob,
   formatReceiptDate,
   formatReceiptDateTime,
   paymentsLine,
@@ -54,19 +51,17 @@ const RULE = '#eadfbd';
 const GOLD = '#735c00';
 
 /** The details that were filled in; a blank optional field is left out. */
-function detailLines(row: BuyReceiptRow, w: BuyReceiptEmailWords, language: BuyReceiptLanguage): { label: string; value: string }[] {
+function detailLines(row: BuyReceiptRow, w: BuyReceiptEmailWords): { label: string; value: string }[] {
   const address = [row.seller_street, [[row.seller_city, row.seller_state].filter(Boolean).join(', '), row.seller_zip].filter(Boolean).join(' ')]
     .filter((part) => part && part.trim())
     .join(', ');
-  const id = [idTypeLabel(row.seller_id_type, language), row.seller_id_last4 ? `${w.last4} ${row.seller_id_last4}` : '', row.seller_dob ? `${w.dob} ${formatDob(row.seller_dob)}` : '']
-    .filter(Boolean)
-    .join(' · ');
+  // ⛔ No ID line (owner, 2026-12-04): the email follows the seller's copy, which no longer prints the
+  // ID type, the last 4 or the date of birth. The full ID number and the FinderPawn details are never sent.
   return [
     { label: w.seller, value: row.seller_name },
     { label: w.phone, value: row.seller_phone ?? '' },
     { label: w.email, value: row.seller_email ?? '' },
     { label: w.address, value: address },
-    { label: w.id, value: id },
   ].filter((line) => line.value.trim() !== '');
 }
 
@@ -93,7 +88,7 @@ export function buildBuyReceiptEmail(row: BuyReceiptRow): BuyReceiptEmail {
   const tiny = `font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:1.45;color:${MUTED};`;
   const caption = `font-family:Arial,Helvetica,sans-serif;font-size:9.5px;line-height:1.4;letter-spacing:0.06em;text-transform:uppercase;color:${MUTED};`;
 
-  const detailRows = detailLines(row, w, language)
+  const detailRows = detailLines(row, w)
     .map((line) => `<tr><td style="${label}padding:2px 10px 2px 0;white-space:nowrap;vertical-align:top;">${escapeHtml(line.label)}</td><td style="${small}padding:2px 0;">${escapeHtml(line.value)}</td></tr>`)
     .join('');
 
@@ -179,7 +174,7 @@ export function buildBuyReceiptEmail(row: BuyReceiptRow): BuyReceiptEmail {
     `${w.sellersCopyText} · ${date}`,
     '',
     ...(isVoid && row.void_reason ? [`${w.voidedBecause} ${row.void_reason}`, ''] : []),
-    ...detailLines(row, w, language).map((line) => `${line.label}: ${line.value}`),
+    ...detailLines(row, w).map((line) => `${line.label}: ${line.value}`),
     '',
     `${itemsHeading}:`,
     ...items.map((item, index) => `  ${index + 1}. ${item.description}${showQty ? ` — ${w.qtyInline} ${item.qty}` : ''} — ${formatCurrency(item.amount)}`),

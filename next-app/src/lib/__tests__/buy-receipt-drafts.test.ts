@@ -6,6 +6,7 @@ import {
   BUY_RECEIPT_MAX_ITEMS,
   BUY_RECEIPT_MAX_PAYMENTS,
   blankBuyReceiptDraft,
+  blankDraftItem,
   normalizeBuyReceiptInput,
   type BuyReceiptRow,
 } from '@/lib/buy-receipts';
@@ -25,11 +26,12 @@ import {
 
 const HALF_DONE = {
   ...blankBuyReceiptDraft(),
-  sellerName: '  Maria   Lopez ',
+  sellerFirstName: '  Maria ',
+  sellerLastName: ' Lopez ',
   sellerPhone: '239',
   items: [
-    { qty: '', description: '14K rope chain', amount: '' },
-    { qty: '2', description: 'Sterling spoons', amount: '120' },
+    { ...blankDraftItem(), qty: '', description: '14K rope chain', amount: '' },
+    { ...blankDraftItem(), qty: '2', description: 'Sterling spoons', amount: '120' },
   ],
   payments: [{ method: '', reference: '', amount: '' }],
   notes: 'Waiting on the weight',
@@ -43,7 +45,7 @@ describe('normalizeBuyReceiptDraftSave: name only (owner, 2026-10-09)', () => {
     expect(saved.value.sellerName).toBe('Maria Lopez');
     // The form itself is kept as typed — the half-written row included.
     expect(saved.value.form.draft.items).toEqual(HALF_DONE.items);
-    expect(saved.value.form.draft.sellerName).toBe('  Maria   Lopez ');
+    expect(saved.value.form.draft.sellerFirstName).toBe('  Maria ');
     expect(saved.value.form.draft.sellerPhone).toBe('239');
     expect(saved.value.form.draft.notes).toBe('Waiting on the weight');
     expect(saved.value.form).toMatchObject({ v: 1, emailCopy: true, mailingList: false });
@@ -52,11 +54,24 @@ describe('normalizeBuyReceiptDraftSave: name only (owner, 2026-10-09)', () => {
   });
 
   it('needs the name and nothing else', () => {
-    expect(normalizeBuyReceiptDraftSave({ ...blankBuyReceiptDraft(), sellerName: 'Maria' })).toMatchObject({ value: { sellerName: 'Maria', total: 0 } });
+    expect(normalizeBuyReceiptDraftSave({ ...blankBuyReceiptDraft(), sellerFirstName: 'Maria' })).toMatchObject({ value: { sellerName: 'Maria', total: 0 } });
     for (const name of ['', '   ', undefined, 42]) {
-      expect(normalizeBuyReceiptDraftSave({ ...blankBuyReceiptDraft(), sellerName: name })).toEqual({ error: BUY_RECEIPT_DRAFT_NAME_NEEDED });
+      expect(normalizeBuyReceiptDraftSave({ ...blankBuyReceiptDraft(), sellerFirstName: name })).toEqual({ error: BUY_RECEIPT_DRAFT_NAME_NEEDED });
     }
     expect(normalizeBuyReceiptDraftSave(null)).toEqual({ error: BUY_RECEIPT_DRAFT_NAME_NEEDED });
+  });
+
+  it('opens a draft saved before the name had three boxes (2026-12-04) with its name split, and its last 4 in the ID box', () => {
+    const saved = normalizeBuyReceiptDraftSave({ sellerName: 'John A Smith Jr', sellerIdLast4: '9120', sellerState: 'FL' });
+    if ('error' in saved) throw new Error(saved.error);
+    expect(saved.value.sellerName).toBe('John A Smith Jr');
+    expect(saved.value.form.draft).toMatchObject({
+      sellerFirstName: 'John',
+      sellerMiddleName: 'A',
+      sellerLastName: 'Smith Jr',
+      sellerIdNumber: '9120',
+      sellerCountry: 'US',
+    });
   });
 
   it('writes only the name, the running total and the form to the row', () => {
@@ -73,9 +88,9 @@ describe('sanitizeBuyReceiptDraft / readBuyReceiptDraftForm', () => {
     for (const raw of [null, undefined, 'x', 7, [], { items: 'no', payments: null, sellerName: 9 }]) {
       const draft = sanitizeBuyReceiptDraft(raw);
       expect(Object.keys(draft).sort()).toEqual(Object.keys(blankBuyReceiptDraft()).sort());
-      expect(draft.items).toEqual([{ qty: '', description: '', amount: '' }]);
+      expect(draft.items).toEqual([blankDraftItem()]);
       expect(draft.payments).toEqual([{ method: '', reference: '', amount: '' }]);
-      expect(draft.sellerName).toBe('');
+      expect(draft.sellerLastName).toBe('');
     }
   });
 
@@ -83,10 +98,10 @@ describe('sanitizeBuyReceiptDraft / readBuyReceiptDraftForm', () => {
     const draft = sanitizeBuyReceiptDraft({
       sellerName: 'x'.repeat(5000),
       notes: 'n'.repeat(5000),
-      items: Array.from({ length: 80 }, () => ({ qty: '1', description: 'd'.repeat(5000), amount: '5' })),
+      items: Array.from({ length: 80 }, () => ({ ...blankDraftItem(), qty: '1', description: 'd'.repeat(5000), amount: '5' })),
       payments: Array.from({ length: 30 }, () => ({ method: 'cash', reference: '', amount: '' })),
     });
-    expect(draft.sellerName.length).toBeLessThanOrEqual(200);
+    expect(draft.sellerFirstName.length).toBeLessThanOrEqual(200);
     expect(draft.notes.length).toBeLessThanOrEqual(500);
     expect(draft.items).toHaveLength(BUY_RECEIPT_MAX_ITEMS);
     expect(draft.items[0].description.length).toBeLessThanOrEqual(200);
@@ -109,8 +124,9 @@ describe('sanitizeBuyReceiptDraft / readBuyReceiptDraftForm', () => {
   it('a finished draft passes the full check with the form it was saved with', () => {
     const finished = {
       ...blankBuyReceiptDraft(),
-      sellerName: 'Maria Lopez',
-      items: [{ qty: '1', description: '14K rope chain', amount: '1010' }],
+      sellerFirstName: 'Maria',
+      sellerLastName: 'Lopez',
+      items: [{ ...blankDraftItem(), qty: '1', description: '14K rope chain', amount: '1010' }],
       payments: [{ method: 'cash', reference: '', amount: '' }],
     };
     const saved = normalizeBuyReceiptDraftSave(finished);
@@ -125,7 +141,7 @@ describe('draft rows', () => {
 
   it('opens even when the stored form cannot be read, under the name it was saved with', () => {
     const form = draftFormFromRow(row);
-    expect(form.draft.sellerName).toBe('Maria Lopez');
+    expect(form.draft).toMatchObject({ sellerFirstName: 'Maria', sellerLastName: 'Lopez' });
     expect(form.draft.sellerState).toBe('FL');
     expect(form.emailCopy).toBe(false);
   });

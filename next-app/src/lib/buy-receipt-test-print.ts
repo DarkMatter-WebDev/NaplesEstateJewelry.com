@@ -20,12 +20,13 @@
  * `SaleStationPrint.tsx` (search "TEMPORARY"); empty the `test-print/` folder of
  * the `buy-receipt-ids` bucket; the SQL file says how to put `order_id` back.
  */
+import { sanitizeBuyReceiptDraft } from '@/lib/buy-receipt-drafts';
 import {
   BUY_RECEIPT_DEFAULT_PRINT_SET,
   BUY_RECEIPT_PRINT_SETS,
-  blankBuyReceiptDraft,
   buyReceiptContentColumns,
   buyReceiptTotal,
+  draftSellerName,
   normalizeBuyReceiptInput,
   parseBuyAmount,
   parseBuyQty,
@@ -99,8 +100,12 @@ function looseInput(draft: BuyReceiptDraft): BuyReceiptInput {
     reference: text(row.reference),
     amount: typed.length > 1 ? (parseBuyAmount(row.amount) ?? 0) : total,
   }));
+  const idCharacters = draft.sellerIdNumber.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
   return {
-    sellerName: draft.sellerName.trim(),
+    sellerName: draftSellerName(draft),
+    sellerFirstName: draft.sellerFirstName.trim(),
+    sellerMiddleName: text(draft.sellerMiddleName),
+    sellerLastName: draft.sellerLastName.trim(),
     sellerPhone: text(draft.sellerPhone),
     sellerEmail: text(draft.sellerEmail),
     sellerStreet: text(draft.sellerStreet),
@@ -108,7 +113,18 @@ function looseInput(draft: BuyReceiptDraft): BuyReceiptInput {
     sellerState: text(draft.sellerState)?.toUpperCase() ?? null,
     sellerZip: text(draft.sellerZip),
     sellerIdType: text(draft.sellerIdType) as BuyReceiptIdType | null,
-    sellerIdLast4: text(draft.sellerIdLast4)?.toUpperCase() ?? null,
+    // The test print draws only what the paper prints: the internal details stay empty.
+    sellerIdNumber: null,
+    sellerIdLast4: idCharacters ? idCharacters.slice(-4) : null,
+    sellerIdIssuedBy: null,
+    sellerCountry: null,
+    sellerGender: null,
+    sellerRace: null,
+    sellerHeightIn: null,
+    sellerWeightLb: null,
+    sellerHair: null,
+    sellerEyes: null,
+    sellerEmployer: null,
     sellerDob: text(draft.sellerDob),
     items,
     total,
@@ -133,30 +149,14 @@ export function testPrintReceipt(draft: BuyReceiptDraft, nowIso: string): BuyRec
   };
 }
 
-const str = (value: unknown, max = 2000) => (typeof value === 'string' ? value.slice(0, max) : '');
 
-/** Whatever the browser sent, as a form draft of strings (the route never trusts its shape). */
+/**
+ * Whatever the browser sent, as a form draft of strings (the route never trusts
+ * its shape) — the drafts' own sanitizer, which also reads a form from before
+ * the name had three boxes.
+ */
 export function coerceTestDraft(value: unknown): BuyReceiptDraft {
-  const source = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
-  const rows = (list: unknown) => (Array.isArray(list) ? list.slice(0, 40) : []).map((row) => (row && typeof row === 'object' ? row : {}) as Record<string, unknown>);
-  const blank = blankBuyReceiptDraft();
-  return {
-    ...blank,
-    sellerName: str(source.sellerName, 200),
-    sellerPhone: str(source.sellerPhone, 40),
-    sellerEmail: str(source.sellerEmail, 200),
-    sellerStreet: str(source.sellerStreet, 200),
-    sellerCity: str(source.sellerCity, 120),
-    sellerState: str(source.sellerState, 10),
-    sellerZip: str(source.sellerZip, 20),
-    sellerIdType: str(source.sellerIdType, 60),
-    sellerIdLast4: str(source.sellerIdLast4, 10),
-    sellerDob: str(source.sellerDob, 20),
-    items: rows(source.items).map((row) => ({ qty: str(row.qty, 10), description: str(row.description, 500), amount: str(row.amount, 30) })),
-    payments: rows(source.payments).map((row) => ({ method: str(row.method, 40), reference: str(row.reference, 80), amount: str(row.amount, 30) })),
-    notes: str(source.notes, 2000),
-    sellerLanguage: source.sellerLanguage === 'es' ? 'es' : 'en',
-  };
+  return sanitizeBuyReceiptDraft(value);
 }
 
 /** The copies the form's "Print:" box names (an unknown name → the default set). */

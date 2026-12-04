@@ -132,10 +132,10 @@ function CoinCard({ coin, metal, isEs }: { coin: Coin; metal: Metal; isEs: boole
           <span className="mt-1 text-[10px] md:text-[11px] tracking-[0.18em]">{isEs ? coin.bottomEs : coin.bottomEn}</span>
         </div>
       )}
-      <h3 className="mt-3 mb-1.5 font-[family-name:var(--font-headline)] font-bold text-[15px] md:text-lg">
+      <h3 className="mt-3 mb-1.5 font-[family-name:var(--font-headline)] font-bold text-[14px] min-[400px]:text-[15px] md:text-lg text-balance">
         {isEs ? coin.titleEs : coin.titleEn}
       </h3>
-      <p className="text-[#4d4635] text-[13px] md:text-sm leading-snug">{isEs ? coin.bodyEs : coin.bodyEn}</p>
+      <p className="text-[#4d4635] text-[13px] md:text-sm leading-snug text-pretty">{isEs ? coin.bodyEs : coin.bodyEn}</p>
     </div>
   );
 }
@@ -145,7 +145,7 @@ function SectionHead({ eyebrow, title, sub }: { eyebrow: string; title: string; 
     <div className="mb-10 text-center">
       <span className="text-[#735c00] text-xs font-bold uppercase tracking-[0.4em]">{eyebrow}</span>
       <h2 className="text-3xl md:text-4xl font-[family-name:var(--font-headline)] font-bold mt-3 mb-3 tracking-tight">{title}</h2>
-      {sub && <p className="text-[#4d4635] text-sm md:text-base leading-relaxed max-w-2xl mx-auto">{sub}</p>}
+      {sub && <p className="text-[#4d4635] text-sm md:text-base leading-relaxed max-w-2xl mx-auto text-balance">{sub}</p>}
     </div>
   );
 }
@@ -280,7 +280,7 @@ export default async function GoldSilverCoinsPage({ params }: Props) {
               <span className="shrink-0 font-[family-name:var(--font-headline)] font-bold text-xl text-[#735c00]">
                 {isEs ? '¿Fechas raras?' : 'Rare dates?'}
               </span>
-              <p className="text-[#4d4635] text-sm md:text-[15px] leading-relaxed">
+              <p className="text-[#4d4635] text-sm md:text-[15px] leading-relaxed text-pretty">
                 {isEs
                   ? 'La mayoría de las monedas se compran por su oro, plata o platino. Algunas fechas y marcas de ceca valen más como monedas de colección: revisamos cada fecha y le decimos cuándo una moneda vale más que su metal.'
                   : 'Most coins are bought for their gold, silver or platinum. Some dates and mint marks are worth more as collector coins — we look at every date and tell you when a coin is worth more than its metal.'}
@@ -295,16 +295,16 @@ export default async function GoldSilverCoinsPage({ params }: Props) {
             <SectionHead eyebrow={isEs ? 'Revisión Rápida' : 'Quick Check'} title={isEs ? '¿Mi Moneda Es de Plata?' : 'Is My Coin Silver?'} />
             <div className="grid md:grid-cols-2 gap-5">
               <div className="rounded-2xl border border-[#735c00]/25 bg-white p-6">
-                <h3 className="font-[family-name:var(--font-headline)] font-bold text-xl mb-2">{isEs ? 'Mire la fecha' : 'Look at the date'}</h3>
-                <p className="text-[#4d4635] text-[15px] leading-relaxed">
+                <h3 className="font-[family-name:var(--font-headline)] font-bold text-xl mb-2 text-balance">{isEs ? 'Mire la fecha' : 'Look at the date'}</h3>
+                <p className="text-[#4d4635] text-[15px] leading-relaxed text-pretty">
                   {isEs
                     ? <>Los dimes, cuartos y medios dólares de EE. UU. fechados en <strong>1964 o antes</strong> son 90% plata. Los medios dólares Kennedy de 1965 a 1970 son 40% plata.</>
                     : <>U.S. dimes, quarters and half dollars dated <strong>1964 or earlier</strong> are 90% silver. Kennedy halves from 1965 to 1970 are 40% silver.</>}
                 </p>
               </div>
               <div className="rounded-2xl border border-[#735c00]/25 bg-white p-6">
-                <h3 className="font-[family-name:var(--font-headline)] font-bold text-xl mb-2">{isEs ? 'Mire el canto' : 'Look at the edge'}</h3>
-                <p className="text-[#4d4635] text-[15px] leading-relaxed">
+                <h3 className="font-[family-name:var(--font-headline)] font-bold text-xl mb-2 text-balance">{isEs ? 'Mire el canto' : 'Look at the edge'}</h3>
+                <p className="text-[#4d4635] text-[15px] leading-relaxed text-pretty">
                   {isEs
                     ? <>Una <strong>franja de cobre</strong> en el canto significa que la moneda es de cobre-níquel, no de plata. Las monedas de plata son blancas de lado a lado.</>
                     : <>A <strong>copper stripe</strong> on the edge means the coin is copper-nickel, not silver. Silver coins are white all the way through.</>}
@@ -351,8 +351,8 @@ export default async function GoldSilverCoinsPage({ params }: Props) {
             <div className="grid md:grid-cols-3 gap-5">
               {STEPS.map((s) => (
                 <div key={s.t} className="rounded-2xl border border-[#d0c5af]/60 bg-white p-6">
-                  <h3 className="font-[family-name:var(--font-headline)] font-bold text-lg mb-2">{s.t}</h3>
-                  <p className="text-[#4d4635] text-sm leading-relaxed">{s.d}</p>
+                  <h3 className="font-[family-name:var(--font-headline)] font-bold text-lg mb-2 text-balance">{s.t}</h3>
+                  <p className="text-[#4d4635] text-sm leading-relaxed text-pretty">{s.d}</p>
                 </div>
               ))}
             </div>

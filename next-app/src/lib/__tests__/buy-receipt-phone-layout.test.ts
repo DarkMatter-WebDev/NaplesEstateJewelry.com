@@ -49,16 +49,17 @@ describe('buy receipt phone layout', () => {
     expect(read('BuyReceiptSheet.tsx').split('sheet-section-title brs-items-title').length - 1).toBe(2);
   });
 
-  it('pairs State + ZIP and ID type + ID last 4 with new, unused class names', () => {
+  it('lays the Seller section out two to a row, the long boxes across, State · ZIP · Country three (2026-12-04)', () => {
     const css = compact(phoneBlock());
-    expect(css).toContain('.brs-grid > .brs-cell-state { grid-column: span 4; }');
-    expect(css).toContain('.brs-grid > .brs-cell-zip { grid-column: span 8; }');
-    expect(css).toContain('.brs-grid > .brs-cell-idtype { grid-column: span 7; }');
-    expect(css).toContain('.brs-grid > .brs-cell-idlast4 { grid-column: span 5; }');
+    expect(css).toContain('.brs-seller > * { grid-column: span 6; }');
+    expect(css).toContain('.brs-seller > .brs-f-email, .buy-receipt-sheet .brs-seller > .brs-f-employer, .buy-receipt-sheet .brs-seller > .brs-f-street, .buy-receipt-sheet .brs-seller > .brs-f-city { grid-column: span 12; }');
+    expect(css).toContain('.brs-seller > .brs-f-state, .buy-receipt-sheet .brs-seller > .brs-f-zip, .buy-receipt-sheet .brs-seller > .brs-f-country { grid-column: span 4; }');
+    // The ID number's hint gives way in place on half a phone.
+    expect(css).toContain('.brs-f-idnumber .brs-hint { display: none; }');
     const sheet = read('BuyReceiptSheet.tsx');
-    for (const name of ['brs-cell-state', 'brs-cell-zip', 'brs-cell-idtype', 'brs-cell-idlast4']) {
-      // Exactly one cell carries each (a reused paper class once restyled the Name box).
-      expect(sheet.split(name).length - 1).toBe(1);
+    for (const name of ['brs-f-last', 'brs-f-first', 'brs-f-email', 'brs-f-street', 'brs-f-city', 'brs-f-state', 'brs-f-zip', 'brs-f-country', 'brs-f-idnumber']) {
+      // Exactly one cell carries each, and only on the form (the paper keeps its own classes).
+      expect(sheet.split(`${name}`).length - 1, name).toBe(1);
     }
   });
 
@@ -92,7 +93,7 @@ describe('buy receipt phone layout', () => {
   it('keeps every phone rule off paper and off the computer layout', () => {
     // No new class appears outside the screen-only phone block.
     const outside = BUY_RECEIPT_SHEET_CSS.replace(phoneBlock(), '');
-    for (const name of ['brs-strip', 'brs-actions', 'brs-act-', 'brs-items-title', 'brs-cell-state', 'brs-cell-zip', 'brs-cell-idtype', 'brs-cell-idlast4']) {
+    for (const name of ['brs-strip', 'brs-actions', 'brs-act-', 'brs-items-title']) {
       expect(outside).not.toContain(name);
     }
   });

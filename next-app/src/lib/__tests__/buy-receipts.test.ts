@@ -14,6 +14,9 @@ import {
   BUY_RECEIPT_STATION_SHORT_PATH,
   WINDOWS_SHORTCUT_TARGET_MAX,
   blankBuyReceiptDraft,
+  blankDraftItem,
+  draftSellerName,
+  splitSellerName,
   buyReceiptContentColumns,
   buyReceiptIdPhotoFolder,
   buyReceiptIdPhotoPath,
@@ -50,11 +53,12 @@ const NOW = new Date('2026-09-30T18:00:00Z');
 function draft(overrides: Partial<BuyReceiptDraft> = {}): BuyReceiptDraft {
   return {
     ...blankBuyReceiptDraft(),
-    sellerName: 'Maria Lopez',
+    sellerFirstName: 'Maria',
+    sellerLastName: 'Lopez',
     items: [
-      { qty: '1', description: '14K rope chain, 18.4 g', amount: '$1,010.00' },
-      { qty: '3', description: 'Sterling flatware pieces', amount: '240' },
-      { qty: '', description: '', amount: '' },
+      { ...blankDraftItem(), qty: '1', description: '14K rope chain, 18.4 g', amount: '$1,010.00' },
+      { ...blankDraftItem(), qty: '3', description: 'Sterling flatware pieces', amount: '240' },
+      { ...blankDraftItem(), qty: '', description: '', amount: '' },
     ],
     payments: [{ method: 'cash', reference: '', amount: '' }],
     ...overrides,
@@ -95,7 +99,7 @@ describe('totals', () => {
   });
   it('counts only the rows that parse while the owner is still typing', () => {
     expect(draftTotal(draft())).toBe(1250);
-    expect(draftTotal({ items: [{ qty: '', description: 'x', amount: 'abc' }] })).toBe(0);
+    expect(draftTotal({ items: [{ ...blankDraftItem(), qty: '', description: 'x', amount: 'abc' }] })).toBe(0);
   });
 });
 
@@ -116,18 +120,19 @@ describe('normalizeBuyReceiptInput', () => {
   });
 
   it('needs a first and last name and at least one item', () => {
-    expect(error(draft({ sellerName: 'Maria' }))).toBe("Enter the seller's first and last name.");
-    expect(error(draft({ items: [{ qty: '', description: '', amount: '' }] }))).toBe(
+    expect(error(draft({ sellerLastName: '' }))).toBe("Enter the seller's first and last name.");
+    expect(error(draft({ sellerFirstName: ' ' }))).toBe("Enter the seller's first and last name.");
+    expect(error(draft({ items: [{ ...blankDraftItem(), qty: '', description: '', amount: '' }] }))).toBe(
       'Add at least one item with a description and an amount.',
     );
   });
 
   it('names the row that is half filled in', () => {
-    expect(error(draft({ items: [{ qty: '1', description: 'Ring', amount: '50' }, { qty: '', description: 'Chain', amount: '' }] }))).toBe(
+    expect(error(draft({ items: [{ ...blankDraftItem(), qty: '1', description: 'Ring', amount: '50' }, { ...blankDraftItem(), qty: '', description: 'Chain', amount: '' }] }))).toBe(
       'Row 2 needs an amount, e.g. 120.',
     );
-    expect(error(draft({ items: [{ qty: '', description: '', amount: '75' }] }))).toBe('Row 1 needs a description.');
-    expect(error(draft({ items: [{ qty: '1.5', description: 'Ring', amount: '75' }] }))).toMatch(/^Row 1: quantity/);
+    expect(error(draft({ items: [{ ...blankDraftItem(), qty: '', description: '', amount: '75' }] }))).toBe('Row 1 needs a description.');
+    expect(error(draft({ items: [{ ...blankDraftItem(), qty: '1.5', description: 'Ring', amount: '75' }] }))).toMatch(/^Row 1: quantity/);
   });
 
   it('normalizes the optional seller details and refuses bad ones', () => {
@@ -138,7 +143,7 @@ describe('normalizeBuyReceiptInput', () => {
         sellerState: 'fl',
         sellerZip: '34102',
         sellerIdType: 'Driver license',
-        sellerIdLast4: 'a731',
+        sellerIdNumber: 'a731',
         sellerDob: '1961-04-18',
       }),
     );
@@ -154,7 +159,7 @@ describe('normalizeBuyReceiptInput', () => {
     expect(error(draft({ sellerPhone: '123' }))).toBe('That phone number does not look right.');
     expect(error(draft({ sellerZip: '3410' }))).toBe('ZIP code is five digits, e.g. 34109.');
     expect(error(draft({ sellerState: 'Florida' }))).toBe('State is two letters, e.g. FL.');
-    expect(error(draft({ sellerIdLast4: '12345' }))).toBe('ID last 4 is up to four letters or digits.');
+    expect(error(draft({ sellerIdNumber: 'A1#4' }))).toBe('The ID number is letters and digits only.');
     expect(error(draft({ sellerIdType: 'Library card' }))).toBe('Pick the ID type from the list.');
     expect(error(draft({ sellerDob: '1961-02-30' }))).toBe('Date of birth is not a real date.');
     expect(error(draft({ sellerDob: '2026-10-01' }))).toBe('Date of birth cannot be in the future.');
@@ -204,8 +209,108 @@ describe('normalizeBuyReceiptInput', () => {
       [
         'items', 'notes', 'payments', 'seller_city', 'seller_dob', 'seller_email', 'seller_id_last4', 'seller_id_type',
         'seller_language', 'seller_name', 'seller_phone', 'seller_state', 'seller_street', 'seller_zip', 'total',
+        // FinderPawn (2026-12-04)
+        'seller_first_name', 'seller_middle_name', 'seller_last_name', 'seller_id_number', 'seller_id_issued_by', 'seller_country',
+        'seller_gender', 'seller_race', 'seller_height_in', 'seller_weight_lb', 'seller_hair', 'seller_eyes', 'seller_employer',
       ].sort(),
     );
+  });
+});
+
+describe('the seller section (FinderPawn, 2026-12-04)', () => {
+  const full = () =>
+    draft({
+      sellerLastName: ' Lopez ',
+      sellerFirstName: 'Maria',
+      sellerMiddleName: 'Teresa',
+      sellerIdNumber: 'l120-456-78-912-0',
+      sellerIdIssuedBy: 'fl',
+      sellerCountry: 'us',
+      sellerGender: 'F',
+      sellerRace: 'H',
+      sellerHeight: '64',
+      sellerWeight: '135 lbs',
+      sellerHair: 'BRO',
+      sellerEyes: 'HAZ',
+      sellerEmployer: 'Retired',
+    });
+
+  it('prints one name line built from the three boxes, and keeps the full ID number with its last 4', () => {
+    expect(value(full())).toMatchObject({
+      sellerName: 'Maria Teresa Lopez',
+      sellerFirstName: 'Maria',
+      sellerMiddleName: 'Teresa',
+      sellerLastName: 'Lopez',
+      sellerIdNumber: 'L120-456-78-912-0',
+      sellerIdLast4: '9120',
+      sellerIdIssuedBy: 'FL',
+      sellerCountry: 'US',
+      sellerGender: 'F',
+      sellerRace: 'H',
+      sellerHeightIn: 64,
+      sellerWeightLb: 135,
+      sellerHair: 'BRO',
+      sellerEyes: 'HAZ',
+      sellerEmployer: 'Retired',
+    });
+  });
+
+  it('treats four characters or fewer as the last 4 only (every older receipt)', () => {
+    expect(value(draft({ sellerIdNumber: 'a731' }))).toMatchObject({ sellerIdNumber: null, sellerIdLast4: 'A731' });
+    expect(value(draft({ sellerIdNumber: '' }))).toMatchObject({ sellerIdNumber: null, sellerIdLast4: null });
+  });
+
+  it('still takes a body with one name and a last 4 (a page left open from before)', () => {
+    const old: Record<string, unknown> = { ...draft(), sellerName: 'John A Smith Jr', sellerIdLast4: '0042' };
+    for (const key of ['sellerFirstName', 'sellerMiddleName', 'sellerLastName', 'sellerIdNumber']) delete old[key];
+    expect(value(old as unknown as BuyReceiptDraft)).toMatchObject({
+      sellerName: 'John A Smith Jr',
+      sellerFirstName: 'John',
+      sellerMiddleName: 'A',
+      sellerLastName: 'Smith Jr',
+      sellerIdLast4: '0042',
+      sellerIdNumber: null,
+    });
+  });
+
+  it('refuses a code that is not on the list', () => {
+    expect(error(draft({ sellerGender: 'X' }))).toBe('Pick the gender from the list.');
+    expect(error(draft({ sellerRace: 'Z' }))).toBe('Pick the race from the list.');
+    expect(error(draft({ sellerHair: 'BAL' }))).toBe('Pick the hair color from the list.');
+    expect(error(draft({ sellerEyes: 'PUR' }))).toBe('Pick the eye color from the list.');
+    expect(error(draft({ sellerHeight: '20' }))).toBe('Pick the height from the list.');
+    expect(error(draft({ sellerWeight: '2000' }))).toBe('Weight is a whole number of pounds, e.g. 165.');
+    expect(error(draft({ sellerIdIssuedBy: 'Florida' }))).toBe('Issued by is two letters, e.g. FL.');
+  });
+
+  it("stores an item's details only when recorded, and checks them", () => {
+    const items = value(
+      draft({
+        items: [
+          { ...blankDraftItem(), description: '14k rope chain', amount: '1180', type: 'chain', metal: 'yellow_gold', karat: '14 k', grams: '18.6 g' },
+          { ...blankDraftItem(), description: 'Ring', amount: '50' },
+        ],
+      }),
+    ).items;
+    expect(items).toEqual([
+      { qty: 1, description: '14k rope chain', amount: 1180, type: 'chain', metal: 'yellow_gold', karat: '14K', grams: 18.6 },
+      { qty: 1, description: 'Ring', amount: 50 },
+    ]);
+    expect(error(draft({ items: [{ ...blankDraftItem(), description: 'Ring', amount: '50', type: 'spoon' }] }))).toBe('Row 1: pick the type from the list.');
+    expect(error(draft({ items: [{ ...blankDraftItem(), description: 'Ring', amount: '50', grams: 'heavy' }] }))).toBe('Row 1: the weight is in grams, e.g. 18.6.');
+    // A row with only a weight typed is not an untouched row.
+    expect(error(draft({ items: [{ ...blankDraftItem(), grams: '4' }] }))).toBe('Row 1 needs a description.');
+  });
+
+  it('opens an older receipt with its one name split for the owner to check', () => {
+    expect(splitSellerName('Maria Lopez')).toEqual({ first: 'Maria', middle: '', last: 'Lopez' });
+    expect(splitSellerName('John A Smith III')).toEqual({ first: 'John', middle: 'A', last: 'Smith III' });
+    expect(splitSellerName('Cher')).toEqual({ first: 'Cher', middle: '', last: '' });
+    const row = { ...sampleBuyReceipt('2026-09-30T18:00:00Z'), seller_name: 'Ana de la Cruz', seller_id_last4: '0042' };
+    expect(draftFromReceipt(row)).toMatchObject({ sellerFirstName: 'Ana', sellerMiddleName: 'de la', sellerLastName: 'Cruz', sellerIdNumber: '0042' });
+    // A receipt saved with the parts keeps them exactly.
+    const parts = { ...row, seller_first_name: 'Ana', seller_middle_name: null, seller_last_name: 'de la Cruz', seller_id_number: 'D123-456' };
+    expect(draftFromReceipt(parts)).toMatchObject({ sellerFirstName: 'Ana', sellerMiddleName: '', sellerLastName: 'de la Cruz', sellerIdNumber: 'D123-456' });
   });
 });
 
@@ -408,17 +513,17 @@ describe('drafts and ids', () => {
     const blank = blankBuyReceiptDraft();
     // Owner, 2026-09-30: one row by default, and the paper prints only the lines entered.
     expect(BUY_RECEIPT_FORM_ROWS).toBe(1);
-    expect(blank.items).toEqual([{ qty: '', description: '', amount: '' }]);
+    expect(blank.items).toEqual([{ ...blankDraftItem(), qty: '', description: '', amount: '' }]);
     expect(blank.payments).toHaveLength(1);
     expect(blank.sellerState).toBe('FL');
   });
   it('turns a saved receipt back into a form, hiding the amount of a single payment', () => {
     const row = sampleBuyReceipt('2026-09-30T18:00:00Z');
     const form = draftFromReceipt(row);
-    expect(form.sellerName).toBe('Test Print');
+    expect(draftSellerName(form)).toBe('Test Print');
     // Exactly the saved lines: no blank rows are padded on when a receipt is opened for editing.
     expect(form.items).toHaveLength(2);
-    expect(form.items[0]).toEqual({ qty: '1', description: 'This is a test print. Nothing was saved.', amount: '100.00' });
+    expect(form.items[0]).toEqual({ ...blankDraftItem(), qty: '1', description: 'This is a test print. Nothing was saved.', amount: '100.00' });
     expect(form.payments).toEqual([{ method: 'cash', reference: '', amount: '' }]);
     // And it round-trips through the validator.
     expect(value(form).total).toBe(150);
@@ -492,7 +597,8 @@ describe('buy receipts: routes', () => {
     // ([id]/email-copy, 2026-11-21) are among them. The customer-input-mode route (2026-10-03) was
     // removed on 2026-11-25.
     // TEMPORARY (2026-12-02): + test-print ("Print test (No. 1)") = 11; back to 10 when it is removed.
-    expect(files).toHaveLength(11);
+    // + [id]/finderpawn ("Done in FinderPawn", 2026-12-04) = 12 (11 once test-print is removed).
+    expect(files).toHaveLength(12);
   });
 
   it('gates every handler on requireAdmin and never reaches for the service role', () => {

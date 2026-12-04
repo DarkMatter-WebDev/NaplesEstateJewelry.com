@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { BUY_RECEIPT_PRINT_SETS, blankBuyReceiptDraft, buyReceiptContentColumns, normalizeBuyReceiptInput, type BuyReceiptDraft } from '../buy-receipts';
+import { BUY_RECEIPT_PRINT_SETS, blankBuyReceiptDraft, blankDraftItem, buyReceiptContentColumns, normalizeBuyReceiptInput, type BuyReceiptDraft } from '../buy-receipts';
 import { isPaperReceipt } from '../sale-print-requests';
 import {
   TEST_PRINT_ID,
@@ -37,11 +37,12 @@ const STATION = src('components', 'admin', 'buy-receipts', 'PrintStation.tsx');
 function filledDraft(): BuyReceiptDraft {
   return {
     ...blankBuyReceiptDraft(),
-    sellerName: 'jane   doe',
+    sellerFirstName: 'jane',
+    sellerLastName: '  doe',
     sellerPhone: '2395550100',
     sellerState: 'fl',
     sellerZip: '34109',
-    items: [{ qty: '1', description: '14k gold chain', amount: '$1,250' }],
+    items: [{ ...blankDraftItem(), qty: '1', description: '14k gold chain', amount: '$1,250' }],
     payments: [{ method: 'cash', reference: '', amount: '' }],
   };
 }
@@ -73,16 +74,18 @@ describe('temporary "Print test (No. 1)"', () => {
     expect(empty.receipt_number).toBe('1');
     expect(empty.seller_name).toBe('');
     expect(empty.items).toEqual([]);
-    const half = testPrintReceipt({ ...blankBuyReceiptDraft(), items: [{ qty: '1', description: 'Silver tray', amount: '' }] }, NOW);
+    const half = testPrintReceipt({ ...blankBuyReceiptDraft(), items: [{ ...blankDraftItem(), qty: '1', description: 'Silver tray', amount: '' }] }, NOW);
     expect(half.items).toEqual([{ qty: 1, description: 'Silver tray', amount: 0 }]);
   });
 
   it('cleans whatever the browser sends before building the receipt', () => {
-    expect(coerceTestDraft(null)).toMatchObject({ sellerName: '', items: [], payments: [], notes: '', sellerLanguage: 'en' });
+    // The drafts' own sanitizer since 2026-12-04: one empty row of each, like a blank form.
+    expect(coerceTestDraft(null)).toMatchObject({ sellerLastName: '', notes: '', sellerLanguage: 'en' });
+    expect(coerceTestDraft(null).items).toEqual([blankDraftItem()]);
     const odd = coerceTestDraft({ sellerName: 42, items: 'x', payments: [null, { method: 'cash' }], sellerLanguage: 'fr' });
-    expect(odd.sellerName).toBe('');
-    expect(odd.items).toEqual([]);
-    expect(odd.payments).toEqual([{ method: '', reference: '', amount: '' }, { method: 'cash', reference: '', amount: '' }]);
+    expect(odd.sellerFirstName).toBe('');
+    expect(odd.items).toEqual([blankDraftItem()]);
+    expect(odd.payments).toEqual([{ method: 'cash', reference: '', amount: '' }]);
     expect(odd.sellerLanguage).toBe('en');
     expect(() => testPrintReceipt(odd, NOW)).not.toThrow();
     expect(testPrintCopies('shop_only')).toEqual({ plain: 1, withId: 0, seller: 0 });
@@ -188,7 +191,8 @@ describe('temporary "Print test (No. 1)"', () => {
   it('builds the receipt without anything that talks to the server', () => {
     const lib = src('lib', 'buy-receipt-test-print.ts');
     const imports = [...lib.matchAll(/from '([^']+)'/g)].map((m) => m[1]);
-    expect(imports).toEqual(['@/lib/buy-receipts']);
+    // The drafts' sanitizer (2026-12-04) is pure too: no fetch, no client.
+    expect(imports).toEqual(['@/lib/buy-receipt-drafts', '@/lib/buy-receipts']);
     for (const word of ['fetch(', 'createClient', 'buy-receipt-client']) expect(lib).not.toContain(word);
   });
 });

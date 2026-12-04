@@ -134,9 +134,6 @@ export type BuyReceiptEmailWords = {
   phone: string;
   email: string;
   address: string;
-  id: string;
-  last4: string;
-  dob: string;
   item: string;
   qty: string;
   qtyInline: string;
@@ -163,9 +160,6 @@ export const BUY_RECEIPT_EMAIL_WORDS: Record<BuyReceiptLanguage, BuyReceiptEmail
     phone: 'Phone',
     email: 'Email',
     address: 'Address',
-    id: 'ID',
-    last4: 'last 4:',
-    dob: 'DOB',
     item: 'Item',
     qty: 'Qty',
     qtyInline: 'qty',
@@ -190,9 +184,6 @@ export const BUY_RECEIPT_EMAIL_WORDS: Record<BuyReceiptLanguage, BuyReceiptEmail
     phone: 'Teléfono',
     email: 'Correo electrónico',
     address: 'Dirección',
-    id: 'Identificación',
-    last4: 'últimos 4:',
-    dob: 'Fecha de nac.',
     item: 'Artículo',
     qty: 'Cant.',
     qtyInline: 'cant.',

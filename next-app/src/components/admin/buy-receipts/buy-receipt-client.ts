@@ -123,6 +123,11 @@ export function voidReceipt(id: string, reason: string, alsoOrder = false): Prom
   return call(`/api/admin/buy-receipts/${id}/void`, json('POST', { reason, alsoOrder }), 'Could not void the receipt.');
 }
 
+/** "Done in FinderPawn" (2026-12-04): marks the receipt entered on the sheriff's site, or clears the mark. */
+export function setFinderPawnDone(id: string, done: boolean): Promise<ReceiptResult> {
+  return call(`/api/admin/buy-receipts/${id}/finderpawn`, json('PUT', { done }), 'Could not save the FinderPawn mark.');
+}
+
 export type DeleteReceiptResult = { deleted: true } | { error: string };
 
 /** Removes the receipt and its ID photo for good. There is no way back. */

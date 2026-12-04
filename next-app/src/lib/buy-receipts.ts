@@ -22,6 +22,21 @@ import {
   spanishTimeFromEnglish,
   type BuyReceiptLanguage,
 } from '@/lib/buy-receipt-language';
+import {
+  DEFAULT_SELLER_COUNTRY,
+  SELLER_EMPLOYER_MAX,
+  SELLER_EYES,
+  SELLER_GENDERS,
+  SELLER_HAIR,
+  SELLER_HEIGHT_MAX_IN,
+  SELLER_HEIGHT_MIN_IN,
+  SELLER_RACES,
+  SELLER_WEIGHT_MAX_LB,
+  itemMetalChoice,
+  itemTypeChoice,
+  normalizeKarat,
+  parseGrams,
+} from '@/lib/buy-receipt-details';
 import { round2 } from '@/lib/checkout-pricing';
 import { normalizePersonName } from '@/lib/person-name';
 import { normalizePhoneNumber } from '@/lib/phone';
@@ -126,6 +141,8 @@ export const BUY_RECEIPT_DESCRIPTION_MAX = 200;
 export const BUY_RECEIPT_NOTES_MAX = 500;
 export const BUY_RECEIPT_REFERENCE_MAX = 30;
 export const BUY_RECEIPT_VOID_REASON_MAX = 300;
+export const SELLER_NAME_PART_MAX = 60;
+export const SELLER_ID_NUMBER_MAX = 30;
 /** Item rows + note lines past this usually push the signatures onto a second page. */
 export const BUY_RECEIPT_ONE_PAGE_LINES = 16;
 
@@ -198,17 +215,48 @@ export function resolvePrintCopies(input: unknown, hasIdPhoto: boolean): BuyRece
   return { plain, withId, seller };
 }
 
-export type BuyReceiptItem = { qty: number; description: string; amount: number };
+/**
+ * One line bought. `type` / `metal` / `karat` / `grams` (2026-12-04, FinderPawn)
+ * are present only when recorded — an older line has none of them. They print
+ * on the SHOP copy only (`itemDetailLine`); the seller's copy shows the description.
+ */
+export type BuyReceiptItem = {
+  qty: number;
+  description: string;
+  amount: number;
+  /** A `BUY_ITEM_TYPES` key. */
+  type?: string | null;
+  /** A `BUY_ITEM_METALS` key. */
+  metal?: string | null;
+  karat?: string | null;
+  grams?: number | null;
+};
 /** `order_id`: only on a `trade_credit` payment — the sale the credit went toward (its number is the `reference`). */
 export type BuyReceiptPayment = { method: BuyReceiptPaymentMethod; reference: string | null; amount: number; order_id?: string | null };
 /** `draft` (2026-10-09): saved to be finished later, on any device — see `buy-receipt-drafts.ts`. */
 export type BuyReceiptStatus = 'draft' | 'recorded' | 'void';
 
 /** The form's state: every field a string, exactly as typed. */
-export type BuyReceiptDraftItem = { qty: string; description: string; amount: string };
+export type BuyReceiptDraftItem = {
+  qty: string;
+  description: string;
+  amount: string;
+  type: string;
+  metal: string;
+  karat: string;
+  /** Grams, as typed. */
+  grams: string;
+};
 export type BuyReceiptDraftPayment = { method: string; reference: string; amount: string };
+/**
+ * The seller section (mockup 2, 2026-12-04): the name in three boxes, ONE ID
+ * number box (the full number is kept; the paper prints its last 4), and the
+ * details FinderPawn asks for, kept internally and never printed.
+ */
 export type BuyReceiptDraft = {
-  sellerName: string;
+  sellerLastName: string;
+  sellerFirstName: string;
+  sellerMiddleName: string;
   sellerPhone: string;
   sellerEmail: string;
   sellerStreet: string;
@@ -216,7 +264,23 @@ export type BuyReceiptDraft = {
   sellerState: string;
   sellerZip: string;
   sellerIdType: string;
-  sellerIdLast4: string;
+  /** The full ID number as typed (or read off the card). Up to 4 characters = only the last 4 are known. */
+  sellerIdNumber: string;
+  /** Two letters: the state that issued the ID. */
+  sellerIdIssuedBy: string;
+  /** Two letters (ISO), starts 'US'. */
+  sellerCountry: string;
+  /** `SELLER_GENDERS` code. */
+  sellerGender: string;
+  /** `SELLER_RACES` code — the owner picks it; never read off a card. */
+  sellerRace: string;
+  /** Total inches, as the Height list's value ("64" = 5' 04"). */
+  sellerHeight: string;
+  /** Pounds, as typed. */
+  sellerWeight: string;
+  sellerHair: string;
+  sellerEyes: string;
+  sellerEmployer: string;
   /** `YYYY-MM-DD`, the value of an `<input type="date">`. */
   sellerDob: string;
   items: BuyReceiptDraftItem[];
@@ -228,7 +292,11 @@ export type BuyReceiptDraft = {
 
 /** A validated receipt, ready to store. */
 export type BuyReceiptInput = {
+  /** "First Middle Last" — what prints, and what the Log, search and emails use. */
   sellerName: string;
+  sellerFirstName: string;
+  sellerMiddleName: string | null;
+  sellerLastName: string;
   sellerPhone: string | null;
   sellerEmail: string | null;
   sellerStreet: string | null;
@@ -236,7 +304,18 @@ export type BuyReceiptInput = {
   sellerState: string | null;
   sellerZip: string | null;
   sellerIdType: BuyReceiptIdType | null;
+  /** The full number (5+ letters/digits), or null when only the last 4 were given. ⛔ Never printed or emailed. */
+  sellerIdNumber: string | null;
   sellerIdLast4: string | null;
+  sellerIdIssuedBy: string | null;
+  sellerCountry: string | null;
+  sellerGender: string | null;
+  sellerRace: string | null;
+  sellerHeightIn: number | null;
+  sellerWeightLb: number | null;
+  sellerHair: string | null;
+  sellerEyes: string | null;
+  sellerEmployer: string | null;
   sellerDob: string | null;
   items: BuyReceiptItem[];
   total: number;
@@ -261,6 +340,27 @@ export type BuyReceiptRow = {
   seller_id_type: string | null;
   seller_id_last4: string | null;
   seller_dob: string | null;
+  /*
+   * FinderPawn details (supabase/buy-receipts-finderpawn-2026-12.sql). Optional
+   * in the type so an object from before them still fits; every existing
+   * receipt has NULL in each. ⛔ Never printed or emailed.
+   */
+  seller_last_name?: string | null;
+  seller_first_name?: string | null;
+  seller_middle_name?: string | null;
+  seller_id_number?: string | null;
+  seller_id_issued_by?: string | null;
+  seller_country?: string | null;
+  seller_gender?: string | null;
+  seller_race?: string | null;
+  seller_height_in?: number | null;
+  seller_weight_lb?: number | null;
+  seller_hair?: string | null;
+  seller_eyes?: string | null;
+  seller_employer?: string | null;
+  /** The owner ticked "Done in FinderPawn" (the Log's "Not in FinderPawn yet" filter reads it). */
+  finderpawn_entered_at?: string | null;
+  finderpawn_entered_by?: string | null;
   seller_id_photo_path: string | null;
   /** The seller's thumbprint, in the same PRIVATE bucket (supabase/buy-receipts-thumbprint-2026-10.sql). A path, never a URL. */
   seller_thumbprint_path: string | null;
@@ -303,7 +403,11 @@ export const BUY_RECEIPT_COLUMNS =
   + 'seller_zip, seller_id_type, seller_id_last4, seller_dob, seller_id_photo_path, seller_thumbprint_path, items, total, payments, notes, seller_language, '
   + 'print_requested_at, print_requested_by, print_copies_plain, print_copies_with_id, print_copies_seller, emailed_at, emailed_to, print_claimed_at, '
   + 'print_claimed_by, printed_at, print_count, void_reason, voided_at, voided_by, duplicated_from, created_by, '
-  + 'created_by_email, updated_by_email, created_at, updated_at';
+  + 'created_by_email, updated_by_email, created_at, updated_at, '
+  // ⛔ 2026-12-04: these need supabase/buy-receipts-finderpawn-2026-12.sql run BEFORE the deploy.
+  + 'seller_last_name, seller_first_name, seller_middle_name, seller_id_number, seller_id_issued_by, seller_country, '
+  + 'seller_gender, seller_race, seller_height_in, seller_weight_lb, seller_hair, seller_eyes, seller_employer, '
+  + 'finderpawn_entered_at, finderpawn_entered_by';
 
 /** "$1,460", "1460.50", " 1,460 " → 1460 / 1460.5; anything else → null. */
 export function parseBuyAmount(raw: unknown): number | null {
@@ -337,9 +441,17 @@ export function buyReceiptTotal(items: readonly { amount: number }[]): number {
   return round2(items.reduce((sum, item) => sum + item.amount, 0));
 }
 
-export function blankBuyReceiptDraft(): BuyReceiptDraft {
+/** An empty item row. */
+export function blankDraftItem(): BuyReceiptDraftItem {
+  return { qty: '', description: '', amount: '', type: '', metal: '', karat: '', grams: '' };
+}
+
+/** The seller boxes of a blank receipt. State starts FL and Country US (the boxes the ID read may replace). */
+export function blankSellerFields(): Omit<BuyReceiptDraft, 'items' | 'payments' | 'notes' | 'sellerLanguage'> {
   return {
-    sellerName: '',
+    sellerLastName: '',
+    sellerFirstName: '',
+    sellerMiddleName: '',
     sellerPhone: '',
     sellerEmail: '',
     sellerStreet: '',
@@ -347,9 +459,51 @@ export function blankBuyReceiptDraft(): BuyReceiptDraft {
     sellerState: 'FL',
     sellerZip: '',
     sellerIdType: '',
-    sellerIdLast4: '',
+    sellerIdNumber: '',
+    sellerIdIssuedBy: '',
+    sellerCountry: DEFAULT_SELLER_COUNTRY,
+    sellerGender: '',
+    sellerRace: '',
+    sellerHeight: '',
+    sellerWeight: '',
+    sellerHair: '',
+    sellerEyes: '',
+    sellerEmployer: '',
     sellerDob: '',
-    items: Array.from({ length: BUY_RECEIPT_FORM_ROWS }, () => ({ qty: '', description: '', amount: '' })),
+  };
+}
+
+const NAME_SUFFIX = /^(jr|sr|ii|iii|iv|v)\.?$/i;
+
+/**
+ * "Maria T Lopez" → { first: Maria, middle: T, last: Lopez }; "John A Smith Jr"
+ * keeps the suffix on the last name. ⚠️ Only for a receipt saved before the name
+ * had three boxes (and an old draft): the owner sees the three boxes filled and
+ * corrects them. Never used on anything nobody reviews.
+ */
+export function splitSellerName(full: string | null | undefined): { first: string; middle: string; last: string } {
+  const parts = String(full ?? '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+  if (parts.length === 0) return { first: '', middle: '', last: '' };
+  if (parts.length === 1) return { first: parts[0], middle: '', last: '' };
+  let lastIndex = parts.length - 1;
+  if (parts.length > 2 && NAME_SUFFIX.test(parts[lastIndex])) lastIndex -= 1;
+  return { first: parts[0], middle: parts.slice(1, lastIndex).join(' '), last: parts.slice(lastIndex).join(' ') };
+}
+
+/** First Middle Last — the one name line the paper prints. */
+export function composeSellerName(first: string, middle: string, last: string): string {
+  return [first, middle, last].map((part) => part.replace(/\s+/g, ' ').trim()).filter(Boolean).join(' ');
+}
+
+/** The name the draft's boxes make, for the places that show one line (the Log, a trade-in sale, a draft row). */
+export function draftSellerName(draft: Pick<BuyReceiptDraft, 'sellerFirstName' | 'sellerMiddleName' | 'sellerLastName'>): string {
+  return composeSellerName(draft.sellerFirstName, draft.sellerMiddleName, draft.sellerLastName);
+}
+
+export function blankBuyReceiptDraft(): BuyReceiptDraft {
+  return {
+    ...blankSellerFields(),
+    items: Array.from({ length: BUY_RECEIPT_FORM_ROWS }, () => blankDraftItem()),
     payments: [{ method: '', reference: '', amount: '' }],
     notes: '',
     sellerLanguage: 'en',
@@ -371,8 +525,12 @@ export function draftFromReceipt(row: BuyReceiptRow): BuyReceiptDraft {
     qty: String(item.qty ?? 1),
     description: item.description ?? '',
     amount: moneyText(Number(item.amount ?? 0)),
+    type: item.type ?? '',
+    metal: item.metal ?? '',
+    karat: item.karat ?? '',
+    grams: typeof item.grams === 'number' ? String(item.grams) : '',
   }));
-  while (items.length < BUY_RECEIPT_FORM_ROWS) items.push({ qty: '', description: '', amount: '' });
+  while (items.length < BUY_RECEIPT_FORM_ROWS) items.push(blankDraftItem());
 
   // A trade-in credit belongs to the sale it paid toward: a copy of the receipt is a plain one.
   const saved = (row.payments ?? []).filter((payment) => payment.method !== BUY_RECEIPT_TRADE_CREDIT);
@@ -384,8 +542,14 @@ export function draftFromReceipt(row: BuyReceiptRow): BuyReceiptDraft {
   }));
   if (payments.length === 0) payments.push({ method: '', reference: '', amount: '' });
 
+  // A receipt saved before the name had three boxes: its one name, split for the owner to check.
+  const hasParts = Boolean(row.seller_first_name || row.seller_last_name);
+  const split = hasParts ? null : splitSellerName(row.seller_name);
+
   return {
-    sellerName: row.seller_name ?? '',
+    sellerLastName: split ? split.last : (row.seller_last_name ?? ''),
+    sellerFirstName: split ? split.first : (row.seller_first_name ?? ''),
+    sellerMiddleName: split ? split.middle : (row.seller_middle_name ?? ''),
     sellerPhone: row.seller_phone ?? '',
     sellerEmail: row.seller_email ?? '',
     sellerStreet: row.seller_street ?? '',
@@ -393,7 +557,17 @@ export function draftFromReceipt(row: BuyReceiptRow): BuyReceiptDraft {
     sellerState: row.seller_state ?? '',
     sellerZip: row.seller_zip ?? '',
     sellerIdType: row.seller_id_type ?? '',
-    sellerIdLast4: row.seller_id_last4 ?? '',
+    // An older receipt knows only the last 4: the box shows them, and saving keeps it that way.
+    sellerIdNumber: row.seller_id_number ?? row.seller_id_last4 ?? '',
+    sellerIdIssuedBy: row.seller_id_issued_by ?? '',
+    sellerCountry: row.seller_country ?? '',
+    sellerGender: row.seller_gender ?? '',
+    sellerRace: row.seller_race ?? '',
+    sellerHeight: row.seller_height_in != null ? String(row.seller_height_in) : '',
+    sellerWeight: row.seller_weight_lb != null ? String(row.seller_weight_lb) : '',
+    sellerHair: row.seller_hair ?? '',
+    sellerEyes: row.seller_eyes ?? '',
+    sellerEmployer: row.seller_employer ?? '',
     sellerDob: row.seller_dob ?? '',
     items,
     payments,
@@ -462,8 +636,17 @@ export function normalizeBuyReceiptInput(
 ): { value: BuyReceiptInput } | { error: string } {
   const source = (body ?? {}) as Record<string, unknown>;
 
-  const sellerName = normalizePersonName(source.sellerName);
-  if (!sellerName) return { error: "Enter the seller's first and last name." };
+  // The name in three boxes (2026-12-04). A body with only `sellerName` (a page
+  // still open from before the change) is split the way an old receipt is.
+  const hasNameParts = ['sellerFirstName', 'sellerMiddleName', 'sellerLastName'].some((key) => typeof source[key] === 'string');
+  const legacyName = hasNameParts ? null : splitSellerName(normalizePersonName(source.sellerName));
+  const firstName = (legacyName ? legacyName.first : collapse(source.sellerFirstName)).slice(0, SELLER_NAME_PART_MAX);
+  const middleName = (legacyName ? legacyName.middle : collapse(source.sellerMiddleName)).slice(0, SELLER_NAME_PART_MAX);
+  const lastName = (legacyName ? legacyName.last : collapse(source.sellerLastName)).slice(0, SELLER_NAME_PART_MAX);
+  const sellerName = normalizePersonName(composeSellerName(firstName, middleName, lastName));
+  if (!sellerName || !/\p{L}/u.test(firstName) || !/\p{L}/u.test(lastName)) {
+    return { error: "Enter the seller's first and last name." };
+  }
 
   const phoneText = collapse(source.sellerPhone);
   const sellerPhone = phoneText ? normalizePhoneNumber(phoneText) : null;
@@ -485,10 +668,54 @@ export function normalizeBuyReceiptInput(
     return { error: 'Pick the ID type from the list.' };
   }
 
-  const idLast4Text = String(source.sellerIdLast4 ?? '').replace(/\s+/g, '');
-  if (idLast4Text && !/^[A-Za-z0-9]{1,4}$/.test(idLast4Text)) {
-    return { error: 'ID last 4 is up to four letters or digits.' };
+  // ONE box for the ID number (2026-12-04). The full number is kept internally;
+  // the paper prints its last 4. Up to 4 characters = only the last 4 are known
+  // (every receipt saved before, and a body from a page still open from before).
+  const idSource = typeof source.sellerIdNumber === 'string' ? source.sellerIdNumber : source.sellerIdLast4;
+  const idText = collapse(idSource).toUpperCase();
+  if (idText && !/^[A-Z0-9 -]+$/.test(idText)) return { error: 'The ID number is letters and digits only.' };
+  if (idText.length > SELLER_ID_NUMBER_MAX) return { error: `The ID number is at most ${SELLER_ID_NUMBER_MAX} characters.` };
+  const idCharacters = idText.replace(/[^A-Z0-9]/g, '');
+  const sellerIdNumber = idCharacters.length > 4 ? idText : null;
+  const sellerIdLast4 = idCharacters ? idCharacters.slice(-4) : null;
+
+  const issuedByText = collapse(source.sellerIdIssuedBy).toUpperCase();
+  if (issuedByText && !/^[A-Z]{2}$/.test(issuedByText)) return { error: 'Issued by is two letters, e.g. FL.' };
+
+  const countryText = collapse(source.sellerCountry).toUpperCase();
+  if (countryText && !/^[A-Z]{2}$/.test(countryText)) return { error: 'Pick the country from the list.' };
+
+  const genderText = collapse(source.sellerGender).toUpperCase();
+  if (genderText && !SELLER_GENDERS.some((choice) => choice.code === genderText)) return { error: 'Pick the gender from the list.' };
+
+  const raceText = collapse(source.sellerRace).toUpperCase();
+  if (raceText && !SELLER_RACES.some((choice) => choice.code === raceText)) return { error: 'Pick the race from the list.' };
+
+  const heightText = collapse(source.sellerHeight);
+  let sellerHeightIn: number | null = null;
+  if (heightText) {
+    const inches = Number(heightText);
+    if (!Number.isInteger(inches) || inches < SELLER_HEIGHT_MIN_IN || inches > SELLER_HEIGHT_MAX_IN) {
+      return { error: 'Pick the height from the list.' };
+    }
+    sellerHeightIn = inches;
   }
+
+  const weightText = collapse(source.sellerWeight).replace(/\s*(lbs?|pounds?)\.?$/i, '');
+  let sellerWeightLb: number | null = null;
+  if (weightText) {
+    const pounds = Number(weightText);
+    if (!/^\d{1,3}$/.test(weightText) || pounds < 1 || pounds > SELLER_WEIGHT_MAX_LB) {
+      return { error: 'Weight is a whole number of pounds, e.g. 165.' };
+    }
+    sellerWeightLb = pounds;
+  }
+
+  const hairText = collapse(source.sellerHair).toUpperCase();
+  if (hairText && !SELLER_HAIR.some((choice) => choice.code === hairText)) return { error: 'Pick the hair color from the list.' };
+
+  const eyesText = collapse(source.sellerEyes).toUpperCase();
+  if (eyesText && !SELLER_EYES.some((choice) => choice.code === eyesText)) return { error: 'Pick the eye color from the list.' };
 
   const dobText = collapse(source.sellerDob);
   if (dobText) {
@@ -502,8 +729,12 @@ export function normalizeBuyReceiptInput(
     const row = (rawItems[index] ?? {}) as Record<string, unknown>;
     const description = collapse(row.description);
     const amountText = collapse(row.amount);
+    const typeText = collapse(row.type);
+    const metalText = collapse(row.metal);
+    const karat = normalizeKarat(row.karat);
+    const gramsText = collapse(row.grams);
     // A row the owner never touched. Its quantity alone does not make it an item.
-    if (!description && !amountText) continue;
+    if (!description && !amountText && !typeText && !metalText && !karat && !gramsText) continue;
     const rowNumber = index + 1;
     if (!description) return { error: `Row ${rowNumber} needs a description.` };
     if (description.length > BUY_RECEIPT_DESCRIPTION_MAX) {
@@ -513,7 +744,17 @@ export function normalizeBuyReceiptInput(
     if (amount == null) return { error: `Row ${rowNumber} needs an amount, e.g. 120.` };
     const qty = parseBuyQty(row.qty);
     if (qty == null) return { error: `Row ${rowNumber}: quantity is a whole number from 1 to ${BUY_QTY_MAX}.` };
-    items.push({ qty, description, amount });
+    if (typeText && !itemTypeChoice(typeText)) return { error: `Row ${rowNumber}: pick the type from the list.` };
+    if (metalText && !itemMetalChoice(metalText)) return { error: `Row ${rowNumber}: pick the metal from the list.` };
+    const grams = parseGrams(gramsText);
+    if (grams != null && Number.isNaN(grams)) return { error: `Row ${rowNumber}: the weight is in grams, e.g. 18.6.` };
+    // The details are stored only when recorded, so a plain line keeps its old shape.
+    const item: BuyReceiptItem = { qty, description, amount };
+    if (typeText) item.type = typeText;
+    if (metalText) item.metal = metalText;
+    if (karat) item.karat = karat;
+    if (grams != null) item.grams = grams;
+    items.push(item);
   }
   if (items.length === 0) return { error: 'Add at least one item with a description and an amount.' };
   if (items.length > BUY_RECEIPT_MAX_ITEMS) return { error: `A receipt holds up to ${BUY_RECEIPT_MAX_ITEMS} items.` };
@@ -558,6 +799,9 @@ export function normalizeBuyReceiptInput(
   return {
     value: {
       sellerName,
+      sellerFirstName: firstName,
+      sellerMiddleName: middleName || null,
+      sellerLastName: lastName,
       sellerPhone,
       sellerEmail: emailText || null,
       sellerStreet: optionalText(source.sellerStreet, 120),
@@ -565,7 +809,17 @@ export function normalizeBuyReceiptInput(
       sellerState: stateText || null,
       sellerZip: zipText || null,
       sellerIdType: (idTypeText as BuyReceiptIdType) || null,
-      sellerIdLast4: idLast4Text ? idLast4Text.toUpperCase() : null,
+      sellerIdNumber,
+      sellerIdLast4,
+      sellerIdIssuedBy: issuedByText || null,
+      sellerCountry: countryText || null,
+      sellerGender: genderText || null,
+      sellerRace: raceText || null,
+      sellerHeightIn,
+      sellerWeightLb,
+      sellerHair: hairText || null,
+      sellerEyes: eyesText || null,
+      sellerEmployer: optionalText(source.sellerEmployer, SELLER_EMPLOYER_MAX),
       sellerDob: dobText || null,
       items,
       total,
@@ -589,6 +843,19 @@ export function buyReceiptContentColumns(input: BuyReceiptInput) {
     seller_id_type: input.sellerIdType,
     seller_id_last4: input.sellerIdLast4,
     seller_dob: input.sellerDob,
+    seller_first_name: input.sellerFirstName,
+    seller_middle_name: input.sellerMiddleName,
+    seller_last_name: input.sellerLastName,
+    seller_id_number: input.sellerIdNumber,
+    seller_id_issued_by: input.sellerIdIssuedBy,
+    seller_country: input.sellerCountry,
+    seller_gender: input.sellerGender,
+    seller_race: input.sellerRace,
+    seller_height_in: input.sellerHeightIn,
+    seller_weight_lb: input.sellerWeightLb,
+    seller_hair: input.sellerHair,
+    seller_eyes: input.sellerEyes,
+    seller_employer: input.sellerEmployer,
     items: input.items,
     total: input.total,
     payments: input.payments,

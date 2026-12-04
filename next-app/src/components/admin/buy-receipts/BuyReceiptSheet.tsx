@@ -10,6 +10,22 @@ import {
   type BuyReceiptLanguage,
   type BuyReceiptPaperWords,
 } from '@/lib/buy-receipt-language';
+import {
+  BUY_ITEM_METALS,
+  BUY_ITEM_TYPES,
+  SELLER_COUNTRIES,
+  SELLER_EMPLOYER_MAX,
+  SELLER_EYES,
+  SELLER_GENDERS,
+  SELLER_HAIR,
+  SELLER_HEIGHT_MAX_IN,
+  SELLER_HEIGHT_MIN_IN,
+  SELLER_RACES,
+  US_STATE_CODES,
+  formatHeightInches,
+  itemDetailLine,
+  type CodeChoice,
+} from '@/lib/buy-receipt-details';
 import { BUSINESS_EMAIL, BUSINESS_PHONE } from '@/lib/order-email-branding';
 import { signatureFont } from '@/lib/signature-font';
 import {
@@ -21,6 +37,8 @@ import {
   BUY_RECEIPT_PAYMENT_LABELS,
   BUY_RECEIPT_PAYMENT_METHODS,
   BUY_RECEIPT_SIGNER_NAME,
+  SELLER_ID_NUMBER_MAX,
+  blankDraftItem,
   buyReceiptLanguage,
   buyReceiptShowsQty,
   draftTotal,
@@ -43,10 +61,17 @@ import { BUY_RECEIPT_SHEET_CSS } from './buy-receipt-sheet-css';
  * One layout, two modes, so what the owner fills in is what prints:
  * - `edit`: the same paper with underlined fields (the laptop form);
  * - `print`: the same paper as text (the log, "Print here", the Print Station).
- * (One difference, owner 2026-10-03: on the form the Email box is a column
- * wider and the Name box a column narrower, to seat the two small boxes "Email
- * copy" and "Mailing list" on the Email label's line. The printed paper has no
- * such boxes and keeps Name 5 / Phone 3 / Email 4.)
+ * The form's Seller section (mockup 2, 2026-12-04) holds more than the paper
+ * prints: the name in three boxes (the paper prints one "First Middle Last"
+ * line), the full ID number (the paper prints its last 4) and the details the
+ * sheriff's FinderPawn ticket asks for (◇, never printed). The printed paper
+ * keeps Name 5 / Phone 3 / Email 4.
+ *
+ * What each copy prints (owner, 2026-12-04):
+ * - shop copy: name, phone, email, address, ID type, ID last 4, date of birth,
+ *   and each item's description with a detail line (type · metal · karat · weight);
+ * - seller's copy (and its email): name, phone, email, address, and each item's
+ *   description only.
  *
  * Two printed variants (owner, 2026-09-30):
  * - `shop` — the copy kept on file: blank signature lines, signed by hand by
@@ -242,6 +267,40 @@ function SignatureBlock({ dateIso }: { dateIso: string }) {
   );
 }
 
+/** ▲ = prints on the shop copy only; ◇ = kept internally, never printed (mockup 2, 2026-12-04). */
+function Mark({ kind }: { kind: 'shop' | 'internal' }) {
+  return kind === 'shop' ? (
+    <span className="brs-mark brs-mark-shop" title="Prints on the shop copy only">▲</span>
+  ) : (
+    <span className="brs-mark brs-mark-internal" title="Kept internally, never printed">◇</span>
+  );
+}
+
+/** A box FinderPawn needs that is still empty shows grey (`is-missing`). */
+function cell(classes: string, value: string): string {
+  return value.trim() ? classes : `${classes} is-missing`;
+}
+
+/** A list, plus the current value when it is not on it (a code saved by hand, or read off an unusual card). */
+function withCurrent(list: readonly string[], current: string): string[] {
+  return current && !list.includes(current) ? [...list, current] : [...list];
+}
+
+const HEIGHT_CHOICES = Array.from({ length: SELLER_HEIGHT_MAX_IN - SELLER_HEIGHT_MIN_IN + 1 }, (_, i) => SELLER_HEIGHT_MIN_IN + i);
+
+function CodeSelect({ value, choices, onChange }: { value: string; choices: readonly CodeChoice[]; onChange: (code: string) => void }) {
+  const known = choices.some((choice) => choice.code === value);
+  return (
+    <select className="sheet-input" value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">Choose…</option>
+      {choices.map((choice) => (
+        <option key={choice.code} value={choice.code}>{choice.label}</option>
+      ))}
+      {value && !known && <option value={value}>{value}</option>}
+    </select>
+  );
+}
+
 function Value({ children }: { children?: ReactNode }) {
   return <span className="brs-value">{children || ' '}</span>;
 }
@@ -270,10 +329,10 @@ function EditSheet({
   const setPayment = (index: number, patch: Partial<BuyReceiptDraftPayment>) =>
     set({ payments: draft.payments.map((payment, i) => (i === index ? { ...payment, ...patch } : payment)) });
 
-  const addItem = () => set({ items: [...draft.items, { qty: '', description: '', amount: '' }] });
+  const addItem = () => set({ items: [...draft.items, blankDraftItem()] });
   const removeItem = (index: number) => {
     const next = draft.items.filter((_, i) => i !== index);
-    set({ items: next.length > 0 ? next : [{ qty: '', description: '', amount: '' }] });
+    set({ items: next.length > 0 ? next : [blankDraftItem()] });
   };
   const addPayment = () => set({ payments: [...draft.payments, { method: '', reference: '', amount: '' }] });
   const removePayment = (index: number) => {
@@ -300,11 +359,17 @@ function EditSheet({
       {thumbprintSlot}
 
       <h2 className="sheet-section-title brs-items-title">Items purchased by {BUSINESS_NAME}</h2>
-      <table className="brs-items">
+      {/* One compact row per item (mockup 2): the details go to FinderPawn; the shop copy prints them
+          under the description, the seller's copy prints the description only. */}
+      <table className="brs-items brs-items-edit">
         <thead>
           <tr>
             <th className="brs-num">#</th>
             <th>Description</th>
+            <th className="brs-type">Type</th>
+            <th className="brs-metal">Metal</th>
+            <th className="brs-karat">Karat</th>
+            <th className="brs-grams">Wt (g)<Mark kind="shop" /></th>
             <th className="brs-amount">Amount</th>
             <th className="brs-tools" aria-hidden="true" />
           </tr>
@@ -315,6 +380,28 @@ function EditSheet({
               <td className="brs-num">{index + 1}</td>
               <td className="brs-desc">
                 <input className="sheet-input" value={item.description} placeholder="Description" aria-label={`Row ${index + 1} description`} onChange={(e) => setItem(index, { description: e.target.value })} />
+              </td>
+              <td className="brs-type">
+                <select className="sheet-input" value={item.type} aria-label={`Row ${index + 1} type`} onChange={(e) => setItem(index, { type: e.target.value })}>
+                  <option value="">Type…</option>
+                  {BUY_ITEM_TYPES.map((choice) => (
+                    <option key={choice.key} value={choice.key}>{choice.label}</option>
+                  ))}
+                </select>
+              </td>
+              <td className="brs-metal">
+                <select className="sheet-input" value={item.metal} aria-label={`Row ${index + 1} metal`} onChange={(e) => setItem(index, { metal: e.target.value })}>
+                  <option value="">Metal…</option>
+                  {BUY_ITEM_METALS.map((choice) => (
+                    <option key={choice.key} value={choice.key}>{choice.label}</option>
+                  ))}
+                </select>
+              </td>
+              <td className="brs-karat">
+                <input className="sheet-input" value={item.karat} maxLength={12} placeholder="Kt" aria-label={`Row ${index + 1} karat`} autoComplete="off" onChange={(e) => setItem(index, { karat: e.target.value })} />
+              </td>
+              <td className="brs-grams">
+                <input className="sheet-input brs-right" value={item.grams} inputMode="decimal" placeholder="g" aria-label={`Row ${index + 1} weight in grams`} autoComplete="off" onChange={(e) => setItem(index, { grams: e.target.value })} />
               </td>
               <td className="brs-amount">
                 <input className="sheet-input brs-right" value={item.amount} inputMode="decimal" placeholder="0.00" aria-label={`Row ${index + 1} amount`} onChange={(e) => setItem(index, { amount: e.target.value })} />
@@ -436,18 +523,46 @@ function EditSheet({
     <div className="buy-receipt-sheet">
       <Header receiptNumber={receiptNumber} dateIso={dateIso} />
 
-      <h2 className="sheet-section-title">Seller</h2>
-      <div className="brs-grid">
-        {/* `brs-cell-name` / `brs-cell-email`: layout B — on the form the Email box is one column wider, the Name box one narrower. */}
-        <label className="brs-c5 brs-cell-name">
-          <input className="sheet-input" value={draft.sellerName} autoComplete="off" onChange={(e) => set({ sellerName: e.target.value })} />
-          <span className="brs-label">Name</span>
+      <h2 className="sheet-section-title brs-seller-title">
+        <span>Seller</span>
+        <span className="brs-legend">
+          No mark = both copies · <Mark kind="shop" /> shop copy only · <Mark kind="internal" /> never printed
+        </span>
+      </h2>
+      {/* Mockup 2 (owner, 2026-12-04): EVERY seller detail in this one section, nothing asked twice. The
+          ◇ boxes are kept internally for the sheriff's FinderPawn ticket and never printed; a grey one is
+          still empty and FinderPawn will ask for it. */}
+      <div className="brs-grid brs-seller">
+        <label className="brs-c3 brs-f-last">
+          <input className="sheet-input" value={draft.sellerLastName} autoComplete="off" onChange={(e) => set({ sellerLastName: e.target.value })} />
+          <span className="brs-label">Last name</span>
         </label>
-        <label className="brs-c3">
+        <label className="brs-c3 brs-f-first">
+          <input className="sheet-input" value={draft.sellerFirstName} autoComplete="off" onChange={(e) => set({ sellerFirstName: e.target.value })} />
+          <span className="brs-label">First name</span>
+        </label>
+        <label className="brs-c2 brs-f-middle">
+          <input className="sheet-input" value={draft.sellerMiddleName} autoComplete="off" onChange={(e) => set({ sellerMiddleName: e.target.value })} />
+          <span className="brs-label">Middle</span>
+        </label>
+        <label className={cell('brs-c2 brs-f-dob', draft.sellerDob)}>
+          <input className="sheet-input" type="date" value={draft.sellerDob} onChange={(e) => set({ sellerDob: e.target.value })} />
+          <span className="brs-label">
+            <span className="brs-dob-long">Date of birth</span>
+            <span className="brs-dob-short">DOB</span>
+            <Mark kind="shop" />
+          </span>
+        </label>
+        <label className={cell('brs-c2 brs-f-gender is-internal', draft.sellerGender)}>
+          <CodeSelect value={draft.sellerGender} choices={SELLER_GENDERS} onChange={(sellerGender) => set({ sellerGender })} />
+          <span className="brs-label">Gender<Mark kind="internal" /></span>
+        </label>
+
+        <label className="brs-c3 brs-f-phone">
           <input className="sheet-input" value={draft.sellerPhone} inputMode="tel" autoComplete="off" onChange={(e) => set({ sellerPhone: e.target.value })} />
           <span className="brs-label">Phone</span>
         </label>
-        <div className="brs-c4 brs-cell-email">
+        <div className="brs-c5 brs-f-email brs-cell-email">
           <input id={emailId} className="sheet-input" value={draft.sellerEmail} inputMode="email" autoComplete="off" placeholder="name@example.com" onChange={(e) => set({ sellerEmail: e.target.value })} />
           {/* `brs-two`: with both small boxes on the line, "(optional)" gives way when the box is narrow (see the styles). */}
           <div className={onEmailCopyChange && onMailingListChange ? 'brs-label-row brs-two' : 'brs-label-row'}>
@@ -478,38 +593,79 @@ function EditSheet({
             )}
           </div>
         </div>
-        <label className="brs-c6">
+        <label className={cell('brs-c4 brs-f-employer is-internal', draft.sellerEmployer)}>
+          <input className="sheet-input" value={draft.sellerEmployer} maxLength={SELLER_EMPLOYER_MAX} autoComplete="off" onChange={(e) => set({ sellerEmployer: e.target.value })} />
+          <span className="brs-label">Employer<span className="brs-hint"> · “Retired” is fine</span><Mark kind="internal" /></span>
+        </label>
+
+        <label className="brs-c4 brs-f-street">
           <input className="sheet-input" value={draft.sellerStreet} autoComplete="off" onChange={(e) => set({ sellerStreet: e.target.value })} />
           <span className="brs-label">Street</span>
         </label>
-        <label className="brs-c3">
+        <label className="brs-c3 brs-f-city">
           <input className="sheet-input" value={draft.sellerCity} autoComplete="off" onChange={(e) => set({ sellerCity: e.target.value })} />
           <span className="brs-label">City</span>
         </label>
-        <label className="brs-c1 brs-cell-state">
+        <label className="brs-c1 brs-f-state">
           <input className="sheet-input" value={draft.sellerState} maxLength={2} autoComplete="off" onChange={(e) => set({ sellerState: e.target.value.toUpperCase() })} />
           <span className="brs-label">State</span>
         </label>
-        <label className="brs-c2 brs-cell-zip">
+        <label className="brs-c2 brs-f-zip">
           <input className="sheet-input" value={draft.sellerZip} inputMode="numeric" maxLength={10} autoComplete="off" onChange={(e) => set({ sellerZip: e.target.value })} />
           <span className="brs-label">ZIP</span>
         </label>
-        <label className="brs-c4 brs-cell-idtype">
+        <label className={cell('brs-c2 brs-f-country is-internal', draft.sellerCountry)}>
+          <CodeSelect value={draft.sellerCountry} choices={SELLER_COUNTRIES} onChange={(sellerCountry) => set({ sellerCountry })} />
+          <span className="brs-label">Country<Mark kind="internal" /></span>
+        </label>
+
+        <label className={cell('brs-c3 brs-f-idtype', draft.sellerIdType)}>
           <select className="sheet-input" value={draft.sellerIdType} onChange={(e) => set({ sellerIdType: e.target.value })}>
             <option value="">Choose…</option>
             {BUY_RECEIPT_ID_TYPES.map((type) => (
               <option key={type} value={type}>{type}</option>
             ))}
           </select>
-          <span className="brs-label">ID type</span>
+          <span className="brs-label">ID type<Mark kind="shop" /></span>
         </label>
-        <label className="brs-c2 brs-cell-idlast4">
-          <input className="sheet-input" value={draft.sellerIdLast4} maxLength={4} autoComplete="off" onChange={(e) => set({ sellerIdLast4: e.target.value })} />
-          <span className="brs-label">ID last 4</span>
+        <label className={cell('brs-c4 brs-f-idnumber', draft.sellerIdNumber)}>
+          <input className="sheet-input" value={draft.sellerIdNumber} maxLength={SELLER_ID_NUMBER_MAX} autoComplete="off" spellCheck={false} onChange={(e) => set({ sellerIdNumber: e.target.value.toUpperCase() })} />
+          <span className="brs-label">ID number<span className="brs-hint"> · prints last 4</span><Mark kind="shop" /></span>
         </label>
-        <label className="brs-c3">
-          <input className="sheet-input" type="date" value={draft.sellerDob} onChange={(e) => set({ sellerDob: e.target.value })} />
-          <span className="brs-label">Date of birth</span>
+        <label className={cell('brs-c2 brs-f-issued is-internal', draft.sellerIdIssuedBy)}>
+          <select className="sheet-input" value={draft.sellerIdIssuedBy} onChange={(e) => set({ sellerIdIssuedBy: e.target.value })}>
+            <option value="">Choose…</option>
+            {withCurrent(US_STATE_CODES, draft.sellerIdIssuedBy).map((code) => (
+              <option key={code} value={code}>{code}</option>
+            ))}
+          </select>
+          <span className="brs-label">Issued by<Mark kind="internal" /></span>
+        </label>
+        <label className={cell('brs-c3 brs-f-race is-internal', draft.sellerRace)}>
+          <CodeSelect value={draft.sellerRace} choices={SELLER_RACES} onChange={(sellerRace) => set({ sellerRace })} />
+          <span className="brs-label">Race<span className="brs-hint"> · you pick</span><Mark kind="internal" /></span>
+        </label>
+
+        <label className={cell('brs-c3 brs-f-height is-internal', draft.sellerHeight)}>
+          <select className="sheet-input" value={draft.sellerHeight} onChange={(e) => set({ sellerHeight: e.target.value })}>
+            <option value="">Choose…</option>
+            {HEIGHT_CHOICES.map((inches) => (
+              <option key={inches} value={String(inches)}>{formatHeightInches(inches)}</option>
+            ))}
+          </select>
+          <span className="brs-label">Height<Mark kind="internal" /></span>
+        </label>
+        <label className={cell('brs-c3 brs-f-weight is-internal', draft.sellerWeight)}>
+          <input className="sheet-input" value={draft.sellerWeight} inputMode="numeric" maxLength={9} placeholder="lbs" autoComplete="off" onChange={(e) => set({ sellerWeight: e.target.value })} />
+          <span className="brs-label">Weight<Mark kind="internal" /></span>
+        </label>
+        <label className={cell('brs-c3 brs-f-hair is-internal', draft.sellerHair)}>
+          <CodeSelect value={draft.sellerHair} choices={SELLER_HAIR} onChange={(sellerHair) => set({ sellerHair })} />
+          <span className="brs-label">Hair<Mark kind="internal" /></span>
+        </label>
+        <label className={cell('brs-c3 brs-f-eyes is-internal', draft.sellerEyes)}>
+          <CodeSelect value={draft.sellerEyes} choices={SELLER_EYES} onChange={(sellerEyes) => set({ sellerEyes })} />
+          <span className="brs-label">Eyes<Mark kind="internal" /></span>
         </label>
       </div>
       {ownerPart}
@@ -567,9 +723,15 @@ function PrintSheet({ receipt, idPhotoUrl, showIdPhoto, thumbprintUrl, variant =
         <div className="brs-c4"><Value>{receipt.seller_email}</Value><span className="brs-label">{w.email}</span></div>
         <div className="brs-c6"><Value>{receipt.seller_street}</Value><span className="brs-label">{w.street}</span></div>
         <div className="brs-c6"><Value>{cityStateZip}</Value><span className="brs-label">{w.cityStateZip}</span></div>
-        <div className="brs-c4"><Value>{idTypeLabel(receipt.seller_id_type, language)}</Value><span className="brs-label">{w.idType}</span></div>
-        <div className="brs-c2"><Value>{receipt.seller_id_last4}</Value><span className="brs-label">{w.idLast4}</span></div>
-        <div className="brs-c3"><Value>{formatDob(receipt.seller_dob)}</Value><span className="brs-label">{w.dob}</span></div>
+        {/* ID type, last 4 and date of birth: the SHOP copy only (owner, 2026-12-04 — they printed on both
+            before). The full ID number and the FinderPawn details never print on any copy. */}
+        {!sellerCopy && (
+          <>
+            <div className="brs-c4"><Value>{idTypeLabel(receipt.seller_id_type, language)}</Value><span className="brs-label">{w.idType}</span></div>
+            <div className="brs-c2"><Value>{receipt.seller_id_last4}</Value><span className="brs-label">{w.idLast4}</span></div>
+            <div className="brs-c3"><Value>{formatDob(receipt.seller_dob)}</Value><span className="brs-label">{w.dob}</span></div>
+          </>
+        )}
       </div>
 
       <h2 className="sheet-section-title brs-items-title">{w.itemsPurchasedBy(BUSINESS_NAME)}</h2>
@@ -587,7 +749,11 @@ function PrintSheet({ receipt, idPhotoUrl, showIdPhoto, thumbprintUrl, variant =
             <tr key={index}>
               <td className="brs-num brs-text">{index + 1}</td>
               {showQty && <td className="brs-qty brs-text">{item.qty}</td>}
-              <td className="brs-desc brs-text">{item.description}</td>
+              <td className="brs-desc brs-text">
+                {item.description}
+                {/* Type · metal · karat · weight: the shop copy only. The seller's copy is the description (owner, 2026-12-04). */}
+                {!sellerCopy && itemDetailLine(item) && <span className="brs-item-detail">{itemDetailLine(item)}</span>}
+              </td>
               <td className="brs-amount brs-text">{formatCurrency(item.amount)}</td>
             </tr>
           ))}
