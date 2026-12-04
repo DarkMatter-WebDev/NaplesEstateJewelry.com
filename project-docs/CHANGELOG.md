@@ -1,6 +1,96 @@
 
 # Changelog
 
+## 2026-12-04 (1) — 🪙 Owner's photos replace every drawn coin + bar placeholder (`/gold-silver-coins`, `/bullion`) — BUILT + STAGED, not pushed; no SQL, no env vars
+
+- **Owner:** put photos in `Downloads\barscoins` (WhatsApp; "match up what goes where, remove background, mock it up"). Mockups 1–3 were built from the REAL dev pages, with the photos injected in headless Chrome. The poured bar in mockup 1 had iron-cross / eagle-and-wreath stamps; it was flagged and the owner replaced it with a Monarch bar. Two more photos filled the gold and silver bar cards. Owner: **"Yes, build it"** + **"stand the bar upright"**.
+- **Cut-outs, all local:** sharp + OpenCV + rembg u2net (model already cached; nothing uploaded).
+  - Coins: circle / ellipse crop.
+  - Bars: rembg cut-out. The gold pile also had palm skin removed from the gaps between bars.
+  - Silver and platinum pieces: shop-light tint removed.
+  - Files: WebP with alpha, RIFF/WEBP checked, all new file names.
+- **Before → After:**
+  - `/gold-silver-coins`: four drawn discs → photos.
+    - War nickels: `coin-war-nickel-1945.webp`
+    - Rounds & world silver: `coin-silver-tuvalu.webp`
+    - Platinum Maple Leafs: `coin-platinum-maple.webp`
+    - Platinum & palladium rounds: `coin-palladium-stillwater.webp`
+    - EN + ES alts on all four; header comment updated.
+  - `/bullion` "Bars We Buy": four pairs of CSS-drawn bars → photos in the new folder `public/assets/images/pages/bars/`.
+    - Gold bars: `bar-gold-pile.webp`, PAMP / Valcambi / Argor-Heraeus handful.
+    - Silver bars: `bar-silver-jm-100oz.webp`, Johnson Matthey 100 oz, upright.
+    - Platinum & palladium bars: `bar-platinum-valcambi-1g.webp`.
+    - Name-brand & poured bars: `bar-silver-poured-monarch.webp`.
+    - `BarsWeBuy.tsx` gained an optional `photo` (next/image, `sizes`); the drawn bars stay as the fallback.
+  - Tests: the coin photo count went from 11 to 15. New test: all 4 bar photos exist and are real WebP, and the poured bar is the Monarch one.
+- **Verified:**
+  - Gate: `npx tsc --noEmit` 0 · `npm run lint` 0 errors (4 old warnings) · `npx vitest run` 222 files / 2707 passed · `npm run build` exit 0.
+  - Dev: `/gold-silver-coins` loads 15/15 coin images with 0 drawn discs left. The ES alts are correct.
+  - Dev `/bullion`: all 4 bar images load (desktop 128 px tall; 375 px phone 100 px tall, no sideways scroll). The 5 console errors are the old TradingView iframes.
+- **To reverse:** remove a card's `photo:` (coins) or `photo: {…}` (bars) line and it falls back to the drawn version. Then delete the file and lower the counts in `gold-silver-coins-page.test.ts`.
+
+## 2026-12-03 (8) — 🪙 Gold-round PHOTO on `/gold-silver-coins` (owner's pick) — BUILT + STAGED, not pushed; no SQL, no env vars
+
+- **Owner:** "i added a generic gold round pic.. sunshine minting … replace the gold rounds placeholder". That file came from **APMEX's product image server** (`images-apmex.com`, a competitor dealer's copyrighted product shot), so it was **not used** and the owner was told. The owner then supplied a second photo: *"its of a cowboy shooting.. use that pic"*. It came from an **eBay listing photo** (`i.ebayimg.com`, listing 146478727283). It is not openly licensed either; it is used on the owner's instruction (DECISIONS line 12, second exception). No credit line, because there is no licence to credit.
+- **Before:** the "Gold rounds" card showed the drawn gold disc ("1 oz / ROUND"). **After:** the photo `coin-gold-round-cowboy.webp`.
+  - **The file:** new, 320×320, transparent circle, 40,700 B, RIFF/WEBP checked.
+  - **Alt text:** EN "One-ounce gold round with a cowboy on horseback"; ES "Ronda de oro de una onza con un vaquero a caballo".
+  - **Other edits:** the page header comment is updated, and the photo count in `gold-silver-coins-page.test.ts` went from 10 to 11.
+- **Verified:**
+  - Gate: `npx tsc --noEmit` 0 · eslint on the changed files 0 · `npx vitest run` 222 files / 2706 tests passed · `npm run build` exit 0.
+  - Dev page `/gold-silver-coins` at phone width: the image loads (`complete`, 96 px) and sits in the Gold Coins grid beside "Other world gold".
+- **To reverse:** in `page.tsx`, put the "Gold rounds" card back to `{ top: '1 oz', bottomEn: 'ROUND', bottomEs: 'RONDA', titleEn: 'Gold rounds', … }`, delete `coin-gold-round-cowboy.webp`, and set the test count back to 10. Do this if the photo's owner objects, or when the shop's own photo of a round replaces it (new file name).
+
+## 2026-12-03 (7) — 🪙 Krugerrand + Mexican 50 pesos PHOTOS on `/gold-silver-coins` (owner's files) + the CC BY-SA credit line — BUILT + STAGED, not pushed; no SQL, no env vars
+
+- Owner: *"the 1oz kruger pic and the 50 pesos pic is in the downloads folder on this pc for you to swap in.. the rest will wait"*. Files `Downloads\krugerrand-1oz-springbok.png` (3191×3216) + `mexico-50-pesos-gold.png` (1056×1056), both transparent; the owner's `coin-image-credits.txt` beside them gives the licences.
+- **Licence:** 50 pesos = Daderot, CC0 (National Museum of American History photo) → public domain, no credit required (credited anyway in the existing line). **Krugerrand = Gruener Panda / coininvest.com, CC BY-SA 4.0** — DECISIONS said no CC BY-SA on this page, so I asked; owner picked *"Yes, use it with credit"*. DECISIONS updated (the one exception).
+- New files (new names, never overwrites): `public/assets/images/pages/coins/coin-krugerrand.webp` (28,760 B) + `coin-mexico-50-pesos.webp` (26,854 B) — trimmed, fitted to 320×320, circle-cut, alpha kept, WebP q85; header bytes `RIFF…WEBP` checked, sharp reads `webp 320x320 alpha=true` (same as the 8 existing coin photos).
+- `gold-silver-coins/page.tsx`: the "Krugerrands & Maple Leafs" and "Other world gold" cards get `photo:` + EN/ES alt text (were drawn discs `1 oz KRUGER` / `50 PESOS`); the credit line now reads "Coin images: United States Mint, Bibliothèque nationale de France and Daderot (public domain). Krugerrand photo: Gruener Panda / coininvest.com, CC BY-SA 4.0 [link to the licence], cropped." (+ ES). Header comment updated. Still drawn discs: gold rounds, war nickels, silver rounds / world silver, platinum Maple Leafs, platinum & palladium rounds ("the rest will wait").
+- Tests (`gold-silver-coins-page.test.ts`): photo count 8 → 10 (each checked RIFF/WEBP), the new credit wording, and a new test that the Krugerrand credit + licence link stay in EN + ES.
+- Gate: `npx tsc --noEmit` 0 · `npm run lint` 0 errors (4 old warnings) · `npx vitest run` 2706/2706 · `npm run build` exit 0. Dev :3007: both images load (natural 96 px at phone size from the 320 source), alt text correct, credit line + licence link render.
+- To reverse: put `top:` / `bottomEn:` / `bottomEs:` back on the two cards (`'1 oz' 'KRUGER' 'KRUGER'`, `'50' 'PESOS' 'PESOS'`), delete the two `.webp` files, restore the old credit sentence, count back to 8.
+
+## 2026-12-03 (6) — 🏪 "Visit Us" (address, hours, Get Directions, storefront, map) on `/gold-silver-coins` — owner: *"Yes, build it"* (mockup v1) — BUILT + STAGED, not pushed; no SQL, no env vars
+
+- `components/contact/VisitUsPanel.tsx`: new prop `showFollow` (default `true` → `/contact` unchanged); `false` hides the "Follow Us" tiles. `gold-silver-coins/page.tsx`: `<VisitUsPanel locale={locale} showFollow={false} />` after "How Selling Works", before the bars strip — exactly the mockup v1 spot. One component for both pages (no copy).
+- Why: the coins ads now say "Walk-Ins Welcome" + the address (2026-12-03 (5)), and the page they land on had no address, hours or directions in its body.
+- Tests: `social-links.test.ts` — `/gold-silver-coins` added to "not on the call-first landing pages" + the panel's `showFollow` guard / the two call sites; `gold-silver-coins-page.test.ts` — the panel sits between "How Selling Works" and the bars strip, exactly once.
+- Gate (before (7)): tsc 0 · lint 0 errors · vitest 2705/2705 · build exit 0. Dev :3007: section order Hero … How Selling Works → **Visit Us** → bars → CTA; hours rows (10–4, Sunday Closed, TODAY badge), Get Directions + phone present, no Follow Us; 375 px phone: `scrollWidth 375 = innerWidth` (no sideways scroll), panel 1,757 px tall; `/es/`: "VISÍTENOS / Nuestro Salón…", "Cómo Llegar", no Síganos.
+- To reverse: delete the `<VisitUsPanel …/>` line + its import from the coins page (the prop can stay).
+
+## 2026-12-03 (5) — 📞 Google Ads: phone number on the ads 24/7 + on ALL 4 campaigns; coins + bullion ads say "Walk-Ins Welcome"; 3 duplicate bullion keywords paused in the coins group — after a read-only audit; owner: "lets work thru alll, especially #6… the phone number should always show"; no code, no SQL, no env vars
+
+- **The audit first (read-only, desk Chrome, Coins campaign 24323047679, Nov 3 – Dec 2):** 89 clicks / 986 impr / 9.03% CTR / $245.29 / 9 conv ($27.25). All 9 conversions came from the 4 generic keywords paused 12-02 (`"coin appraisal"` 3, `"who buys coins"` 2.5, `"sell old coins"` 2.5, `"coin buyers near me"` 1) — the accepted 12-02 trade-off, judged ~Dec 16 (`TASKS.md` 2026-12-02 (1) item 7). Best search term: "coin dealers naples fl" 11 cl / 1 conv (came in through the now-paused `"coin dealer near me"`). Settings clean: Max clicks, $15/day, Search only, AI Max / broad / auto assets / asset optimization OFF, Collier + Bonita + Estero, status "Eligible (Limited)" (reason not read), spend ~$9/day. Ad schedule: **every campaign already 24/7** ("eligible to appear all days of the week, at all times of the day", account Ad schedule page) — the 09-20 ruling holds.
+- **1 — Call asset `2394048505` (asset id 423580494078) schedule REMOVED.** Before: **All days 9:30 AM – 6:00 PM** (so after 6 PM the ads ran with no number); after: no schedule (shows whenever the ad does). Applied to "All associations". Verified on a fresh editor load after the re-review cleared (all three rows "Eligible"): Advanced options shows only the empty default row. The site's own "Calls answered 9 AM – 6 PM, every day" line is unchanged — a late call reaches voicemail, the owner's choice.
+- **2 — Call asset ADDED at ACCOUNT level (Use existing → `2394048505`, Dec 3 1:52 PM).** Before: attached ONLY to NEJ Sellers and the Coins campaign — **Lee County (24407552084) and Competitors (24417990404) showed no phone number at all.** Account level covers every campaign without its own call asset, future ones included. The editor now reads "All associations of this asset (account and 2 campaigns)". Last 30 days before the change: the number showed on 85 impressions / 3 clicks account-wide (Sellers 54, Coins 31).
+- **3 — Coins ad 833476262116 ("Sell Gold & Silver Coins", group Gold & Silver Coins), same ad id:** headline `Private Appointments` → `Walk-Ins Welcome`; empty 15th headline → `6240 Shirley St, Naples`; description 4 `Private precious-metals service in Naples. Cash, check or wire, same day.` → `Walk-ins welcome at 6240 Shirley St, Naples. Cash, check or wire, same day.` Why: its lines were written from `/bullion`'s words and sold appointments over the store; the older coins ad (the one with the conversions) already carries Walk-Ins / No Appointment / the address. Verified on a fresh editor load (15/15 headlines, 4 descriptions as above).
+- **4 — Bullion ad 833556537500 (group Bullion & Bars), same ad id:** headline `Private Appointments` → `Walk-Ins Welcome`; description 4 → the same walk-in line as above. The list's "Poor" ad strength is stale — the editor rates it **Excellent**. Verified on a fresh editor load.
+- **5 — PAUSED in Gold & Silver Coins (NOT removed):** `"sell bullion"` (95 impr / 5 cl / $16.75 / 0 conv in 30 days), `"sell gold bullion"`, `[sell silver bars]`. Bullion & Bars keeps its own `"sell bullion"` `"sell gold bullion"` `"sell silver bars"` (12 keywords, all Eligible) → `/bullion`. ⚠️ **This reverses the 12-02 (3) "keep them in both groups" call** — that was made when both groups landed on `/bullion`; since 12-03 (4) the coins group lands on the coins page, so these searches were going to a coins page while the Bullion ad sat at 0 impressions. Verified on a fresh keywords load (3 Paused, the other 25 rows unchanged).
+- **Looked at, NOT changed:** `"gold silver naples"` negative (the one recorded exception, DECISIONS "never negative a competitor" — not re-opened); `"coin shop"` `"coin shops"` `"coin store"` `"coin stores"` negatives (no recorded reason; removing them alone brings nothing — no active keyword matches those searches — so catching them needs a generic keyword like `"coin dealer naples"`, which crosses the 12-02 "metal-named only" rule → owner's call); coins page bottom "SEND PHOTOS NOW" → `/contact` is correct after all (`/contact` without an item shows the Message Us form with a photo upload, `MessageUsForm.tsx:307`; `/bullion` does the same) — the audit's finding #3 was wrong.
+- **Mockup v1 sent (nothing built):** the existing `VisitUsPanel` (address, all-week hours, Get Directions + phone, storefront photo, map) on `/gold-silver-coins` after "How Selling Works", before the bars strip — inserted in the browser only (dev :3007, desktop + 375 px phone). If built it should drop the "Follow Us" tiles there (social links stay off call-first pages).
+- No "Confirm it's you" / passkey prompt on any save. Change history had not caught up 30 minutes later (shows only the 1:07 / 1:08 PM Final URL edits) — every change above was verified on fresh loads instead.
+- **To reverse:** (1) Assets → filter Call → hover `2394048505` → pencil → Edit → Advanced options → set All days 9:30 AM – 6:00 PM → All associations → Save. (2) Same list → tick the **Account**-level row → Remove (the two campaign rows stay). (3)/(4) Ads → hover the ad → pencil → put back the "before" text above → Save ad (`/aw/ads/edit/search?campaignId=24323047679&adId=<id>&adGroupIdForAd=<group>&ocid=8552080464&authuser=4`; coins group 196110086050, bullion group 208225803248). (5) Keywords → Gold & Silver Coins → tick the 3 → Edit → Enable.
+- **Check-up ~Wed Dec 16** (rides `TASKS.md` 2026-12-02 (1) item 7): Calls asset impressions per campaign Dec 3–15 (expect Lee + Competitors > 0 and more evening rows; nothing to undo — Google decides when to show it); Bullion & Bars impressions > 0 (if still 0 → re-enable the 3 in the coins group); coins ad conv. rate vs the old ad (if the edited ad trails clearly at ≥ ~30 clicks, nothing to undo — the old ad already carries the walk-in lines).
+
+## 2026-12-03 (4) — 🎯 Google Ads: both running Gold & Silver Coins ads now land on `/gold-silver-coins` (was `/bullion`) — owner's "Yes, switch them"; no code, no SQL, no env vars
+
+- Where: account 321-137-8976, campaign "NEJ Gold & Silver Coins + Bullion - Search" (24323047679), ad group **Gold & Silver Coins** (196110086050). Owner's desk Chrome (owner picked it; `authuser=4`). No "Confirm it's you" / passkey prompt on either save.
+- **Before → after (Final URL only; headlines, descriptions, display path untouched):**
+  - Ad **832768253666** "Sell Coins & Bullion in Naples" (the older ad kept 12-02 (3); display path `sell-coins/naples`): `https://naplesestatejewelry.com/bullion` → `https://naplesestatejewelry.com/gold-silver-coins`.
+  - Ad **833476262116** "Sell Gold & Silver Coins" (new 12-02; display path `coins/naples`): `https://naplesestatejewelry.com/bullion` → `https://naplesestatejewelry.com/gold-silver-coins`.
+- Verified: after the saves the table shows both "Eligible", ad strength "Pending" (re-review); a fresh load of each editor reads `https://naplesestatejewelry.com/gold-silver-coins`, and both kept their ad ids (stats history kept). All 29 keywords in the group have NO keyword-level Final URL ("–"), so nothing overrides the ads. Not touched: the PAUSED old copy in the same group (never re-enable — 11-25 (7)), the "Bullion & Bars" group (stays on `/bullion`).
+- ⚠️ Side effect to know: the group's three bullion keywords (`"sell bullion"` — 95 impr / $16.75 in the last 30 days — `"sell gold bullion"`, `[sell silver bars]`, kept in both groups by the 12-02 (3) decision) now land on the coins page, which has the one link to `/bullion`. Judged at the Dec 16 check-up.
+- Also: removed a leftover view filter "Keyword text contains silver" from the Gold & Silver Coins keywords table (it hid the gold keywords; view only, no account change).
+- To reverse: Campaigns → the Coins campaign → Ads → hover the ad → pencil → Final URL → `https://naplesestatejewelry.com/bullion` → Save ad (edit URL: `/aw/ads/edit/search?campaignId=24323047679&adId=<id>&adGroupIdForAd=196110086050&ocid=8552080464&authuser=4`).
+- Check-up: rides the ~Wed Dec 16 Coins read (`TASKS.md` 2026-12-02 (1) item 7).
+
+## 2026-12-03 (3) — 📣 IndexNow: the live coins + bullion pages submitted (200 ×4); no code, no SQL, no env vars
+
+- Owner: "Yes, run IndexNow" (after confirming the coins work is LIVE). Live check first: `/gold-silver-coins`, `/es/gold-silver-coins`, `/bullion`, `/es/bullion` all 200 on naplesestatejewelry.com; `/bullion` + `/es/bullion` carry `bars-we-buy` (the 12-02 (11) section), so they were sent too.
+- `npm run indexnow -- --urls=/gold-silver-coins,/es/gold-silver-coins,/bullion,/es/bullion` → **IndexNow 200 OK for 4 URL(s)**. Bing lists it under Webmaster Tools → IndexNow within a day.
+- Still open: the Gold & Silver Coins ads' Final URL → `/gold-silver-coins` (owner's OK first; `TASKS.md` 2026-12-02 (1) item 5). Google Search Console "Request indexing" not done (not asked).
+
 ## 2026-12-03 (2) — 🖨️ TEMPORARY "Print test (No. 1)" now prints the ID photo + thumbprint on the desktop, on an UNSAVED form too — BUILT + STAGED, not pushed; no SQL, no env vars
 
 - Owner: the test "prints out on the desktop print station, but does not include the id photo or the fingerprint photo.. it needs to print out". Cause (known limit of 12-02 (13)): on a form that was never saved as a draft, the ID photo and thumbprint live only in the laptop's browser; the request carried only paths, so the station had none and printed the with-ID copy as a plain shop copy, without the print. A saved draft's pictures already printed. Also confirmed by the owner this session: the coins work (12-02 (7)/(9)/(11)) is LIVE; placeholder photos left for later.

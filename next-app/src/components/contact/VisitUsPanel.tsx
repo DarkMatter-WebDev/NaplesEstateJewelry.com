@@ -14,10 +14,18 @@ import { SocialFollowTiles } from '@/components/SocialFollow';
 
 interface Props {
   locale?: string;
+  /**
+   * The "Follow Us" tiles. Default on (/contact). OFF on call-first ad landing
+   * pages — social links never go there (owner rule; `social-links.test.ts`).
+   */
+  showFollow?: boolean;
 }
 
 /**
- * The showroom's address and hours, for the contact page.
+ * The showroom's address and hours, for the contact page — and, since
+ * 2026-12-03 (owner-approved mockup v1), for `/gold-silver-coins`, the coins
+ * ads' landing page, which had no address, hours or directions of its own
+ * (there with `showFollow={false}`).
  *
  * Server component apart from the map's zoom buttons and the today badge — it
  * is otherwise static text and must not cost the contact page a client bundle.
@@ -35,7 +43,7 @@ interface Props {
  * whole site on 2026-11-25 (owner: proper signage now, "we are just as much
  * the shop"). Do not re-add it.
  */
-export default function VisitUsPanel({ locale = 'en' }: Props) {
+export default function VisitUsPanel({ locale = 'en', showFollow = true }: Props) {
   const isEs = locale === 'es';
 
   return (
@@ -144,7 +152,9 @@ export default function VisitUsPanel({ locale = 'en' }: Props) {
             {/* Follow Us (owner, 2026-11-01). Here, under the showroom details —
                 never at the top of /contact, where it would push the message
                 form down. 2 × 2 at every width: the column is narrow. */}
-            <SocialFollowTiles isEs={isEs} label={isEs ? 'Síganos' : 'Follow Us'} align="start" twoColumn className="mt-7" />
+            {showFollow && (
+              <SocialFollowTiles isEs={isEs} label={isEs ? 'Síganos' : 'Follow Us'} align="start" twoColumn className="mt-7" />
+            )}
           </div>
 
           {/* RIGHT — orientation, then the map. */}

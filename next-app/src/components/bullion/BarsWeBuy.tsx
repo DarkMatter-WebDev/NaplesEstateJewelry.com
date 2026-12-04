@@ -1,13 +1,14 @@
 import type { CSSProperties } from 'react';
+import Image from 'next/image';
 
 // "Bars We Buy" on /bullion (2026-12-02, owner-approved mockup). Its own file so
 // the ranking page only gains one import + one line — the /bullion title, H1
 // and copy stay exactly as they were.
 //
-// The bars are DRAWN (CSS) until the owner supplies real photos: free bar
-// photos online are almost all CC BY-SA, and refiners' bars carry their own
-// marks. When photos arrive, swap a card's `faces` for a next/image (new file
-// name, WebP verified — AGENTS.md → Optimization defaults).
+// 2026-12-04 (owner-approved mockup 3): every card shows the owner's own photo
+// (cut out, transparent WebP under /assets/images/pages/bars/). The drawn CSS
+// bars (`faces`) stay as the fallback for a card without a `photo`. A changed
+// photo = a NEW file name (immutable caching); verify RIFF/WEBP.
 
 type Metal = 'gold' | 'silver' | 'platinum';
 type Shape = 'minted' | 'cast';
@@ -20,7 +21,18 @@ interface Face {
   es: string;
 }
 
+interface BarPhoto {
+  /** File under /assets/images/pages/bars/. */
+  file: string;
+  width: number;
+  height: number;
+  altEn: string;
+  altEs: string;
+}
+
 interface BarCard {
+  /** The owner's photo; omitted = the two drawn `faces`. */
+  photo?: BarPhoto;
   faces: [Face, Face];
   titleEn: string;
   titleEs: string;
@@ -30,6 +42,7 @@ interface BarCard {
 
 const CARDS: BarCard[] = [
   {
+    photo: { file: 'bar-gold-pile.webp', width: 319, height: 320, altEn: 'A handful of PAMP, Valcambi and Argor-Heraeus gold bars', altEs: 'Un puñado de barras de oro PAMP, Valcambi y Argor-Heraeus' },
     faces: [
       { shape: 'minted', metal: 'gold', weight: '1 oz', en: 'FINE GOLD', es: 'ORO FINO' },
       { shape: 'cast', metal: 'gold', weight: '1 kg', en: 'GOLD', es: 'ORO' },
@@ -38,6 +51,7 @@ const CARDS: BarCard[] = [
     bodyEn: '1 gram to 1 kilo, any refiner.', bodyEs: 'De 1 gramo a 1 kilo, de cualquier refinería.',
   },
   {
+    photo: { file: 'bar-silver-jm-100oz.webp', width: 131, height: 320, altEn: 'Johnson Matthey 100 oz silver bar', altEs: 'Barra de plata Johnson Matthey de 100 oz' },
     faces: [
       { shape: 'minted', metal: 'silver', weight: '10 oz', en: 'FINE SILVER', es: 'PLATA FINA' },
       { shape: 'cast', metal: 'silver', weight: '100 oz', en: 'SILVER', es: 'PLATA' },
@@ -46,6 +60,7 @@ const CARDS: BarCard[] = [
     bodyEn: '1 oz, 10 oz, 100 oz and kilo bars.', bodyEs: 'De 1 oz, 10 oz, 100 oz y de kilo.',
   },
   {
+    photo: { file: 'bar-platinum-valcambi-1g.webp', width: 227, height: 320, altEn: 'Valcambi 1 gram platinum bar', altEs: 'Barra de platino Valcambi de 1 gramo' },
     faces: [
       { shape: 'minted', metal: 'platinum', weight: '1 oz', en: 'PLATINUM', es: 'PLATINO' },
       { shape: 'minted', metal: 'platinum', weight: '1 oz', en: 'PALLADIUM', es: 'PALADIO' },
@@ -54,6 +69,7 @@ const CARDS: BarCard[] = [
     bodyEn: 'Any size, any refiner.', bodyEs: 'Cualquier tamaño, de cualquier refinería.',
   },
   {
+    photo: { file: 'bar-silver-poured-monarch.webp', width: 467, height: 320, altEn: 'Monarch Precious Metals 1 oz poured silver bar', altEs: 'Barra de plata fundida Monarch Precious Metals de 1 oz' },
     faces: [
       { shape: 'minted', metal: 'gold', weight: '10 g', en: 'REFINER', es: 'REFINERÍA' },
       { shape: 'cast', metal: 'silver', weight: '5 oz', en: 'POURED', es: 'FUNDIDA' },
@@ -116,10 +132,23 @@ export default function BarsWeBuy({ isEs }: { isEs: boolean }) {
               key={card.titleEn}
               className="rounded-2xl border border-[#d0c5af]/60 bg-white p-4 md:p-6 text-center shadow-[0_14px_38px_rgba(38,28,6,0.06)]"
             >
-              <div aria-hidden="true" className="flex h-[100px] md:h-[128px] items-end justify-center gap-2 md:gap-3">
-                <DrawnBar face={card.faces[0]} isEs={isEs} />
-                <DrawnBar face={card.faces[1]} isEs={isEs} />
-              </div>
+              {card.photo ? (
+                <div className="flex h-[100px] md:h-[128px] items-center justify-center">
+                  <Image
+                    src={`/assets/images/pages/bars/${card.photo.file}`}
+                    alt={isEs ? card.photo.altEs : card.photo.altEn}
+                    width={card.photo.width}
+                    height={card.photo.height}
+                    sizes="(max-width: 767px) 150px, 200px"
+                    className="h-auto w-auto max-h-full max-w-full object-contain drop-shadow-[0_6px_10px_rgba(38,28,6,0.18)]"
+                  />
+                </div>
+              ) : (
+                <div aria-hidden="true" className="flex h-[100px] md:h-[128px] items-end justify-center gap-2 md:gap-3">
+                  <DrawnBar face={card.faces[0]} isEs={isEs} />
+                  <DrawnBar face={card.faces[1]} isEs={isEs} />
+                </div>
+              )}
               <h3 className="mt-3 mb-1.5 font-[family-name:var(--font-headline)] font-bold text-[15px] md:text-lg">
                 {isEs ? card.titleEs : card.titleEn}
               </h3>

@@ -107,8 +107,15 @@ describe('where they appear', () => {
   });
 
   it('not on the call-first landing pages', () => {
-    for (const page of [['free-evaluation', 'page.tsx'], ['sell', '[city]', 'page.tsx']]) {
+    for (const page of [['free-evaluation', 'page.tsx'], ['sell', '[city]', 'page.tsx'], ['gold-silver-coins', 'page.tsx']]) {
       expect(read('src', 'app', '[locale]', ...page)).not.toMatch(/SocialFollow|SOCIAL_PROFILES/);
     }
+    // The coins page borrows the Visit Us panel with its Follow Us tiles OFF
+    // (2026-12-03); /contact keeps them (the default).
+    const panel = read('src', 'components', 'contact', 'VisitUsPanel.tsx');
+    expect(panel).toMatch(/\{showFollow && \(\s*<SocialFollowTiles/);
+    expect(panel).toContain("showFollow = true }: Props");
+    expect(read('src', 'app', '[locale]', 'gold-silver-coins', 'page.tsx')).toContain('<VisitUsPanel locale={locale} showFollow={false} />');
+    expect(read('src', 'app', '[locale]', 'contact', 'page.tsx')).toContain('<VisitUsPanel locale={locale} />');
   });
 });

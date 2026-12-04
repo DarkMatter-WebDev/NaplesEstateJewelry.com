@@ -10,7 +10,9 @@ const page = read('src', 'app', '[locale]', 'gold-silver-coins', 'page.tsx');
 describe('/gold-silver-coins', () => {
   it('every coin photo exists and is really WebP (not PNG under a .webp name)', () => {
     const photos = [...page.matchAll(/photo: '([^']+)'/g)].map((m) => m[1]);
-    expect(photos.length).toBe(8);
+    // + Krugerrand, 50 pesos, gold round (2026-12-03); + war nickel, Tuvalu,
+    // platinum Maple, Stillwater (owner's photos, 2026-12-04) — no drawn disc left.
+    expect(photos.length).toBe(15);
     for (const file of photos) {
       const buf = readFileSync(join(process.cwd(), 'public', 'assets', 'images', 'pages', 'coins', file));
       expect(buf.subarray(0, 4).toString('latin1'), file).toBe('RIFF');
@@ -19,8 +21,15 @@ describe('/gold-silver-coins', () => {
   });
 
   it('credits the public-domain photo sources in both languages', () => {
-    expect(page).toContain('Coin images: United States Mint and Bibliothèque nationale de France (public domain).');
+    expect(page).toContain('Coin images: United States Mint, Bibliothèque nationale de France and Daderot (public domain).');
     expect(page).toContain('Imágenes de monedas: Casa de Moneda de los Estados Unidos');
+  });
+
+  it('the CC BY-SA Krugerrand photo carries its required credit + licence link (EN + ES)', () => {
+    expect(page).toContain("photo: 'coin-krugerrand.webp'");
+    expect(page).toContain("'Krugerrand photo: Gruener Panda / coininvest.com, '");
+    expect(page).toContain("'Foto del Krugerrand: Gruener Panda / coininvest.com, '");
+    expect(page).toContain('href="https://creativecommons.org/licenses/by-sa/4.0/"');
   });
 
   it('says rare dates CAN pay more, never promises collector prices', () => {
@@ -35,6 +44,16 @@ describe('/gold-silver-coins', () => {
     expect(read('src', 'app', 'sitemap.ts')).toContain("path: '/gold-silver-coins'");
     expect(showsContactBar('/gold-silver-coins')).toBe(true);
     expect(showsContactBar('/es/gold-silver-coins')).toBe(true);
+  });
+
+  it('shows the showroom (address, hours, Get Directions) after "How Selling Works", before the bars strip (owner, 2026-12-03)', () => {
+    const steps = page.indexOf("'How Selling Works'");
+    const visit = page.indexOf('<VisitUsPanel locale={locale} showFollow={false} />');
+    const bars = page.indexOf("'Have gold or silver bars too?'");
+    expect(steps).toBeGreaterThan(-1);
+    expect(visit).toBeGreaterThan(steps);
+    expect(bars).toBeGreaterThan(visit);
+    expect(page.match(/<VisitUsPanel/g)?.length).toBe(1);
   });
 
   it('coin cards name the sizes we buy (owner, 2026-12-02)', () => {
@@ -55,6 +74,19 @@ describe('/gold-silver-coins', () => {
     const section = read('src', 'components', 'bullion', 'BarsWeBuy.tsx');
     expect(section).toContain("'Bars We Buy'");
     expect(section).toContain("'Barras que Compramos'");
+  });
+
+  it('every "Bars We Buy" card shows a real WebP photo of the owner\'s (2026-12-04)', () => {
+    const section = read('src', 'components', 'bullion', 'BarsWeBuy.tsx');
+    const files = [...section.matchAll(/file: '([^']+)'/g)].map((m) => m[1]);
+    expect(files.length).toBe(4);
+    for (const file of files) {
+      const buf = readFileSync(join(process.cwd(), 'public', 'assets', 'images', 'pages', 'bars', file));
+      expect(buf.subarray(0, 4).toString('latin1'), file).toBe('RIFF');
+      expect(buf.subarray(8, 12).toString('latin1'), file).toBe('WEBP');
+    }
+    // the poured bar is the plain Monarch bar, never the iron-cross one (owner, 2026-12-04)
+    expect(section).toContain("file: 'bar-silver-poured-monarch.webp'");
   });
 
   it('/bullion gains only the one link to it (EN + ES)', () => {

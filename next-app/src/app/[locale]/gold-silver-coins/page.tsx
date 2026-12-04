@@ -9,6 +9,7 @@ import BreadcrumbTrail from '@/components/BreadcrumbTrail';
 import BreadcrumbJsonLd from '@/components/BreadcrumbJsonLd';
 import { AppIcon } from '@/components/AppIcon';
 import { phoneHoursLabel } from '@/lib/business-location';
+import VisitUsPanel from '@/components/contact/VisitUsPanel';
 
 // /gold-silver-coins — the coins half of the old "Coins and Bullion" ads
 // (2026-12-02). Owner-approved Mockup 3: gold, silver and platinum coins we
@@ -18,11 +19,18 @@ import { phoneHoursLabel } from '@/lib/business-location';
 // that rare dates CAN pay more (owner: "we do sometimes pay higher for rare
 // date") — never a promise of collector prices.
 //
-// Coin photos: public domain — U.S. Mint (PD-USGov) and Bibliothèque nationale
-// de France (PD), via Wikimedia Commons; credit line at the bottom of the page.
-// Cards with no free photo (non-U.S. coins, rounds, the war nickel — the only
-// good war-nickel photo is CC BY-SA) show a drawn disc until the owner shoots
-// real coins in the shop.
+// Coin photos: public domain — U.S. Mint (PD-USGov), Bibliothèque nationale
+// de France (PD) and Daderot (CC0, the 50 pesos), via Wikimedia Commons; credit
+// line at the bottom of the page. ONE exception (owner, 2026-12-03): the
+// Krugerrand is CC BY-SA 4.0 (Gruener Panda / coininvest.com) — it carries its
+// own credit + licence link in that line, which must stay while it is used.
+// The gold-round photo (cowboy round, 2026-12-03) is the owner's choice from an
+// eBay listing photo (not openly licensed, so no credit line); swap it for the
+// shop's own photo of a round when there is one — new file name.
+// 2026-12-04 (owner-approved mockup 3): the last four drawn discs became the
+// owner's photos (war nickel, Tuvalu silver, platinum Maple Leaf, Stillwater
+// palladium round) — sent by WhatsApp, cut out locally. The drawn disc stays
+// as the fallback for any card without a `photo`.
 
 interface Props {
   params: Promise<{ locale: string }>;
@@ -62,9 +70,9 @@ const GOLD: Coin[] = [
   { photo: 'coin-gold-eagle.webp', altEn: 'American Gold Eagle coin', altEs: 'Moneda Águila de Oro americana', titleEn: 'American Gold Eagles', titleEs: 'Águilas de Oro Americanas', bodyEn: '1 oz, ½, ¼ and 1/10 oz.', bodyEs: '1 oz, ½, ¼ y 1/10 oz.' },
   { photo: 'coin-gold-buffalo.webp', altEn: 'American Gold Buffalo coin', altEs: 'Moneda Búfalo de Oro americana', titleEn: 'American Gold Buffalos', titleEs: 'Búfalos de Oro Americanos', bodyEn: 'Any size, .9999 fine gold.', bodyEs: 'Cualquier tamaño, oro fino .9999.' },
   { photo: 'coin-gold-20.webp', altEn: '1927 Saint-Gaudens $20 gold coin', altEs: 'Moneda de oro Saint-Gaudens de $20 de 1927', titleEn: 'U.S. gold before 1933', titleEs: 'Oro de EE. UU. anterior a 1933', bodyEn: '$2½, $5, $10 and $20 gold pieces.', bodyEs: 'Monedas de oro de $2½, $5, $10 y $20.' },
-  { top: '1 oz', bottomEn: 'KRUGER', bottomEs: 'KRUGER', titleEn: 'Krugerrands & Maple Leafs', titleEs: 'Krugerrands y Hojas de Arce', bodyEn: '1 oz, ½, ¼, 1/10 oz and smaller.', bodyEs: '1 oz, ½, ¼, 1/10 oz y más pequeñas.' },
-  { top: '50', bottomEn: 'PESOS', bottomEs: 'PESOS', titleEn: 'Other world gold', titleEs: 'Otro oro del mundo', bodyEn: 'Sovereigns, 50 pesos, francs — any size.', bodyEs: 'Soberanos, centenarios de 50 pesos, francos: cualquier tamaño.' },
-  { top: '1 oz', bottomEn: 'ROUND', bottomEs: 'RONDA', titleEn: 'Gold rounds', titleEs: 'Rondas de oro', bodyEn: '1 oz and fractional rounds from any mint.', bodyEs: 'Rondas de 1 oz y fraccionarias de cualquier casa de moneda.' },
+  { photo: 'coin-krugerrand.webp', altEn: '2017 one-ounce gold Krugerrand', altEs: 'Krugerrand de oro de una onza de 2017', titleEn: 'Krugerrands & Maple Leafs', titleEs: 'Krugerrands y Hojas de Arce', bodyEn: '1 oz, ½, ¼, 1/10 oz and smaller.', bodyEs: '1 oz, ½, ¼, 1/10 oz y más pequeñas.' },
+  { photo: 'coin-mexico-50-pesos.webp', altEn: '1921 Mexican 50 pesos gold coin', altEs: 'Moneda de oro mexicana de 50 pesos de 1921', titleEn: 'Other world gold', titleEs: 'Otro oro del mundo', bodyEn: 'Sovereigns, 50 pesos, francs — any size.', bodyEs: 'Soberanos, centenarios de 50 pesos, francos: cualquier tamaño.' },
+  { photo: 'coin-gold-round-cowboy.webp', altEn: 'One-ounce gold round with a cowboy on horseback', altEs: 'Ronda de oro de una onza con un vaquero a caballo', titleEn: 'Gold rounds', titleEs: 'Rondas de oro', bodyEn: '1 oz and fractional rounds from any mint.', bodyEs: 'Rondas de 1 oz y fraccionarias de cualquier casa de moneda.' },
 ];
 
 const SILVER: Coin[] = [
@@ -72,14 +80,14 @@ const SILVER: Coin[] = [
   { photo: 'coin-morgan.webp', altEn: 'Morgan silver dollar', altEs: 'Dólar de plata Morgan', titleEn: 'Morgan & Peace dollars', titleEs: 'Dólares Morgan y Peace', bodyEn: '1878–1935, 90% silver.', bodyEs: '1878–1935, 90% plata.' },
   { photo: 'coin-silver-90.webp', altEn: '1943 Walking Liberty silver half dollar', altEs: 'Medio dólar de plata Walking Liberty de 1943', titleEn: 'Dimes, quarters & halves', titleEs: 'Dimes, cuartos y medios dólares', bodyEn: 'Dated 1964 or earlier — 90% silver.', bodyEs: 'Fechados en 1964 o antes: 90% plata.' },
   { photo: 'coin-kennedy.webp', altEn: 'Kennedy half dollar', altEs: 'Medio dólar Kennedy', titleEn: 'Kennedy halves 1965–1970', titleEs: 'Medios dólares Kennedy 1965–1970', bodyEn: '40% silver.', bodyEs: '40% plata.' },
-  { top: '5¢', bottomEn: '1942–45', bottomEs: '1942–45', titleEn: 'War nickels', titleEs: 'Níqueles de guerra', bodyEn: '1942–1945, 35% silver.', bodyEs: '1942–1945, 35% plata.' },
-  { top: '1 oz', bottomEn: 'ROUND', bottomEs: 'RONDA', titleEn: 'Rounds & world silver', titleEs: 'Rondas y plata del mundo', bodyEn: 'Rounds of any size, Maple Leafs, Britannias.', bodyEs: 'Rondas de cualquier tamaño, Hojas de Arce, Britannias.' },
+  { photo: 'coin-war-nickel-1945.webp', altEn: '1945 Jefferson war nickel', altEs: 'Níquel de guerra Jefferson de 1945', titleEn: 'War nickels', titleEs: 'Níqueles de guerra', bodyEn: '1942–1945, 35% silver.', bodyEs: '1942–1945, 35% plata.' },
+  { photo: 'coin-silver-tuvalu.webp', altEn: '2021 Tuvalu one-ounce silver coin', altEs: 'Moneda de plata de una onza de Tuvalu de 2021', titleEn: 'Rounds & world silver', titleEs: 'Rondas y plata del mundo', bodyEn: 'Rounds of any size, Maple Leafs, Britannias.', bodyEs: 'Rondas de cualquier tamaño, Hojas de Arce, Britannias.' },
 ];
 
 const PLATINUM: Coin[] = [
   { photo: 'coin-platinum-eagle.webp', altEn: 'American Platinum Eagle coin', altEs: 'Moneda Águila de Platino americana', titleEn: 'American Platinum Eagles', titleEs: 'Águilas de Platino Americanas', bodyEn: '1 oz, ½, ¼ and 1/10 oz, any year.', bodyEs: '1 oz, ½, ¼ y 1/10 oz, cualquier año.' },
-  { top: '1 oz', bottomEn: 'MAPLE', bottomEs: 'ARCE', titleEn: 'Platinum Maple Leafs', titleEs: 'Hojas de Arce de platino', bodyEn: 'And other world platinum coins.', bodyEs: 'Y otras monedas de platino del mundo.' },
-  { top: '1 oz', bottomEn: 'ROUND', bottomEs: 'RONDA', titleEn: 'Platinum & palladium rounds', titleEs: 'Rondas de platino y paladio', bodyEn: 'Rounds from any mint.', bodyEs: 'Rondas de cualquier casa de moneda.' },
+  { photo: 'coin-platinum-maple.webp', altEn: 'One-ounce platinum Maple Leaf coin', altEs: 'Moneda Hoja de Arce de platino de una onza', titleEn: 'Platinum Maple Leafs', titleEs: 'Hojas de Arce de platino', bodyEn: 'And other world platinum coins.', bodyEs: 'Y otras monedas de platino del mundo.' },
+  { photo: 'coin-palladium-stillwater.webp', altEn: 'Stillwater one-ounce palladium round', altEs: 'Ronda de paladio de una onza de Stillwater', titleEn: 'Platinum & palladium rounds', titleEs: 'Rondas de platino y paladio', bodyEn: 'Rounds from any mint.', bodyEs: 'Rondas de cualquier casa de moneda.' },
 ];
 
 // Drawn disc for coins with no free photo. Inline styles: three one-off
@@ -351,6 +359,12 @@ export default async function GoldSilverCoinsPage({ params }: Props) {
           </div>
         </section>
 
+        {/* Visit Us (owner-approved mockup v1, 2026-12-03): the coins ads say
+            "Walk-Ins Welcome" and the address, so the page they land on shows
+            where, when and Get Directions. The /contact panel itself — keep
+            them one component. No "Follow Us" tiles on this call-first page. */}
+        <VisitUsPanel locale={locale} showFollow={false} />
+
         {/* Bars → /bullion */}
         <section className="py-12 md:py-16">
           <div className="max-w-5xl mx-auto px-4 md:px-8">
@@ -394,8 +408,20 @@ export default async function GoldSilverCoinsPage({ params }: Props) {
             </div>
             <p className="mt-10 text-xs text-[#7a7262]">
               {isEs
-                ? 'Imágenes de monedas: Casa de Moneda de los Estados Unidos y Bibliothèque nationale de France (dominio público).'
-                : 'Coin images: United States Mint and Bibliothèque nationale de France (public domain).'}
+                ? 'Imágenes de monedas: Casa de Moneda de los Estados Unidos, Bibliothèque nationale de France y Daderot (dominio público).'
+                : 'Coin images: United States Mint, Bibliothèque nationale de France and Daderot (public domain).'}
+              {/* CC BY-SA 4.0 requires this credit + the licence link (owner chose
+                  this photo 2026-12-03, knowing). Remove only with the photo. */}{' '}
+              {isEs ? 'Foto del Krugerrand: Gruener Panda / coininvest.com, ' : 'Krugerrand photo: Gruener Panda / coininvest.com, '}
+              <a
+                href="https://creativecommons.org/licenses/by-sa/4.0/"
+                target="_blank"
+                rel="noopener noreferrer license"
+                className="underline underline-offset-2 hover:text-[#1a1c1c] transition-colors"
+              >
+                CC BY-SA 4.0
+              </a>
+              {isEs ? ', recortada.' : ', cropped.'}
             </p>
           </div>
         </section>
