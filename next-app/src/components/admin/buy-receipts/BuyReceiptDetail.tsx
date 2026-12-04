@@ -18,6 +18,7 @@ import {
 } from '@/lib/buy-receipts';
 import ThankYouNoteCard from '@/components/admin/ThankYouNoteCard';
 import type { ThankYouNoteState } from '@/lib/thank-you-note';
+import { FINDERPAWN_START_LABEL, finderPawnApplies } from '@/lib/finderpawn';
 import BuyReceiptSheet from './BuyReceiptSheet';
 import FinderPawnCard from './FinderPawnCard';
 import IdPhotoField from './IdPhotoField';
@@ -269,8 +270,9 @@ export default function BuyReceiptDetail({
               <ReceiptPrintControls receipt={receipt} onChanged={setReceipt} />
             </div>
 
-            {/* The sheriff's FinderPawn ticket (2026-12-04): copy it, mark it done. Not for a void receipt. */}
-            {!isVoid && <FinderPawnCard receipt={receipt} onChanged={setReceipt} />}
+            {/* The sheriff's FinderPawn ticket (2026-12-04): copy it, mark it done. Not for a void receipt, nor
+                one saved before Dec 5, 2026 (owner: nothing older is entered). */}
+            {!isVoid && finderPawnApplies(receipt) && <FinderPawnCard receipt={receipt} onChanged={setReceipt} />}
 
             {/* Internal only: beside the paper, never part of it (lib/thank-you-note.ts). */}
             {!isVoid && thankYouNote && <ThankYouNoteCard kind="buy_receipt" id={receipt.id} initial={thankYouNote} compact />}
@@ -345,7 +347,7 @@ export default function BuyReceiptDetail({
             />
           )}
           <div className="flex justify-between gap-3"><span style={hintStyle}>Seller&rsquo;s copy</span><span className="text-right">{buyReceiptLanguage(receipt) === 'es' ? 'Spanish' : 'English'}</span></div>
-          <div className="flex justify-between gap-3"><span style={hintStyle}>FinderPawn</span><span className="text-right">{receipt.finderpawn_entered_at ? `Done · ${formatReceiptDateTime(receipt.finderpawn_entered_at)}${receipt.finderpawn_entered_by ? ` by ${receipt.finderpawn_entered_by}` : ''}` : 'Not entered yet'}</span></div>
+          <div className="flex justify-between gap-3"><span style={hintStyle}>FinderPawn</span><span className="text-right">{receipt.finderpawn_entered_at ? `Done · ${formatReceiptDateTime(receipt.finderpawn_entered_at)}${receipt.finderpawn_entered_by ? ` by ${receipt.finderpawn_entered_by}` : ''}` : finderPawnApplies(receipt) ? 'Not entered yet' : `Not needed (before ${FINDERPAWN_START_LABEL})`}</span></div>
           <div className="flex justify-between gap-3"><span style={hintStyle}>Printing</span><span className="text-right">{receiptPrintLabel(receipt)}{receipt.printed_at ? ` · last ${formatReceiptDateTime(receipt.printed_at)}` : ''}</span></div>
           {isVoid && (
             <div className="flex justify-between gap-3" style={{ color: 'var(--color-error)' }}><span>Void</span><span className="text-right">{receipt.void_reason}{receipt.voided_at ? ` · ${formatReceiptDateTime(receipt.voided_at)}` : ''}</span></div>

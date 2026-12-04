@@ -818,3 +818,18 @@ describe('buy receipts: the paper, printing and the station', () => {
     expect(header).toContain('href={`${adminBasePath}/buy-receipts`}');
   });
 });
+
+describe('FinderPawn details are never required (owner, 2026-12-04: "dont make them required")', () => {
+  it('saves with only the name, an item and how the seller was paid — every FinderPawn box empty', () => {
+    const saved = value(draft({ sellerState: '', sellerCountry: '', sellerIdType: '', sellerIdNumber: '', sellerDob: '' }));
+    expect(saved.sellerName).toBe('Maria Lopez');
+    expect(saved.sellerIdNumber).toBeNull();
+    expect(saved.sellerGender).toBeNull();
+    expect(saved.sellerRace).toBeNull();
+    expect(saved.sellerHeightIn).toBeNull();
+    expect(saved.sellerWeightLb).toBeNull();
+    expect(saved.sellerHair).toBeNull();
+    expect(saved.sellerEyes).toBeNull();
+    expect(saved.sellerEmployer).toBeNull();
+  });
+});

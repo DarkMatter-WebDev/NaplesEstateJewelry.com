@@ -1,6 +1,49 @@
 
 # Changelog
 
+## 2026-12-04 (7) — 🚔 "Missing" reminders BACK, worded as optional — replaces (6) — BUILT + STAGED, not pushed; no SQL, no env vars
+
+- **Owner:** "actually, keep missing warnings, but dont make them required".
+- **Before (6, staged, never pushed):** the card's missing-details line and the form's grey empty boxes were removed.
+- **After:** both restored. The card line now reads **"Not filled in (optional): … Add them with Edit if you have them — Copy works without them."** (was "Missing for FinderPawn: … press Edit to add them"). The grey `is-missing` boxes on the form are back (12 boxes), commented as a reminder only. `finderPawnMissing()` is back without the old "Check the name split" line (older receipts show no card since (5)).
+- **Not required — checked in the code:** `normalizeBuyReceiptInput` (`lib/buy-receipts.ts`) requires only the seller's first + last name, at least one item and how they were paid (same as before the update); every FinderPawn box is checked only when filled. New test in `buy-receipts.test.ts`: a receipt with every FinderPawn box empty saves.
+- **Owner's second question — "are warnings in place for a buy receipt not entered into FinderPawn?":** only passive ones. The Log's "Not in FinderPawn yet" box (off unless ticked), the receipt page's info row "Not entered yet" and the unticked "Done in FinderPawn". Log rows get a tag only once entered (green "In FinderPawn"); nothing flags a row that is NOT entered, and there is no count. Offered: an "Not in FinderPawn" tag on Log rows from Dec 5 on + a count on the filter — waiting on the owner.
+- **Verified:** `npx tsc --noEmit` exit 0 · `npm run lint` 0 errors (4 old warnings) · `npx vitest run` 223 files / **2735** passed · `npm run build` exit 0. Admin pages not viewed locally (need the real sign-in).
+- **To reverse:** set the card line back to "Missing for FinderPawn: …", or delete it, `cell()` and the `.is-missing` CSS as in (6).
+
+## 2026-12-04 (6) — 🚔 No "missing" warnings on buy receipts (FinderPawn card + grey empty boxes removed) — BUILT + STAGED, not pushed; no SQL, no env vars
+
+- **Owner:** "remove any missing warnings.."
+- **Before:** the FinderPawn card on a saved receipt showed "Missing for FinderPawn: …" (empty boxes; on old receipts also "Check the name split (Last: …)"), and on the form every empty FinderPawn box was shaded grey (`is-missing`).
+- **After:** `finderPawnMissing()` deleted from `lib/finderpawn.ts`; its line removed from `FinderPawnCard.tsx`; `cell()` + the 12 `is-missing` uses removed from `BuyReceiptSheet.tsx`; the two `.is-missing` rules removed from `buy-receipt-sheet-css.ts`. Empty boxes look like any other box (◇ boxes stay dashed). An older receipt's one-line name is still split for the ticket (12-04 (4)), with no line about it — and older receipts no longer show the card anyway (12-04 (5)).
+- **Verified:** `npx tsc --noEmit` exit 0 · `npm run lint` 0 errors (4 old warnings) · `npx vitest run` 223 files / **2732** passed (the `finderPawnMissing` tests replaced by a guard that no warning or `is-missing` comes back) · `npm run build` exit 0. Admin pages not viewed locally (need the real sign-in).
+- **To reverse:** restore `finderPawnMissing` + the card's warning block, and `cell()` with the `.is-missing` CSS, from the repo copy before this change.
+
+## 2026-12-04 (5) — 🚔 FinderPawn starts with receipts from **Dec 5, 2026** — BUILT + STAGED, not pushed; no SQL, no env vars
+
+- **Owner:** "no receipt Dec 4 or earlier will be entered into finder app" → asked to start the Log filter and the FinderPawn box at Dec 5 → **"Yes, start Dec 5"**.
+- **Before:** the Log's "Not in FinderPawn yet" listed all 75 older receipts (none will ever be ticked), and every older receipt showed the FinderPawn card with a "Missing for FinderPawn" warning.
+- **After:**
+  - `lib/finderpawn.ts`: `FINDERPAWN_START_ISO` = `2026-12-05T05:00:00.000Z` (midnight Dec 5 in Naples, EST) + `FINDERPAWN_START_LABEL` + `finderPawnApplies(row)` (by `created_at`).
+  - `GET /api/admin/buy-receipts?finderpawn=pending` adds `.gte('created_at', FINDERPAWN_START_ISO)` → the filter starts empty and fills with new receipts only.
+  - `BuyReceiptDetail.tsx`: no FinderPawn card on a receipt saved before Dec 5; its info row reads "Not needed (before Dec 5, 2026)".
+  - `BuyReceiptLog.tsx`: tooltip + comment say Dec 5.
+  - The 12-04 (4) name-split fix stays (harmless; it only touched receipts from before the three name boxes, which no longer show the card).
+- **Verified:** `npx tsc --noEmit` exit 0 · `npm run lint` 0 errors (4 old warnings) · `npx vitest run` 223 files / **2733** passed (new: the start-date boundary 11:59 PM Dec 4 → no, midnight Dec 5 → yes; source guards on the route + receipt page) · `npm run build` exit 0. Not checked behind the sign-in locally (admin pages need the real login) — check after the push.
+- **To reverse:** remove the `.gte('created_at', …)` in the route and the `finderPawnApplies(receipt)` checks in `BuyReceiptDetail.tsx`.
+
+## 2026-12-04 (4) — 🚔 FinderPawn batch LIVE (owner: SQL run, pushed, deployed) + production check in Chrome · 🛠️ older receipts now send their name to FinderPawn — BUILT + STAGED, not pushed; no SQL, no env vars
+
+- **Owner:** "SQL ran, pushed and deployed, check production with chrome." Checked in the owner's Chrome, signed in, READ ONLY (nothing typed, saved, ticked or copied):
+  - **Log** `/admin/buy-receipts/log`: loads, 75 receipts, no error. "Not in FinderPawn yet" present. `GET /api/admin/buy-receipts` and `?finderpawn=pending` both 200; rows carry `finderpawn_entered_at` + `seller_id_number` (so the SQL columns exist). 75 / 75 either way — consistent: all 75 are `recorded`, none ticked yet.
+  - **Saved receipt** BUY-00079: loads; FinderPawn card with Copy for FinderPawn, Done in FinderPawn, Set up the bookmark; info row "FinderPawn · Not entered yet".
+  - **New receipt** form: the five Seller rows as in the mockup, no cut labels, legend on the title line, item headings # · Description · Type · Metal · Karat · Wt (g)▲ · Amount.
+  - NOT opened: the Print station (this Chrome could be an armed station → it could print). NOT tried: Copy, the bookmark, the Done tick, a save.
+- **Found on BUY-00079:** "Missing for FinderPawn: **Last name, First name**, …" on a receipt that HAS a name. Every receipt saved before the update has only `seller_name`; the ticket read only the new `seller_last/first_name` columns, so **Copy would have sent no name** for all 75 older receipts.
+- **Before → After:** `lib/buy-receipts.ts` new `sellerNameParts(row)` (own boxes, or the old one-line name split, with `split: true`); `draftFromReceipt` uses it (same behaviour as before). `lib/finderpawn.ts`: `buildFinderPawnTicket` + `finderPawnMissing` use it — an older receipt now sends First / Middle / Last, and instead of "Last name, First name" the card says **"Check the name split (Last: …)"** (a guess: "Rosebeth Maldonado Martinez" goes as middle Maldonado, last Martinez — the owner fixes it on FinderPawn's page before Submit). Test added in `finderpawn.test.ts`.
+- **Verified:** `npx tsc --noEmit` exit 0 (after clearing a half-written `.next/dev/types/validator.ts` left by the dev server) · `npm run lint` 0 errors (4 old warnings) · `npx vitest run` 223 files / **2731** passed · `npm run build` exit 0.
+- **To reverse:** in `finderpawn.ts` read `row.seller_last_name / _first_name / _middle_name` again and drop the "Check the name split" line; `sellerNameParts` can stay.
+
 ## 2026-12-04 (3) — 🚔 Buy receipts carry everything the Collier County Sheriff's **FinderPawn** ticket asks for + "Copy for FinderPawn" / "Fill FinderPawn" bookmark + "Done in FinderPawn" tick + Log filter — BUILT + STAGED, not pushed; ⛔ **SQL FIRST** (`supabase/buy-receipts-finderpawn-2026-12.sql`), no env vars
 
 - **Owner:** "update the buy receipt form to match our new reporting requirement with the Collier sheriff's dept… view the create ticket form… auto-fill what we can from the pic of the customer's ID". Then: limit what goes on the customer copy; limit what prints at all; one seller area, no redundant name boxes; no item weight on the customer copy. Transfer chosen: **the bookmark** ("do the bookmark as you originally suggested"). Mockup 2 → **"Yes, build it"** with answers 1–6 (below).

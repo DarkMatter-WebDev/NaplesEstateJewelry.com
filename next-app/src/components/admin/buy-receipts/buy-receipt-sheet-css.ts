@@ -134,7 +134,7 @@ export const BUY_RECEIPT_SHEET_CSS = `
 
 /* The Seller section of the form (mockup 2, 2026-12-04). ▲ = prints on the shop copy only, ◇ = kept
    internally and never printed (dashed boxes). A grey box is empty and the sheriff's FinderPawn ticket
-   still needs it. The legend sits on the section title's line. */
+   asks for it — a reminder only, never required. The legend sits on the section title's line. */
 .buy-receipt-sheet .brs-seller-title { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; }
 .buy-receipt-sheet .brs-legend { font-family: var(--font-body, Arial), Arial, Helvetica, sans-serif; font-size: 10.5px; font-weight: 400; color: #746b5b; }
 .buy-receipt-sheet .brs-mark { margin-left: 4px; font-size: 8.5px; letter-spacing: 0; vertical-align: 1px; }

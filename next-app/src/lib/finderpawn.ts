@@ -31,7 +31,7 @@ import {
   SELLER_RACES,
   formatHeightInches,
 } from '@/lib/buy-receipt-details';
-import { BUY_RECEIPT_SIGNER_NAME, BUY_RECEIPT_TIME_ZONE, type BuyReceiptRow } from '@/lib/buy-receipts';
+import { BUY_RECEIPT_SIGNER_NAME, BUY_RECEIPT_TIME_ZONE, sellerNameParts, type BuyReceiptRow } from '@/lib/buy-receipts';
 
 /** The first line of the copied text: the bookmark refuses anything that does not start with it. */
 export const FINDERPAWN_MARKER = 'NEJ-FINDERPAWN-1';
@@ -39,6 +39,21 @@ export const FINDERPAWN_MARKER = 'NEJ-FINDERPAWN-1';
 export const FINDERPAWN_CREATE_TICKET_URL = 'https://www.finderpawn.org/FINDERPAWN/Insert/InsertTicket';
 /** The "Employee Name/ID" box (owner, 2026-12-04: always Christopher Surette). */
 export const FINDERPAWN_EMPLOYEE = BUY_RECEIPT_SIGNER_NAME;
+
+/**
+ * Receipts from this moment on are entered in FinderPawn (owner, 2026-12-04:
+ * "no receipt Dec 4 or earlier will be entered… start Dec 5"). Midnight at the
+ * start of Dec 5, 2026 in Naples (EST, UTC−5). Older receipts get no FinderPawn
+ * card and never appear under the Log's "Not in FinderPawn yet".
+ */
+export const FINDERPAWN_START_ISO = '2026-12-05T05:00:00.000Z';
+export const FINDERPAWN_START_LABEL = 'Dec 5, 2026';
+
+/** Whether this receipt goes to FinderPawn: saved on or after {@link FINDERPAWN_START_ISO}. */
+export function finderPawnApplies(row: Pick<BuyReceiptRow, 'created_at'>): boolean {
+  const saved = Date.parse(row.created_at);
+  return Number.isFinite(saved) && saved >= Date.parse(FINDERPAWN_START_ISO);
+}
 
 /** A select on the page: its option value, and its wording as a fallback should a value ever change. */
 export type FinderPawnChoice = { value: string; text: string };
@@ -145,17 +160,19 @@ function ticketItem(item: BuyReceiptRow['items'][number], index: number, receipt
 }
 
 /**
- * What FinderPawn requires that this receipt does not have yet — shown on the
- * receipt page beside the Copy button. Copying still works with gaps; FinderPawn
- * will ask for each one before it accepts the ticket.
+ * The FinderPawn details this receipt does not have — shown on the receipt page
+ * beside the Copy button as a reminder only (owner, 2026-12-04: "keep missing
+ * warnings, but don't make them required"). Nothing here blocks saving, copying
+ * or the bookmark; FinderPawn's own page asks for what it truly needs.
  */
 export function finderPawnMissing(row: BuyReceiptRow): string[] {
   const missing: string[] = [];
   const need = (value: unknown, label: string) => {
     if (value === null || value === undefined || String(value).trim() === '') missing.push(label);
   };
-  need(row.seller_last_name, 'Last name');
-  need(row.seller_first_name, 'First name');
+  const name = sellerNameParts(row);
+  need(name.last, 'Last name');
+  need(name.first, 'First name');
   need(row.seller_dob, 'Date of birth');
   need(row.seller_street, 'Street');
   need(row.seller_city, 'City');
@@ -180,12 +197,13 @@ export function finderPawnMissing(row: BuyReceiptRow): string[] {
 /** A saved receipt → the ticket the bookmark types in. */
 export function buildFinderPawnTicket(row: BuyReceiptRow): FinderPawnTicket {
   const when = receiptDateTime(row.created_at);
+  const name = sellerNameParts(row);
   const fields: Record<string, string> = {
     TransDate: when.date,
     Time: when.time,
-    LastName: row.seller_last_name ?? '',
-    FirstName: row.seller_first_name ?? '',
-    MiddleName: row.seller_middle_name ?? '',
+    LastName: name.last,
+    FirstName: name.first,
+    MiddleName: name.middle,
     DOB: usDate(row.seller_dob),
     Street: row.seller_street ?? '',
     City: row.seller_city ?? '',

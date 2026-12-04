@@ -11,6 +11,7 @@ import {
   normalizeBuyReceiptInput,
   type BuyReceiptRow,
 } from '@/lib/buy-receipts';
+import { FINDERPAWN_START_ISO } from '@/lib/finderpawn';
 
 /**
  * Admin → Buy Receipts. POST saves a new receipt (and, with `emailCopy: true`
@@ -126,8 +127,11 @@ export async function GET(req: Request) {
 
   let query = admin.supabase.from('buy_receipts').select(BUY_RECEIPT_COLUMNS).order('seq', { ascending: false }).limit(limit);
   if (q) query = query.or(`receipt_number.ilike.%${q}%,seller_name.ilike.%${q}%,seller_phone.ilike.%${q}%`);
-  // The Log's "Not in FinderPawn yet" box (2026-12-04): recorded receipts nobody has marked "Done in FinderPawn".
-  if (url.searchParams.get('finderpawn') === 'pending') query = query.eq('status', 'recorded').is('finderpawn_entered_at', null);
+  // The Log's "Not in FinderPawn yet" box (2026-12-04): recorded receipts from Dec 5, 2026 on (owner: nothing
+  // older is entered) that nobody has marked "Done in FinderPawn".
+  if (url.searchParams.get('finderpawn') === 'pending') {
+    query = query.eq('status', 'recorded').is('finderpawn_entered_at', null).gte('created_at', FINDERPAWN_START_ISO);
+  }
 
   const { data, error } = await query;
   if (error) {

@@ -1,6 +1,6 @@
 # Feature: Buy Receipts (Admin)
 
-> 2026-12-04 — 🟡 **FinderPawn (sheriff's reporting)** BUILT + STAGED, ⛔ SQL first — see *FinderPawn (sheriff's reporting)*.
+> 2026-12-04 — 🟢 **FinderPawn (sheriff's reporting)** LIVE (SQL run, pushed, deployed; checked read-only in Chrome). Name fix for older receipts staged — see *FinderPawn (sheriff's reporting)*.
 > Status: **DEPLOYED 2026-09-30** (SQL run and pushed by the owner; signed-out
 > checks pass on production). Everything behind the admin login (saving, the webcam,
 > the photo upload, the print station's live loop, the real printer) is
@@ -48,7 +48,7 @@ edit it, duplicate it, void it, add or replace the ID photo.
 
 ## FinderPawn (sheriff's reporting) (2026-12-04)
 
-> 🟡 BUILT + STAGED 2026-12-04, not pushed. ⛔ Run `supabase/buy-receipts-finderpawn-2026-12.sql` BEFORE the push. The bookmark has never run on the live FinderPawn page; the first real receipt is its test. `CHANGELOG.md` 2026-12-04 (3), rules in `DECISIONS.md` → *Buy receipts → the sheriff's FinderPawn ticket*.
+> 🟢 LIVE 2026-12-04 (owner ran the SQL, pushed, deployed; Claude checked the Log, filter, a saved receipt and the New receipt form read-only in Chrome). A receipt saved before Dec 4 has one name line: it is split for the ticket (2026-12-04 (4)); such receipts show no FinderPawn card anyway (from Dec 5 only, 2026-12-04 (5)). The bookmark has never run on the live FinderPawn page; the first real receipt is its test. `CHANGELOG.md` 2026-12-04 (3), rules in `DECISIONS.md` → *Buy receipts → the sheriff's FinderPawn ticket*.
 
 Every buy is also entered as a ticket on the Collier County Sheriff's **FinderPawn** site (finderpawn.org → Create Ticket). The receipt now holds everything that ticket asks for.
 
@@ -62,7 +62,7 @@ Every buy is also entered as a ticket on the Collier County Sheriff's **FinderPa
 | 4 | ID type ▲ · ID number (prints last 4 ▲) · Issued by ◇ · Race ◇ (you pick) |
 | 5 | Height ◇ · Weight ◇ · Hair ◇ · Eyes ◇ |
 
-No mark = both copies · ▲ = shop copy only · ◇ = kept internally, never printed (dashed box). A **grey** box is empty and FinderPawn will ask for it. Items add **Type · Metal · Karat · Wt (g) ▲**. On a 768 tablet "Date of birth" shrinks to "DOB"; on a phone the item line folds onto two lines.
+No mark = both copies · ▲ = shop copy only · ◇ = kept internally, never printed (dashed box). A **grey** box is empty and FinderPawn asks for it — a reminder only, ⛔ never required (owner, 2026-12-04 (7)). Saving needs only the seller's first + last name, one item and how they were paid. Items add **Type · Metal · Karat · Wt (g) ▲**. On a 768 tablet "Date of birth" shrinks to "DOB"; on a phone the item line folds onto two lines.
 
 **Fill form from ID** also reads the name in parts, the full ID number, where it was issued, sex, height, weight, hair and eyes. It fills only EMPTY boxes. ⛔ It never reads race or employer.
 
@@ -70,7 +70,7 @@ No mark = both copies · ▲ = shop copy only · ◇ = kept internally, never pr
 
 **Sending it to FinderPawn (on a saved receipt):**
 
-1. Press **Copy for FinderPawn** (gold button in the FinderPawn card). A "Missing for FinderPawn" line names any empty box; Copy still works.
+1. Press **Copy for FinderPawn** (gold button in the FinderPawn card). A "Not filled in (optional): …" line lists empty details; Copy works without them and FinderPawn asks for what it needs.
 2. Open FinderPawn → **Create Ticket** (link in the green note).
 3. Click **🖊 Fill FinderPawn** in the bookmarks bar. It types the seller boxes, picks the lists, adds each item through FinderPawn's own Jewelry / Article window, then shows a summary. It stops at the first item it cannot place.
 4. Check the page, add photos there if wanted, press **Submit Ticket yourself**. ⛔ The bookmark never submits.
@@ -80,7 +80,9 @@ No mark = both copies · ▲ = shop copy only · ◇ = kept internally, never pr
 
 **What goes where on the ticket:** Transaction type B (Purchase/Trade) · date and time of the receipt · seller boxes · Employee "Christopher Surette" · ⛔ Control Number is FinderPawn's own (read-only); the **BUY number goes in each item's Owner Number**. Jewelry → Jewelry window (type, metal, karat, weight "18.6 g"). Coins → Article "Coin Sets (Commerative/Collector)", bars → "Bar (Gold or Silver)", silver bowl / figurine / clock / painting / vase → their article types, with metal, karat and grams added to the description. A line with no type goes as jewelry "Other".
 
-**Log:** tick **Not in FinderPawn yet** to list recorded receipts without the Done tick (it includes every older receipt). Entered receipts show a green "In FinderPawn" tag.
+**Only receipts from Dec 5, 2026 on go to FinderPawn** (owner: nothing older is entered; `FINDERPAWN_START_ISO`). An older receipt has no FinderPawn card; its info row reads "Not needed (before Dec 5, 2026)".
+
+**Log:** tick **Not in FinderPawn yet** to list recorded receipts from Dec 5, 2026 on without the Done tick. Entered receipts show a green "In FinderPawn" tag.
 
 **Code:** `lib/buy-receipt-details.ts` (FinderPawn's code lists, read 2026-12-04) · `lib/finderpawn.ts` (ticket builder, clipboard text, bookmark source) · `FinderPawnCard.tsx` · `PUT /api/admin/buy-receipts/[id]/finderpawn` · Log `?finderpawn=pending` · tests `src/lib/__tests__/finderpawn.test.ts`. **Database:** 13 `seller_*` columns + `finderpawn_entered_at/_by`, a check constraint, and the void guard `buy_receipts_finderpawn_guard` (a void receipt's seller details are frozen; the Done mark is not).
 

@@ -76,7 +76,7 @@ function Tag({ children, tone }: { children: React.ReactNode; tone: 'gold' | 're
 export default function BuyReceiptLog({ adminBasePath, initialRows }: { adminBasePath: string; initialRows: BuyReceiptRow[] }) {
   const [rows, setRows] = useState(initialRows);
   const [query, setQuery] = useState('');
-  /** "Not in FinderPawn yet" (2026-12-04): only recorded receipts not marked "Done in FinderPawn". */
+  /** "Not in FinderPawn yet" (2026-12-04): recorded receipts from Dec 5, 2026 on not marked "Done in FinderPawn". */
   const [notEntered, setNotEntered] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -266,7 +266,7 @@ export default function BuyReceiptLog({ adminBasePath, initialRows }: { adminBas
           aria-label="Search receipts"
           onChange={(event) => setQuery(event.target.value)}
         />
-        <label className="flex cursor-pointer items-center gap-2 text-sm" title="Recorded receipts not yet marked Done in FinderPawn">
+        <label className="flex cursor-pointer items-center gap-2 text-sm" title="Receipts from Dec 5, 2026 on not yet marked Done in FinderPawn">
           <input type="checkbox" className="h-4 w-4" style={{ accentColor: 'var(--color-primary)' }} checked={notEntered} onChange={(event) => setNotEntered(event.target.checked)} />
           <span>Not in FinderPawn yet</span>
         </label>

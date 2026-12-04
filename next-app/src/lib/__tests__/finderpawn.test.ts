@@ -7,7 +7,9 @@ import {
   FINDERPAWN_BOOKMARKLET_SOURCE,
   FINDERPAWN_EMPLOYEE,
   FINDERPAWN_MARKER,
+  FINDERPAWN_START_ISO,
   buildFinderPawnTicket,
+  finderPawnApplies,
   finderPawnBookmarkletHref,
   finderPawnClipboardText,
   finderPawnMissing,
@@ -107,9 +109,15 @@ describe('buildFinderPawnTicket', () => {
     const old = buildFinderPawnTicket(sampleBuyReceipt('2026-12-04T20:42:00.000Z'));
     expect(old.items[0].selects.JW_JewelryType).toEqual({ value: 'X', text: 'Other' });
     expect(old.items[0].selects).not.toHaveProperty('JW_Metal');
-    expect(old.fields).not.toHaveProperty('LastName');
     expect(old.fields).not.toHaveProperty('IDNumber');
     for (const value of Object.values(old.fields)) expect(value.trim()).not.toBe('');
+  });
+
+  it('splits the one saved name of a receipt from before the three name boxes (found on production 2026-12-04)', () => {
+    const old: BuyReceiptRow = { ...FULL, seller_name: 'Bradley James Knipp', seller_first_name: null, seller_middle_name: null, seller_last_name: null };
+    expect(buildFinderPawnTicket(old).fields).toMatchObject({ FirstName: 'Bradley', MiddleName: 'James', LastName: 'Knipp' });
+    // A receipt with its own name boxes is never re-split.
+    expect(buildFinderPawnTicket({ ...FULL, seller_name: 'Someone Else Entirely' }).fields).toMatchObject({ FirstName: 'Maria', LastName: 'Lopez' });
   });
 
   it('is copied as the marker line, then the ticket as JSON', () => {
@@ -119,14 +127,23 @@ describe('buildFinderPawnTicket', () => {
   });
 });
 
-describe('finderPawnMissing', () => {
+describe('finderPawnMissing — a reminder, never required (owner, 2026-12-04)', () => {
   it('is empty for a receipt with every detail', () => {
     expect(finderPawnMissing(FULL)).toEqual([]);
   });
 
-  it('names what FinderPawn will ask for, and says when only the last 4 were saved', () => {
+  it('names what is not filled in, and says when only the last 4 were saved', () => {
     const missing = finderPawnMissing({ ...FULL, seller_race: null, seller_employer: '', seller_id_number: null, items: [{ qty: 1, description: 'x', amount: 1 }] });
     expect(missing).toEqual(['Race', 'Employer', 'Full ID number (only the last 4 are saved)', 'Type on 1 item (goes as jewelry, "Other")']);
+  });
+
+  it('says "optional" on the card, and the grey empty boxes stay on the form', () => {
+    const dir = join(process.cwd(), 'src', 'components', 'admin', 'buy-receipts');
+    const card = readFileSync(join(dir, 'FinderPawnCard.tsx'), 'utf8');
+    expect(card).toContain('Not filled in (optional):');
+    expect(card).toContain('Copy works without them');
+    expect(readFileSync(join(dir, 'BuyReceiptSheet.tsx'), 'utf8').match(/className=\{cell\('/g)).toHaveLength(12);
+    expect(readFileSync(join(dir, 'buy-receipt-sheet-css.ts'), 'utf8')).toContain('.is-missing .sheet-input');
   });
 });
 
@@ -171,6 +188,24 @@ describe('the Fill FinderPawn bookmark', () => {
     expect(FINDERPAWN_BOOKMARKLET_SOURCE).toContain('finderpawn\\.org$');
     expect(FINDERPAWN_BOOKMARKLET_SOURCE).toContain("document.getElementById('formInsert')");
     expect(FINDERPAWN_BOOKMARKLET_SOURCE).toContain(`var MARK = '${FINDERPAWN_MARKER}';`);
+  });
+});
+
+describe('which receipts go to FinderPawn (owner: from Dec 5, 2026 on)', () => {
+  it('starts at midnight Dec 5 in Naples, never before', () => {
+    expect(finderPawnApplies({ created_at: '2026-12-05T04:59:59.000Z' })).toBe(false); // 11:59 PM Dec 4 in Naples
+    expect(finderPawnApplies({ created_at: '2026-12-05T05:00:00.000Z' })).toBe(true);
+    expect(finderPawnApplies({ created_at: '2026-12-04T20:42:00.000Z' })).toBe(false);
+    expect(finderPawnApplies({ created_at: '2027-01-02T15:00:00+00:00' })).toBe(true);
+    expect(finderPawnApplies({ created_at: 'not a date' })).toBe(false);
+    expect(FINDERPAWN_START_ISO).toBe('2026-12-05T05:00:00.000Z');
+  });
+
+  it('is applied by the Log filter and the receipt page', () => {
+    const route = readFileSync(join(process.cwd(), 'src', 'app', 'api', 'admin', 'buy-receipts', 'route.ts'), 'utf8');
+    expect(route).toContain(".gte('created_at', FINDERPAWN_START_ISO)");
+    const detail = readFileSync(join(process.cwd(), 'src', 'components', 'admin', 'buy-receipts', 'BuyReceiptDetail.tsx'), 'utf8');
+    expect(detail).toContain('!isVoid && finderPawnApplies(receipt) && <FinderPawnCard');
   });
 });
 

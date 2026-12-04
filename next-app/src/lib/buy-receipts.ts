@@ -479,7 +479,9 @@ const NAME_SUFFIX = /^(jr|sr|ii|iii|iv|v)\.?$/i;
  * "Maria T Lopez" → { first: Maria, middle: T, last: Lopez }; "John A Smith Jr"
  * keeps the suffix on the last name. ⚠️ Only for a receipt saved before the name
  * had three boxes (and an old draft): the owner sees the three boxes filled and
- * corrects them. Never used on anything nobody reviews.
+ * corrects them, or — on the FinderPawn card — a "check the name split" line
+ * before submitting FinderPawn's page. Never used on anything nobody reviews.
+ * ⚠️ A two-part surname ("Rosa Maldonado Martinez") splits as middle + last.
  */
 export function splitSellerName(full: string | null | undefined): { first: string; middle: string; last: string } {
   const parts = String(full ?? '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
@@ -488,6 +490,22 @@ export function splitSellerName(full: string | null | undefined): { first: strin
   let lastIndex = parts.length - 1;
   if (parts.length > 2 && NAME_SUFFIX.test(parts[lastIndex])) lastIndex -= 1;
   return { first: parts[0], middle: parts.slice(1, lastIndex).join(' '), last: parts.slice(lastIndex).join(' ') };
+}
+
+/**
+ * A saved receipt's name in three parts. A receipt saved before the name had
+ * three boxes (before 2026-12-04) has only `seller_name`: it is split here and
+ * `split` is true, so the place showing it can ask the owner to check it — the
+ * Edit form (three filled boxes) and the FinderPawn card (a "check the name"
+ * line; the owner reviews FinderPawn's page before submitting).
+ */
+export function sellerNameParts(
+  row: Pick<BuyReceiptRow, 'seller_name' | 'seller_first_name' | 'seller_middle_name' | 'seller_last_name'>,
+): { first: string; middle: string; last: string; split: boolean } {
+  if (row.seller_first_name || row.seller_last_name) {
+    return { first: row.seller_first_name ?? '', middle: row.seller_middle_name ?? '', last: row.seller_last_name ?? '', split: false };
+  }
+  return { ...splitSellerName(row.seller_name), split: true };
 }
 
 /** First Middle Last — the one name line the paper prints. */
@@ -542,14 +560,12 @@ export function draftFromReceipt(row: BuyReceiptRow): BuyReceiptDraft {
   }));
   if (payments.length === 0) payments.push({ method: '', reference: '', amount: '' });
 
-  // A receipt saved before the name had three boxes: its one name, split for the owner to check.
-  const hasParts = Boolean(row.seller_first_name || row.seller_last_name);
-  const split = hasParts ? null : splitSellerName(row.seller_name);
+  const name = sellerNameParts(row);
 
   return {
-    sellerLastName: split ? split.last : (row.seller_last_name ?? ''),
-    sellerFirstName: split ? split.first : (row.seller_first_name ?? ''),
-    sellerMiddleName: split ? split.middle : (row.seller_middle_name ?? ''),
+    sellerLastName: name.last,
+    sellerFirstName: name.first,
+    sellerMiddleName: name.middle,
     sellerPhone: row.seller_phone ?? '',
     sellerEmail: row.seller_email ?? '',
     sellerStreet: row.seller_street ?? '',

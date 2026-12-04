@@ -267,6 +267,14 @@ function SignatureBlock({ dateIso }: { dateIso: string }) {
   );
 }
 
+/**
+ * A box FinderPawn asks for that is still empty shows grey (`is-missing`) — a
+ * reminder only, never required (owner, 2026-12-04).
+ */
+function cell(classes: string, value: string): string {
+  return value.trim() ? classes : `${classes} is-missing`;
+}
+
 /** ▲ = prints on the shop copy only; ◇ = kept internally, never printed (mockup 2, 2026-12-04). */
 function Mark({ kind }: { kind: 'shop' | 'internal' }) {
   return kind === 'shop' ? (
@@ -274,11 +282,6 @@ function Mark({ kind }: { kind: 'shop' | 'internal' }) {
   ) : (
     <span className="brs-mark brs-mark-internal" title="Kept internally, never printed">◇</span>
   );
-}
-
-/** A box FinderPawn needs that is still empty shows grey (`is-missing`). */
-function cell(classes: string, value: string): string {
-  return value.trim() ? classes : `${classes} is-missing`;
 }
 
 /** A list, plus the current value when it is not on it (a code saved by hand, or read off an unusual card). */
@@ -531,7 +534,7 @@ function EditSheet({
       </h2>
       {/* Mockup 2 (owner, 2026-12-04): EVERY seller detail in this one section, nothing asked twice. The
           ◇ boxes are kept internally for the sheriff's FinderPawn ticket and never printed; a grey one is
-          still empty and FinderPawn will ask for it. */}
+          still empty — a reminder only, nothing here is required. */}
       <div className="brs-grid brs-seller">
         <label className="brs-c3 brs-f-last">
           <input className="sheet-input" value={draft.sellerLastName} autoComplete="off" onChange={(e) => set({ sellerLastName: e.target.value })} />

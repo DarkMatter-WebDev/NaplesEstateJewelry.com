@@ -108,7 +108,7 @@ export default function FinderPawnCard({ receipt, onChanged }: { receipt: BuyRec
 
       {missing.length > 0 && (
         <p className="rounded-md border px-3 py-2" style={{ borderColor: '#e9d7a0', background: '#fbf5dd' }}>
-          <strong>Missing for FinderPawn:</strong> {missing.join(', ')} — press Edit to add them (Copy still works; FinderPawn will ask for them).
+          <strong>Not filled in (optional):</strong> {missing.join(', ')}. Add them with Edit if you have them — Copy works without them.
         </p>
       )}
 
