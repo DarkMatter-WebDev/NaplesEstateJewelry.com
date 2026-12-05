@@ -48,7 +48,7 @@ edit it, duplicate it, void it, add or replace the ID photo.
 
 ## FinderPawn (sheriff's reporting) (2026-12-04)
 
-> 🟢 LIVE 2026-12-04 (owner ran the SQL, pushed, deployed; Claude checked the Log, filter, a saved receipt and the New receipt form read-only in Chrome). A receipt saved before Dec 4 has one name line: it is split for the ticket (2026-12-04 (4)); such receipts show no FinderPawn card anyway (from Dec 5 only, 2026-12-04 (5)). The bookmark has never run on the live FinderPawn page; the first real receipt is its test. `CHANGELOG.md` 2026-12-04 (3), rules in `DECISIONS.md` → *Buy receipts → the sheriff's FinderPawn ticket*.
+> 🟢 LIVE 2026-12-04 (owner ran the SQL, pushed, deployed; Claude checked the Log, filter, a saved receipt and the New receipt form read-only in Chrome). A receipt saved before Dec 4 has one name line: it is split for the ticket (2026-12-04 (4)); such receipts show no FinderPawn card anyway (from Dec 5 only, 2026-12-04 (5)). (4), (5) and (7) LIVE 2026-12-04, checked in Chrome (2026-12-04 (8)). The bookmark has never run on the live FinderPawn page; the first real receipt is its test. `CHANGELOG.md` 2026-12-04 (3), rules in `DECISIONS.md` → *Buy receipts → the sheriff's FinderPawn ticket*.
 
 Every buy is also entered as a ticket on the Collier County Sheriff's **FinderPawn** site (finderpawn.org → Create Ticket). The receipt now holds everything that ticket asks for.
 
@@ -65,6 +65,7 @@ Every buy is also entered as a ticket on the Collier County Sheriff's **FinderPa
 No mark = both copies · ▲ = shop copy only · ◇ = kept internally, never printed (dashed box). A **grey** box is empty and FinderPawn asks for it — a reminder only, ⛔ never required (owner, 2026-12-04 (7)). Saving needs only the seller's first + last name, one item and how they were paid. Items add **Type · Metal · Karat · Wt (g) ▲**. On a 768 tablet "Date of birth" shrinks to "DOB"; on a phone the item line folds onto two lines.
 
 **Fill form from ID** also reads the name in parts, the full ID number, where it was issued, sex, height, weight, hair and eyes. It fills only EMPTY boxes. ⛔ It never reads race or employer.
+2026-12-05: it reads passports, passport cards, military IDs, permanent resident cards, consular IDs and foreign licenses too. Height in every printed style (Florida's `6' -02"`, curly marks, "HGT", cm); kg → lb; sex X → Unknown; Issued by only a US state (empty for passports and federal / foreign IDs); Country from the printed address (replaces the default US only when no address was typed). IDs with no address leave the address boxes empty.
 
 **What prints:** the seller's copy has no ID, no date of birth, and items with the description only. The shop copy adds ID type · last 4 · DOB and a detail line under each item ("Chain · Yellow gold · 14K · 18.6 g"). The seller email has no ID line.
 

@@ -1,10 +1,13 @@
 import {
+  DEFAULT_SELLER_COUNTRY,
+  SELLER_COUNTRIES,
   SELLER_EYES,
   SELLER_GENDERS,
   SELLER_HAIR,
   SELLER_HEIGHT_MAX_IN,
   SELLER_HEIGHT_MIN_IN,
   SELLER_WEIGHT_MAX_LB,
+  US_STATE_CODES,
   type CodeChoice,
 } from '@/lib/buy-receipt-details';
 import {
@@ -27,6 +30,13 @@ import {
  * number (it fills the one ID number box; the paper still prints only its last
  * 4), the issuing state, and — when the card prints them — sex, height, weight,
  * hair and eyes. Race and employer are never read: the owner picks those.
+ *
+ * 2026-12-05 (owner: "make sure the form can read passports and all sorts of
+ * ids"): height in every printed style (the owner's Florida card prints
+ * `6' -02"`, which the old pattern dropped), metric height/weight, sex "X",
+ * the address's country, and a prompt that knows passports, passport cards,
+ * military IDs, permanent resident cards, consular IDs and foreign licenses —
+ * most of which print no address and are not issued by a US state.
  *
  * This file is the pure half: what the AI is asked for, how its answer is
  * checked, and which boxes may be written. The call itself lives in
@@ -51,8 +61,10 @@ export type IdReadFields = {
   idType: BuyReceiptIdType | null;
   /** The whole ID number as printed (letters, digits, spaces, dashes). Kept internally; the paper prints its last 4. */
   idNumber: string | null;
-  /** Two capital letters: the state that issued the card. */
+  /** Two capital letters: the US state that issued the card (`US_STATE_CODES`); null for passports and federal or foreign IDs. */
   issuedBy: string | null;
+  /** `SELLER_COUNTRIES` code of the printed address's country. */
+  country: string | null;
   /** `SELLER_GENDERS` code. */
   gender: string | null;
   /** Total inches. */
@@ -78,6 +90,7 @@ export const EMPTY_ID_READ: IdReadFields = {
   idType: null,
   idNumber: null,
   issuedBy: null,
+  country: null,
   gender: null,
   heightIn: null,
   weightLb: null,
@@ -89,31 +102,36 @@ export const EMPTY_ID_READ: IdReadFields = {
 /** The state a blank receipt starts with (`blankBuyReceiptDraft`). */
 const DEFAULT_STATE = 'FL';
 
-export const ID_READ_PROMPT_VERSION = 'buy-receipt-id-read-v2';
+export const ID_READ_PROMPT_VERSION = 'buy-receipt-id-read-v3';
 
 export const ID_READ_SYSTEM_PROMPT = `You transcribe the printed text of a government-issued photo ID for a licensed secondhand-goods dealer in Florida. The dealer must record the seller's identity on every purchase receipt. A staff member photographed the ID with the seller present and checks every value against the card afterwards.
+
+The ID may be any kind: a US driver license or learner permit, a US state ID card, a US or foreign passport (the photo page) or passport card, a military or veteran ID, a permanent resident card, a consular ID (for example a Mexican matricula consular), or a driver license from another country. Many of these print no address, no height and no eye colour: that is normal — return null for whatever the card does not print.
 
 Transcribe only what is printed on the card. Never guess: if a value is missing, cut off, blurred or you are not sure of every character, return null for that value. A wrong digit is worse than an empty box.
 
 Respond with a single raw JSON object (no markdown, no commentary), shaped exactly:
-{"lastName": string|null, "firstName": string|null, "middleName": string|null, "street": string|null, "city": string|null, "state": string|null, "zip": string|null, "idType": string|null, "idNumber": string|null, "issuedBy": string|null, "sex": string|null, "height": string|null, "weight": string|null, "hair": string|null, "eyes": string|null, "dob": string|null}
+{"lastName": string|null, "firstName": string|null, "middleName": string|null, "street": string|null, "city": string|null, "state": string|null, "zip": string|null, "country": string|null, "idType": string|null, "idNumber": string|null, "issuedBy": string|null, "sex": string|null, "height": string|null, "weight": string|null, "hair": string|null, "eyes": string|null, "dob": string|null}
 
-- lastName: the holder's last name, with any suffix such as Jr or III. Normal capitalisation, e.g. "Lopez", not capitals.
-- firstName: the holder's first name, normal capitalisation.
-- middleName: the middle name or initial as printed, or null when there is none.
+- lastName: the holder's last name (surname), with any suffix such as Jr or III. Normal capitalisation, e.g. "Lopez", not capitals. Keep both surnames when the card prints two, e.g. "Garcia Lopez".
+- firstName: the holder's first name, normal capitalisation. On a passport this is the first of the "Given names".
+- middleName: the middle name or initial as printed (on a passport, any further given names), or null when there is none.
+- Passports and some cards carry machine-readable lines at the bottom (letters, digits and < signs). You may use them to confirm a name's spelling, the document number, the sex and the date of birth, but never copy a < sign into any value.
+- street, city, state, zip, country: from the holder's printed home ADDRESS only. Passports, passport cards, military IDs and permanent resident cards normally print no address — then all five are null. Never use the place of birth, the issuing office or the issuing authority as an address.
 - street: the street line of the address, with any apartment or unit. Normal capitalisation, e.g. "1250 Pine Ridge Rd Apt 4".
 - city: the city of the address, normal capitalisation.
-- state: the two-letter postal abbreviation of the state in the ADDRESS, in capitals.
-- zip: the ZIP code of the address, "12345" or "12345-6789".
-- idType: exactly one of ${BUY_RECEIPT_ID_TYPES.map((type) => `"${type}"`).join(', ')}. A driver license or learner permit is "Driver license"; a state identification card is "State ID"; use "Other" for any other government ID.
-- idNumber: the license or ID number exactly as printed, including any dashes.
-- issuedBy: the two-letter postal abbreviation of the state that ISSUED the card, in capitals.
-- sex: "M", "F" or "U" as printed in the SEX field; null when the card has none.
-- height: as printed in the HGT field, e.g. "5-04" or "5'04\"" (feet and inches); null when the card has none.
-- weight: the WGT field in pounds, digits only, e.g. "135"; null when the card has none.
+- state: the two-letter postal abbreviation of the state (or province) in the ADDRESS, in capitals.
+- zip: the ZIP code of a US address, "12345" or "12345-6789"; null for a postal code outside the US.
+- country: the two-letter code of the ADDRESS's country, e.g. "US", "CA", "MX"; "US" for any US address; null when there is no address.
+- idType: exactly one of ${BUY_RECEIPT_ID_TYPES.map((type) => `"${type}"`).join(', ')}. A driver license or learner permit from any US state or any country is "Driver license"; a US state identification card is "State ID"; a passport or passport card from any country is "Passport"; a military, uniformed-services or veteran ID is "Military ID"; use "Other" for any other government ID (permanent resident card, consular ID, national ID card).
+- idNumber: the license, passport or document number exactly as printed, including any dashes.
+- issuedBy: the two-letter postal abbreviation of the US STATE that issued the card, in capitals. null for a passport, a passport card, a military ID, a permanent resident card, or any ID not issued by a US state.
+- sex: "M", "F" or "X" as printed in the SEX field; null when the card has none.
+- height: as printed in the HGT or HEIGHT field, keeping its marks, e.g. "5-04", "5'04\"", "6' -02\"" or "188 cm"; null when the card has none.
+- weight: the WGT or WEIGHT field as printed with any unit, e.g. "135", "135 lb" or "80 kg"; null when the card has none.
 - hair: the HAIR field as printed, e.g. "BRO"; null when the card has none.
 - eyes: the EYES field as printed, e.g. "HAZ"; null when the card has none.
-- dob: the date of birth as YYYY-MM-DD (US cards print MM/DD/YYYY).
+- dob: the date of birth as YYYY-MM-DD. US cards print MM/DD/YYYY; passports print the day, the month's name and the year, e.g. "14 MAR 1958" or "14 Mar/Mars 1958"; most other countries print the day before the month. If you cannot be sure which number is the day and which the month, return null.
 
 If the picture does not show an ID, or nothing on it can be read, return the object with every value null.`;
 
@@ -179,21 +197,89 @@ function cleanColor(value: unknown, list: readonly CodeChoice[], aliases: Record
   return cleanCode(aliases[text] ?? text, list);
 }
 
-/** "5-04", "5'04\"", "5' 4", "504" → 64 inches; anything else → null. */
-function cleanHeight(value: unknown): number | null {
-  const text = collapse(value);
-  const match = /^(\d)\s*(?:'|ft|-|\s)\s*(\d{1,2})\s*(?:"|''|in)?$/i.exec(text) ?? /^(\d)(\d{2})$/.exec(text);
-  if (!match) return null;
-  const inches = Number(match[1]) * 12 + Number(match[2]);
-  if (Number(match[2]) > 11 || inches < SELLER_HEIGHT_MIN_IN || inches > SELLER_HEIGHT_MAX_IN) return null;
-  return inches;
+/**
+ * Upper-case, label stripped ("HGT", "WGT:"), curly and prime marks made plain:
+ * ’ ′ → '   ” ″ '' → ". Cards and the model write the same height many ways.
+ */
+function measureText(value: unknown, labels: RegExp): string {
+  return collapse(value)
+    .toUpperCase()
+    .replace(labels, '')
+    .replace(/[’‘′`´]/g, "'")
+    .replace(/[”“″]|''/g, '"')
+    .trim();
 }
 
+function inRange(inches: number): number | null {
+  return Number.isInteger(inches) && inches >= SELLER_HEIGHT_MIN_IN && inches <= SELLER_HEIGHT_MAX_IN ? inches : null;
+}
+
+/**
+ * Height → total inches, or null. Every way a card prints it:
+ * "5-04", "5'04\"", "6' -02\"" (Florida, owner's card 2026-12-05), "6'-02\"",
+ * "5’04”", "5 ft 4 in", "504", "HGT 5-04", "6'"; inches alone "72 in"; and
+ * metric on foreign IDs, "188 cm" / "1.88 m". "64" with no mark is ambiguous → null.
+ */
+function cleanHeight(value: unknown): number | null {
+  const text = measureText(value, /^(HGT|HEIGHT|HT)\s*[:.]?\s*/);
+  if (!text) return null;
+
+  const cm = /^(\d{3})(?:[.,]\d+)?\s*CM$/.exec(text);
+  if (cm) return inRange(Math.round(Number(cm[1]) / 2.54));
+  const metres = /^(\d)[.,](\d{2})\s*M$/.exec(text);
+  if (metres) return inRange(Math.round((Number(metres[1]) * 100 + Number(metres[2])) / 2.54));
+
+  const totalInches = /^(\d{2,3})\s*(?:"|IN\.?|INCH(?:ES)?)$/.exec(text);
+  if (totalInches) return inRange(Number(totalInches[1]));
+
+  const feetOnly = /^(\d)\s*(?:'|FT\.?|FEET)$/.exec(text);
+  if (feetOnly) return inRange(Number(feetOnly[1]) * 12);
+
+  const compact = /^(\d)(\d{2})$/.exec(text);
+  const feetInches = /^(\d)\s*('|FT\.?|FEET)?\s*(-)?\s*(\d{1,2})\s*(?:"|IN\.?|INCH(?:ES)?)?$/.exec(text);
+  // "5 4" is fine, "54" is not: a feet/inches reading needs a mark, a dash or a space.
+  const separated = feetInches && (feetInches[2] || feetInches[3] || /\d\s+\d/.test(text));
+  const feet = compact ? compact[1] : separated ? feetInches![1] : null;
+  const inches = compact ? compact[2] : separated ? feetInches![4] : null;
+  if (feet == null || inches == null || Number(inches) > 11) return null;
+  return inRange(Number(feet) * 12 + Number(inches));
+}
+
+/** "135", "135 lb", "WGT 135 LBS" → 135; "80 kg" (foreign IDs) → 176. */
 function cleanWeight(value: unknown): number | null {
-  const text = collapse(value).replace(/\s*(lbs?|pounds?)\.?$/i, '');
-  if (!/^\d{2,3}$/.test(text)) return null;
-  const pounds = Number(text);
-  return pounds >= 1 && pounds <= SELLER_WEIGHT_MAX_LB ? pounds : null;
+  const text = measureText(value, /^(WGT|WEIGHT|WT)\s*[:.]?\s*/);
+  const kg = /^(\d{2,3})(?:[.,]\d+)?\s*KGS?$/.exec(text);
+  const pounds = kg
+    ? Math.round(Number(kg[1]) * 2.20462)
+    : /^\d{2,3}$/.test(text.replace(/\s*(LBS?|POUNDS?)\.?$/, ''))
+      ? Number(text.replace(/\s*(LBS?|POUNDS?)\.?$/, ''))
+      : null;
+  return pounds != null && pounds >= 1 && pounds <= SELLER_WEIGHT_MAX_LB ? pounds : null;
+}
+
+/** Sex as printed. "X" (US passports since 2022, some states) has no FinderPawn code → Unknown. */
+function cleanGender(value: unknown): string | null {
+  const text = collapse(value).toUpperCase();
+  return cleanCode(text === 'X' ? 'U' : text, SELLER_GENDERS);
+}
+
+/** Only a US state (or DC / territory) can be "Issued by": that is the list the form and FinderPawn offer. */
+function cleanIssuedBy(value: unknown): string | null {
+  const text = cleanState(value);
+  return text && (US_STATE_CODES as readonly string[]).includes(text) ? text : null;
+}
+
+const COUNTRY_ALIASES: Record<string, string> = {
+  USA: 'US', 'U.S.A.': 'US', 'U.S.': 'US', 'UNITED STATES': 'US', 'UNITED STATES OF AMERICA': 'US',
+  CAN: 'CA', MEX: 'MX', 'MÉXICO': 'MX', UK: 'GB', GBR: 'GB', 'GREAT BRITAIN': 'GB', DEU: 'DE', FRA: 'FR',
+  ITA: 'IT', ESP: 'ES', BRA: 'BR', CHN: 'CN', IND: 'IN', JPN: 'JP', AUS: 'AU',
+};
+
+/** The address's country → a code on the form's Country list, or null (the box keeps its value). */
+function cleanCountry(value: unknown): string | null {
+  const text = collapse(value).toUpperCase();
+  if (!text) return null;
+  return cleanCode(COUNTRY_ALIASES[text] ?? text, SELLER_COUNTRIES);
 }
 
 function cleanDob(value: unknown, now: Date): string | null {
@@ -238,8 +324,9 @@ export function coerceIdRead(raw: unknown, now: Date = new Date()): IdReadFields
     zip: cleanZip(source.zip),
     idType: cleanIdType(source.idType),
     idNumber: cleanIdNumber(source.idNumber),
-    issuedBy: cleanState(source.issuedBy),
-    gender: cleanCode(source.sex ?? source.gender, SELLER_GENDERS),
+    issuedBy: cleanIssuedBy(source.issuedBy),
+    country: cleanCountry(source.country),
+    gender: cleanGender(source.sex ?? source.gender),
     heightIn: cleanHeight(source.height),
     weightLb: cleanWeight(source.weight),
     hair: cleanColor(source.hair, SELLER_HAIR, HAIR_ALIASES),
@@ -255,7 +342,7 @@ export function idReadIsEmpty(fields: IdReadFields): boolean {
 /**
  * Write what was read into the boxes that are still empty. Never overwrites.
  *
- * State is the one box a blank receipt does not start empty: it starts "FL".
+ * State and Country are the boxes a blank receipt does not start empty: "FL" and "US".
  * That default gives way to the ID's state only when nobody has typed any part
  * of the address — otherwise an out-of-state license would put "OH" beside a
  * Naples street the seller typed themselves.
@@ -265,6 +352,8 @@ export function applyIdReadToDraft(draft: BuyReceiptDraft, fields: IdReadFields)
   const fill = (current: string, read: string | null) => (empty(current) && read ? read : current);
   const addressUntouched = empty(draft.sellerStreet) && empty(draft.sellerCity) && empty(draft.sellerZip);
   const stateOpen = empty(draft.sellerState) || (draft.sellerState.trim().toUpperCase() === DEFAULT_STATE && addressUntouched);
+  // Country starts "US" the same way; a Canadian or Mexican license may replace it on the same terms.
+  const countryOpen = empty(draft.sellerCountry) || (draft.sellerCountry.trim().toUpperCase() === DEFAULT_SELLER_COUNTRY && addressUntouched);
   const number = (current: string, read: number | null) => (empty(current) && read != null ? String(read) : current);
 
   return {
@@ -279,6 +368,7 @@ export function applyIdReadToDraft(draft: BuyReceiptDraft, fields: IdReadFields)
     sellerIdType: fill(draft.sellerIdType, fields.idType),
     sellerIdNumber: fill(draft.sellerIdNumber, fields.idNumber),
     sellerIdIssuedBy: fill(draft.sellerIdIssuedBy, fields.issuedBy),
+    sellerCountry: countryOpen && fields.country ? fields.country : draft.sellerCountry,
     sellerGender: fill(draft.sellerGender, fields.gender),
     sellerHeight: number(draft.sellerHeight, fields.heightIn),
     sellerWeight: number(draft.sellerWeight, fields.weightLb),

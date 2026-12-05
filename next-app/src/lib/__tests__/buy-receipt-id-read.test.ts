@@ -24,6 +24,7 @@ const CARD = {
   city: 'Naples',
   state: 'FL',
   zip: '34109',
+  country: 'US',
   idType: 'Driver license',
   idNumber: 'L123-456-78-901-0',
   issuedBy: 'FL',
@@ -46,6 +47,7 @@ const READ: IdReadFields = {
   idType: 'Driver license',
   idNumber: 'L123-456-78-901-0',
   issuedBy: 'FL',
+  country: 'US',
   gender: 'F',
   heightIn: 64,
   weightLb: 135,
@@ -75,6 +77,74 @@ describe('coerceIdRead', () => {
     });
     expect(coerceIdRead({ height: '510', hair: 'BAL', eyes: 'BRN' }, NOW)).toMatchObject({ heightIn: 70, hair: 'BLD', eyes: 'BRO' });
     expect(coerceIdRead({ height: '5-13', weight: '5000', hair: 'PLAID', eyes: 'X', sex: 'Q', issuedBy: 'Florida' }, NOW)).toEqual(EMPTY_ID_READ);
+  });
+
+  it("reads height however the card prints it — the owner's Florida card prints 6' -02\" (2026-12-05)", () => {
+    const cases: Array<[string, number]> = [
+      ['6\' -02"', 74],
+      ['6\'-02"', 74],
+      ['6\' - 02"', 74],
+      ['6\'02"', 74],
+      ['6\'2', 74],
+      ['6’-02”', 74],
+      ['6′ 02″', 74],
+      ["6'02''", 74],
+      ['HGT 6\' -02"', 74],
+      ['Hgt: 6-02', 74],
+      ['602', 74],
+      ['6 ft 2 in', 74],
+      ['6 02', 74],
+      ['6\'', 72],
+      ['74 in', 74],
+      ['188 cm', 74],
+      ['1.88 m', 74],
+      ['5-04', 64],
+      ['5\' 4', 64],
+    ];
+    for (const [height, inches] of cases) expect(coerceIdRead({ height }, NOW).heightIn, height).toBe(inches);
+    // No mark between the numbers, inches past 11, or out of the list's range: left empty.
+    for (const height of ['62', '6-12', '9\'-02"', '2\'-11"', '30 cm', 'tall', '']) {
+      expect(coerceIdRead({ height }, NOW).heightIn, height).toBeNull();
+    }
+  });
+
+  it('reads weight in pounds or kilograms, with or without its label', () => {
+    expect(coerceIdRead({ weight: 'WGT 185 LBS' }, NOW).weightLb).toBe(185);
+    expect(coerceIdRead({ weight: '185lb' }, NOW).weightLb).toBe(185);
+    expect(coerceIdRead({ weight: '80 kg' }, NOW).weightLb).toBe(176);
+    expect(coerceIdRead({ weight: '9' }, NOW).weightLb).toBeNull();
+  });
+
+  it('reads a passport: no address, no issuing state, sex X → Unknown', () => {
+    const passport = coerceIdRead(
+      { lastName: 'GARCIA LOPEZ', firstName: 'Juan', middleName: 'Carlos', idType: 'Passport', idNumber: 'G12345678', issuedBy: 'US', sex: 'X', dob: '1975-07-04', street: null, country: null },
+      NOW,
+    );
+    expect(passport).toEqual({
+      ...EMPTY_ID_READ,
+      lastName: 'Garcia Lopez',
+      firstName: 'Juan',
+      middleName: 'Carlos',
+      idType: 'Passport',
+      idNumber: 'G12345678',
+      gender: 'U',
+      dob: '1975-07-04',
+    });
+    // The paper boxes a passport leaves empty stay as they are; the receipt still saves.
+    const filled = applyIdReadToDraft(blankBuyReceiptDraft(), passport);
+    expect(filled).toMatchObject({ sellerState: 'FL', sellerCountry: 'US', sellerIdIssuedBy: '', sellerStreet: '', sellerIdType: 'Passport' });
+  });
+
+  it('only a US state can be "Issued by"', () => {
+    for (const issuedBy of ['FL', 'dc', 'PR']) expect(coerceIdRead({ issuedBy }, NOW).issuedBy, issuedBy).toBe(issuedBy.toUpperCase());
+    for (const issuedBy of ['US', 'MX', 'ON', 'USA', 'Florida']) expect(coerceIdRead({ issuedBy }, NOW).issuedBy, issuedBy).toBeNull();
+  });
+
+  it("reads the address's country onto the form's list", () => {
+    for (const [country, code] of [['US', 'US'], ['USA', 'US'], ['United States', 'US'], ['ca', 'CA'], ['Canada', 'CA'], ['MEX', 'MX'], ['UK', 'GB']]) {
+      expect(coerceIdRead({ country }, NOW).country, country).toBe(code);
+    }
+    for (const country of ['Narnia', 'ZZ', '']) expect(coerceIdRead({ country }, NOW).country, country).toBeNull();
   });
 
   it('splits an answer in the old shape (one name)', () => {
@@ -221,6 +291,14 @@ describe('applyIdReadToDraft', () => {
     expect(applyIdReadToDraft({ ...blankBuyReceiptDraft(), sellerState: '' }, ohio).sellerState).toBe('OH');
   });
 
+  it('lets a foreign license replace the default country on the same terms as the state', () => {
+    const toronto: IdReadFields = { ...READ, street: '10 King St W', city: 'Toronto', state: 'ON', zip: null, country: 'CA', issuedBy: null };
+    expect(applyIdReadToDraft(blankBuyReceiptDraft(), toronto)).toMatchObject({ sellerCountry: 'CA', sellerState: 'ON' });
+    // A typed street keeps both defaults; a country somebody picked is never replaced.
+    expect(applyIdReadToDraft({ ...blankBuyReceiptDraft(), sellerStreet: '9 Gulf Shore Blvd' }, toronto).sellerCountry).toBe('US');
+    expect(applyIdReadToDraft({ ...blankBuyReceiptDraft(), sellerCountry: 'MX' }, toronto).sellerCountry).toBe('MX');
+  });
+
   it('leaves a box alone when the card gave nothing for it', () => {
     const filled = applyIdReadToDraft(blankBuyReceiptDraft(), { ...EMPTY_ID_READ, lastName: 'Lopez', heightIn: 64 });
     expect(filled).toEqual({ ...blankBuyReceiptDraft(), sellerLastName: 'Lopez', sellerHeight: '64' });
@@ -250,7 +328,7 @@ describe('fill form from ID: where the photo goes and what is kept', () => {
   const detail = read('src', 'components', 'admin', 'buy-receipts', 'BuyReceiptDetail.tsx');
 
   it('asks the model for every box a card can fill, and for the ID types the form lists', () => {
-    for (const key of ['lastName', 'firstName', 'middleName', 'street', 'city', 'state', 'zip', 'idType', 'idNumber', 'issuedBy', 'sex', 'height', 'weight', 'hair', 'eyes', 'dob']) {
+    for (const key of ['lastName', 'firstName', 'middleName', 'street', 'city', 'state', 'zip', 'country', 'idType', 'idNumber', 'issuedBy', 'sex', 'height', 'weight', 'hair', 'eyes', 'dob']) {
       expect(ID_READ_SYSTEM_PROMPT, key).toContain(`"${key}"`);
     }
     // Race and employer are the owner's to pick: never asked of the model.
@@ -258,6 +336,12 @@ describe('fill form from ID: where the photo goes and what is kept', () => {
     expect(ID_READ_SYSTEM_PROMPT).not.toContain('"employer"');
     for (const type of BUY_RECEIPT_ID_TYPES) expect(ID_READ_SYSTEM_PROMPT, type).toContain(`"${type}"`);
     expect(ID_READ_SYSTEM_PROMPT).toContain('Never guess');
+    // 2026-12-05: every kind of ID, and never the place of birth as an address.
+    for (const kind of ['passport', 'passport card', 'military', 'permanent resident card', 'consular ID', 'another country']) {
+      expect(ID_READ_SYSTEM_PROMPT, kind).toContain(kind);
+    }
+    expect(ID_READ_SYSTEM_PROMPT).toContain('Never use the place of birth');
+    expect(ID_READ_SYSTEM_PROMPT).toContain(`"6' -02""`);
   });
 
   it('checks the answer before anything reaches the form', () => {

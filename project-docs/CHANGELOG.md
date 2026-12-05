@@ -1,6 +1,30 @@
 
 # Changelog
 
+## 2026-12-05 (1) — 🪪 Fill form from ID: height now reads the Florida `6' -02"` style; passports and other IDs read properly — BUILT + STAGED, not pushed; NO SQL, no env vars
+
+- **Owner:** the height box did not fill from the ID photo — "is it coded to, or did the test just not read the id?"; then "fix it… my fl id prints height as 6' -02"… make sure that the form can read passports and all sorts of id's too".
+- **Cause (code, not the photo):** the AI is told to copy height "as printed", and `cleanHeight` (`lib/buy-receipt-id-read.ts`) accepted `5-04` / `5'04"` / `504` but NOT a foot mark followed by a dash (`6' -02"`, `6'-02"`), curly or prime marks (`6’02”`), or a leading "HGT". Anything it did not recognise came back empty with no message, so every Florida license of that style lost its height. (Not proven against the owner's test photo: the reply is never stored or logged, on purpose.)
+- **Fix, `lib/buy-receipt-id-read.ts`:**
+  - Height: every printed style above + `6 ft 2 in`, `6'`, `74 in`, and metric `188 cm` / `1.88 m` → inches. `62` with no mark stays empty (ambiguous).
+  - Weight: label stripped (`WGT 185 LBS`), kilograms converted (`80 kg` → 176 lb).
+  - Sex `X` (US passports, some states) → Unknown (FinderPawn has no X).
+  - **Issued by** only accepts a US state / DC / territory, the list the form and FinderPawn offer: a passport's "US" or a Mexican card's "MX" now leaves it empty instead of an off-list value.
+  - **Country** is now read from the printed address (`US`, `CA`, `MX`, … on the form's list; `USA` / `Canada` / `UK` aliases). It replaces the default `US` only when no part of the address was typed, the same rule as the default `FL` state.
+  - Prompt `buy-receipt-id-read-v3`: names the ID kinds (US license/permit, state ID, US or foreign passport + passport card, military/veteran, permanent resident card, consular ID, foreign license); passport names (surname, first given name, more given names → middle); the machine-readable `<<` lines may confirm spelling/number/sex/DOB but no `<` is copied; IDs with no address → address null, ⛔ never the place of birth or the issuing office; ID type mapping (passport card → Passport, veteran → Military ID, green card / consular / national ID → Other); Issued by null for anything not issued by a US state; dates — passports "14 MAR 1958", most other countries day-first, unsure day/month → null.
+- **Tests:** `lib/__tests__/buy-receipt-id-read.test.ts` +7 cases (19 height styles incl. the owner's, 7 rejects; weight; a passport end to end incl. the blank form still saving; Issued by; Country; foreign-license country rule; prompt guards).
+- **Gate:** `npx tsc --noEmit` 0 · `npm run lint` 0 errors (4 old warnings) · `npx vitest run` **2741/2741** · `npm run build` 0 (dev server stopped first, restarted after).
+- **Not checked:** a real ID photo through the AI (none on this PC, and the read is admin-only behind the sign-in). First real check = the owner's next receipt with the ID tick on.
+
+## 2026-12-04 (8) — ✅ 12-04 (4) + (5) + (7) LIVE (owner: "I think I pushed and deployed") — production checked in Chrome, read only; no code
+
+- Checked ~7:25 PM in the owner's Chrome, signed in; nothing typed, saved, ticked or copied:
+  - **The new build is live:** the Log's "Not in FinderPawn yet" tooltip reads "Receipts from Dec 5, 2026 on not yet marked Done in FinderPawn".
+  - `GET /api/admin/buy-receipts?finderpawn=pending` → 200, **0** receipts (newest is BUY-00079, Dec 4). Plain list → 200, 75. No error on the page.
+  - **BUY-00079** (Dec 4): no FinderPawn card; info row "FinderPawn · Not needed (before Dec 5, 2026)".
+  - **New receipt** form: 11 empty FinderPawn boxes grey (`is-missing`, background rgb(230, 228, 221)): DOB, Gender, Employer, ID type, ID number, Issued by, Race, Height, Weight, Hair, Eyes. Country is not grey because it defaults to USA.
+- **Not seen live yet:** the card's "Not filled in (optional): …" line, the Copy button and the bookmark. They show only on a receipt from Dec 5 on, so the owner's first receipt tomorrow is the first chance. The Print station was not opened (could print).
+
 ## 2026-12-04 (7) — 🚔 "Missing" reminders BACK, worded as optional — replaces (6) — BUILT + STAGED, not pushed; no SQL, no env vars
 
 - **Owner:** "actually, keep missing warnings, but dont make them required".
