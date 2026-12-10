@@ -1409,7 +1409,15 @@ function MarketplaceSaleRow({ record, actions }: { record: MarketplaceSaleRecord
       <td className="px-4 py-3 max-w-[18rem]" style={{ color: 'var(--color-on-surface)' }}>
         {record.items.map((item, i) => <div key={i} className="leading-snug">{item}</div>)}
       </td>
-      <td className="px-4 py-3 font-semibold" style={{ color: GOLD }}>{record.total != null ? formatCurrency(record.total) : '-'}</td>
+      <td className="px-4 py-3 font-semibold" style={{ color: GOLD }}>
+        {record.total != null ? formatCurrency(record.total) : '-'}
+        {record.siteTotal != null && (
+          // What the site itself asked (the marketplace price carries its markup) — 2026-12-09.
+          <span className="block text-[0.65rem] font-normal whitespace-nowrap" style={{ color: 'var(--color-on-surface-variant)' }}>
+            site price {formatCurrency(record.siteTotal)}
+          </span>
+        )}
+      </td>
       <td className="px-4 py-3"><PlainBadge label={labels.payment} /></td>
       <td className="px-4 py-3"><PlainBadge label={labels.fulfillment} /></td>
       <td className="px-4 py-3"><PlainBadge label={labels.status} /></td>
@@ -1479,6 +1487,11 @@ function MarketplaceSaleCard({ record, actions }: { record: MarketplaceSaleRecor
           <strong className="mt-1 block text-base" style={{ color: GOLD }}>
             {record.total != null ? formatCurrency(record.total) : '-'}
           </strong>
+          {record.siteTotal != null && (
+            <span className="block text-[0.65rem] whitespace-nowrap" style={{ color: 'var(--color-on-surface-variant)' }}>
+              site price {formatCurrency(record.siteTotal)}
+            </span>
+          )}
         </div>
       </div>
       <div className="mt-4">

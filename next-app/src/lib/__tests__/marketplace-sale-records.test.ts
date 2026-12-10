@@ -48,12 +48,33 @@ describe('buildMarketplaceSaleRecords', () => {
       items: ['Montblanc 149', 'Cufflinks ×2'],
       soldAt: '2026-11-08T23:41:00.000Z',
       total: 150,
+      siteTotal: null,
       status: 'sold',
     });
     // Row written before the title column: the product's title, the time the site saw it.
     expect(records[1].items).toEqual(['18K Gold Rectangular Anchor Link Chain Necklace']);
     expect(records[1].soldAt).toBe('2026-09-18T01:00:09.000Z');
     expect(records[1].total).toBe(1910.64);
+  });
+
+  // 2026-12-09: eBay order 14-15535-93891 sold item #41 at $1,981.45 = the $1,723
+  // site price + 15% eBay markup. The record keeps the site's own price beside it.
+  it('totals the site price beside the marketplace price, and leaves it null for rows without one', () => {
+    const [withSite] = buildMarketplaceSaleRecords([
+      row({ external_order_id: '14-15535-93891', sale_price: '1981.45', site_price: '1723', outcome: 'sold' }),
+      row({ external_order_id: '14-15535-93891', external_line_id: '2', title: 'Cufflinks', quantity: 2, sale_price: 11.5, site_price: 10 }),
+    ]);
+    expect(withSite.total).toBe(2004.45);
+    expect(withSite.siteTotal).toBe(1743);
+
+    const [older] = buildMarketplaceSaleRecords([row({ sale_price: '100.00' })]);
+    expect(older.siteTotal).toBeNull();
+    const [partial] = buildMarketplaceSaleRecords([
+      row({ external_line_id: '1', sale_price: 100, site_price: null }),
+      row({ external_line_id: '2', sale_price: 50, site_price: 40 }),
+    ]);
+    expect(partial.total).toBe(150);
+    expect(partial.siteTotal).toBe(40);
   });
 
   it('shows a refund, skips half-written rows, and keeps an unknown price as null', () => {
@@ -73,7 +94,7 @@ describe('buildMarketplaceSaleRecords', () => {
 
   it('a record carries no buyer field at all', () => {
     const [record] = buildMarketplaceSaleRecords([row({})]);
-    expect(Object.keys(record).sort()).toEqual(['channel', 'externalOrderId', 'items', 'key', 'soldAt', 'status', 'total']);
+    expect(Object.keys(record).sort()).toEqual(['channel', 'externalOrderId', 'items', 'key', 'siteTotal', 'soldAt', 'status', 'total']);
   });
 });
 

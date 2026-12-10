@@ -425,6 +425,35 @@ describe('computeEbayPrice', () => {
     expect(result.basePrice).toBe(100);
     expect(result.price).toBe(115);
     expect(result.rejectedReason).toBeNull();
+    expect(result.locked).toBe(false);
+  });
+
+  // 2026-12-09: item #41 sold on eBay at $1,981.45 (= $1,723 site price + 15%).
+  // That became sold_price, and the preview marked it up AGAIN ($2,278.67).
+  it('never marks up a sold item: its recorded sale price stands, the site price at the sale is the base', () => {
+    const sold = makeProduct({
+      status: 'sold', sold_price: 1981.45, sold_site_price: 1723, sold_channel: 'ebay',
+      price_mode: 'spot-multiplier', purity: 18, gram_weight: 9.91, pricing_multiplier: 1.9,
+    });
+    // No spot on hand at all — a sold item needs none.
+    const result = computeEbayPrice(sold, null, 15);
+    expect(result).toEqual({ price: 1981.45, basePrice: 1723, rejectedReason: null, locked: true });
+
+    const payload = buildMappedPayload(sold, null, null);
+    expect(payload.price).toBe(1981.45);
+    expect(payload.priceBeforeMarkup).toBe(1723);
+    expect(payload.priceLocked).toBe(true);
+    expect(payload.soldChannel).toBe('ebay');
+
+    // Sold before the site price was recorded (or by hand): the lock alone, no base.
+    const older = computeEbayPrice(makeProduct({ status: 'sold', sold_price: 640, price_mode: 'manual', manual_price_label: '$500' }), null, 15);
+    expect(older).toEqual({ price: 640, basePrice: null, rejectedReason: null, locked: true });
+    expect(buildMappedPayload(makeProduct({ price_mode: 'manual', manual_price_label: '$100' }), null, null).priceLocked).toBe(false);
+  });
+
+  it('keeps priceLocked and soldChannel out of the content hash', () => {
+    const base = buildMappedPayload(makeProduct({ price_mode: 'manual', manual_price_label: '$100' }), null, null);
+    expect(computeContentHash({ ...base, priceLocked: true, soldChannel: 'etsy' })).toBe(computeContentHash(base));
   });
 
   it('applies the markup on top of the spot-computed price', () => {
@@ -454,12 +483,14 @@ describe('computeEbayPrice', () => {
     expect(result.rejectedReason).toMatch(/live silver spot pricing is unavailable/i);
   });
 
-  it('uses a sold product price lock instead of the latest metal price', () => {
+  it('uses a sold product price lock instead of the latest metal price — and never marks it up (2026-12-09)', () => {
     const product = makeProduct({ status: 'sold', sold_price: 800, price_mode: 'spot-multiplier' });
-    const spotData: SpotData = { goldPerTroyOz: 9_999, silverPerTroyOz: null, fetchedAt: Date.now(), source: 'api' };
+    const spotData = { goldPerTroyOz: 9_999, silverPerTroyOz: null, fetchedAt: Date.now(), source: 'api' as const };
     const result = computeEbayPrice(product, spotData, 15);
-    expect(result.basePrice).toBe(800);
-    expect(result.price).toBe(920);
+    // The lock IS what the buyer paid (after any marketplace markup), so it is the price; the site price at that sale is unknown here.
+    expect(result.price).toBe(800);
+    expect(result.basePrice).toBeNull();
+    expect(result.locked).toBe(true);
   });
 
   it('has no platform price floor (unlike Etsy) — a low price still computes', () => {

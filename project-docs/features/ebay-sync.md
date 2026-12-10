@@ -281,6 +281,11 @@ Two structural differences from Etsy that shaped the whole design:
     `parseManualPriceLabelValue` (`lib/pricing.ts`, never reimplemented),
     applies the eBay-specific admin-variable markup (Q2, seeded 15%). No
     platform price floor (unlike Etsy's $0.20).
+    **2026-12-09 (2):** a SOLD item (sold-price lock) returns the lock as the
+    price with `locked: true` and `sold_site_price` as the base — never marked
+    up again (the lock already carries the markup after an eBay sale). The
+    payload's `priceLocked` / `soldChannel` drive the "Sold on eBay for $S ·
+    site price $X" wording; neither is in the content hash.
   - `resolveFulfillmentPolicyId` — **Q16**: compares the flattened price
     against `ebay_connection.high_value_shipping_threshold` (seeded $1000);
     over threshold → `express_fulfillment_policy_id` ("NEJ Express

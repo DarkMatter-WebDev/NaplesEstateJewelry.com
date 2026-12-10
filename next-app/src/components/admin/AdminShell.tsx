@@ -43,6 +43,7 @@ import {
   productImagePaddingMapKey,
   productMetalTypeLabel,
   productSupportsLinkType,
+  getProductSoldPriceLock,
   productMetalVariantLabel,
   type Product,
   type ProductImagePadding,
@@ -185,11 +186,28 @@ const OPTIONAL_PRODUCT_COLUMNS = [
   'special_price_override_discount_percent',
   'special_price_override_discount_amount',
   'sold_price',
+  'sold_site_price',
+  'sold_channel',
   'quantity',
   'width_mm',
   'accepts_offers',
   'confirm_availability',
 ] as const;
+
+/**
+ * "eBay · site $1,723" under a sold item's price: the price shown for a sold
+ * item is what its buyer paid, and after an eBay / Etsy sale that includes the
+ * marketplace markup — without this line a normal eBay sale read as "the
+ * markup never applied" (2026-12-09). Null unless a marketplace sold it and
+ * the site price was recorded.
+ */
+function marketplaceSoldNote(product: Pick<Product, 'status' | 'sold_price' | 'sold_site_price' | 'sold_channel'>): string | null {
+  if (getProductSoldPriceLock(product) == null) return null;
+  const sitePrice = product.sold_site_price == null ? null : Number(product.sold_site_price);
+  const channel = product.sold_channel === 'ebay' ? 'eBay' : product.sold_channel === 'etsy' ? 'Etsy' : null;
+  if (!channel) return null;
+  return sitePrice != null && Number.isFinite(sitePrice) && sitePrice > 0 ? `${channel} · site ${formatUsdPrice(sitePrice)}` : `Sold on ${channel}`;
+}
 
 function isMissingOptionalColumnError(error: { message?: string | null } | null | undefined) {
   const message = error?.message?.toLowerCase() ?? '';
@@ -4854,6 +4872,9 @@ export default function AdminShell({ initialProducts, userEmail, spotData, local
                     </td>
                     <td className="px-2 py-3 whitespace-nowrap font-semibold" style={{ color: 'var(--color-primary)' }}>
                       {getDisplayPrice(p, spotData)}
+                      {marketplaceSoldNote(p) && (
+                        <span className="block text-[0.65rem] font-normal" style={{ color: 'var(--color-on-surface-variant)' }}>{marketplaceSoldNote(p)}</span>
+                      )}
                     </td>
                     <td className="px-2 py-3 whitespace-nowrap text-xs">
                       {p.accepts_offers === true ? (
@@ -5164,6 +5185,9 @@ export default function AdminShell({ initialProducts, userEmail, spotData, local
                     <div className="border px-3 py-2" style={{ borderColor: 'var(--color-outline-variant)' }}>
                       <span className="block font-bold uppercase tracking-wide" style={{ color: 'var(--color-on-surface-variant)', fontFamily: 'var(--font-label)' }}>Price</span>
                       <span style={{ color: 'var(--color-primary)' }}>{getDisplayPrice(productActionTarget, spotData)}</span>
+                      {marketplaceSoldNote(productActionTarget) && (
+                        <span className="block text-[0.65rem]" style={{ color: 'var(--color-on-surface-variant)' }}>{marketplaceSoldNote(productActionTarget)}</span>
+                      )}
                     </div>
                     <div className="border px-3 py-2" style={{ borderColor: 'var(--color-outline-variant)' }}>
                       <span className="block font-bold uppercase tracking-wide" style={{ color: 'var(--color-on-surface-variant)', fontFamily: 'var(--font-label)' }}>Melt</span>

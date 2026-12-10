@@ -30,6 +30,8 @@ interface ReviewPreview {
     title: string;
     price: number | null;
     priceBeforeMarkup: number | null;
+    /** Sold item: the price is the recorded sale price, not site price + markup. */
+    priceLocked?: boolean;
     quantity: number;
     images: unknown[];
     tags?: string[];
@@ -351,6 +353,7 @@ export default function SelectedMarketplaceReviewFlow({ marketplace, productIds,
 
   function priceNote() {
     if (!preview) return null;
+    if (preview.payload.priceLocked) return derivedNote('Sold — the recorded sale price, not site price + markup');
     const base = preview.payload.priceBeforeMarkup;
     const pct = preview.priceMarkupPct;
     if (base == null || pct == null) return derivedNote('Change the price in the listing editor');

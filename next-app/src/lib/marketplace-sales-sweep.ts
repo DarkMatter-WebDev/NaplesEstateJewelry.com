@@ -7,6 +7,7 @@ import {
   countSaleOutcome,
   emptySalesSweepSummary,
   linesBefore,
+  marketplaceSaleSitePrice,
   saleRecordDetails,
   saleRecordInsert,
   selectReversedOrders,
@@ -51,6 +52,8 @@ import {
   scanAndMarkOutOfDate as scanEbayOutOfDate,
 } from '@/lib/ebay/sync';
 import { syncProductsToDeepField } from '@/lib/deepfield/sync';
+import { fetchSpotData } from '@/lib/spot-price';
+import type { Product } from '@/types/product';
 
 /**
  * The server half of "a sale on Etsy/eBay marks the product sold on the
@@ -83,19 +86,62 @@ export interface SalesSweepResult extends SalesSweepSummary {
 
 type ApplyRow = { outcome: SaleApplyOutcome; status: string | null; quantity: number | null };
 
-async function applyLine(service: SupabaseClient, line: MarketplaceSaleLine): Promise<ApplyRow> {
-  const { data, error } = await service.rpc('apply_marketplace_sale', {
+/** PostgREST could not match the call to a function — here, the 7-argument one is not installed yet. */
+function isMissingFunctionSignature(error: { code?: string; message?: string } | null): boolean {
+  return error?.code === 'PGRST202' || /could not find the function|schema cache/i.test(error?.message ?? '');
+}
+
+/**
+ * Apply one sold line. `sitePrice` is what the site itself asked for the piece
+ * (2026-12-09, supabase/marketplace-sale-site-price-2026-12.sql); until that
+ * SQL has run the 7-argument function does not exist, so the call falls back
+ * to the original 6 arguments and the sale still applies — only the site
+ * price goes unrecorded.
+ */
+async function applyLine(service: SupabaseClient, line: MarketplaceSaleLine, sitePrice: number | null): Promise<ApplyRow> {
+  const args = {
     p_channel: line.channel,
     p_external_order_id: line.externalOrderId,
     p_external_line_id: line.externalLineId,
     p_product_id: line.productId,
     p_quantity: line.quantity,
     p_sale_price: line.salePrice,
-  });
+  };
+  let { data, error } = await service.rpc('apply_marketplace_sale', { ...args, p_site_price: sitePrice });
+  if (error && isMissingFunctionSignature(error)) {
+    ({ data, error } = await service.rpc('apply_marketplace_sale', args));
+  }
   if (error) throw new Error(error.message);
   const row = (Array.isArray(data) ? data[0] : data) as ApplyRow | undefined;
   if (!row?.outcome) throw new Error('apply_marketplace_sale returned no outcome.');
   return row;
+}
+
+const SITE_PRICE_COLUMNS = 'id, status, sold_price, price_mode, manual_price_label, pricing_multiplier, gram_weight, weight_grams, purity, category';
+
+/**
+ * The site's own price of every product about to be marked sold, read BEFORE
+ * the sale is applied (afterwards the price is the lock). Best-effort: any
+ * failure means no site price is recorded, never a failed sale.
+ */
+async function loadSitePrices(service: SupabaseClient, sales: readonly MarketplaceSaleLine[]): Promise<Map<string, number>> {
+  const prices = new Map<string, number>();
+  const ids = Array.from(new Set(sales.map((line) => line.productId)));
+  if (ids.length === 0) return prices;
+  try {
+    const [spotData, { data, error }] = await Promise.all([
+      fetchSpotData().catch(() => null),
+      service.from('products').select(SITE_PRICE_COLUMNS).in('id', ids),
+    ]);
+    if (error) return prices;
+    for (const product of (data ?? []) as Product[]) {
+      const price = marketplaceSaleSitePrice(product, spotData);
+      if (price != null) prices.set(product.id, price);
+    }
+  } catch {
+    // best-effort (see above)
+  }
+  return prices;
 }
 
 // ---------------------------------------------------------------------------
@@ -232,6 +278,7 @@ async function applyAll(
   const summary = emptySalesSweepSummary();
   summary.ordersRead = ordersRead;
   summary.unmatched = unmatched.length;
+  const sitePrices = sales.length > 0 ? await loadSitePrices(service, sales) : new Map<string, number>();
 
   for (const line of sales) {
     if (Date.now() > deadlineAt) {
@@ -240,7 +287,8 @@ async function applyAll(
       continue;
     }
     try {
-      const row = await applyLine(service, line);
+      const sitePrice = sitePrices.get(line.productId) ?? null;
+      const row = await applyLine(service, line, sitePrice);
       await fillRecordDetails(service, line);
       countSaleOutcome(summary, row.outcome);
       if (row.outcome === 'sold') {
@@ -248,8 +296,8 @@ async function applyAll(
           product_id: line.productId,
           action: 'marketplace_sale',
           outcome: 'ok',
-          message: `Sold on ${io.name} — marked sold on the site${line.salePrice != null ? ` at $${line.salePrice.toFixed(2)}` : ''} (${io.name} order ${line.externalOrderId}).`,
-          detail: { order: line.externalOrderId, line: line.externalLineId, quantity: line.quantity, salePrice: line.salePrice },
+          message: `Sold on ${io.name} — marked sold on the site${line.salePrice != null ? ` at $${line.salePrice.toFixed(2)}` : ''}${sitePrice != null ? ` (site price $${sitePrice.toFixed(2)})` : ''} (${io.name} order ${line.externalOrderId}).`,
+          detail: { order: line.externalOrderId, line: line.externalLineId, quantity: line.quantity, salePrice: line.salePrice, sitePrice },
         });
         await afterSold(service, channel, line.productId);
       } else if (row.outcome === 'decremented') {

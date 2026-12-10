@@ -99,7 +99,7 @@ describe('what eBay receives and reads back', () => {
     const payload = {
       sku: 's', title: 't', description: 'd', aspects: {}, conditionId: '3000', conditionDescription: 'Used',
       categoryId: '1', categoryPath: 'x', categoryIsApproximate: false, categoryIsOverride: false,
-      price: 1150, priceBeforeMarkup: 1000, quantity: 1, images: [], fulfillmentPolicyId: 'f', shippingTier: 'standard',
+      price: 1150, priceBeforeMarkup: 1000, priceLocked: false, soldChannel: null, quantity: 1, images: [], fulfillmentPolicyId: 'f', shippingTier: 'standard',
       paymentPolicyId: 'p', returnPolicyId: 'r', merchantLocationKey: 'l', marketplaceId: 'EBAY_US',
       bestOfferEnabled: true, offerMinimum: computeOfferMinimum(offPercent(10), 1150, true),
     } satisfies MappedEbayPayload;

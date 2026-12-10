@@ -17,8 +17,33 @@
  * - Cancelled / fully refunded orders are never sales, and nothing here ever
  *   UN-sells a product.
  * - `sold_price` becomes what the buyer paid for the item (before shipping).
+ *   That figure carries the marketplace's markup, so since 2026-12-09 the
+ *   SITE's own price at that moment is recorded beside it
+ *   (`marketplaceSaleSitePrice` → `site_price` / `products.sold_site_price`).
  */
+import { getProductPriceValue } from '@/lib/pricing';
+import { getProductSoldPriceLock, type Product, type SpotData } from '@/types/product';
+
 export type SaleChannel = 'etsy' | 'ebay';
+
+/**
+ * What naplesestatejewelry.com asked for the piece at the moment a marketplace
+ * sale is applied — the whole-dollar shop price, NOT what the eBay / Etsy
+ * buyer paid (that is `sold_price`, and it carries the marketplace markup).
+ * Null when nothing trustworthy is known: the item is already sold (its
+ * price is a lock, not an offer), it has no numeric price ("Contact for
+ * price"), or it is spot-priced while only a fallback spot is on hand — a
+ * guessed figure must never be written down as history.
+ */
+export function marketplaceSaleSitePrice(
+  product: Pick<Product, 'status' | 'sold_price' | 'price_mode' | 'manual_price_label' | 'pricing_multiplier' | 'gram_weight' | 'weight_grams' | 'purity' | 'category'>,
+  spotData: SpotData | null,
+): number | null {
+  if (getProductSoldPriceLock(product) != null) return null;
+  if (product.price_mode === 'spot-multiplier' && (!spotData || spotData.source !== 'api')) return null;
+  const price = getProductPriceValue(product as Product, spotData);
+  return price != null && Number.isFinite(price) && price > 0 ? price : null;
+}
 
 export interface MarketplaceSaleLine {
   channel: SaleChannel;

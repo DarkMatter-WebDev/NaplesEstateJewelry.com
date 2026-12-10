@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import type { Product, SpotData } from '@/types/product';
+import { getProductSoldPriceLock, type Product, type SpotData } from '@/types/product';
 import {
   formatProductPurityLabel,
   normalizeProductJewelryType,
@@ -601,27 +601,43 @@ export interface EtsyPriceResult {
   /** Site price before the markup, for display in the dry-run preview. */
   basePrice: number | null;
   rejectedReason: string | null;
+  /** True for a SOLD item: `price` is its recorded sale price, `basePrice` the site price at that sale (if known); no markup. */
+  locked: boolean;
 }
 
 export function computeEtsyPrice(product: Product, spotData: SpotData | null, markupPct: number): EtsyPriceResult {
+  // A sold item's price is the record of what its buyer paid; after a
+  // marketplace sale it already carries that marketplace's markup. Never mark
+  // it up again (same rule as computeEbayPrice, 2026-12-09).
+  const lockedPrice = getProductSoldPriceLock(product);
+  if (lockedPrice != null) {
+    const sitePrice = product.sold_site_price == null ? null : Number(product.sold_site_price);
+    return {
+      price: lockedPrice,
+      basePrice: sitePrice != null && Number.isFinite(sitePrice) && sitePrice > 0 ? sitePrice : null,
+      rejectedReason: null,
+      locked: true,
+    };
+  }
+
   const spotError = getMarketplaceSpotPriceError(product, spotData);
   if (spotError) {
-    return { price: null, basePrice: null, rejectedReason: spotError };
+    return { price: null, basePrice: null, rejectedReason: spotError, locked: false };
   }
 
   const basePrice = getProductPriceValue(product, spotData)
     ?? (product.price_mode === 'manual' && product.asking_price != null ? Number(product.asking_price) : null);
 
   if (basePrice == null || !Number.isFinite(basePrice) || basePrice <= 0) {
-    return { price: null, basePrice: null, rejectedReason: 'No price could be computed for this item.' };
+    return { price: null, basePrice: null, rejectedReason: 'No price could be computed for this item.', locked: false };
   }
 
   const marked = basePrice * (1 + (markupPct || 0) / 100);
   const rounded = Math.round((marked + Number.EPSILON) * 100) / 100;
   if (rounded < 0.2) {
-    return { price: null, basePrice, rejectedReason: 'Etsy rejects prices under $0.20.' };
+    return { price: null, basePrice, rejectedReason: 'Etsy rejects prices under $0.20.', locked: false };
   }
-  return { price: rounded, basePrice, rejectedReason: null };
+  return { price: rounded, basePrice, rejectedReason: null, locked: false };
 }
 
 // ---------------------------------------------------------------------------
@@ -988,6 +1004,10 @@ export interface MappedEtsyPayload {
   itemWeightUnit: 'g' | null;
   price: number | null;
   priceBeforeMarkup: number | null;
+  /** SOLD item: `price` is the recorded sale price (no markup) and `priceBeforeMarkup` the site price at that sale. Display only. */
+  priceLocked: boolean;
+  /** Which marketplace sold it (`products.sold_channel`), for the "Sold on eBay" wording. Display only. */
+  soldChannel: 'ebay' | 'etsy' | null;
   priceRejectedReason: string | null;
   quantity: number;
   sku: string;
@@ -1025,6 +1045,8 @@ export function buildMappedPayload(
     itemWeightUnit: weight != null ? 'g' : null,
     price: priceResult.price,
     priceBeforeMarkup: priceResult.basePrice,
+    priceLocked: priceResult.locked,
+    soldChannel: product.sold_channel === 'ebay' || product.sold_channel === 'etsy' ? product.sold_channel : null,
     priceRejectedReason: priceResult.rejectedReason,
     quantity: normalizeProductQuantity(product.quantity),
     sku: mapSku(product),

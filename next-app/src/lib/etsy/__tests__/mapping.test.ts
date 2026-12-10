@@ -623,6 +623,21 @@ describe('computeEtsyPrice', () => {
     expect(result.basePrice).toBe(100);
     expect(result.price).toBe(108);
     expect(result.rejectedReason).toBeNull();
+    expect(result.locked).toBe(false);
+  });
+
+  // Same rule as eBay (2026-12-09): a sold item's price is what its buyer paid,
+  // which already carries the marketplace markup — never mark it up again.
+  it('never marks up a sold item: its recorded sale price stands, the site price at the sale is the base', () => {
+    const sold = makeProduct({ status: 'sold', sold_price: 324, sold_site_price: 300, sold_channel: 'etsy', price_mode: 'manual', manual_price_label: '$300' });
+    expect(computeEtsyPrice(sold, null, 8)).toEqual({ price: 324, basePrice: 300, rejectedReason: null, locked: true });
+    const payload = buildMappedPayload(sold, null, null);
+    expect(payload.price).toBe(324);
+    expect(payload.priceBeforeMarkup).toBe(300);
+    expect(payload.priceLocked).toBe(true);
+    expect(payload.soldChannel).toBe('etsy');
+    expect(computeEtsyPrice(makeProduct({ status: 'sold', sold_price: 640, price_mode: 'manual', manual_price_label: '$500' }), null, 8))
+      .toEqual({ price: 640, basePrice: null, rejectedReason: null, locked: true });
   });
 
   it('applies the markup on top of the spot-computed price', () => {
@@ -651,12 +666,14 @@ describe('computeEtsyPrice', () => {
     expect(result.rejectedReason).toMatch(/live silver spot pricing is unavailable/i);
   });
 
-  it('uses a sold product price lock instead of the latest metal price', () => {
+  it('uses a sold product price lock instead of the latest metal price — and never marks it up (2026-12-09)', () => {
     const product = makeProduct({ status: 'sold', sold_price: 800, price_mode: 'spot-multiplier' });
     const spotData = { goldPerTroyOz: 9_999, silverPerTroyOz: null, fetchedAt: Date.now(), source: 'api' as const };
     const result = computeEtsyPrice(product, spotData, 8);
-    expect(result.basePrice).toBe(800);
-    expect(result.price).toBe(864);
+    // The lock IS what the buyer paid (after any marketplace markup), so it is the price; the site price at that sale is unknown here.
+    expect(result.price).toBe(800);
+    expect(result.basePrice).toBeNull();
+    expect(result.locked).toBe(true);
   });
 
   it('rejects prices under $0.20', () => {

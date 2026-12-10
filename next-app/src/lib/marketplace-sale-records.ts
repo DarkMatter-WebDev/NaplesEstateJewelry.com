@@ -17,6 +17,8 @@ export interface MarketplaceSaleEventRow {
   product_id: string | null;
   quantity: number | null;
   sale_price: number | string | null;
+  /** The site's own price when the sale was applied (supabase/marketplace-sale-site-price-2026-12.sql); absent on older rows. */
+  site_price?: number | string | null;
   outcome: string | null;
   title?: string | null;
   sold_at?: string | null;
@@ -39,6 +41,12 @@ export interface MarketplaceSaleRecord {
   soldAt: string;
   /** Sum of line prices × quantity, before shipping and fees; null when no line had a price. */
   total: number | null;
+  /**
+   * The same items at the SITE's own prices when the sale was applied (the
+   * marketplace price above includes that marketplace's markup). Null when no
+   * line recorded one — sales before 2026-12-09, and record-only fill-ins.
+   */
+  siteTotal: number | null;
   status: 'sold' | 'refunded' | 'cancelled';
 }
 
@@ -88,6 +96,7 @@ export function buildMarketplaceSaleRecords(
     const key = `${channel}:${row.external_order_id}`;
     const quantity = Math.max(1, Math.floor(Number(row.quantity) || 1));
     const price = toMoney(row.sale_price);
+    const sitePrice = toMoney(row.site_price);
     const title = decodeTitleEntities(row.title?.trim()
       || (row.product_id ? productTitles.get(row.product_id) : undefined)
       || 'Item');
@@ -103,6 +112,7 @@ export function buildMarketplaceSaleRecords(
         items: [quantity > 1 ? `${title} ×${quantity}` : title],
         soldAt,
         total: price != null ? Math.round(price * quantity * 100) / 100 : null,
+        siteTotal: sitePrice != null ? Math.round(sitePrice * quantity * 100) / 100 : null,
         status,
       });
       continue;
@@ -111,6 +121,9 @@ export function buildMarketplaceSaleRecords(
     if (Date.parse(soldAt) < Date.parse(existing.soldAt)) existing.soldAt = soldAt;
     if (price != null) {
       existing.total = Math.round(((existing.total ?? 0) + price * quantity) * 100) / 100;
+    }
+    if (sitePrice != null) {
+      existing.siteTotal = Math.round(((existing.siteTotal ?? 0) + sitePrice * quantity) * 100) / 100;
     }
     if (status !== 'sold') existing.status = status;
   }

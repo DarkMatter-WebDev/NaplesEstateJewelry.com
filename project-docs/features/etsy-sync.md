@@ -198,6 +198,7 @@ next-app/src/lib/etsy/
               + metal-specific, always all-or-nothing per pair), materials,
               when_made buckets + vintage fallback,
               price flattening + 8% markup + $0.20 floor, taxonomy
+              (2026-12-09 (2): a SOLD item returns its sold-price lock with `locked: true`, never marked up again; see `DECISIONS.md` → *"A marketplace sale records the SITE price"*)
               resolution (ETSY_TAXONOMY_MAP coarse types + an
               ETSY_KEYWORD_TAXONOMY fallback that maps granular silver
               holloware/flatware/serveware types — "Berry Spoon", "Coffee

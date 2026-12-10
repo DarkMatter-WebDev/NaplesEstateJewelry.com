@@ -36,6 +36,9 @@ interface MappedEbayPayload {
   categoryIsOverride: boolean;
   price: number | null;
   priceBeforeMarkup: number | null;
+  /** Sold item: `price` is the recorded sale price (no markup); `priceBeforeMarkup` the site price at that sale, if known. */
+  priceLocked?: boolean;
+  soldChannel?: 'ebay' | 'etsy' | null;
   quantity: number;
   images: { url: string }[];
   fulfillmentPolicyId: string | null;
@@ -562,10 +565,14 @@ export default function EbayProductPanel({
         <div>
           <span className="form-label">Price</span>
           <p>
-            {preview.payload.price != null ? `$${preview.payload.price.toFixed(2)}` : '—'}
-            {preview.payload.priceBeforeMarkup != null && preview.payload.price != null
-              ? ` (before markup: $${preview.payload.priceBeforeMarkup.toFixed(2)})`
-              : ''}
+            {preview.payload.priceLocked && preview.payload.price != null
+              // A sold item: the recorded sale price, never marked up again (2026-12-09).
+              ? `Sold${preview.payload.soldChannel ? ` on ${preview.payload.soldChannel === 'ebay' ? 'eBay' : 'Etsy'}` : ''} for $${preview.payload.price.toFixed(2)}${
+                preview.payload.priceBeforeMarkup != null ? ` · site price $${preview.payload.priceBeforeMarkup.toFixed(2)}` : ''}`
+              : `${preview.payload.price != null ? `$${preview.payload.price.toFixed(2)}` : '—'}${
+                preview.payload.priceBeforeMarkup != null && preview.payload.price != null
+                  ? ` (before markup: $${preview.payload.priceBeforeMarkup.toFixed(2)})`
+                  : ''}`}
           </p>
         </div>
         {valueCell('quantity', 'Quantity', preview.payload.quantity)}

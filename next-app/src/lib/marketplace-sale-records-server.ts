@@ -12,6 +12,8 @@ import {
 
 const SALE_EVENTS = 'marketplace_sale_events';
 const BASE_COLUMNS = 'channel, external_order_id, external_line_id, product_id, quantity, sale_price, outcome, title, sold_at, marketplace_status, created_at';
+/** The site's own price at the sale (supabase/marketplace-sale-site-price-2026-12.sql) — read without it until that SQL runs. */
+const SITE_PRICE_COLUMN = 'site_price';
 const ROW_LIMIT = 1000;
 
 export interface MarketplaceSaleRecordsResult {
@@ -30,6 +32,10 @@ function isMissingHideColumn(error: { message?: string | null } | null | undefin
   return text.includes('deleted_at') || text.includes('purged_at');
 }
 
+function isMissingSitePriceColumn(error: { message?: string | null } | null | undefined): boolean {
+  return (error?.message?.toLowerCase() ?? '').includes(SITE_PRICE_COLUMN);
+}
+
 /**
  * eBay / Etsy sale records for Admin → Orders. Server only (service role —
  * browsers have no access to `marketplace_sale_events`); the caller must have
@@ -42,19 +48,25 @@ export async function loadMarketplaceSaleRecords(): Promise<MarketplaceSaleRecor
   try {
     const service = createServiceClient();
     let hideSupported = true;
-    const first = await service
+    let columns = `${BASE_COLUMNS}, ${SITE_PRICE_COLUMN}`;
+    const withHide = (cols: string) => service
       .from(SALE_EVENTS)
-      .select(`${BASE_COLUMNS}, deleted_at, purged_at`)
+      .select(`${cols}, deleted_at, purged_at`)
       .is('purged_at', null)
       .order('created_at', { ascending: false })
       .limit(ROW_LIMIT);
+    let first = await withHide(columns);
+    if (first.error && isMissingSitePriceColumn(first.error)) {
+      columns = BASE_COLUMNS;
+      first = await withHide(columns);
+    }
     let data = first.data as MarketplaceSaleEventRow[] | null;
     let error = first.error;
     if (error && isMissingHideColumn(error)) {
       hideSupported = false;
       const fallback = await service
         .from(SALE_EVENTS)
-        .select(BASE_COLUMNS)
+        .select(columns)
         .order('created_at', { ascending: false })
         .limit(ROW_LIMIT);
       data = fallback.data as MarketplaceSaleEventRow[] | null;

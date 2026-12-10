@@ -8,7 +8,9 @@ import { fetchSpotData } from '@/lib/spot-price';
 import AdminShell from '@/components/admin/AdminShell';
 import {
   ADMIN_PRODUCT_SUMMARY_COLUMNS,
+  ADMIN_PRODUCT_SUMMARY_COLUMNS_WITH_SALE_CHANNEL,
   ADMIN_PRODUCT_SUMMARY_COLUMNS_WITHOUT_SOLD_PRICE,
+  isMissingSaleChannelColumnError,
   isMissingSoldPriceColumnError,
   toAdminProductSummary,
 } from '@/lib/admin-product-summary';
@@ -20,13 +22,26 @@ interface Props {
 }
 
 let soldPriceColumnSupported: boolean | null = null;
+/** False once a read shows supabase/marketplace-sale-site-price-2026-12.sql has not run; reads then skip those two columns. */
+let saleChannelColumnsSupported: boolean | null = null;
 
 async function fetchAdminProductSummaries(service: ReturnType<typeof createServiceClient>) {
   const includeSoldPrice = soldPriceColumnSupported !== false;
+  const includeSaleChannel = includeSoldPrice && saleChannelColumnsSupported !== false;
   let result = await service
     .from('products')
-    .select(includeSoldPrice ? ADMIN_PRODUCT_SUMMARY_COLUMNS : ADMIN_PRODUCT_SUMMARY_COLUMNS_WITHOUT_SOLD_PRICE)
+    .select(includeSaleChannel ? ADMIN_PRODUCT_SUMMARY_COLUMNS_WITH_SALE_CHANNEL : includeSoldPrice ? ADMIN_PRODUCT_SUMMARY_COLUMNS : ADMIN_PRODUCT_SUMMARY_COLUMNS_WITHOUT_SOLD_PRICE)
     .order('sort_order', { ascending: true });
+
+  if (includeSaleChannel && isMissingSaleChannelColumnError(result.error)) {
+    saleChannelColumnsSupported = false;
+    result = await service
+      .from('products')
+      .select(ADMIN_PRODUCT_SUMMARY_COLUMNS)
+      .order('sort_order', { ascending: true });
+  } else if (includeSaleChannel && !result.error) {
+    saleChannelColumnsSupported = true;
+  }
 
   if (includeSoldPrice && isMissingSoldPriceColumnError(result.error)) {
     soldPriceColumnSupported = false;

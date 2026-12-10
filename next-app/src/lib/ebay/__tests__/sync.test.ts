@@ -34,6 +34,8 @@ describe('offer contract hardening', () => {
       categoryIsOverride: false,
       price: 100,
       priceBeforeMarkup: 90,
+      priceLocked: false,
+      soldChannel: null,
       quantity: 1,
       images: [],
       fulfillmentPolicyId: 'fulfillment',

@@ -8,6 +8,7 @@ import {
   etsyReceiptIsSale,
   formatSalesSweepSummary,
   hasSalesScope,
+  marketplaceSaleSitePrice,
   salesReadFrom,
   salesSweepOutcomeLevel,
   selectEbaySaleLines,
@@ -171,5 +172,28 @@ describe('scopes, cursor and summaries', () => {
     expect(salesSweepOutcomeLevel(summary)).toBe('error');
     expect(salesSweepOutcomeLevel({ ...summary, failed: 0, unmatched: 1 })).toBe('warning');
     expect(salesSweepOutcomeLevel({ ...summary, failed: 0 })).toBe('ok');
+  });
+});
+
+// 2026-12-09: the site's own price is written beside the marketplace price,
+// so a normal eBay sale (site price + markup) never again reads as "the markup
+// never applied". Only a trustworthy figure is recorded.
+describe('marketplaceSaleSitePrice', () => {
+  const live = { goldPerTroyOz: 3794.95, silverPerTroyOz: 46, fetchedAt: Date.now(), source: 'api' as const };
+  const item41 = {
+    status: 'available', sold_price: null, price_mode: 'spot-multiplier' as const, manual_price_label: null,
+    pricing_multiplier: 1.9, gram_weight: 9.91, weight_grams: null, purity: 18, category: 'Gold' as const,
+  };
+
+  it('is the whole-dollar shop price of an available item', () => {
+    expect(marketplaceSaleSitePrice(item41, live)).toBe(1723);
+    expect(marketplaceSaleSitePrice({ ...item41, price_mode: 'manual', manual_price_label: '$1,500' }, null)).toBe(1500);
+  });
+
+  it('records nothing it cannot trust: a fallback spot, a sold lock, or a price with no number', () => {
+    expect(marketplaceSaleSitePrice(item41, { ...live, source: 'fallback' })).toBeNull();
+    expect(marketplaceSaleSitePrice(item41, null)).toBeNull();
+    expect(marketplaceSaleSitePrice({ ...item41, status: 'sold', sold_price: 1981.45 }, live)).toBeNull();
+    expect(marketplaceSaleSitePrice({ ...item41, price_mode: 'manual', manual_price_label: 'Contact for price' }, live)).toBeNull();
   });
 });

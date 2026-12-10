@@ -83,6 +83,15 @@ export interface Product {
   // it when the item returns to Available, allowing live/manual pricing to
   // resume. Optional until the sold-price-lock migration is applied.
   sold_price?: number | null;
+  // When a marketplace (eBay / Etsy) sale marked the item sold: what the SITE
+  // itself asked for the piece at that moment, and which marketplace sold it.
+  // sold_price above is what the marketplace buyer paid (site price + that
+  // marketplace's markup), so without these two the admin screens made a
+  // normal eBay sale look like "the markup never applied" (2026-12-09).
+  // Both are cleared with sold_price when the item returns to Available.
+  // Optional until supabase/marketplace-sale-site-price-2026-12.sql runs.
+  sold_site_price?: number | null;
+  sold_channel?: 'ebay' | 'etsy' | null;
   // Whether the product page shows the scrap/melt-value + spot-per-oz callout
   // (and the matching "own gold/silver, put it toward this piece" line). Off
   // for items that aren't 100% precious metal, where a full-weight melt value

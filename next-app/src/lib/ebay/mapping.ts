@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import type { Product, SpotData } from '@/types/product';
+import { getProductSoldPriceLock, type Product, type SpotData } from '@/types/product';
 import {
   formatProductPurityLabel,
   inferProductJewelryType,
@@ -520,12 +520,29 @@ export interface EbayPriceResult {
   price: number | null;
   basePrice: number | null;
   rejectedReason: string | null;
+  /** True for a SOLD item: `price` is its recorded sale price, `basePrice` the site price at that sale (if known); no markup. */
+  locked: boolean;
 }
 
 export function computeEbayPrice(product: Product, spotData: SpotData | null, markupPct: number): EbayPriceResult {
+  // A sold item's price is the record of what its buyer paid. After an eBay
+  // sale that figure already carries this markup (found 2026-12-09: a $1,723
+  // piece sold at $1,981.45 and the preview showed $2,278.67) — marking it up
+  // again is never right, and there is nothing left to price for eBay anyway.
+  const lockedPrice = getProductSoldPriceLock(product);
+  if (lockedPrice != null) {
+    const sitePrice = product.sold_site_price == null ? null : Number(product.sold_site_price);
+    return {
+      price: lockedPrice,
+      basePrice: sitePrice != null && Number.isFinite(sitePrice) && sitePrice > 0 ? sitePrice : null,
+      rejectedReason: null,
+      locked: true,
+    };
+  }
+
   const spotError = getMarketplaceSpotPriceError(product, spotData);
   if (spotError) {
-    return { price: null, basePrice: null, rejectedReason: spotError };
+    return { price: null, basePrice: null, rejectedReason: spotError, locked: false };
   }
 
   const base = getProductPriceValue(product, spotData)
@@ -536,6 +553,7 @@ export function computeEbayPrice(product: Product, spotData: SpotData | null, ma
       price: null,
       basePrice: null,
       rejectedReason: 'No computable price for this item — set a manual price or check spot pricing inputs.',
+      locked: false,
     };
   }
 
@@ -544,6 +562,7 @@ export function computeEbayPrice(product: Product, spotData: SpotData | null, ma
     price: Math.round((marked + Number.EPSILON) * 100) / 100,
     basePrice: Math.round((base + Number.EPSILON) * 100) / 100,
     rejectedReason: null,
+    locked: false,
   };
 }
 
@@ -812,6 +831,10 @@ export interface MappedEbayPayload {
   categoryIsOverride: boolean;
   price: number | null;
   priceBeforeMarkup: number | null;
+  /** SOLD item: `price` is the recorded sale price (no markup) and `priceBeforeMarkup` the site price at that sale. Display only — NOT in the content hash. */
+  priceLocked: boolean;
+  /** Which marketplace sold it (`products.sold_channel`), for the "Sold on eBay" wording. Display only. */
+  soldChannel: 'ebay' | 'etsy' | null;
   quantity: number;
   images: MappedEbayImage[];
   fulfillmentPolicyId: string | null;
@@ -852,6 +875,8 @@ export function buildMappedPayload(
     categoryIsOverride: Boolean(categoryOverride),
     price: priceResult.price,
     priceBeforeMarkup: priceResult.basePrice,
+    priceLocked: priceResult.locked,
+    soldChannel: product.sold_channel === 'ebay' || product.sold_channel === 'etsy' ? product.sold_channel : null,
     quantity: normalizeProductQuantity(product.quantity),
     images: resolveImageUrls(product).map((url) => ({ url })),
     fulfillmentPolicyId,
