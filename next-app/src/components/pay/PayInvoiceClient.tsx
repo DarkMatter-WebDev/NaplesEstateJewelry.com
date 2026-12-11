@@ -6,6 +6,7 @@ import { formatCheckoutCurrency, FL_TAX_RATE_LABEL } from '@/lib/checkout-pricin
 import { payPageTotals } from '@/lib/remote-sale';
 import { normalizeUsState } from '@/lib/us-address';
 import { normalizePhoneNumber } from '@/lib/phone';
+import type { RemoteWireBlock } from '@/lib/remote-sale';
 
 export type PayInvoiceItem = { id: string; title: string; detail: string; image: string | null; price: number };
 
@@ -22,6 +23,10 @@ export type PayInvoiceData = {
   shippingLabel: string;
   otherWays: string[];
   message: string | null;
+  /** "Pay online" was ticked: the details form and the PayPal buttons. Absent = yes (invoices before 2026-12-11). */
+  payOnline?: boolean;
+  /** Wire transfer (2026-12-11): the bank lines, amount and reference; under PayPal, or in its place. */
+  wire?: RemoteWireBlock | null;
   /** The invoice is tax-exempt (a Florida certificate is on file): no tax at any address. */
   taxExempt?: { businessName: string | null; tag: string } | null;
   prefill: {
@@ -49,10 +54,14 @@ const cardStyle = { borderColor: 'var(--color-outline-variant)' } as const;
  * site's PayPal buttons (PayPal or a card). The buttons open the PayPal order
  * through `/api/pay/<token>/create-order` and capture it through the normal
  * `/api/paypal/capture-order`. Closing the PayPal window never cancels the
- * invoice (`cancelOnAbandon={false}`).
+ * invoice (`cancelOnAbandon={false}`). Wire transfer (owner, mockup 1,
+ * 2026-12-11): the wire block under the buttons; wire alone = no form to type,
+ * the block takes the buttons' place.
  */
 export default function PayInvoiceClient({ data, locale, paypalClientId }: { data: PayInvoiceData; locale: string; paypalClientId: string | null }) {
   const isEs = locale === 'es';
+  const payOnline = data.payOnline !== false;
+  const wire = data.wire ?? null;
   const [form, setForm] = useState(data.prefill);
   const [paid, setPaid] = useState<{ orderNumber: string } | null>(null);
   const set = (patch: Partial<typeof form>) => setForm((current) => ({ ...current, ...patch }));
@@ -98,7 +107,11 @@ export default function PayInvoiceClient({ data, locale, paypalClientId }: { dat
           {isEs ? `Factura ${data.orderNumber}` : `Invoice ${data.orderNumber}`}
         </p>
         <h1 className="text-3xl md:text-4xl font-bold" style={{ fontFamily: 'var(--font-headline)', color: 'var(--color-on-surface)' }}>{isEs ? 'Su factura' : 'Your invoice'}</h1>
-        <p className="text-sm" style={hintStyle}>{isEs ? `Este enlace funciona hasta el ${data.due}.` : `This link works until ${data.due}.`}</p>
+        <p className="text-sm" style={hintStyle}>
+          {payOnline
+            ? (isEs ? `Este enlace funciona hasta el ${data.due}.` : `This link works until ${data.due}.`)
+            : (isEs ? 'Pague por transferencia bancaria con los datos a continuación.' : 'Pay by wire transfer with the details below.')}
+        </p>
       </div>
 
       {data.message && (
@@ -126,6 +139,7 @@ export default function PayInvoiceClient({ data, locale, paypalClientId }: { dat
         ))}
       </section>
 
+      {payOnline && (
       <section className="rounded-[1.25rem] border bg-white p-5 grid gap-3" style={cardStyle}>
         <h2 className="text-lg font-bold" style={{ fontFamily: 'var(--font-headline)', color: 'var(--color-on-surface)' }}>{isEs ? 'Sus datos' : 'Your details'}</h2>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -148,6 +162,7 @@ export default function PayInvoiceClient({ data, locale, paypalClientId }: { dat
           </div>
         )}
       </section>
+      )}
 
       <section className="rounded-[1.25rem] border p-5 grid gap-2.5" style={{ ...cardStyle, background: 'var(--color-surface-container-low)' }}>
         <div className="flex justify-between text-sm"><span>{isEs ? `Artículos · ${data.items.length}` : `Items · ${data.items.length}`}</span><span>{formatCheckoutCurrency(totals.subtotal)}</span></div>
@@ -176,7 +191,7 @@ export default function PayInvoiceClient({ data, locale, paypalClientId }: { dat
         <div className="flex justify-between border-t pt-3 text-2xl font-bold" style={{ ...cardStyle, fontFamily: 'var(--font-headline)' }}>
           <span>Total</span><span>{formatCheckoutCurrency(totals.total)}</span>
         </div>
-        {paypalClientId ? (
+        {!payOnline ? null : paypalClientId ? (
           <PayPalCheckoutButton
             clientId={paypalClientId}
             amount={totals.total}
@@ -199,7 +214,24 @@ export default function PayInvoiceClient({ data, locale, paypalClientId }: { dat
         ) : (
           <p className="text-sm" style={{ color: 'var(--color-error)' }}>{isEs ? 'El pago en línea no está disponible ahora. Llámenos al (239) 404-8505.' : 'Online payment is not available right now. Call (239) 404-8505.'}</p>
         )}
-        <span className="text-xs text-center" style={hintStyle}>{isEs ? 'Pago seguro a través de PayPal. Nunca vemos el número de su tarjeta.' : 'Secure checkout through PayPal. We never see your card number.'}</span>
+        {payOnline && <span className="text-xs text-center" style={hintStyle}>{isEs ? 'Pago seguro a través de PayPal. Nunca vemos el número de su tarjeta.' : 'Secure checkout through PayPal. We never see your card number.'}</span>}
+        {wire && (
+          <div className="grid gap-1.5 rounded-xl border bg-white p-4 text-sm" style={{ borderColor: '#d5c697' }}>
+            <span className="text-[0.65rem] font-bold uppercase tracking-[0.2em]" style={{ color: 'var(--color-primary)', fontFamily: 'var(--font-label)' }}>{wire.heading}</span>
+            {wire.rows.map((row, index) => (
+              row.label ? (
+                <div key={`${row.label}-${index}`} className="flex justify-between gap-3">
+                  <span style={hintStyle}>{row.label}</span>
+                  <span className="font-semibold text-right break-all" style={{ fontVariantNumeric: 'tabular-nums' }}>{row.value}</span>
+                </div>
+              ) : (
+                <span key={`line-${index}`} className="text-xs" style={{ color: 'var(--color-on-surface)' }}>{row.value}</span>
+              )
+            ))}
+            <span className="text-xs border-t pt-2 mt-1" style={{ ...hintStyle, borderColor: '#eadfbd' }}>{wire.note}</span>
+            {!payOnline && <span className="text-xs" style={hintStyle}>{wire.held}</span>}
+          </div>
+        )}
       </section>
 
       {data.otherWays.length > 0 && (

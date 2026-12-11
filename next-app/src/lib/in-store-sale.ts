@@ -46,8 +46,17 @@ export type InStorePaymentMethod = (typeof IN_STORE_PAYMENT_METHODS)[number];
  * In-store or Remote forms (they list `IN_STORE_PAYMENT_METHODS`, and
  * `normalizeSalePayments` accepts only those); only `lib/trade-in-sale.ts` writes it.
  */
-export type SalePaymentMethod = InStorePaymentMethod | 'trade_credit';
+export type SalePaymentMethod = InStorePaymentMethod | 'trade_credit' | 'wire';
 export const SALE_TRADE_CREDIT = 'trade_credit' as const;
+/**
+ * Wire transfer (owner, mockup 1 approved 2026-12-11): offered on a Remote
+ * sale invoice and recorded with "Mark paid by wire" or the Record payment
+ * chips. NOT on the In-store form (the owner's decision 4: it would be the
+ * 8th chip at the counter) — `REMOTE_PAYMENT_METHODS` is the list that has it.
+ */
+export const SALE_WIRE = 'wire' as const;
+export const REMOTE_PAYMENT_METHODS = [...IN_STORE_PAYMENT_METHODS, SALE_WIRE] as const;
+export type RemotePaymentMethod = (typeof REMOTE_PAYMENT_METHODS)[number];
 
 export const IN_STORE_PAYMENT_LABELS: Record<SalePaymentMethod, string> = {
   zettle: 'Card · Zettle',
@@ -58,6 +67,7 @@ export const IN_STORE_PAYMENT_LABELS: Record<SalePaymentMethod, string> = {
   venmo: 'Venmo',
   store_credit: 'Store credit',
   trade_credit: 'Trade-in credit',
+  wire: 'Wire transfer',
 };
 
 /**
@@ -139,11 +149,15 @@ export function salePaymentsMismatch(sum: number, total: number): string | null 
  * `payments: [{ method, amount }, …]` (a split — must add up to the cent) or
  * the single `paidBy` the form always sent. A one-line `payments` list is a
  * single method. Every sale comes back with its parts (one part = the total).
+ * `methods` is the list a form offers: the In-store chips by default, or
+ * `REMOTE_PAYMENT_METHODS` (adds Wire transfer) for a Remote invoice.
  */
 export function normalizeSalePayments(
   body: unknown,
   total: number,
+  options: { methods?: readonly SalePaymentMethod[] } = {},
 ): { value: { paidBy: SalePaidBy; payments: SalePaymentPart[] } } | { error: string } {
+  const methods: readonly string[] = options.methods ?? IN_STORE_PAYMENT_METHODS;
   const source = (body ?? {}) as Record<string, unknown>;
   if (Array.isArray(source.payments) && source.payments.length > 0) {
     const list = source.payments as unknown[];
@@ -152,8 +166,8 @@ export function normalizeSalePayments(
     for (let index = 0; index < list.length; index += 1) {
       const row = (list[index] ?? {}) as Record<string, unknown>;
       const prefix = list.length > 1 ? `Payment ${index + 1}: ` : '';
-      const method = String(row.method ?? '') as InStorePaymentMethod;
-      if (!IN_STORE_PAYMENT_METHODS.includes(method)) return { error: `${prefix}${prefix ? 'pick' : 'Pick'} how it was paid.` };
+      const method = String(row.method ?? '') as SalePaymentMethod;
+      if (!methods.includes(method)) return { error: `${prefix}${prefix ? 'pick' : 'Pick'} how it was paid.` };
       const amount = parseSalePaymentAmount(row.amount);
       if (amount == null) return { error: `${prefix}${prefix ? 'enter' : 'Enter'} the amount, e.g. 500.` };
       parts.push({ method, amount });
@@ -162,8 +176,8 @@ export function normalizeSalePayments(
     if (mismatch) return { error: mismatch };
     return { value: { paidBy: parts.length > 1 ? 'split' : parts[0].method, payments: parts } };
   }
-  const paidBy = String(source.paidBy ?? '') as InStorePaymentMethod;
-  if (!IN_STORE_PAYMENT_METHODS.includes(paidBy)) return { error: 'Pick how it was paid.' };
+  const paidBy = String(source.paidBy ?? '') as SalePaymentMethod;
+  if (!methods.includes(paidBy)) return { error: 'Pick how it was paid.' };
   return { value: { paidBy, payments: [{ method: paidBy, amount: round2(total) }] } };
 }
 
@@ -187,6 +201,7 @@ const COLLECT_PHRASE: Record<SalePaymentMethod, string> = {
   venmo: 'by Venmo',
   store_credit: 'in store credit',
   trade_credit: 'in trade-in credit',
+  wire: 'by wire transfer',
 };
 
 /** "$1,302.00 on Zettle and $500.00 in cash" — the card first, as it is the one still to run. */
@@ -208,7 +223,7 @@ export function readSalePaymentParts(value: unknown, minParts = 2): SalePaymentP
     const source = (row ?? {}) as Record<string, unknown>;
     const method = String(source.method ?? '') as SalePaymentMethod;
     const amount = Number(source.amount);
-    const known = (IN_STORE_PAYMENT_METHODS as readonly string[]).includes(method) || method === SALE_TRADE_CREDIT;
+    const known = (REMOTE_PAYMENT_METHODS as readonly string[]).includes(method) || method === SALE_TRADE_CREDIT;
     if (!known || !Number.isFinite(amount) || amount <= 0) return null;
     const reference = method === SALE_TRADE_CREDIT && typeof source.reference === 'string' && source.reference.trim()
       ? source.reference.trim().slice(0, 30)
@@ -310,7 +325,7 @@ export function isSalePhotoUrl(value: unknown): value is string {
  * The shipping charge on a shipped in-store sale (owner picks 2026-10-20):
  * the website's own fees, no charge, or an amount typed at the counter.
  */
-export const IN_STORE_SHIPPING_CHOICES = ['insured', 'express', 'none', 'custom'] as const;
+export const IN_STORE_SHIPPING_CHOICES = ['insured', 'express', 'none', 'custom', 'customer_label'] as const;
 export type InStoreShippingChoice = (typeof IN_STORE_SHIPPING_CHOICES)[number];
 
 export const IN_STORE_SHIPPING_LABELS: Record<InStoreShippingChoice, string> = {
@@ -318,7 +333,37 @@ export const IN_STORE_SHIPPING_LABELS: Record<InStoreShippingChoice, string> = {
   express: 'Express overnight',
   none: 'No charge',
   custom: 'Custom amount',
+  // Owner, mockup 1 approved 2026-12-11: the customer emails a prepaid label.
+  customer_label: 'Customer sends label',
 };
+
+/**
+ * "Customer sends label" (owner, 2026-12-11), on both sale forms: $0 shipping,
+ * the customer emails a prepaid label to the shop mailbox, and every surface
+ * says so — recorded as `orders.customer_sends_label`
+ * (`lib/customer-label-server.ts`). The one mailbox, as in `order-email-branding`.
+ */
+export const CUSTOMER_LABEL_EMAIL = 'info@naplesestatejewelry.com';
+export const CUSTOMER_LABEL_TEXT = {
+  en: {
+    /** The invoice card and the Invoice total panel. */
+    short: 'label from customer',
+    /** The pay page's shipping row. */
+    payPage: 'Shipping · your prepaid label',
+    /** The email's "Shipping method:" box. */
+    email: `Your prepaid label — email a prepaid shipping label to ${CUSTOMER_LABEL_EMAIL}. Nothing is charged for shipping; we ship the day it arrives.`,
+    /** The order page / print sheet. */
+    order: 'Customer sends the label',
+    orderDetail: 'Wait for the prepaid shipping label by email, then ship. Nothing was charged for shipping.',
+  },
+  es: {
+    short: 'etiqueta del cliente',
+    payPage: 'Envío · su etiqueta prepagada',
+    email: `Su etiqueta prepagada: envíe una etiqueta de envío prepagada a ${CUSTOMER_LABEL_EMAIL}. No se cobra el envío; enviamos el mismo día que llega.`,
+    order: 'El cliente envía la etiqueta',
+    orderDetail: 'Espere la etiqueta de envío prepagada por correo y luego envíe. No se cobró el envío.',
+  },
+} as const;
 
 export const IN_STORE_SHIPPING_FEE_MAX = 1000;
 
@@ -335,7 +380,7 @@ export type InStoreDelivery =
  * offered at this price (Express at $5,000+, the USPS insurance cap, as online).
  */
 export function inStoreTableShippingFee(choice: InStoreShippingChoice, price: number): number | null {
-  if (choice === 'none') return 0;
+  if (choice === 'none' || choice === 'customer_label') return 0;
   if (choice === 'insured') return getCheckoutShippingFee('priority-insured', price);
   if (choice === 'express') return getCheckoutShippingFee('express-overnight-insured', price);
   return null;

@@ -12,6 +12,7 @@ import {
   remoteInvoiceState,
   remoteOtherWays,
   remotePayUrl,
+  remoteWireBlock,
   sanitizeRemoteDraft,
   type RemoteDraftCardData,
   type RemoteDraftForm,
@@ -29,6 +30,15 @@ import { formatCurrency } from '@/types/sales';
 
 export const REMOTE_INVOICE_COLUMNS =
   'id, order_id, pay_token, expires_at, link_days, pay_online, pay_zelle, pay_check, pay_phone, message, sent_count, last_sent_at, cancelled_at, created_at';
+/**
+ * Wire transfer (2026-12-11, supabase/remote-sales-wire-2026-12.sql): read
+ * WITH the base list first; when the columns are not there yet the select is
+ * retried without them (`selectInvoiceRows`), so the lists work before the SQL.
+ * ⛔ Never add them to REMOTE_INVOICE_COLUMNS itself.
+ */
+export const REMOTE_INVOICE_WIRE_COLUMNS = 'pay_wire, wire_instructions';
+/** Same rule for the order's "Customer sends label" mark (2026-12-11). */
+export const REMOTE_ORDER_LABEL_COLUMN = 'customer_sends_label';
 
 export type RemoteInvoiceRow = {
   id: string;
@@ -40,6 +50,9 @@ export type RemoteInvoiceRow = {
   pay_zelle: boolean;
   pay_check: boolean;
   pay_phone: boolean;
+  /** Absent before the wire SQL has run. */
+  pay_wire?: boolean | null;
+  wire_instructions?: string | null;
   message: string | null;
   sent_count: number;
   last_sent_at: string | null;
@@ -67,8 +80,41 @@ export type RemoteOrderRow = {
   shipping_method: string | null;
   shipping_address: Record<string, unknown> | null;
   paypal_order_id: string | null;
+  /** Absent before the wire SQL has run. */
+  customer_sends_label?: boolean | null;
   created_at: string;
 };
+
+type SelectResult<T> = { data: T | null; error: { message?: string | null } | null };
+
+/**
+ * Run a select with the optional (post-SQL) columns; on a missing-column error
+ * run it again with the base list alone. One extra, cheap, failed query before
+ * the SQL; one query after. The rows then simply lack the optional fields.
+ */
+async function selectWithOptional<T>(
+  run: (columns: string) => PromiseLike<SelectResult<T>>,
+  base: string,
+  optional: string,
+): Promise<SelectResult<T>> {
+  const full = await run(`${base}, ${optional}`);
+  if (!full.error) return full;
+  const message = String(full.error.message ?? '');
+  const named = optional.split(',').some((column) => message.includes(column.trim()));
+  if (named || /column|schema cache/i.test(message)) return run(base);
+  return full;
+}
+
+/** True once supabase/remote-sales-wire-2026-12.sql has run on the invoices table. */
+export async function wireInvoiceColumnsReady(service: SupabaseClient): Promise<boolean> {
+  const { error } = await service.from('remote_sale_invoices').select('pay_wire').limit(1);
+  return !error;
+}
+
+/** One or many invoice rows, with the wire columns when they exist. */
+export function selectInvoiceRows<T>(run: (columns: string) => PromiseLike<SelectResult<T>>): Promise<SelectResult<T>> {
+  return selectWithOptional(run, REMOTE_INVOICE_COLUMNS, REMOTE_INVOICE_WIRE_COLUMNS);
+}
 
 export type RemoteOrderItemRow = {
   id: string;
@@ -89,8 +135,13 @@ export function newPayToken(): string {
   return randomBytes(24).toString('base64url');
 }
 
-export function payOptionsOf(row: Pick<RemoteInvoiceRow, 'pay_online' | 'pay_zelle' | 'pay_check' | 'pay_phone'>): RemotePayOptions {
-  return { online: row.pay_online, zelle: row.pay_zelle, check: row.pay_check, phone: row.pay_phone };
+export function payOptionsOf(row: Pick<RemoteInvoiceRow, 'pay_online' | 'pay_zelle' | 'pay_check' | 'pay_phone' | 'pay_wire'>): RemotePayOptions {
+  return { online: row.pay_online, zelle: row.pay_zelle, check: row.pay_check, phone: row.pay_phone, wire: row.pay_wire === true };
+}
+
+/** The customer can open /pay/<token>: to pay online, or to see a wire-only invoice (owner decision 1, 2026-12-11). */
+export function invoiceHasPage(row: Pick<RemoteInvoiceRow, 'pay_online' | 'pay_wire'>): boolean {
+  return row.pay_online || row.pay_wire === true;
 }
 
 export function payUrlOf(row: Pick<RemoteInvoiceRow, 'pay_token'>, language: OrderLanguage = 'en'): string {
@@ -107,6 +158,11 @@ export function invoicePaymentBlock(
   const es = options.language === 'es';
   // A tax-exempt invoice has no tax to come off, so it never says it will.
   const shipsWithoutAddress = !options.taxExempt && order.shipping_method === 'shipping' && !order.shipping_address;
+  // Wire transfer (2026-12-11): the bank lines, the amount and the order number
+  // as the reference. Wire alone = no Pay button; a quiet "View this invoice
+  // online" link opens the same page, so Copy pay link still works for a text.
+  const wire = pay.wire ? remoteWireBlock(row.wire_instructions, Number(order.total), order.order_number, es) : null;
+  const viewUrl = wire && !pay.online ? payUrlOf(row, es ? 'es' : 'en') : null;
   if (es) {
     return {
       payUrl: pay.online ? payUrlOf(row, 'es') : null,
@@ -117,6 +173,9 @@ export function invoicePaymentBlock(
         : null,
       otherWays: remoteOtherWays(pay, order.order_number, true),
       message: row.message,
+      wire,
+      viewUrl,
+      viewLabel: viewUrl ? 'Ver esta factura en línea' : null,
     };
   }
   return {
@@ -128,6 +187,9 @@ export function invoicePaymentBlock(
       : null,
     otherWays: remoteOtherWays(pay, order.order_number),
     message: row.message,
+    wire,
+    viewUrl,
+    viewLabel: viewUrl ? 'View this invoice online' : null,
   };
 }
 
@@ -163,7 +225,11 @@ export type RemoteInvoiceBundle = {
 
 async function bundle(service: SupabaseClient, invoice: RemoteInvoiceRow): Promise<RemoteInvoiceBundle | null> {
   const [{ data: order }, { data: items }] = await Promise.all([
-    service.from('orders').select(REMOTE_ORDER_COLUMNS).eq('id', invoice.order_id).maybeSingle(),
+    selectWithOptional(
+      (columns) => service.from('orders').select(columns).eq('id', invoice.order_id).maybeSingle(),
+      REMOTE_ORDER_COLUMNS,
+      REMOTE_ORDER_LABEL_COLUMN,
+    ),
     service.from('order_items').select(ITEM_COLUMNS).eq('order_id', invoice.order_id).order('created_at', { ascending: true }),
   ]);
   if (!order) return null;
@@ -173,13 +239,13 @@ async function bundle(service: SupabaseClient, invoice: RemoteInvoiceRow): Promi
 
 export async function findRemoteInvoiceByToken(service: SupabaseClient, token: string): Promise<RemoteInvoiceBundle | null> {
   if (!/^[A-Za-z0-9_-]{32,64}$/.test(token)) return null;
-  const { data } = await service.from('remote_sale_invoices').select(REMOTE_INVOICE_COLUMNS).eq('pay_token', token).maybeSingle();
+  const { data } = await selectInvoiceRows((columns) => service.from('remote_sale_invoices').select(columns).eq('pay_token', token).maybeSingle());
   return data ? bundle(service, data as unknown as RemoteInvoiceRow) : null;
 }
 
 export async function findRemoteInvoiceById(service: SupabaseClient, id: string): Promise<RemoteInvoiceBundle | null> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
-  const { data } = await service.from('remote_sale_invoices').select(REMOTE_INVOICE_COLUMNS).eq('id', id).maybeSingle();
+  const { data } = await selectInvoiceRows((columns) => service.from('remote_sale_invoices').select(columns).eq('id', id).maybeSingle());
   return data ? bundle(service, data as unknown as RemoteInvoiceRow) : null;
 }
 
@@ -198,6 +264,8 @@ export function cardData(b: RemoteInvoiceBundle): RemoteInvoiceCardData {
     sentCount: b.invoice.sent_count,
     payUrl: payUrlOf(b.invoice),
     payOnline: b.invoice.pay_online,
+    payWire: b.invoice.pay_wire === true,
+    customerLabel: b.order.customer_sends_label === true,
   };
 }
 
@@ -207,12 +275,12 @@ export function cardData(b: RemoteInvoiceBundle): RemoteInvoiceCardData {
  * when the table is missing (SQL not run yet) — the page still works.
  */
 export async function listOpenRemoteInvoices(service: SupabaseClient, limit = 30): Promise<RemoteInvoiceCardData[]> {
-  const { data, error } = await service
+  const { data, error } = await selectInvoiceRows((columns) => service
     .from('remote_sale_invoices')
-    .select(REMOTE_INVOICE_COLUMNS)
+    .select(columns)
     .is('cancelled_at', null)
     .order('created_at', { ascending: false })
-    .limit(limit * 2);
+    .limit(limit * 2));
   if (error || !data) return [];
   const bundles = await Promise.all((data as unknown as RemoteInvoiceRow[]).map((row) => bundle(service, row)));
   return bundles

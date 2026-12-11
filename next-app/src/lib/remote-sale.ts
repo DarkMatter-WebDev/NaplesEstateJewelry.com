@@ -15,6 +15,7 @@
 import { round2 } from '@/lib/checkout-pricing';
 import { REMOTE_LINK_HOURS_DEFAULT as REMOTE_LINK_HOURS_DEFAULT_SHARED, parseLinkHours } from '@/lib/link-hours';
 import {
+  CUSTOMER_LABEL_EMAIL,
   IN_STORE_METALS,
   IN_STORE_NOTE_MAX,
   IN_STORE_SHIPPING_CHOICES,
@@ -38,6 +39,8 @@ import { normalizePhoneNumber } from '@/lib/phone';
 import { cityLine, streetLine } from '@/lib/business-location';
 import { validateUsShippingAddress } from '@/lib/us-address';
 import { normalizeTaxExemptSaleInput, type TaxExemptSaleChoice } from '@/lib/tax-exempt';
+import { WIRE_INSTRUCTIONS_MAX, normalizeWireInstructions, wireInstructionLines, type WireLine } from '@/lib/wire-details';
+import { formatCurrency } from '@/types/sales';
 
 /**
  * Zelle (owner, 2026-10-21): the owner's own number "for now" — the business
@@ -62,13 +65,16 @@ function legacyLinkDaysToHours(value: unknown): number | null {
 }
 export const REMOTE_MESSAGE_MAX = IN_STORE_NOTE_MAX;
 
-export type RemotePayOptions = { online: boolean; zelle: boolean; check: boolean; phone: boolean };
+/** `wire` (owner, mockup 1 approved 2026-12-11): the bank lines print on the invoice; the reference is the order number. */
+export type RemotePayOptions = { online: boolean; zelle: boolean; check: boolean; phone: boolean; wire: boolean };
 
 export type RemoteSaleInput = {
   items: InStoreItem[];
   customer: { name: string; phone: string | null; email: string };
   delivery: InStoreDelivery;
   pay: RemotePayOptions;
+  /** The bank lines for THIS invoice (prefilled from Settings, edited here); null unless `pay.wire`. */
+  wireInstructions: string | null;
   linkHours: number;
   message: string | null;
   note: string | null;
@@ -136,8 +142,12 @@ export function normalizeRemoteSaleInput(body: unknown): { value: RemoteSaleInpu
     zelle: payRaw.zelle === true,
     check: payRaw.check === true,
     phone: payRaw.phone === true,
+    wire: payRaw.wire === true,
   };
-  if (!pay.online && !pay.zelle && !pay.check && !pay.phone) return { error: 'Tick at least one way for the customer to pay.' };
+  if (!pay.online && !pay.zelle && !pay.check && !pay.phone && !pay.wire) return { error: 'Tick at least one way for the customer to pay.' };
+  // Wire transfer: the invoice must carry bank lines — the sender's bank needs them.
+  const wireInstructions = pay.wire ? normalizeWireInstructions(source.wireInstructions) : null;
+  if (pay.wire && !wireInstructions) return { error: WIRE_INSTRUCTIONS_MISSING };
 
   const hours = source.linkHours !== undefined && source.linkHours !== null
     ? parseLinkHours(source.linkHours)
@@ -161,6 +171,7 @@ export function normalizeRemoteSaleInput(body: unknown): { value: RemoteSaleInpu
       customer: { ...customer.value, email: customer.value.email as string },
       delivery: delivery.value,
       pay,
+      wireInstructions,
       linkHours: hours,
       // Line breaks are kept in the message; runs of spaces are not.
       message: message ? message.replace(/[ \t]+/g, ' ') : null,
@@ -202,6 +213,8 @@ export type RemoteDraftForm = {
     customFee: string;
   };
   pay: RemotePayOptions;
+  /** The wire lines as typed (2026-12-11); a draft saved before has none. */
+  wireInstructions?: string;
   linkHours: number;
   message: string;
   /** "Receipt language" (2026-11-21); a draft saved before it reopens on English. */
@@ -261,9 +274,10 @@ export function sanitizeRemoteDraft(raw: unknown): RemoteDraftForm {
       customFee: draftText(delivery.customFee, 20),
     },
     // A draft saved with every box off reopens with the defaults (link + Zelle).
-    pay: [pay.online, pay.zelle, pay.check, pay.phone].some((v) => v === true)
-      ? { online: pay.online === true, zelle: pay.zelle === true, check: pay.check === true, phone: pay.phone === true }
-      : { online: true, zelle: true, check: false, phone: false },
+    pay: [pay.online, pay.zelle, pay.check, pay.phone, pay.wire].some((v) => v === true)
+      ? { online: pay.online === true, zelle: pay.zelle === true, check: pay.check === true, phone: pay.phone === true, wire: pay.wire === true }
+      : { online: true, zelle: true, check: false, phone: false, wire: false },
+    wireInstructions: draftText(source.wireInstructions, WIRE_INSTRUCTIONS_MAX),
     linkHours: hours,
     message: draftText(source.message, REMOTE_MESSAGE_MAX),
     receiptLanguage: source.receiptLanguage === 'es' ? 'es' : 'en',
@@ -329,6 +343,10 @@ export type RemoteInvoiceCardData = {
   sentCount: number;
   payUrl: string;
   payOnline: boolean;
+  /** The invoice offers a wire (2026-12-11): the card's gold button is "Mark paid by wire". */
+  payWire: boolean;
+  /** "Customer sends label" (2026-12-11): the card says "label from customer". */
+  customerLabel: boolean;
 };
 
 
@@ -358,6 +376,106 @@ export function remoteOtherWays(pay: RemotePayOptions, orderNumber: string, isEs
   if (pay.check) lines.push(`Check payable to ${CHECK_PAYABLE_TO}, mailed to ${streetLine()}, ${cityLine()}, or brought to the showroom.`);
   if (pay.phone) lines.push(`Call ${PAY_BY_PHONE} to pay by card.`);
   return lines;
+}
+
+// ---- Wire transfer (owner, mockup 1 approved 2026-12-11) --------------------
+
+export const WIRE_INSTRUCTIONS_MISSING =
+  'Type the wire instructions (bank, account name, routing, account number), or save them once in Admin → Settings → Wire transfer details.';
+
+/** The wire block, the same in the email and on the pay page. */
+export type RemoteWireBlock = {
+  heading: string;
+  /** The owner's lines, then Amount and Reference (the order number). */
+  rows: WireLine[];
+  /** "Put the reference on the wire, then email us once it is sent…" */
+  note: string;
+  /** The pay page's "Nothing is held" line. */
+  held: string;
+};
+
+export function remoteWireBlock(instructions: string | null | undefined, total: number, orderNumber: string, isEs = false): RemoteWireBlock {
+  const rows = [
+    ...wireInstructionLines(instructions),
+    { label: isEs ? 'Monto' : 'Amount', value: formatCurrency(total) },
+    { label: isEs ? 'Referencia' : 'Reference', value: orderNumber },
+  ];
+  if (isEs) {
+    return {
+      heading: 'Pague por transferencia bancaria',
+      rows,
+      note: `Escriba la referencia en la transferencia y envíenos un correo a ${CUSTOMER_LABEL_EMAIL} cuando la haya enviado. La confirmamos con el banco y le enviamos su recibo pagado.`,
+      held: 'No se reserva nada: las piezas siguen a la venta hasta que llegue la transferencia.',
+    };
+  }
+  return {
+    heading: 'Pay by wire transfer',
+    rows,
+    note: `Put the reference on the wire, then email us at ${CUSTOMER_LABEL_EMAIL} once it is sent. We confirm it with the bank and email your paid receipt.`,
+    held: 'Nothing is held: the pieces stay for sale until the wire arrives.',
+  };
+}
+
+/** What "Mark paid by wire" records beside the sale: the day the wire landed and the bank's reference, if any. */
+export type WireReceipt = { receivedOn: string; memo: string | null };
+export const WIRE_MEMO_MAX = 60;
+
+/** Today in Naples as "YYYY-MM-DD" — the panel's default. */
+export function naplesDateKey(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+}
+
+/**
+ * `{ paidOn: 'YYYY-MM-DD', memo }` from the card's panel. The date must be a
+ * real day, not in the future (a wire that has landed), and not before the
+ * feature existed by more than a year — a typo guard, nothing more.
+ */
+export function normalizeWireReceipt(body: unknown, now: Date = new Date()): { value: WireReceipt } | { error: string } {
+  const source = (body ?? {}) as Record<string, unknown>;
+  const raw = String(source.paidOn ?? '').trim();
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+  if (!match) return { error: 'Enter the date the wire was received.' };
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return { error: 'That date does not exist.' };
+  if (raw > naplesDateKey(now)) return { error: 'The date received cannot be in the future.' };
+  if (year < now.getUTCFullYear() - 1) return { error: 'Check the year on the date received.' };
+  const memo = String(source.memo ?? '').replace(/\s+/g, ' ').trim().slice(0, WIRE_MEMO_MAX);
+  return { value: { receivedOn: raw, memo: memo || null } };
+}
+
+/** "Dec 11, 2026" / "11 de diciembre de 2026" from a "YYYY-MM-DD" key (no time zone shift). */
+export function formatWireDate(dateKey: string | null | undefined, isEs = false): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(dateKey ?? ''));
+  if (!match) return '';
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12));
+  return date.toLocaleDateString(isEs ? 'es-US' : 'en-US', { month: isEs ? 'long' : 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+}
+
+/** orders.payment_reference for a wire: "Invoice · Wire transfer · received Dec 11, 2026 · FH-2291". */
+export function wireReceiptReference(receipt: WireReceipt): string {
+  return `Invoice · Wire transfer · received ${formatWireDate(receipt.receivedOn)}${receipt.memo ? ` · ${receipt.memo}` : ''}`;
+}
+
+/** `payment_response.wire` read back (`WIRE_RECEIPT_COLUMN`), or null. */
+export function readWireReceipt(value: unknown): WireReceipt | null {
+  if (!value || typeof value !== 'object') return null;
+  const source = value as Record<string, unknown>;
+  const receivedOn = typeof source.received_on === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(source.received_on) ? source.received_on : null;
+  if (!receivedOn) return null;
+  const memo = typeof source.memo === 'string' && source.memo.trim() ? source.memo.trim().slice(0, WIRE_MEMO_MAX) : null;
+  return { receivedOn, memo };
+}
+
+/** Select alias for the wire receipt, never the whole payment_response (like `SPLIT_PAYMENTS_COLUMN`). */
+export const WIRE_RECEIPT_COLUMN = 'wire_receipt:payment_response->wire';
+
+/** The paid receipt's line: "Paid in full by wire transfer on Dec 11, 2026 · ref FH-2291 — thank you." */
+export function wirePaidNote(receipt: WireReceipt | null, isEs = false): string {
+  const day = receipt ? formatWireDate(receipt.receivedOn, isEs) : '';
+  const ref = receipt?.memo ? ` · ref. ${receipt.memo}` : '';
+  if (isEs) return `Pagado en su totalidad por transferencia bancaria${day ? ` el ${day}` : ''}${ref}. ¡Gracias!`;
+  return `Paid in full by wire transfer${day ? ` on ${day}` : ''}${receipt?.memo ? ` · ref ${receipt.memo}` : ''} — thank you.`;
 }
 
 /** The private pay page; a Spanish invoice links straight to its Spanish page (2026-11-21). */

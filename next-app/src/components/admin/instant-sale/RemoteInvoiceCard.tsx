@@ -3,9 +3,9 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { formatCurrency } from '@/types/sales';
-import { IN_STORE_PAYMENT_LABELS, type SalePaidBy } from '@/lib/in-store-sale';
+import { CUSTOMER_LABEL_TEXT, IN_STORE_PAYMENT_LABELS, REMOTE_PAYMENT_METHODS, type SalePaidBy } from '@/lib/in-store-sale';
 import SalePaymentsEditor, { newSalePayments, salePaymentsPayload, salePaymentsProblem } from '@/components/admin/instant-sale/SalePaymentsEditor';
-import { formatRemoteDue, type RemoteInvoiceCardData } from '@/lib/remote-sale';
+import { WIRE_MEMO_MAX, formatRemoteDue, formatWireDate, naplesDateKey, type RemoteInvoiceCardData, type WireReceipt } from '@/lib/remote-sale';
 import { copyTextToClipboard } from '@/lib/clipboard';
 import { REMOTE_LINK_HOURS_DEFAULT } from '@/lib/link-hours';
 import LinkHoursPicker from '@/components/admin/LinkHoursPicker';
@@ -13,7 +13,7 @@ import LinkHoursPicker from '@/components/admin/LinkHoursPicker';
 const hintStyle = { color: 'var(--color-on-surface-variant)' } as const;
 const cardStyle = { borderColor: 'var(--color-outline-variant)' } as const;
 
-type Done = { kind: 'recorded'; method: SalePaidBy; receiptEmailed: boolean } | { kind: 'cancelled' };
+type Done = { kind: 'recorded'; method: SalePaidBy; receiptEmailed: boolean; wire?: WireReceipt | null } | { kind: 'cancelled' };
 
 /**
  * One remote-sale invoice (owner mockup v2, screen 6): who, what, the total,
@@ -27,15 +27,18 @@ export default function RemoteInvoiceCard({ invoice: initial, adminBasePath }: {
   const [invoice, setInvoice] = useState(initial);
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
-  const [panel, setPanel] = useState<'record' | 'cancel' | 'deadline' | null>(null);
+  const [panel, setPanel] = useState<'record' | 'cancel' | 'deadline' | 'wire' | null>(null);
   // "Change deadline" (owner, 2026-11-29): whole hours 1–720 from now; also reopens an expired link.
   const [deadlineHours, setDeadlineHours] = useState<number | null>(REMOTE_LINK_HOURS_DEFAULT);
   const [deadlineNotify, setDeadlineNotify] = useState(true);
   const [payments, setPayments] = useState(() => newSalePayments('zelle'));
   const paymentsProblem = salePaymentsProblem(payments, invoice.total);
+  // "Mark paid by wire" (owner, mockup 1, 2026-12-11): the day the wire landed (today by default) + the bank's reference.
+  const [wireDate, setWireDate] = useState(() => naplesDateKey());
+  const [wireMemo, setWireMemo] = useState('');
   const [done, setDone] = useState<Done | null>(null);
 
-  async function act(action: 'resend' | 'cancel' | 'record' | 'deadline') {
+  async function act(action: 'resend' | 'cancel' | 'record' | 'deadline' | 'wire') {
     if (busy) return;
     setBusy(action);
     setMessage(null);
@@ -46,6 +49,8 @@ export default function RemoteInvoiceCard({ invoice: initial, adminBasePath }: {
         body: JSON.stringify(
           action === 'record'
             ? { action, ...salePaymentsPayload(payments, invoice.total) }
+            : action === 'wire'
+              ? { action: 'record', paidBy: 'wire', paidOn: wireDate, memo: wireMemo }
             : action === 'deadline'
               ? { action, hours: deadlineHours, notify: deadlineNotify }
               : { action },
@@ -67,6 +72,8 @@ export default function RemoteInvoiceCard({ invoice: initial, adminBasePath }: {
         });
       } else if (action === 'cancel') {
         setDone({ kind: 'cancelled' });
+      } else if (action === 'wire') {
+        setDone({ kind: 'recorded', method: 'wire', receiptEmailed: Boolean(data.receiptEmailed), wire: data.wire ?? { receivedOn: wireDate, memo: wireMemo.trim() || null } });
       } else {
         setDone({ kind: 'recorded', method: payments.split ? 'split' : payments.paidBy, receiptEmailed: Boolean(data.receiptEmailed) });
       }
@@ -118,7 +125,7 @@ export default function RemoteInvoiceCard({ invoice: initial, adminBasePath }: {
       </div>
       <div className="flex justify-between gap-3 text-sm">
         <span style={hintStyle}>
-          {invoice.itemCount} item{invoice.itemCount === 1 ? '' : 's'} · {invoice.ships ? 'ship' : 'pickup'} · <Link href={`${adminBasePath}/orders/${invoice.orderId}`} className="underline">{invoice.orderNumber}</Link>
+          {invoice.itemCount} item{invoice.itemCount === 1 ? '' : 's'} · {invoice.ships ? 'ship' : 'pickup'}{invoice.customerLabel ? <> · {CUSTOMER_LABEL_TEXT.en.short}</> : null} · <Link href={`${adminBasePath}/orders/${invoice.orderId}`} className="underline">{invoice.orderNumber}</Link>
         </span>
         <strong>{formatCurrency(invoice.total)}</strong>
       </div>
@@ -130,7 +137,9 @@ export default function RemoteInvoiceCard({ invoice: initial, adminBasePath }: {
         <span className="text-xs" style={hintStyle}>
           {done.kind === 'cancelled'
             ? 'Cancelled. The pay link no longer works and the order is cancelled.'
-            : `Recorded. Listed items are marked sold and their listings end on the next sweep.${done.receiptEmailed ? ' The receipt was emailed.' : ''}`}
+            : done.method === 'wire'
+              ? `Recorded — wire received ${formatWireDate(done.wire?.receivedOn)}${done.wire?.memo ? `, ref ${done.wire.memo}` : ''}. Listed items are marked sold and their listings end on the next sweep.${done.receiptEmailed ? ' The paid receipt was emailed.' : ''}`
+              : `Recorded. Listed items are marked sold and their listings end on the next sweep.${done.receiptEmailed ? ' The receipt was emailed.' : ''}`}
         </span>
       ) : (
         <>
@@ -150,6 +159,9 @@ export default function RemoteInvoiceCard({ invoice: initial, adminBasePath }: {
               >
                 {expired ? 'Reopen link' : 'Change deadline'}
               </button>
+            )}
+            {invoice.payWire && (
+              <button type="button" className="gold-button text-xs" disabled={Boolean(busy)} onClick={() => { setPanel(panel === 'wire' ? null : 'wire'); setWireDate(naplesDateKey()); }}>Mark paid by wire</button>
             )}
             <button type="button" className="outline-button text-xs" disabled={Boolean(busy)} onClick={() => setPanel(panel === 'record' ? null : 'record')}>Record payment</button>
             <button type="button" className="outline-button text-xs" style={{ color: 'var(--color-error)', borderColor: '#e6b4b4' }} disabled={Boolean(busy)} onClick={() => setPanel(panel === 'cancel' ? null : 'cancel')}>
@@ -172,10 +184,29 @@ export default function RemoteInvoiceCard({ invoice: initial, adminBasePath }: {
               </button>
             </div>
           )}
+          {panel === 'wire' && (
+            <div className="grid gap-2 rounded-xl border p-3" style={{ borderColor: '#e9c349', background: '#fffbea' }}>
+              <span className="text-xs" style={{ color: 'var(--color-on-surface)' }}>The wire for <strong>{formatCurrency(invoice.total)}</strong> is in your account? Enter when it landed, then mark it paid.</span>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <label className="block">
+                  <span className="form-label" style={{ color: 'var(--color-primary)' }}>Date received</span>
+                  <input className="form-field" type="date" value={wireDate} max={naplesDateKey()} onChange={(e) => { setWireDate(e.target.value); setMessage(null); }} required />
+                </label>
+                <label className="block">
+                  <span className="form-label" style={{ color: 'var(--color-primary)' }}>Bank reference / memo <span style={{ ...hintStyle, letterSpacing: '0.06em' }}>optional</span></span>
+                  <input className="form-field" value={wireMemo} maxLength={WIRE_MEMO_MAX} onChange={(e) => setWireMemo(e.target.value)} placeholder="FH-2291" autoComplete="off" />
+                </label>
+              </div>
+              <button type="button" className="gold-button text-xs" disabled={Boolean(busy) || !wireDate} onClick={() => void act('wire')}>
+                {busy === 'wire' ? 'Recording…' : `Mark paid · ${formatCurrency(invoice.total)} · Wire transfer`}
+              </button>
+              <span className="text-xs" style={hintStyle}>Marks the items sold, ends the listings, and emails {invoice.customer} the paid receipt — the same as a web sale. The order reads Paid by: Invoice · Wire transfer.</span>
+            </div>
+          )}
           {panel === 'record' && (
             <div className="grid gap-2 rounded-xl border p-3" style={{ ...cardStyle, background: 'var(--color-surface-container-low)' }}>
               <span className="text-xs" style={hintStyle}>Paid outside the site? Pick how, then record it. The items are marked sold and the customer gets the receipt.</span>
-              <SalePaymentsEditor draft={payments} onChange={(next) => { setPayments(next); setMessage(null); }} total={invoice.total} compact totalWord="invoice" />
+              <SalePaymentsEditor draft={payments} onChange={(next) => { setPayments(next); setMessage(null); }} total={invoice.total} compact totalWord="invoice" methods={REMOTE_PAYMENT_METHODS} />
               <button type="button" className="gold-button text-xs" disabled={Boolean(busy) || (payments.split && Boolean(paymentsProblem))} onClick={() => void act('record')}>
                 {busy === 'record' ? 'Recording…' : `Record ${formatCurrency(invoice.total)} · ${payments.split ? 'Split' : IN_STORE_PAYMENT_LABELS[payments.paidBy]}`}
               </button>

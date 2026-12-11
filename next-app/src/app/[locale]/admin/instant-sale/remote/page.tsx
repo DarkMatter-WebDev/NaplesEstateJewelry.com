@@ -5,6 +5,7 @@ import RemoteSaleForm from '@/components/admin/instant-sale/RemoteSaleForm';
 import { loadInstantSalePage } from '@/components/admin/instant-sale/load-instant-sale-page';
 import { createServiceClient } from '@/lib/supabase/service';
 import { findRemoteDraft } from '@/lib/remote-sale-server';
+import { defaultWireInstructions } from '@/lib/wire-details-server';
 
 export const metadata: Metadata = { title: 'Admin - Instant Sale · Remote' };
 export const dynamic = 'force-dynamic';
@@ -22,7 +23,12 @@ export default async function AdminRemoteSalePage({ params, searchParams }: Prop
   const { locale } = await params;
   const { draft: draftId } = await searchParams;
   const page = await loadInstantSalePage(locale, { products: true });
-  const draft = draftId ? await findRemoteDraft(createServiceClient(), draftId) : null;
+  const service = createServiceClient();
+  const [draft, wireDefault] = await Promise.all([
+    draftId ? findRemoteDraft(service, draftId) : Promise.resolve(null),
+    // Admin → Settings → Wire transfer details (2026-12-11), prefilled when "Wire transfer" is ticked.
+    defaultWireInstructions(service),
+  ]);
 
   return (
     <div style={{ minHeight: '100vh', background: 'var(--color-background, #fafaf8)' }}>
@@ -37,7 +43,7 @@ export default async function AdminRemoteSalePage({ params, searchParams }: Prop
               Remote Sale
             </h1>
             <p className="mt-2 text-sm max-w-2xl" style={{ color: 'var(--color-on-surface-variant)' }}>
-              Set up the items and email the customer an invoice. They pay through a private link (PayPal or any card) or by Zelle or check.
+              Set up the items and email the customer an invoice. They pay through a private link (PayPal or any card), by wire transfer, or by Zelle or check.
             </p>
           </div>
           <RemoteSaleForm
@@ -47,6 +53,7 @@ export default async function AdminRemoteSalePage({ params, searchParams }: Prop
             spotData={page.spotData}
             draft={draft}
             draftMissing={Boolean(draftId) && !draft}
+            wireDefault={wireDefault}
           />
         </div>
       </main>

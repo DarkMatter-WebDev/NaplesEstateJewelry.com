@@ -15,8 +15,11 @@ import {
   newPayToken,
   REMOTE_INVOICE_COLUMNS,
   sendRemoteInvoiceEmail,
+  wireInvoiceColumnsReady,
   type RemoteInvoiceRow,
 } from '@/lib/remote-sale-server';
+import { customerLabelNotReadyError, markCustomerSendsLabel } from '@/lib/customer-label-server';
+import { WIRE_SQL_FILE } from '@/lib/wire-details-server';
 import { formatCurrency } from '@/types/sales';
 import { applyOrderExemption, resolveSaleCertificate } from '@/lib/tax-exempt-server';
 import { exemptShortTag, snapshotFromCertificate } from '@/lib/tax-exempt';
@@ -48,6 +51,12 @@ export async function POST(req: Request) {
   // "Bullion — no sales tax" (2026-11-24): refused before anything is written if the SQL has not run.
   const bullionBlocked = await bullionNotReadyError(service, sale.items);
   if (bullionBlocked) return NextResponse.json({ error: bullionBlocked }, { status: 503 });
+  // Wire transfer + "Customer sends label" (2026-12-11): refused before anything is written if their SQL has not run.
+  if (sale.pay.wire && !(await wireInvoiceColumnsReady(service))) {
+    return NextResponse.json({ error: `Wire transfer needs a one-time database update first (${WIRE_SQL_FILE}). Untick it, or run the SQL and try again.` }, { status: 503 });
+  }
+  const labelBlocked = await customerLabelNotReadyError(service, sale.delivery);
+  if (labelBlocked) return NextResponse.json({ error: labelBlocked }, { status: 503 });
 
   // "Tax-exempt sale" (owner, 2026-10-27): settled before the order exists.
   const certificate = sale.taxExempt
@@ -110,6 +119,8 @@ export async function POST(req: Request) {
   if (!orderId) return NextResponse.json({ error: 'Could not create the order.' }, { status: 500 });
   // Before the invoice email, so it says which lines are bullion (and the pay page re-figures tax with them).
   await markBullionLines(service, orderId, lines.payloads);
+  // "Customer sends label" (2026-12-11): before the email, so its shipping box says so.
+  if (delivery.method === 'ship' && delivery.shipping === 'customer_label') await markCustomerSendsLabel(service, orderId);
 
   // "Receipt language" (2026-11-21): the invoice email, its Pay link and the receipt.
   await saveOrderLanguage(service, orderId, normalizeOrderLanguage((body as Record<string, unknown> | null)?.receiptLanguage));
@@ -138,6 +149,9 @@ export async function POST(req: Request) {
     pay_zelle: sale.pay.zelle,
     pay_check: sale.pay.check,
     pay_phone: sale.pay.phone,
+    // Wire transfer (2026-12-11): the keys are sent only when ticked, so an
+    // invoice without it still saves before the wire SQL has run.
+    ...(sale.pay.wire ? { pay_wire: true, wire_instructions: sale.wireInstructions } : {}),
     message: sale.message,
     sent_count: 0,
     created_by: admin.user.id,

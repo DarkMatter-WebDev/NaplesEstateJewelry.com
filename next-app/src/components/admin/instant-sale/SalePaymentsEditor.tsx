@@ -9,6 +9,7 @@ import {
   parseSalePaymentAmount,
   salePaymentsMismatch,
   type InStorePaymentMethod,
+  type SalePaymentMethod,
   type SalePaymentPart,
 } from '@/lib/in-store-sale';
 
@@ -20,16 +21,18 @@ import {
 // Remote invoice's "Record payment"; the server checks the sum again
 // (`normalizeSalePayments`).
 
-export type SalePaymentLine = { key: string; method: InStorePaymentMethod; amount: string; typed: boolean };
-export type SalePaymentsDraft = { paidBy: InStorePaymentMethod; split: boolean; lines: SalePaymentLine[] };
+/** A chip the editor can offer: the In-store list, plus Wire transfer on a Remote invoice (2026-12-11). */
+export type EditorPaymentMethod = InStorePaymentMethod | 'wire';
+export type SalePaymentLine = { key: string; method: EditorPaymentMethod; amount: string; typed: boolean };
+export type SalePaymentsDraft = { paidBy: EditorPaymentMethod; split: boolean; lines: SalePaymentLine[] };
 
 let lineCounter = 0;
-function newLine(method: InStorePaymentMethod): SalePaymentLine {
+function newLine(method: EditorPaymentMethod): SalePaymentLine {
   lineCounter += 1;
   return { key: `pay-${lineCounter}`, method, amount: '', typed: false };
 }
 
-export function newSalePayments(paidBy: InStorePaymentMethod = 'zettle'): SalePaymentsDraft {
+export function newSalePayments(paidBy: EditorPaymentMethod = 'zettle'): SalePaymentsDraft {
   return { paidBy, split: false, lines: [] };
 }
 
@@ -68,7 +71,7 @@ export function salePaymentsProblem(draft: SalePaymentsDraft, total: number | nu
 }
 
 /** The request body's payment part: `{ paidBy }` or `{ payments }`. */
-export function salePaymentsPayload(draft: SalePaymentsDraft, total: number | null): { paidBy: InStorePaymentMethod } | { payments: SalePaymentPart[] } {
+export function salePaymentsPayload(draft: SalePaymentsDraft, total: number | null): { paidBy: EditorPaymentMethod } | { payments: SalePaymentPart[] } {
   if (!draft.split) return { paidBy: draft.paidBy };
   return { payments: salePaymentParts(draft, total) ?? [] };
 }
@@ -90,6 +93,7 @@ export default function SalePaymentsEditor({
   total,
   compact = false,
   totalWord = 'total',
+  methods = IN_STORE_PAYMENT_METHODS,
 }: {
   draft: SalePaymentsDraft;
   onChange: (next: SalePaymentsDraft) => void;
@@ -99,6 +103,8 @@ export default function SalePaymentsEditor({
   compact?: boolean;
   /** "total" (in store) or "invoice". */
   totalWord?: string;
+  /** The chips offered: the In-store list (default) or `REMOTE_PAYMENT_METHODS` (adds Wire transfer). */
+  methods?: readonly EditorPaymentMethod[];
 }) {
   const chipClass = compact
     ? 'rounded-full border px-3 py-1.5 text-[0.65rem] font-bold uppercase tracking-[0.08em]'
@@ -110,7 +116,7 @@ export default function SalePaymentsEditor({
       style={{ fontFamily: 'var(--font-label)', borderColor: 'var(--color-primary)', color: 'var(--color-primary)' }}
       onClick={() => {
         // Opens two lines: the method picked so far, then the card (cash + card when the card was picked).
-        const first: InStorePaymentMethod = draft.paidBy === 'zettle' ? 'cash' : draft.paidBy;
+        const first: EditorPaymentMethod = draft.paidBy === 'zettle' ? 'cash' : draft.paidBy;
         onChange({ ...draft, split: true, lines: [newLine(first), newLine('zettle')] });
       }}
     >
@@ -122,7 +128,7 @@ export default function SalePaymentsEditor({
     return (
       <div className="grid gap-3">
         <div className={compact ? 'flex flex-wrap gap-2' : 'grid grid-cols-2 sm:flex sm:flex-wrap gap-2'} role="group" aria-label="Paid by">
-          {IN_STORE_PAYMENT_METHODS.map((method) => (
+          {methods.map((method) => (
             <button
               key={method}
               type="button"
@@ -131,7 +137,7 @@ export default function SalePaymentsEditor({
               className={chipClass}
               style={chipStyle(draft.paidBy === method)}
             >
-              {IN_STORE_PAYMENT_LABELS[method]}
+              {IN_STORE_PAYMENT_LABELS[method as SalePaymentMethod]}
             </button>
           ))}
         </div>
@@ -168,8 +174,8 @@ export default function SalePaymentsEditor({
             <span className="pb-3 font-bold" style={{ fontFamily: 'var(--font-headline)', color: 'var(--color-primary)' }}>{index + 1}</span>
             <label className="block min-w-0">
               <span className="form-label" style={{ color: 'var(--color-primary)' }}>Method</span>
-              <select className="form-field" value={line.method} onChange={(e) => patchLine(index, { method: e.target.value as InStorePaymentMethod })} aria-label={`Payment ${index + 1} method`}>
-                {IN_STORE_PAYMENT_METHODS.map((method) => <option key={method} value={method}>{IN_STORE_PAYMENT_LABELS[method]}</option>)}
+              <select className="form-field" value={line.method} onChange={(e) => patchLine(index, { method: e.target.value as EditorPaymentMethod })} aria-label={`Payment ${index + 1} method`}>
+                {methods.map((method) => <option key={method} value={method}>{IN_STORE_PAYMENT_LABELS[method as SalePaymentMethod]}</option>)}
               </select>
             </label>
             <label className="block min-w-0">

@@ -84,6 +84,11 @@
 3. **Pickup or ship.** On **Ship** the address is optional — left blank, the
    customer types it on the payment page. Until an address is in, the invoice
    shows the total **with** Florida tax; an out-of-state address takes it off.
+   Shipping charge chips: Insured · Express · No charge · Custom · **Customer
+   sends label** (2026-12-11: $0, the customer emails a prepaid label to
+   info@naplesestatejewelry.com; the invoice, the pay page and Admin → Orders
+   say so — "Shipping: Customer sends the label"). The same chip is on the
+   In-store form.
 4. **How they can pay** (tick any):
    - **Pay online link** — PayPal or any debit / credit card through the site.
    - **Zelle** to **(239) 304-6229** — ⚠️ the owner's own number "for now";
@@ -92,6 +97,13 @@
    - **Check** payable to **Naples Estate Jewelry**, mailed to the showroom
      address or brought in.
    - **Call to pay by card** — (239) 404-8505.
+   - **Wire transfer** (2026-12-11) — tick it and the bank lines from **Admin →
+     Admin Settings → Wire transfer details** prefill a box you can edit for this
+     one invoice (blank = refused: type them, or save them once in Settings). The
+     invoice prints them with the **Amount** and the **order number as the
+     Reference**, and asks the customer to email info@naplesestatejewelry.com
+     once sent. Wire alone (no Pay online) = no Pay button; the email carries a
+     quiet "View this invoice online" link to the same page (wire block, no form).
    - **Link good for** 1 hour · 24 hours · 48 hours · 3 days · 7 days · Custom hours (whole hours 1–720; default 7 days — 2026-11-29, was 3 / 7 / 14 days). **Message** (optional,
      ≤ 300 characters) is printed in the email, which then ends with Chris's signature block (`lib/email-signature.ts`, 2026-11-26).
 5. **Email invoice.** It becomes an **unpaid order** in Orders at once, and its
@@ -116,6 +128,16 @@
 - **Change deadline / Reopen link** (2026-11-29) — the link now works for the
   hours you pick (1–720) from now, reopening an expired one; tick "Email … the
   invoice again" to send the new time (same link).
+- **Mark paid by wire** (2026-12-11; the gold button on a wire invoice) — the
+  wire is in your account: enter **Date received** (today by default, never a
+  future day) and an optional **Bank reference / memo**, then "Mark paid · $X ·
+  Wire transfer". Recorded exactly like Record payment (items sold, listings
+  end) and the customer gets the PAID receipt: "Paid in full by wire transfer on
+  Dec 11, 2026 · ref FH-2291". The order reads *Payment method: Invoice · Wire
+  transfer* and *Reference: Invoice · Wire transfer · received Dec 11, 2026 ·
+  FH-2291*. **Wire transfer** is also a Record payment chip on the Remote card
+  (not in store), so an invoice sent without the tick can still be recorded as
+  a wire, or as part of a split.
 - **Record payment** — for Zelle, a check, cash… Pick how it was paid and
   record it: items sold, listings end, the customer gets the receipt. The order
   then reads "Invoice · Zelle". **＋ Split payment** (2026-11-16) works as on
@@ -209,10 +231,28 @@ Tax comes off the whole sale; the certificate is noted on the order, the
 receipt and **Admin → Tax Exempt**. A Remote sale draft does not keep the box.
 Full runbook: `features/tax-exempt.md` (⛔ needs `supabase/tax-exempt-2026-10.sql`).
 
+## Wire transfer details — Admin → Admin Settings (2026-12-11)
+
+- **Where:** Admin → Admin Settings → **Wire transfer details** — Bank name,
+  Account name, Routing number (ABA, 9 digits; the check digit is verified),
+  Account number (4–17 digits), Bank address (optional), Note on the invoice
+  (optional) → **Save wire details**. "As it prints" shows the lines exactly as
+  the Remote sale form will prefill them; Amount and Reference are added per
+  invoice.
+- **Storage:** `shop_settings.wire_instructions` (jsonb). ⛔ The repo and the
+  docs never hold the numbers; a unit test greps the wire files for any 9-digit
+  run. Change the bank → change it here once; invoices already sent keep the
+  lines they printed.
+- **Before the SQL:** Save says "Run supabase/remote-sales-wire-2026-12.sql in
+  the Supabase SQL Editor first."
+
 ## Setup — ⛔ one SQL file before the first Remote sale
 
 Run **`supabase/remote-sales-2026-10.sql`** in the Supabase SQL Editor (safe to
-re-run). Section 1 = invoices, section 2 = drafts (added the same day — if you
+re-run). Then **`supabase/remote-sales-wire-2026-12.sql`** (2026-12-11, ✅ run by the owner 2026-12-11; safe to
+re-run) for Wire transfer, Customer sends label and the Settings panel —
+until it runs those three are refused with a message naming the file and
+everything else works as before. Section 1 = invoices, section 2 = drafts (added the same day — if you
 ran the file before drafts existed, run it once more). Without it only "Email
 invoice" / "Save draft" fail and the Open invoices / Drafts lists stay empty;
 the In-store sale and the rest of the site work as before. No new environment variables (the pay page

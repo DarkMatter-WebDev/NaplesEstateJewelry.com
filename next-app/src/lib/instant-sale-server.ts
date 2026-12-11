@@ -160,6 +160,8 @@ export async function recordOfflinePayment(
     sendCustomerReceipt: boolean;
     /** A Trade-in sale (2026-11-21): the buy receipt the credit came from, for the customer's receipt. */
     trade?: SaleTradeIn | null;
+    /** "Mark paid by wire" (2026-12-11): `{ received_on, memo }`, read back as `WIRE_RECEIPT_COLUMN`. */
+    wire?: { received_on: string; memo: string | null } | null;
   },
 ): Promise<{ ok: true; receiptEmailed: boolean } | { ok: false; error: string; status: number }> {
   const { data: captured, error: captureError } = await service.rpc('capture_paypal_order', {
@@ -174,6 +176,7 @@ export async function recordOfflinePayment(
       // A trade-in keeps its parts even when the credit is the only one: it carries the BUY number.
       ...(input.paidBy === 'split' || input.trade ? { payments: input.payments } : {}),
       ...(input.trade ? { trade: input.trade } : {}),
+      ...(input.wire ? { wire: input.wire } : {}),
       note: input.note,
       recorded_by: input.recordedBy,
     },

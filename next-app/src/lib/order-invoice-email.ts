@@ -14,7 +14,8 @@ import {
 } from '@/lib/business-location';
 import { describeOrderShippingService } from '@/lib/checkout-shipping';
 import { chrisSignatureHtml, chrisSignatureText } from '@/lib/email-signature';
-import { BULLION_LAW_LINE, BULLION_LINE_LABEL, IN_STORE_PAYMENT_LABELS, bullionTaxLabel, formatSalePayments, orderBullionTaxFree,readSalePaymentParts, readSaleTradeIn, salePaymentPartLabel, tradeInReceiptLine, type SalePaymentMethod } from '@/lib/in-store-sale';
+import { BULLION_LAW_LINE, BULLION_LINE_LABEL, CUSTOMER_LABEL_TEXT, IN_STORE_PAYMENT_LABELS, bullionTaxLabel, formatSalePayments, orderBullionTaxFree,readSalePaymentParts, readSaleTradeIn, salePaymentPartLabel, tradeInReceiptLine, type SalePaymentMethod } from '@/lib/in-store-sale';
+import { readWireReceipt, wirePaidNote, type RemoteWireBlock } from '@/lib/remote-sale';
 import { paperDateLine } from '@/lib/order-receipt-paper';
 import { type TaxExemptSnapshot } from '@/lib/tax-exempt';
 import { type OrderGift } from '@/lib/order-gift';
@@ -67,6 +68,11 @@ export interface InvoicePaymentBlock {
   otherWays: string[];
   /** The owner's own words, printed as typed; the email then ends with Chris's signature block. */
   message: string | null;
+  /** Wire transfer (2026-12-11): the bank lines, amount and reference; null when not offered. */
+  wire?: RemoteWireBlock | null;
+  /** Wire alone (no Pay button): a quiet link to the same page, so the customer can see the invoice online. */
+  viewUrl?: string | null;
+  viewLabel?: string | null;
 }
 
 export interface InvoiceEmailContent {
@@ -196,6 +202,9 @@ export function buildInvoiceEmailContent(
   // method: Local Pickup" box and the pickup address + hours.
   const inStoreMethod = /^in_store_(\w+)$/.exec(String(order.payment_method ?? ''))?.[1] as SalePaymentMethod | undefined;
   const inStore = Boolean(inStoreMethod);
+  // A Remote sale paid by wire (2026-12-11): the receipt names the day the wire landed (and the bank reference, if typed).
+  const wireReceipt = order.payment_method === 'remote_wire' ? readWireReceipt(order.wire_receipt) : null;
+  const paidByWire = order.payment_method === 'remote_wire';
   const carriedOut = inStore && order.shipping_method === 'pickup';
   // Local pickup orders can still have an address on file (the checkout address
   // accordion lets a pickup buyer optionally provide one) — label it "Address"
@@ -283,13 +292,15 @@ export function buildInvoiceEmailContent(
   // Sent from a no-reply address, so don't invite replies — direct to phone/text.
   const paidNote = !paid
     ? ''
-    : es
-      ? inStoreMethod
-        ? `Pagado en su totalidad con ${inStorePaidByTextEs(inStoreMethod, order.split_payments)} el ${orderDateLine(order.created_at, 'es') || 'día de la venta'}. ¡Gracias!`
-        : 'Recibimos su pago completo. ¡Gracias!'
-      : inStoreMethod
-        ? `Paid in full by ${inStorePaidByText(inStoreMethod, order.split_payments)} on ${paperDateLine(order.created_at).split(' · ')[0] || 'the day of the sale'} — thank you.`
-        : 'Your payment has been received in full — thank you.';
+    : paidByWire
+      ? wirePaidNote(wireReceipt, es)
+      : es
+        ? inStoreMethod
+          ? `Pagado en su totalidad con ${inStorePaidByTextEs(inStoreMethod, order.split_payments)} el ${orderDateLine(order.created_at, 'es') || 'día de la venta'}. ¡Gracias!`
+          : 'Recibimos su pago completo. ¡Gracias!'
+        : inStoreMethod
+          ? `Paid in full by ${inStorePaidByText(inStoreMethod, order.split_payments)} on ${paperDateLine(order.created_at).split(' · ')[0] || 'the day of the sale'} — thank you.`
+          : 'Your payment has been received in full — thank you.';
   // A checkout gift (2026-10-29): the buyer's record of who it goes to and
   // what the slip says. The priced receipt stays with the buyer.
   // A Trade-in sale (2026-11-21): what they traded, and the buy receipt it is on.
@@ -341,12 +352,15 @@ export function buildInvoiceEmailContent(
       fulfillmentStatus: es ? orderStatusLabelEs(order.fulfillment_status) : orderStatusLabel(order.fulfillment_status),
       // NOT `orderStatusLabel(order.shipping_method)` — that column is the
       // narrowed DB value, so it printed "Shipping method: Shipping".
-      shippingMethod: describeOrderShippingService(
-        order.shipping_method,
-        order.subtotal,
-        order.shipping_fee,
-        es,
-      ),
+      // "Customer sends label" (2026-12-11): the customer emails a prepaid label; the box says so.
+      shippingMethod: order.customer_sends_label === true && order.shipping_method === 'shipping'
+        ? CUSTOMER_LABEL_TEXT[language].email
+        : describeOrderShippingService(
+          order.shipping_method,
+          order.subtotal,
+          order.shipping_fee,
+          es,
+        ),
       shipTo: shipToLines,
       shipToLabel,
       payment,
@@ -374,6 +388,10 @@ export function buildInvoiceEmailContent(
       ...(payment?.payUrl
         ? ['', `${payment.payLabel.toUpperCase()}:`, payment.payUrl, payment.payHint, ...(payment.taxHint ? [payment.taxHint] : [])]
         : []),
+      ...(payment?.wire
+        ? ['', payment.wire.heading.toUpperCase(), ...payment.wire.rows.map((row) => (row.label ? `${row.label}: ${row.value}` : row.value)), payment.wire.note]
+        : []),
+      ...(payment?.viewUrl ? ['', `${payment.viewLabel ?? 'View this invoice online'}: ${payment.viewUrl}`] : []),
       ...(payment && payment.otherWays.length > 0
         ? ['', payment.payUrl ? (es ? 'OTRAS FORMAS DE PAGAR' : 'OTHER WAYS TO PAY') : (es ? 'CÓMO PAGAR' : 'HOW TO PAY'), ...payment.otherWays]
         : []),
@@ -602,6 +620,30 @@ function paymentBlockHtml(payment: InvoicePaymentBlock, es = false) {
                   <p style="margin:0 0 ${payment.taxHint ? '2px' : '20px'};text-align:center;color:#746b5b;font-size:12px;line-height:1.5;">${escapeHtml(payment.payHint)}</p>
                   ${payment.taxHint ? `<p style="margin:0 0 20px;text-align:center;color:#746b5b;font-size:12px;line-height:1.5;">${escapeHtml(payment.taxHint)}</p>` : ''}`
     : '';
+  // Wire transfer (owner, mockup 1, 2026-12-11): a bordered table of the bank
+  // lines, the amount and the reference; the note tells them to email once sent.
+  const wire = payment.wire
+    ? `
+                  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 ${payment.viewUrl ? '8px' : '22px'};border:1px solid #d5c697;background:#fbfaf5;">
+                    <tr>
+                      <td style="padding:14px 16px 6px;color:#735c00;font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;">${escapeHtml(payment.wire.heading)}</td>
+                    </tr>
+                    ${payment.wire.rows.map((row) => `<tr>
+                      <td style="padding:0 16px;">
+                        <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr>
+                          ${row.label
+    ? `<td style="padding:5px 0;color:#746b5b;font-size:13px;white-space:nowrap;vertical-align:top;">${escapeHtml(row.label)}</td>
+                          <td align="right" style="padding:5px 0 5px 12px;color:#1d1a14;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;vertical-align:top;">${escapeHtml(row.value)}</td>`
+    : `<td colspan="2" style="padding:5px 0;color:#1d1a14;font-size:13px;line-height:1.5;">${escapeHtml(row.value)}</td>`}
+                        </tr></table>
+                      </td>
+                    </tr>`).join('')}
+                    <tr>
+                      <td style="padding:10px 16px 14px;color:#746b5b;font-size:12px;line-height:1.55;border-top:1px solid #eadfbd;">${escapeHtml(payment.wire.note)}</td>
+                    </tr>
+                  </table>
+                  ${payment.viewUrl ? `<p style="margin:0 0 22px;text-align:center;font-size:12px;line-height:1.5;"><a href="${escapeHtml(payment.viewUrl)}" style="color:#746b5b;text-decoration:underline;">${escapeHtml(payment.viewLabel ?? 'View this invoice online')}</a></p>` : ''}`
+    : '';
   const other = payment.otherWays.length > 0
     ? `
                   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 22px;border:1px solid #eadfbd;">
@@ -613,7 +655,7 @@ function paymentBlockHtml(payment: InvoicePaymentBlock, es = false) {
                     </tr>
                   </table>`
     : '';
-  return `${button}${other}`;
+  return `${button}${wire}${other}`;
 }
 
 function totalRow(label: string, value: string, strong = false) {

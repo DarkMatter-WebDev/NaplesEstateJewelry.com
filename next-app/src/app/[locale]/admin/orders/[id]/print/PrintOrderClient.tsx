@@ -7,6 +7,7 @@ import type { Order, OrderItem } from '@/types/sales';
 import { formatCurrency, formatOrderDate, formatPublicPurity, orderStatusLabel } from '@/types/sales';
 import { formatProductItemYear } from '@/types/product';
 import { describeShippingService } from '@/lib/shipping-service';
+import { CUSTOMER_LABEL_TEXT } from '@/lib/in-store-sale';
 import { describeOrderShippingService } from '@/lib/checkout-shipping';
 import { itemTitleIn, metalIn, orderDateTimeLine, orderStatusLabelEs, paymentMethodLabelIn, type OrderLanguage } from '@/lib/order-language';
 import PrintLanguageSwitch from '@/components/admin/PrintLanguageSwitch';
@@ -64,9 +65,11 @@ export default function PrintOrderClient({
   const billingAddress = formatOrderAddress(order.billing_address);
   const service = describeShippingService(order);
   // Spanish: the customer's shipping name only; the packing notes are the shop's, in English.
-  const shippingLabel = es
-    ? describeOrderShippingService(String(order.shipping_method ?? ''), Number(order.subtotal), Number(order.shipping_fee), true)
-    : service.label;
+  const shippingLabel = service.kind === 'customer_label'
+    ? CUSTOMER_LABEL_TEXT[es ? 'es' : 'en'].order
+    : es
+      ? describeOrderShippingService(String(order.shipping_method ?? ''), Number(order.subtotal), Number(order.shipping_fee), true)
+      : service.label;
   const dateLine = (iso: string) => (es ? orderDateTimeLine(iso, 'es') : formatOrderDate(iso));
 
   useEffect(() => {

@@ -4,8 +4,9 @@ import SiteFooter from '@/components/layout/SiteFooter';
 import OfferUnavailable from '@/components/offers/OfferUnavailable';
 import PayInvoiceClient, { type PayInvoiceData } from '@/components/pay/PayInvoiceClient';
 import { createServiceClient } from '@/lib/supabase/service';
-import { findRemoteInvoiceByToken, payOptionsOf, type RemoteInvoiceBundle } from '@/lib/remote-sale-server';
-import { formatRemoteDue, remoteOtherWays } from '@/lib/remote-sale';
+import { findRemoteInvoiceByToken, invoiceHasPage, payOptionsOf, type RemoteInvoiceBundle } from '@/lib/remote-sale-server';
+import { formatRemoteDue, remoteOtherWays, remoteWireBlock } from '@/lib/remote-sale';
+import { CUSTOMER_LABEL_TEXT } from '@/lib/in-store-sale';
 import { parseFullName } from '@/lib/person-name';
 import { formatPublicPurity } from '@/types/sales';
 import { isProductPurchasable } from '@/types/product';
@@ -39,7 +40,8 @@ function text(value: unknown): string {
  * (owner, mockup v2, 2026-10-21). Shows the invoice and the PayPal buttons
  * while it is open; otherwise a calm "paid / expired / cancelled / sold" card.
  * Nothing is reserved: if a listed piece sold since the invoice went out, the
- * page says so and takes no money.
+ * page says so and takes no money. Wire transfer (2026-12-11): the wire block
+ * shows under the PayPal buttons, or in their place on a wire-only invoice.
  */
 export default async function PayInvoicePage({ params }: Props) {
   const { locale, token } = await params;
@@ -64,8 +66,9 @@ export default async function PayInvoicePage({ params }: Props) {
   }
 
   let content;
-  if (found && found.state === 'open' && found.invoice.pay_online && !soldPiece) {
+  if (found && found.state === 'open' && invoiceHasPage(found.invoice) && !soldPiece) {
     const { invoice, order, items } = found;
+    const pay = payOptionsOf(invoice);
     const name = parseFullName(order.customer_name);
     const address = order.shipping_address ?? {};
     const exemption = await loadOrderTaxExemption(service, order.id);
@@ -91,8 +94,12 @@ export default async function PayInvoicePage({ params }: Props) {
       taxFree: Math.round(items.reduce((sum, item) => sum + (bullionIds.has(item.id) ? Number(item.price_snapshot) : 0), 0) * 100) / 100,
       shippingFee: Number(order.shipping_fee),
       ships: order.shipping_method === 'shipping',
-      shippingLabel: Number(order.shipping_fee) > 0 ? (isEs ? 'Envío' : 'Shipping') : (isEs ? 'Envío · sin cargo' : 'Shipping · no charge'),
-      otherWays: remoteOtherWays({ ...payOptionsOf(invoice), online: false }, order.order_number, isEs),
+      shippingLabel: order.customer_sends_label === true
+        ? CUSTOMER_LABEL_TEXT[isEs ? 'es' : 'en'].payPage
+        : Number(order.shipping_fee) > 0 ? (isEs ? 'Envío' : 'Shipping') : (isEs ? 'Envío · sin cargo' : 'Shipping · no charge'),
+      otherWays: remoteOtherWays({ ...pay, online: false }, order.order_number, isEs),
+      payOnline: pay.online,
+      wire: pay.wire ? remoteWireBlock(invoice.wire_instructions, Number(order.total), order.order_number, isEs) : null,
       message: invoice.message,
       // A tax-exempt invoice (owner, 2026-10-27): no Florida tax at any address.
       taxExempt: exemption

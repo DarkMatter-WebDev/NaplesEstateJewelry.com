@@ -279,7 +279,10 @@ Two structural differences from Etsy that shaped the whole design:
     pre-flight rather than guessing). Coin/Bullion → `null` always (Q6).
   - `computeEbayPrice` — reuses `calcSpotPriceValue`/
     `parseManualPriceLabelValue` (`lib/pricing.ts`, never reimplemented),
-    applies the eBay-specific admin-variable markup (Q2, seeded 15%). No
+    applies the eBay-specific admin-variable markup (Q2, seeded 15%;
+    **20% since 2026-12-10** — eBay's 15% final value fee is taken from the
+    whole order total incl. sales tax + shipping, so 15% netted ~4% under the
+    site price; see `DECISIONS.md` 2026-12-10 (1)). No
     platform price floor (unlike Etsy's $0.20).
     **2026-12-09 (2):** a SOLD item (sold-price lock) returns the lock as the
     price with `locked: true` and `sold_site_price` as the base — never marked

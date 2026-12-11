@@ -16,6 +16,7 @@ import { formatPickupHours } from '@/lib/order-invoice-email';
 import { getStoreHours } from '@/lib/store-hours';
 import { SPLIT_PAYMENTS_COLUMN, TRADE_IN_COLUMN, withBullionFlags } from '@/lib/in-store-sale';
 import { loadBullionLineIds } from '@/lib/bullion-sale-server';
+import { loadCustomerSendsLabel } from '@/lib/customer-label-server';
 import AdminHeader from '@/components/admin/AdminHeader';
 import type { Order, OrderItem } from '@/types/sales';
 import { loadOrderChanges } from '@/lib/order-edit-server';
@@ -238,6 +239,10 @@ export default async function AdminOrderDetailPage({ params }: Props) {
     (order as unknown as Order & { order_items: OrderItem[] }).order_items ?? [],
     await loadBullionLineIds(supabase, id),
   );
+  // "Customer sends label" (2026-12-11), read on its own: false before its SQL.
+  (order as unknown as Order).customer_sends_label = (order as unknown as Order).shipping_method === 'shipping'
+    ? await loadCustomerSendsLabel(supabase, id)
+    : false;
   const orderItems = (order as unknown as Order & { order_items: OrderItem[] }).order_items ?? [];
   const meltProductIds = Array.from(
     new Set(orderItems.map((item) => item.product_id).filter((value): value is string => Boolean(value))),

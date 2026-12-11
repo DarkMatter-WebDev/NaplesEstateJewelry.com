@@ -10,6 +10,7 @@
 // subtotal identifies the service exactly — for every order since the tiers
 // went live (2026-07-30). Older or hand-typed fees fall through to an honest
 // "check the receipt" line rather than a guess.
+import { CUSTOMER_LABEL_TEXT } from '@/lib/in-store-sale';
 import {
   EXPRESS_SHIPPING_TIERS,
   REGISTERED_MAIL_MIN_SUBTOTAL,
@@ -17,7 +18,7 @@ import {
   type ShippingTier,
 } from '@/lib/checkout-shipping';
 
-export type ShippingServiceKind = 'pickup' | 'local_delivery' | 'express' | 'priority' | 'registered' | 'unknown';
+export type ShippingServiceKind = 'pickup' | 'local_delivery' | 'express' | 'priority' | 'registered' | 'customer_label' | 'unknown';
 
 export type ShippingService = {
   kind: ShippingServiceKind;
@@ -43,10 +44,14 @@ export function describeShippingService(order: {
   subtotal: number | string | null | undefined;
   /** `in_store_<method>`: a shipped showroom sale, whose charge may be "No charge" or typed. */
   payment_method?: string | null;
+  /** "Customer sends label" (Instant Sale, 2026-12-11): the customer emails a prepaid label. */
+  customer_sends_label?: boolean | null;
 }): ShippingService {
   const method = String(order.shipping_method ?? '').toLowerCase();
   if (method === 'pickup') return { kind: 'pickup', label: 'Local Pickup', detail: null };
   if (method === 'local_delivery') return { kind: 'local_delivery', label: 'Local Delivery', detail: 'Hand-delivered — no postage.' };
+  // No postage to buy: the label arrives by email from the customer.
+  if (order.customer_sends_label === true) return { kind: 'customer_label', label: CUSTOMER_LABEL_TEXT.en.order, detail: CUSTOMER_LABEL_TEXT.en.orderDetail };
 
   const fee = Number(order.shipping_fee);
   const subtotal = Number(order.subtotal);

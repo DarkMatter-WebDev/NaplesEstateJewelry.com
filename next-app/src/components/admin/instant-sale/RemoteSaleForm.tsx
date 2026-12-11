@@ -23,11 +23,13 @@ import {
   PAY_BY_PHONE,
   REMOTE_LINK_HOURS_DEFAULT,
   REMOTE_MESSAGE_MAX,
+  WIRE_INSTRUCTIONS_MISSING,
   ZELLE_PAY_TO,
   remoteTotals,
   type RemoteDraftForm,
   type RemoteInvoiceCardData,
 } from '@/lib/remote-sale';
+import { WIRE_INSTRUCTIONS_MAX } from '@/lib/wire-details';
 import LinkHoursPicker from '@/components/admin/LinkHoursPicker';
 import { normalizeUsState } from '@/lib/us-address';
 import SaleItemsEditor, { newSaleItem, saleItemLabel, saleItemPayload, saleItemsProblem, saleItemsTaxFree, type InStoreProduct, type SaleItemDraft } from './SaleItemsEditor';
@@ -85,6 +87,7 @@ export default function RemoteSaleForm({
   spotData,
   draft = null,
   draftMissing = false,
+  wireDefault = '',
 }: {
   adminBasePath: string;
   products: InStoreProduct[];
@@ -93,6 +96,8 @@ export default function RemoteSaleForm({
   draft?: { id: string; form: RemoteDraftForm; updatedAt: string } | null;
   /** `?draft=` named a draft that no longer exists (sent or deleted). */
   draftMissing?: boolean;
+  /** Admin → Settings → Wire transfer details as lines (2026-12-11); '' when none are saved. */
+  wireDefault?: string;
 }) {
   const start = draft?.form ?? null;
   const [restored] = useState(() => itemsFromDraft(start, products));
@@ -110,6 +115,15 @@ export default function RemoteSaleForm({
   const [payZelle, setPayZelle] = useState(start?.pay.zelle ?? true);
   const [payCheck, setPayCheck] = useState(start?.pay.check ?? false);
   const [payPhone, setPayPhone] = useState(start?.pay.phone ?? false);
+  // Wire transfer (owner, mockup 1, 2026-12-11): the bank lines print on the invoice. Prefilled from
+  // Settings when ticked; a draft keeps what was typed for it.
+  const [payWire, setPayWire] = useState(start?.pay.wire ?? false);
+  const [wireInstructions, setWireInstructions] = useState(start?.wireInstructions ?? '');
+  function tickWire(on: boolean) {
+    setPayWire(on);
+    if (on && !wireInstructions.trim()) setWireInstructions(wireDefault);
+    setError(null);
+  }
   // How long the Pay online link works (owner, 2026-11-29): whole hours 1–720; null while a custom entry is unfinished.
   const [linkHours, setLinkHours] = useState<number | null>(start?.linkHours ?? REMOTE_LINK_HOURS_DEFAULT);
   const [message, setMessage] = useState(start?.message ?? '');
@@ -165,7 +179,8 @@ export default function RemoteSaleForm({
       })),
       customer: { firstName, lastName, email, phone },
       delivery: { method: delivery, mailingOn, address, shipping, customFee },
-      pay: { online: payOnline, zelle: payZelle, check: payCheck, phone: payPhone },
+      pay: { online: payOnline, zelle: payZelle, check: payCheck, phone: payPhone, wire: payWire },
+      wireInstructions: payWire ? wireInstructions : '',
       linkHours: linkHours ?? REMOTE_LINK_HOURS_DEFAULT,
       message,
       receiptLanguage,
@@ -215,7 +230,7 @@ export default function RemoteSaleForm({
     setItems([newSaleItem()]);
     setFirstName(''); setLastName(''); setEmail(''); setPhone('');
     setDelivery('pickup'); setMailingOn(false); setAddress(EMPTY_SALE_ADDRESS); setShipping('insured'); setCustomFee('');
-    setPayOnline(true); setPayZelle(true); setPayCheck(false); setPayPhone(false); setLinkHours(REMOTE_LINK_HOURS_DEFAULT); setMessage(''); setReceiptLanguage('en');
+    setPayOnline(true); setPayZelle(true); setPayCheck(false); setPayPhone(false); setPayWire(false); setWireInstructions(''); setLinkHours(REMOTE_LINK_HOURS_DEFAULT); setMessage(''); setReceiptLanguage('en');
     setTaxBox(newTaxExemptBox());
     setError(null); setSent(null);
   }
@@ -230,7 +245,8 @@ export default function RemoteSaleForm({
       setError(shipping === 'custom' ? 'Enter the shipping charge, e.g. 25.' : 'Express overnight is not offered at $5,000 and up. Pick another shipping charge.');
       return;
     }
-    if (!payOnline && !payZelle && !payCheck && !payPhone) { setError('Tick at least one way for the customer to pay.'); return; }
+    if (!payOnline && !payZelle && !payCheck && !payPhone && !payWire) { setError('Tick at least one way for the customer to pay.'); return; }
+    if (payWire && !wireInstructions.trim()) { setError(WIRE_INSTRUCTIONS_MISSING); return; }
     const exemptProblem = taxExemptProblem(taxBox);
     if (exemptProblem) { setError(exemptProblem); return; }
     setBusy(true);
@@ -247,7 +263,8 @@ export default function RemoteSaleForm({
             shipping,
             shippingFee: customFee,
           },
-          pay: { online: payOnline, zelle: payZelle, check: payCheck, phone: payPhone },
+          pay: { online: payOnline, zelle: payZelle, check: payCheck, phone: payPhone, wire: payWire },
+          wireInstructions: payWire ? wireInstructions : null,
           linkHours,
           message,
           receiptLanguage,
@@ -367,6 +384,31 @@ export default function RemoteSaleForm({
             <><strong>Pay online link</strong> — PayPal or any debit / credit card, through the site&apos;s own PayPal checkout.</>,
             'They confirm their name, cell and address, then pay. The items are marked sold, the listings end and the receipt goes out — the same as a web sale.',
           )}
+          {check(
+            payWire,
+            tickWire,
+            <><strong>Wire transfer</strong> — the bank details below print on the invoice; the reference is the order number.</>,
+            'They wire it from their bank and email us; you then press Mark paid by wire on the invoice card and the paid receipt goes out.',
+          )}
+          {payWire && (
+            <label className="block rounded-xl border p-3 grid gap-1.5" style={{ borderColor: '#e9c349', background: '#fffbea' }}>
+              <span className={label} style={{ ...labelStyle, margin: 0 }}>Wire instructions from Settings <span className="normal-case tracking-normal font-normal" style={hintStyle}>· edit for this invoice only</span></span>
+              <textarea
+                className="form-field"
+                rows={5}
+                value={wireInstructions}
+                maxLength={WIRE_INSTRUCTIONS_MAX}
+                onChange={(e) => { setWireInstructions(e.target.value); setError(null); }}
+                placeholder={'Bank: …\nAccount name: …\nRouting (ABA): …\nAccount number: …'}
+                spellCheck={false}
+              />
+              <span className="text-xs" style={hintStyle}>
+                {wireDefault
+                  ? <>Amount, reference (the order number) and &ldquo;email us once sent&rdquo; are added by the invoice. Change the bank details for every invoice in <Link href={`${adminBasePath}/settings`} className="underline">Admin → Settings → Wire transfer details</Link>.</>
+                  : <>No bank details are saved yet — type them here for this invoice, or save them once in <Link href={`${adminBasePath}/settings`} className="underline">Admin → Settings → Wire transfer details</Link> and they prefill next time.</>}
+              </span>
+            </label>
+          )}
           {check(payZelle, setPayZelle, <><strong>Zelle</strong> to {ZELLE_PAY_TO}</>, 'They put the order number in the memo; then press Record payment on the invoice.')}
           {check(payCheck, setPayCheck, <><strong>Check</strong> payable to {CHECK_PAYABLE_TO}, mailed or brought in</>)}
           {check(payPhone, setPayPhone, <><strong>Call to pay by card</strong> — {PAY_BY_PHONE}</>)}
@@ -399,7 +441,7 @@ export default function RemoteSaleForm({
           </div>
           {shipped && (
             <div className="flex justify-between text-sm">
-              <span>{shipping === 'none' ? 'Shipping · no charge' : `Shipping · ${shipping === 'custom' ? 'custom' : IN_STORE_SHIPPING_LABELS[shipping].replace(' shipping', '')}`}</span>
+              <span>{shipping === 'none' ? 'Shipping · no charge' : shipping === 'customer_label' ? 'Shipping · customer\u2019s label' : `Shipping · ${shipping === 'custom' ? 'custom' : IN_STORE_SHIPPING_LABELS[shipping].replace(' shipping', '')}`}</span>
               <span>{shippingFee != null ? formatCurrency(shippingFee) : '—'}</span>
             </div>
           )}
@@ -441,7 +483,7 @@ export default function RemoteSaleForm({
           <h2 className="text-sm font-bold" style={{ fontFamily: 'var(--font-headline)', color: 'var(--color-on-surface)' }}>On record</h2>
           <span className="text-xs" style={hintStyle}>
             Nothing is held: listed items stay for sale until someone pays, the same as a counter-offer. If one sells first, the payment page says so and takes no money.
-            Paid online, the invoice closes by itself; paid by Zelle or check, press <strong>Record payment</strong> on its card under Instant Sale.
+            Paid online, the invoice closes by itself; paid by wire, press <strong>Mark paid by wire</strong> on its card; by Zelle or check, <strong>Record payment</strong>.
           </span>
         </section>
       </div>

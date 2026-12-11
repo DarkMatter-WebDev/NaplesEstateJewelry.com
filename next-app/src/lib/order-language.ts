@@ -132,6 +132,7 @@ export const SALE_PAYMENT_LABELS_ES: Record<SalePaymentMethod, string> = {
   venmo: 'Venmo',
   store_credit: 'Crédito de la tienda',
   trade_credit: 'Crédito por intercambio',
+  wire: 'Transferencia bancaria',
 };
 
 function partLabelEs(part: Pick<SalePaymentPart, 'method' | 'reference'>): string {

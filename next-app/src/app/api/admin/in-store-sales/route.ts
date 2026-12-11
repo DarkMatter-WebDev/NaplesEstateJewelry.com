@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { customerLabelNotReadyError, markCustomerSendsLabel } from '@/lib/customer-label-server';
 import { saveOrderLanguage } from '@/lib/order-language-server';
 import { normalizeOrderLanguage } from '@/lib/order-language';
 import { requireAdmin } from '@/lib/admin-auth';
@@ -74,6 +75,9 @@ export async function POST(req: Request) {
   // "Bullion — no sales tax" (2026-11-24): refused before anything is written if the SQL has not run.
   const bullionBlocked = await bullionNotReadyError(service, sale.items);
   if (bullionBlocked) return NextResponse.json({ error: bullionBlocked }, { status: 503 });
+  // "Customer sends label" (2026-12-11): refused before anything is written if its SQL has not run.
+  const labelBlocked = await customerLabelNotReadyError(service, sale.delivery);
+  if (labelBlocked) return NextResponse.json({ error: labelBlocked }, { status: 503 });
 
   // "Tax-exempt sale" (owner, 2026-10-27): the certificate is settled BEFORE
   // any order exists, so a problem with it leaves nothing half-recorded.
@@ -141,6 +145,8 @@ export async function POST(req: Request) {
   if (!orderId) return NextResponse.json({ error: 'Could not create the order.' }, { status: 500 });
   // Before the payment step emails the receipt, so it says which lines were bullion.
   await markBullionLines(service, orderId, lines.payloads);
+  // "Customer sends label" (2026-12-11): before the receipt, so its shipping box says so.
+  if (delivery.method === 'ship' && delivery.shipping === 'customer_label') await markCustomerSendsLabel(service, orderId);
 
   // "Receipt language" (2026-11-21): before the payment step emails the receipt.
   await saveOrderLanguage(service, orderId, normalizeOrderLanguage((body as Record<string, unknown> | null)?.receiptLanguage));

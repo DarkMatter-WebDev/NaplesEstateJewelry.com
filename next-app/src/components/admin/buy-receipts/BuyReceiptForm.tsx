@@ -42,8 +42,6 @@ import {
   uploadThumbprint,
   useIdPhotoUrl,
 } from './buy-receipt-client';
-// TEMPORARY (owner, 2026-12-02): "Print test (No. 1)" → desktop printer — see lib/buy-receipt-test-print.ts.
-import SaleStationPrint from '@/components/admin/instant-sale/SaleStationPrint';
 
 /**
  * Admin → Buy Receipts → New receipt (owner mockups 2026-09-29/30).
@@ -294,20 +292,6 @@ export default function BuyReceiptForm({
     setThumbprintBusy(false);
     if ('error' in result) setThumbprintNote(result.error);
     else setLinked(result.receipt);
-  }
-
-  /**
-   * TEMPORARY (owner, 2026-12-03): "Print test (No. 1)" also prints the ID photo and thumbprint.
-   * An unsaved form holds them only here in the browser, so they go with the request
-   * (app/api/admin/buy-receipts/test-print stores them under test-print/ for the station).
-   * A saved draft's are already stored and are read there by `draftId`.
-   */
-  function testPrintForm(): FormData {
-    const form = new FormData();
-    form.append('payload', JSON.stringify({ draft, setKey, draftId: linked?.id ?? null }));
-    if (!linked && photo) form.append('photo', photo.blob, 'seller-id.jpg');
-    if (!linked && thumbprint) form.append('print', thumbprint.blob, 'seller-thumbprint.png');
-    return form;
   }
 
   /** The address bar follows the form: a draft's own address while it is one, the plain New receipt address otherwise. A refresh then opens the same thing. */
@@ -831,27 +815,6 @@ export default function BuyReceiptForm({
           {linked ? 'This draft keeps its number when it is finished.' : 'The number is assigned when the receipt is saved.'} The buttons and the ID photo and thumbprint strips are not printed; the thumbprint itself prints on the shop copy only.
         </p>
       </div>
-
-      {/* TEMPORARY START (owner, 2026-12-02, mockup 1; "through the print station", same day): "Print test (No. 1)".
-          Sends the form as typed to the desktop printer as receipt No. 1 with the copies the "Print:" box says —
-          one print request (app/api/admin/buy-receipts/test-print), no buy receipt saved, numbered, uploaded or emailed. */}
-      <div
-        className="brs-test-print mx-auto mt-3 flex flex-col items-stretch gap-2.5 px-3 py-2.5 text-center sm:flex-row sm:items-center sm:text-left"
-        style={{ width: 'min(8.5in, 100%)', border: '1px dashed var(--color-outline-variant)', borderRadius: '0.75rem', background: '#fcfbf7' }}
-      >
-        <span className="self-center rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase" style={{ letterSpacing: '0.14em', color: '#5c4a00', background: '#fbf5dd' }}>
-          Temporary
-        </span>
-        <SaleStationPrint
-          orderId=""
-          endpoint="/api/admin/buy-receipts/test-print"
-          formBody={testPrintForm}
-          label="Print test (No. 1)"
-          buttonClassName="outline-button text-xs min-h-[44px] sm:min-h-0"
-        />
-        <span className="text-xs" style={hintStyle}>Prints this form on the desktop printer as receipt No. 1, with the ID photo and thumbprint. Nothing is saved.</span>
-      </div>
-      {/* TEMPORARY END */}
     </form>
     )}
     </>

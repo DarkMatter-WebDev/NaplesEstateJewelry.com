@@ -592,13 +592,12 @@ describe('buy receipts: database and storage rules', () => {
 describe('buy receipts: routes', () => {
   const files = routeFiles(join(root, 'src', 'app', 'api', 'admin', 'buy-receipts'));
 
-  it('has the ten routes', () => {
-    // The thumbprint (2026-10-06), "Fill form from ID" (2026-10-09) and the seller's-copy email viewer
-    // ([id]/email-copy, 2026-11-21) are among them. The customer-input-mode route (2026-10-03) was
-    // removed on 2026-11-25.
-    // TEMPORARY (2026-12-02): + test-print ("Print test (No. 1)") = 11; back to 10 when it is removed.
-    // + [id]/finderpawn ("Done in FinderPawn", 2026-12-04) = 12 (11 once test-print is removed).
-    expect(files).toHaveLength(12);
+  it('has the eleven routes', () => {
+    // The thumbprint (2026-10-06), "Fill form from ID" (2026-10-09), the seller's-copy email viewer
+    // ([id]/email-copy, 2026-11-21) and [id]/finderpawn ("Done in FinderPawn", 2026-12-04) are among
+    // them. The customer-input-mode route (2026-10-03) was removed on 2026-11-25; the TEMPORARY
+    // test-print route ("Print test (No. 1)", 2026-12-02) on 2026-12-11.
+    expect(files).toHaveLength(11);
   });
 
   it('gates every handler on requireAdmin and never reaches for the service role', () => {

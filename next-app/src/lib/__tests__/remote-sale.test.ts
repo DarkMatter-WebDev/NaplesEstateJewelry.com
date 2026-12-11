@@ -101,12 +101,12 @@ describe('remote invoice rules', () => {
   it('prints the owner\'s Zelle number and check payee exactly (owner, 2026-10-21)', () => {
     expect(ZELLE_PAY_TO).toBe('(239) 304-6229');
     expect(CHECK_PAYABLE_TO).toBe('Naples Estate Jewelry');
-    expect(remoteOtherWays({ online: true, zelle: true, check: true, phone: true }, 'NEJ-20261021-K7QM2')).toEqual([
+    expect(remoteOtherWays({ online: true, zelle: true, check: true, phone: true, wire: false }, 'NEJ-20261021-K7QM2')).toEqual([
       'Zelle to (239) 304-6229 — put NEJ-20261021-K7QM2 in the memo.',
       'Check payable to Naples Estate Jewelry, mailed to 6240 Shirley St, Ste 104, Naples, FL 34109, or brought to the showroom.',
       'Call (239) 404-8505 to pay by card.',
     ]);
-    expect(remoteOtherWays({ online: true, zelle: false, check: false, phone: false }, 'X')).toEqual([]);
+    expect(remoteOtherWays({ online: true, zelle: false, check: false, phone: false, wire: false }, 'X')).toEqual([]);
     expect(remotePayUrl('https://naplesestatejewelry.com/', 'abc_DEF-123')).toBe('https://naplesestatejewelry.com/pay/abc_DEF-123');
   });
 
@@ -234,7 +234,7 @@ describe('Save draft (owner, 2026-10-21)', () => {
     ]);
     expect(form.delivery).toEqual({ method: 'ship', mailingOn: false, address: { line1: '', line2: '', city: '', state: 'FL', zip: '' }, shipping: 'insured', customFee: '' });
     // Every box off → the defaults come back (the form cannot send with none ticked).
-    expect(form.pay).toEqual({ online: true, zelle: true, check: false, phone: false });
+    expect(form.pay).toEqual({ online: true, zelle: true, check: false, phone: false, wire: false });
     // Out of range (999 hours) → the default 7 days; an older draft's 3 / 7 / 14 days still load.
     expect(form.linkHours).toBe(168);
     expect(sanitizeRemoteDraft({ linkDays: 3 }).linkHours).toBe(72);

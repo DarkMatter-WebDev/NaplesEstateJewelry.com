@@ -2,6 +2,7 @@
 
 import { formatCurrency } from '@/types/sales';
 import {
+  CUSTOMER_LABEL_EMAIL,
   IN_STORE_SHIPPING_CHOICES,
   IN_STORE_SHIPPING_FEE_MAX,
   IN_STORE_SHIPPING_LABELS,
@@ -140,7 +141,7 @@ export default function SaleDeliverySection({
                 >
                   {IN_STORE_SHIPPING_LABELS[choice]}
                   <span className="block text-[0.72rem] font-semibold normal-case tracking-[0.04em]">
-                    {choice === 'custom' ? 'Type it' : unavailable ? 'Not at $5,000+' : fee != null ? formatCurrency(fee) : '—'}
+                    {choice === 'custom' ? 'Type it' : choice === 'customer_label' ? '$0.00 · they email a label' : unavailable ? 'Not at $5,000+' : fee != null ? formatCurrency(fee) : '—'}
                   </span>
                 </button>
               );
@@ -153,7 +154,9 @@ export default function SaleDeliverySection({
             </label>
           )}
           <span className="text-xs" style={hintStyle}>
-            {shipping === 'custom'
+            {shipping === 'customer_label'
+              ? <>Nothing is charged for shipping. The {remote ? 'invoice' : 'receipt'} asks the customer to email a prepaid shipping label to <strong>{CUSTOMER_LABEL_EMAIL}</strong>; the order waits under <strong>Orders → Fulfillment: Pending</strong> until the label arrives, and the order page says &ldquo;Shipping: Customer sends the label&rdquo;.</>
+              : shipping === 'custom'
               ? `Any amount up to ${formatCurrency(IN_STORE_SHIPPING_FEE_MAX)}.`
               : `The website's own shipping fees${priceValue != null ? ` for ${itemCount > 1 ? `${formatCurrency(priceValue)} of items` : `a ${formatCurrency(priceValue)} item`}` : ''}. Express is not offered at $5,000 and up, the same as online.`}
           </span>

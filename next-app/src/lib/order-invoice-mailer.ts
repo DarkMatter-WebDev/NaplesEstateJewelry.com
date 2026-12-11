@@ -11,6 +11,8 @@ import { getStoreHours } from '@/lib/store-hours';
 import { loadOrderTaxExemption } from '@/lib/tax-exempt-server';
 import { loadOrderGift } from '@/lib/order-gift-server';
 import { SPLIT_PAYMENTS_COLUMN, TRADE_IN_COLUMN, withBullionFlags } from '@/lib/in-store-sale';
+import { WIRE_RECEIPT_COLUMN } from '@/lib/remote-sale';
+import { loadCustomerSendsLabel } from '@/lib/customer-label-server';
 import { loadBullionLineIds } from '@/lib/bullion-sale-server';
 import { logOrderEmail } from '@/lib/email-copies';
 import { loadOrderLanguage, loadSpanishItemTitles } from '@/lib/order-language-server';
@@ -34,6 +36,8 @@ const ORDER_INVOICE_COLUMNS = [
   'payment_method',
   SPLIT_PAYMENTS_COLUMN,
   TRADE_IN_COLUMN,
+  // An alias on payment_response (always there), never a new column: safe before any SQL.
+  WIRE_RECEIPT_COLUMN,
   'payment_reference',
   'shipping_method',
   'shipping_address',
@@ -111,6 +115,8 @@ export async function buildOrderInvoiceEmail(
   const loadedOrder = order as unknown as InvoiceEmailOrder;
   // "Bullion — not taxed" lines (2026-11-24); none before the SQL.
   loadedOrder.order_items = withBullionFlags(loadedOrder.order_items ?? [], await loadBullionLineIds(supabase, orderId));
+  // "Customer sends label" (2026-12-11), read on its own: false before its SQL.
+  if (loadedOrder.shipping_method === 'shipping') loadedOrder.customer_sends_label = await loadCustomerSendsLabel(supabase, orderId);
   const emailOrder = withInvoiceLineDiscounts(loadedOrder, opts.itemDiscounts ?? {});
   // The customer's language (2026-11-21): set at checkout on /es, on the
   // Instant Sale forms, or on the order page. English until set.

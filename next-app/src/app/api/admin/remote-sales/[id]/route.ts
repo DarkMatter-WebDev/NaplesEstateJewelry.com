@@ -2,8 +2,8 @@ import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/admin-auth';
 import { createServiceClient } from '@/lib/supabase/service';
 import { recordOfflinePayment } from '@/lib/instant-sale-server';
-import { normalizeSalePayments, remotePaymentMethodValue, salePaymentReference } from '@/lib/in-store-sale';
-import { invoiceLinkHours, remoteLinkExpiry } from '@/lib/remote-sale';
+import { REMOTE_PAYMENT_METHODS, normalizeSalePayments, remotePaymentMethodValue, salePaymentReference } from '@/lib/in-store-sale';
+import { invoiceLinkHours, normalizeWireReceipt, remoteLinkExpiry, wireReceiptReference } from '@/lib/remote-sale';
 import { legacyRemoteLinkDays, linkHoursProblem, parseLinkHours } from '@/lib/link-hours';
 import { cardData, findRemoteInvoiceById, sendRemoteInvoiceEmail } from '@/lib/remote-sale-server';
 
@@ -22,7 +22,11 @@ import { cardData, findRemoteInvoiceById, sendRemoteInvoiceEmail } from '@/lib/r
  *            payment_method `remote_<method>`. Fulfillment stays pending: the
  *            customer has not collected it yet. `payments: [{ method,
  *            amount }, …]` records a split (owner, 2026-11-16) that must add
- *            up to the invoice total → `remote_split`.
+ *            up to the invoice total → `remote_split`. `paidBy: 'wire'` is
+ *            "Mark paid by wire" (owner, 2026-12-11): `paidOn` (YYYY-MM-DD,
+ *            the day the wire landed) and an optional `memo` (the bank's
+ *            reference) go into the reference and `payment_response.wire`,
+ *            and the paid receipt names them.
  * A paid invoice is never touched here; paid online it closed itself.
  */
 export const runtime = 'nodejs';
@@ -91,9 +95,13 @@ export async function POST(req: Request, { params }: Props) {
   }
 
   if (action === 'record') {
-    const payment = normalizeSalePayments(body, Number(found.order.total));
+    const payment = normalizeSalePayments(body, Number(found.order.total), { methods: REMOTE_PAYMENT_METHODS });
     if ('error' in payment) return NextResponse.json({ error: payment.error }, { status: 400 });
     const { paidBy, payments } = payment.value;
+    // A wire on its own carries the day it landed; a wire inside a split is recorded like any other part.
+    const wire = paidBy === 'wire' ? normalizeWireReceipt(body) : null;
+    if (wire && 'error' in wire) return NextResponse.json({ error: wire.error }, { status: 400 });
+    const wireReceipt = wire && 'value' in wire ? wire.value : null;
     const paid = await recordOfflinePayment(service, {
       orderId: found.order.id,
       orderNumber: found.order.order_number,
@@ -101,15 +109,16 @@ export async function POST(req: Request, { params }: Props) {
       paidBy,
       payments,
       paymentMethodValue: remotePaymentMethodValue(paidBy),
-      reference: salePaymentReference('Invoice', paidBy, payments),
+      reference: wireReceipt ? wireReceiptReference(wireReceipt) : salePaymentReference('Invoice', paidBy, payments),
       captureIdPrefix: 'remote',
       pickedUp: false,
       note: null,
       recordedBy: admin.user.email ?? null,
       sendCustomerReceipt: true,
+      wire: wireReceipt ? { received_on: wireReceipt.receivedOn, memo: wireReceipt.memo } : null,
     });
     if (!paid.ok) return NextResponse.json({ error: paid.error }, { status: paid.status });
-    return NextResponse.json({ recorded: true, receiptEmailed: paid.receiptEmailed });
+    return NextResponse.json({ recorded: true, receiptEmailed: paid.receiptEmailed, wire: wireReceipt });
   }
 
   return NextResponse.json({ error: 'Unknown action.' }, { status: 400 });

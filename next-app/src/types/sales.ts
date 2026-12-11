@@ -61,6 +61,10 @@ export interface Order {
   split_payments?: unknown;
   /** A Trade-in sale's trade (`payment_response.trade`) — only when selected via `TRADE_IN_COLUMN` (2026-11-21). */
   trade_in?: unknown;
+  /** A wire's received date + memo (`payment_response.wire`) — only when selected via `WIRE_RECEIPT_COLUMN` (2026-12-11). */
+  wire_receipt?: unknown;
+  /** "Customer sends label" (2026-12-11): read on its own, absent before its SQL. */
+  customer_sends_label?: boolean | null;
   shipping_method: ShippingMethod;
   shipping_carrier?: string | null;
   tracking_number?: string | null;

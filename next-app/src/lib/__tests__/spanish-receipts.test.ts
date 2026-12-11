@@ -186,7 +186,7 @@ describe('remote sale invoice', () => {
   it('a Spanish invoice links to the Spanish pay page, with Spanish ways to pay', () => {
     expect(remotePayUrl('https://x.com/', 'tok')).toBe('https://x.com/pay/tok');
     expect(remotePayUrl('https://x.com/', 'tok', true)).toBe('https://x.com/es/pay/tok');
-    expect(remoteOtherWays({ online: false, zelle: true, check: false, phone: true }, 'NEJ-3', true)[0]).toMatch(/^Zelle a .+: escriba NEJ-3 en la nota\.$/);
+    expect(remoteOtherWays({ online: false, zelle: true, check: false, phone: true, wire: false }, 'NEJ-3', true)[0]).toMatch(/^Zelle a .+: escriba NEJ-3 en la nota\.$/);
   });
 });
 
