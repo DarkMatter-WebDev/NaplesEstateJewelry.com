@@ -5,7 +5,7 @@ import Link from 'next/link';
 import type { SpotData } from '@/types/product';
 import { formatCurrency } from '@/types/sales';
 import { round2 } from '@/lib/checkout-pricing';
-import { parseInStorePrice, salePaymentPartLabel, salePaymentsCollectPhrase } from '@/lib/in-store-sale';
+import { parseInStorePrice, salePaymentPartLabel, salePaymentsCollectPhrase, type SaleTotals } from '@/lib/in-store-sale';
 import { tradeInBalance, tradeInSaleTotals } from '@/lib/trade-in-sale';
 import { paperReceiptDocument, type PaperReceipt } from '@/lib/order-receipt-paper';
 import { printPaperInFrame } from '@/lib/print-paper';
@@ -28,7 +28,14 @@ import SalePaymentsEditor, {
   type SalePaymentsDraft,
 } from './SalePaymentsEditor';
 import SaleStationPrint from './SaleStationPrint';
+import SaleDiscountRow, { newSaleDiscount, saleDiscountAmount, saleDiscountPayload, saleDiscountProblem, type SaleDiscountDraft } from './SaleDiscountRow';
 import type { BuyReceiptRow } from '@/lib/buy-receipts';
+import { describeChanges, totalsChanges, type OrderChange } from '@/lib/order-edit';
+import { SALE_TRADE_CREDIT } from '@/lib/in-store-sale';
+import type { SaleEditSource } from '@/lib/sale-edit';
+import { editItemsPayload, saleDiscountFromEdit, saleItemsFromEdit, salePaymentsFromEdit } from './sale-edit-form';
+import { salePaymentsHaveWire } from './SalePaymentsEditor';
+import { SaleEditBanner, SaleEditChanges, SaleEditSaved } from './SaleEditParts';
 
 /**
  * Admin → Instant Sale → Trade-in sale (owner, 2026-11-21, option C mockup 1:
@@ -78,10 +85,15 @@ type SaleState = {
   setPayments: (next: SalePaymentsDraft) => void;
   note: string;
   setNote: (next: string) => void;
+  /** "Discount" (2026-12-11): dollars or a percent off the items, before tax. */
+  discount: SaleDiscountDraft;
+  setDiscount: (next: SaleDiscountDraft) => void;
   round: number;
   prices: (number | null)[];
   subtotal: number | null;
-  totals: { subtotal: number; shippingFee: number; tax: number; total: number; taxFree: number; taxable: number } | null;
+  totals: SaleTotals | null;
+  /** A reopened trade (2026-12-11), or null for a new one. */
+  edit: SaleEditSource | null;
 };
 const SaleStateContext = createContext<SaleState | null>(null);
 
@@ -98,13 +110,31 @@ function listedItem(): SaleItemDraft {
 
 /** The right-hand column: what they are buying, the difference, and the one save. */
 function TradeSaleSide({ context }: { context: TradeSideContext }) {
-  const { products, spotData, tradeInPrices, items, setItems, payments, setPayments, note, setNote, round, prices, subtotal, totals } = useSaleState();
+  const { adminBasePath, products, spotData, tradeInPrices, items, setItems, payments, setPayments, note, setNote, discount, setDiscount, round, prices, subtotal, totals, edit } = useSaleState();
   const balance = totals && context.tradeValue > 0 ? tradeInBalance(context.tradeValue, totals.total) : null;
   const parts = balance && balance.customerPays > 0 ? salePaymentParts(payments, balance.customerPays) : null;
   const firstName = context.seller.name.trim().split(/\s+/)[0] || 'the seller';
   const working = context.busy !== null;
+  // A reopened trade: what will change on the sale (the receipt's own changes show on the paper).
+  const editChanges: OrderChange[] = edit && totals && balance
+    ? [
+      ...describeChanges(edit.state, {
+        ...edit.state,
+        customerName: context.seller.name.trim(),
+        customerPhone: context.seller.phone.trim(),
+        customerEmail: context.seller.email.trim(),
+        items: editItemsPayload(edit.state.items, items),
+        orderDiscount: totals.discount,
+        payments: [{ method: SALE_TRADE_CREDIT, amount: balance.credit, reference: edit.tradeReceipt?.receipt_number ?? '' }, ...(parts ?? [])],
+        wire: parts && salePaymentsHaveWire(payments) ? { receivedOn: payments.wire.paidOn, memo: payments.wire.memo.trim() || null } : null,
+      }),
+      ...totalsChanges(edit.saved, { subtotal: totals.subtotal, discount: totals.discount, shippingFee: 0, tax: totals.tax, total: totals.total, taxNotCharged: 0 }),
+      ...(note.trim() !== edit.note ? [{ label: 'Note', before: edit.note || '—', after: note.trim() || '—' }] : []),
+    ]
+    : [];
   return (
     <div className="grid gap-4">
+      {edit && <SaleEditBanner edit={edit} adminBasePath={adminBasePath} extra={edit.tradeReceipt ? `with ${edit.tradeReceipt.receipt_number}` : null} />}
       <section className="grid gap-4 rounded-[1.25rem] border bg-white p-5" style={cardStyle}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-bold" style={headline}><Step n={2} />What they&rsquo;re buying</h2>
@@ -124,7 +154,7 @@ function TradeSaleSide({ context }: { context: TradeSideContext }) {
           products={products}
           spotData={spotData}
           priceLabel="Price sold (before tax)"
-          listedNote="marketplace listings end on save"
+          listedNote={edit ? 'a piece removed here goes back on sale; one added is marked sold' : 'marketplace listings end on save'}
           tradeInPrices={tradeInPrices}
         />
       </section>
@@ -144,11 +174,12 @@ function TradeSaleSide({ context }: { context: TradeSideContext }) {
           <span>{items.length > 1 ? `Items · ${items.length}` : saleItemLabel(items[0])}</span>
           <span>{subtotal != null ? formatCurrency(subtotal) : '—'}</span>
         </div>
+        <SaleDiscountRow draft={discount} onChange={setDiscount} subtotal={subtotal} totals={totals} disabled={working} />
         <div className="flex justify-between gap-3 text-sm">
-          {totals && totals.taxFree > 0 ? (
+          {totals && (totals.taxFree > 0 || totals.discount > 0) ? (
             <span>
               {totals.tax > 0 ? `FL sales tax · 6% on ${formatCurrency(totals.taxable)}` : 'FL sales tax · none'}
-              <span className="text-xs" style={hintStyle}> (bullion {formatCurrency(totals.taxFree)} · <strong style={{ color: '#16653c' }}>no tax</strong>)</span>
+              {totals.taxFree > 0 && <span className="text-xs" style={hintStyle}> (bullion {formatCurrency(totals.taxFree)} · <strong style={{ color: '#16653c' }}>no tax</strong>)</span>}
             </span>
           ) : (
             <span>FL sales tax · 6% <span className="text-xs" style={hintStyle}>(full price, as on every pickup)</span></span>
@@ -204,6 +235,25 @@ function TradeSaleSide({ context }: { context: TradeSideContext }) {
         {context.error && (
           <div className="rounded-lg px-3 py-2 text-sm" role="alert" style={{ background: 'color-mix(in srgb, var(--color-error) 10%, transparent)', color: 'var(--color-error)' }}>{context.error}</div>
         )}
+        {edit ? (
+          <>
+            <SaleEditChanges changes={editChanges} />
+            <div className="grid gap-2 pt-1">
+              <button type="button" className="gold-button text-xs" disabled={working} onClick={() => context.save('save')}>
+                {context.busy === 'save' ? 'Saving…' : totals ? `Save changes · ${formatCurrency(totals.total)}` : 'Save changes'}
+              </button>
+              <button type="button" className="outline-button text-xs" style={{ borderWidth: '1.5px', borderColor: '#b5890c' }} disabled={working} onClick={() => context.save('print')}>
+                {context.busy === 'print' ? 'Saving…' : 'Save & print both receipts'}
+              </button>
+              <Link href={`${adminBasePath}/orders/${edit.orderId}`} className="outline-button text-xs">Cancel</Link>
+            </div>
+            <span className="text-xs" style={hintStyle}>
+              One save changes <strong>both records</strong> in place: the buy receipt ({edit.tradeReceipt?.receipt_number ?? 'BUY-…'}) and the sale ({edit.orderNumber}), same numbers. The credit follows the receipt&rsquo;s new amount.
+              {context.emailCopy ? ' Both updated receipts are emailed to the seller.' : ' Nothing is emailed unless “Email copy” on the receipt is ticked.'}
+            </span>
+          </>
+        ) : (
+        <>
         <div className="grid gap-2 pt-1">
           <button type="button" className="gold-button text-xs" disabled={working} onClick={() => context.save('save')}>
             {context.busy === 'save' ? 'Saving…' : balance && balance.customerPays > 0 ? `Save trade · collect ${formatCurrency(balance.customerPays)}` : balance && balance.payout > 0 ? `Save trade · pay ${formatCurrency(balance.payout)}` : 'Save trade'}
@@ -220,6 +270,8 @@ function TradeSaleSide({ context }: { context: TradeSideContext }) {
           One save makes <strong>two records</strong>: the buy receipt (BUY-…, your Florida record) and the sale (NEJ-…). Each names the other.
           {context.emailCopy ? ' Both receipts are emailed to the seller.' : ' Tick “Email copy” on the receipt to email both.'}
         </span>
+        </>
+        )}
       </section>
     </div>
   );
@@ -227,7 +279,7 @@ function TradeSaleSide({ context }: { context: TradeSideContext }) {
 
 /** The sale's half of the after-save panel, beside the buy receipt's. */
 function TradeSaleSaved({ saved, receipt, buyPrintDone }: { saved: TradeSaved; receipt: BuyReceiptRow; buyPrintDone: boolean }) {
-  const { items, totals, payments, adminBasePath } = useSaleState();
+  const { items, totals, payments, adminBasePath, edit } = useSaleState();
   const saleTotal = totals?.total ?? null;
   const [printNote, setPrintNote] = useState<string | null>(null);
   const balance = saleTotal != null ? tradeInBalance(receipt.total, saleTotal) : null;
@@ -248,6 +300,19 @@ function TradeSaleSaved({ saved, receipt, buyPrintDone }: { saved: TradeSaved; r
     void printSale(saved.paper);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [buyPrintDone]);
+
+  if (edit && saved.edit) {
+    return (
+      <SaleEditSaved
+        edit={edit}
+        result={saved.edit}
+        adminBasePath={adminBasePath}
+        onPrint={(paper) => { setPrintNote(null); void printSale(paper); }}
+        printNote={printNote}
+        onEditAgain={() => window.location.reload()}
+      />
+    );
+  }
 
   return (
     <div className="grid gap-4" role="status">
@@ -304,28 +369,36 @@ export default function TradeInSaleForm({
   products,
   spotData,
   tradeInPrices,
+  edit = null,
 }: {
   adminBasePath: string;
   nowIso: string;
   products: InStoreProduct[];
   spotData: SpotData | null;
   tradeInPrices: Record<string, number>;
+  /** "✎ Edit order" on a Trade-in sale (owner decision 4, 2026-12-11): both halves reopened, as saved. */
+  edit?: SaleEditSource | null;
 }) {
-  const [items, setItems] = useState<SaleItemDraft[]>(() => [listedItem()]);
-  const [payments, setPayments] = useState(() => newSalePayments('zettle'));
-  const [note, setNote] = useState('');
+  const before = edit?.state ?? null;
+  const [items, setItems] = useState<SaleItemDraft[]>(() => (before ? saleItemsFromEdit(before.items, products) : [listedItem()]));
+  const [payments, setPayments] = useState(() => (before ? salePaymentsFromEdit(before.payments, before.wire, 'zettle') : newSalePayments('zettle')));
+  const [note, setNote] = useState(edit?.note ?? '');
+  // "Discount" (owner, mockup 1 approved 2026-12-11): dollars or a percent off the items, before tax.
+  const [discount, setDiscount] = useState(() => (edit && before ? saleDiscountFromEdit(before.orderDiscount, edit.discountPercent) : newSaleDiscount()));
   /** Bumped by "Clear" / "New trade-in sale" so the item editor starts fresh. */
   const [round, setRound] = useState(0);
 
   const prices = items.map((item) => parseInStorePrice(item.price));
   const subtotal = prices.every((value) => value != null) ? round2(prices.reduce<number>((sum, value) => sum + (value ?? 0), 0)) : null;
   // "Bullion — no sales tax" items (2026-11-24) are left out of the 6%.
-  const totals = subtotal != null ? tradeInSaleTotals(subtotal, saleItemsTaxFree(items)) : null;
+  const discountAmount = saleDiscountAmount(discount, subtotal);
+  const totals = subtotal != null && discountAmount != null ? tradeInSaleTotals(subtotal, saleItemsTaxFree(items), discountAmount) : null;
 
   function clearSale() {
     setItems([listedItem()]);
     setPayments(newSalePayments('zettle'));
     setNote('');
+    setDiscount(newSaleDiscount());
     setRound((value) => value + 1);
   }
 
@@ -334,6 +407,8 @@ export default function TradeInSaleForm({
     salePart: (tradeValue) => {
       const problem = saleItemsProblem(items);
       if (problem) return { error: `What they're buying: ${problem}` };
+      const discountProblem = saleDiscountProblem(discount, subtotal);
+      if (discountProblem) return { error: discountProblem };
       if (!totals) return { error: "What they're buying: enter the price, e.g. 1460." };
       const balance = tradeInBalance(tradeValue, totals.total);
       if (balance.customerPays > 0) {
@@ -345,16 +420,25 @@ export default function TradeInSaleForm({
           items: items.map(saleItemPayload),
           ...(balance.customerPays > 0 ? salePaymentsPayload(payments, balance.customerPays) : {}),
           note,
+          discount: saleDiscountPayload(discount),
         },
       };
     },
     Side: TradeSaleSide,
     Saved: TradeSaleSaved,
     onClear: clearSale,
+    edit: edit && before && edit.tradeReceipt
+      ? {
+        source: edit,
+        receipt: edit.tradeReceipt,
+        // The sale as the edit engine's state: which cards are which saved lines. The route fills in the customer, the payments and the credit.
+        editPart: () => (totals ? { ...before, items: editItemsPayload(before.items, items), orderDiscount: totals.discount, chargesTax: true, shippingFee: 0, shippingMethod: 'pickup' } : null),
+      }
+      : undefined,
   };
 
   const state: SaleState = {
-    adminBasePath, products, spotData, tradeInPrices, items, setItems, payments, setPayments, note, setNote, round, prices, subtotal, totals,
+    adminBasePath, products, spotData, tradeInPrices, items, setItems, payments, setPayments, note, setNote, discount, setDiscount, round, prices, subtotal, totals, edit,
   };
   return (
     <SaleStateContext.Provider value={state}>

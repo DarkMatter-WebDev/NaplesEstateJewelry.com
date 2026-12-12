@@ -68,7 +68,7 @@ export async function PUT(req: Request, context: Context) {
   const trade = buyReceiptTrade(current as Pick<BuyReceiptRow, 'payments'>);
   if (trade) {
     return NextResponse.json(
-      { error: `This receipt is part of trade-in sale ${trade.orderNumber ?? ''}. To change it, void it (and the sale) and record the trade again.` },
+      { error: `This receipt is part of trade-in sale ${trade.orderNumber ?? ''}. Change it from the sale: Orders → ${trade.orderNumber ?? 'the sale'} → ✎ Edit order reopens both halves together.` },
       { status: 409 },
     );
   }

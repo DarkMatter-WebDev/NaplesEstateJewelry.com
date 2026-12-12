@@ -5,6 +5,8 @@ import Link from 'next/link';
 import type { PaperReceipt } from '@/lib/order-receipt-paper';
 import type { SalePrintRequestRef } from '@/lib/sale-print-requests';
 import { normalizeTradeInSaleInput, tradeInBalance } from '@/lib/trade-in-sale';
+import type { SaleEditSource } from '@/lib/sale-edit';
+import type { SaleEditSavedResult } from '@/components/admin/instant-sale/SaleEditParts';
 import { draftContinuePath, normalizeBuyReceiptDraftSave, type BuyReceiptDraftForm } from '@/lib/buy-receipt-drafts';
 import { applyIdReadToDraft } from '@/lib/buy-receipt-id-read';
 import {
@@ -12,6 +14,7 @@ import {
   blankBuyReceiptDraft,
   buyReceiptLanguage,
   defaultPrintSet,
+  draftFromReceipt,
   draftPaperLines,
   draftSellerName,
   draftTotal,
@@ -83,6 +86,8 @@ export type TradeSaved = {
   linkError: string | null;
   /** The button that saved it: 'print' prints the sale's paper once the buy receipt's print is done. */
   action: Action;
+  /** A reopened trade (2026-12-11): what the edit engine changed on the sale. */
+  edit?: SaleEditSavedResult;
 };
 
 /** What the right-hand column of the Trade-in sale screen is given to draw. */
@@ -119,6 +124,13 @@ export type BuyReceiptTradeMode = {
   Saved: ComponentType<{ saved: TradeSaved; receipt: BuyReceiptRow; buyPrintDone: boolean }>;
   /** "New trade-in sale": empty the sale too. */
   onClear: () => void;
+  /**
+   * A reopened trade (owner decision 4, 2026-12-11): the receipt as saved opens on
+   * the paper, the sale beside it; the one save PUTs both to
+   * `/api/admin/trade-in-sales/<orderId>`. `editPart`: the sale as the edit
+   * engine's state (which cards are which saved lines), null until priced.
+   */
+  edit?: { source: SaleEditSource; receipt: BuyReceiptRow; editPart: () => Record<string, unknown> | null };
 };
 type EmailState = { status: 'sent'; to: string } | { status: 'failed'; error: string } | null;
 
@@ -145,9 +157,9 @@ export default function BuyReceiptForm({
   draftReceipt?: BuyReceiptRow | null;
   draftForm?: BuyReceiptDraftForm | null;
 }) {
-  const [draft, setDraft] = useState<BuyReceiptDraft>(() => draftForm?.draft ?? initialDraft ?? blankBuyReceiptDraft());
-  /** The saved draft this form belongs to; null on a receipt that has never been saved. */
-  const [linked, setLinked] = useState<BuyReceiptRow | null>(draftReceipt);
+  const [draft, setDraft] = useState<BuyReceiptDraft>(() => draftForm?.draft ?? initialDraft ?? (trade?.edit ? draftFromReceipt(trade.edit.receipt) : blankBuyReceiptDraft()));
+  /** The saved draft this form belongs to — or, on a reopened trade, the recorded receipt (its pictures are already stored). */
+  const [linked, setLinked] = useState<BuyReceiptRow | null>(draftReceipt ?? trade?.edit?.receipt ?? null);
   const [draftBusy, setDraftBusy] = useState(false);
   /** Said under the draft line after a save: only when something did not go with it. */
   const [draftNote, setDraftNote] = useState<string | null>(null);
@@ -392,6 +404,10 @@ export default function BuyReceiptForm({
     }
     const wantsEmail = emailCopy && Boolean(draft.sellerEmail.trim());
     const wantsList = mailingList && Boolean(draft.sellerEmail.trim());
+    if (trade.edit) {
+      await submitTradeEdit(trade.edit, action, salePart.value, wantsEmail);
+      return;
+    }
     const body = {
       receipt: draft,
       sale: salePart.value,
@@ -461,6 +477,94 @@ export default function BuyReceiptForm({
         stationError: (data.stationError as string | null) ?? null,
         linkError: (data.linkError as string | null) ?? null,
         action,
+      },
+    });
+    setBusy(null);
+  }
+
+  /**
+   * A reopened trade's save (owner decision 4, 2026-12-11): both halves to
+   * `PUT /api/admin/trade-in-sales/<orderId>` — the sale through the edit engine,
+   * the receipt updated in place. "Email copy" ticked = both updated receipts
+   * go out (the seller's here, the sale's through the order's own mailer).
+   */
+  async function submitTradeEdit(edit: NonNullable<BuyReceiptTradeMode['edit']>, action: Action, salePart: Record<string, unknown>, wantsEmail: boolean) {
+    const editPart = edit.editPart();
+    if (!editPart) {
+      setError("What they're buying: enter the price, e.g. 1460.");
+      return;
+    }
+    const body = { receipt: draft, sale: salePart, edit: editPart, emailCopy: wantsEmail, print: action === 'print' };
+    const check = normalizeTradeInSaleInput(body);
+    if ('error' in check) {
+      setError(check.error);
+      return;
+    }
+    setBusy(action);
+    setError(null);
+    let data: Record<string, unknown> | null = null;
+    try {
+      const response = await fetch(`/api/admin/trade-in-sales/${edit.source.orderId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      data = (await response.json().catch(() => null)) as Record<string, unknown> | null;
+      if (!response.ok || !data?.receipt) {
+        setError(String(data?.error ?? 'Could not save the changes. Nothing was changed.'));
+        setBusy(null);
+        return;
+      }
+    } catch {
+      setError('Could not reach the server. Nothing was changed — try again.');
+      setBusy(null);
+      return;
+    }
+    const receipt = data.receipt as BuyReceiptRow;
+    const warnings: string[] = Array.isArray(data.warnings) ? (data.warnings as string[]) : [];
+    if (wantsEmail) {
+      setEmailState(
+        data.emailed
+          ? { status: 'sent', to: receipt.emailed_to ?? draft.sellerEmail.trim() }
+          : { status: 'failed', error: String(data.emailError ?? 'The buy receipt could not be emailed.') },
+      );
+    }
+    // The sale's updated receipt, the same way every reopened form sends one.
+    let saleReceiptEmailed: boolean | null = null;
+    if (wantsEmail) {
+      const sent = await fetch(`/api/admin/orders/${edit.source.orderId}/email-invoice`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ recipient: draft.sellerEmail.trim(), itemDiscounts: {} }),
+      }).catch(() => null);
+      saleReceiptEmailed = Boolean(sent?.ok);
+      if (!saleReceiptEmailed) warnings.push('Saved, but the updated sale receipt was not emailed. Send it from the order.');
+    }
+    setLinked(receipt);
+    const savedWithPhoto = Boolean(receipt.seller_id_photo_path);
+    const usableSet = printSetAllowed(setKey, savedWithPhoto) ? setKey : defaultPrintSet(savedWithPhoto);
+    const paper = (data.paper as PaperReceipt | null) ?? null;
+    setSaved({
+      receipt,
+      action: action === 'save' ? null : action,
+      setKey: usableSet,
+      trade: {
+        orderId: edit.source.orderId,
+        orderNumber: edit.source.orderNumber,
+        saleReceiptEmailed: Boolean(saleReceiptEmailed),
+        paper,
+        stationRequest: null,
+        stationError: null,
+        linkError: null,
+        action,
+        edit: {
+          changes: Array.isArray(data.changes) ? (data.changes as SaleEditSavedResult['changes']) : [],
+          warnings,
+          emailed: saleReceiptEmailed,
+          recorded: false,
+          paper,
+          historySaved: data.historySaved !== false,
+        },
       },
     });
     setBusy(null);
@@ -617,7 +721,7 @@ export default function BuyReceiptForm({
           <span className="flex h-14 w-14 items-center justify-center rounded-full border" style={{ borderColor: 'var(--color-primary)', background: '#fbf5dd' }}>
             <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--color-primary)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg>
           </span>
-          <h2 className="text-2xl font-bold" style={{ fontFamily: 'var(--font-headline)', color: 'var(--color-on-surface)' }}>{savedTrade ? 'Buy receipt saved' : 'Receipt saved'}</h2>
+          <h2 className="text-2xl font-bold" style={{ fontFamily: 'var(--font-headline)', color: 'var(--color-on-surface)' }}>{savedTrade?.edit ? 'Buy receipt updated' : savedTrade ? 'Buy receipt saved' : 'Receipt saved'}</h2>
           <span className="text-xs" style={hintStyle}>Receipt <strong>{receipt.receipt_number}</strong></span>
         </div>
 
@@ -692,7 +796,11 @@ export default function BuyReceiptForm({
         <ThankYouNoteCard kind="buy_receipt" id={receipt.id} initial={{ ready: true, note: '' }} />
 
         <div className="grid gap-2 pt-1 sm:grid-cols-2">
-          <button type="button" className="gold-button text-xs" onClick={savedTrade ? startOverTrade : startOver}>{savedTrade ? 'New trade-in sale' : 'New receipt'}</button>
+          {savedTrade?.edit ? (
+            <button type="button" className="outline-button text-xs" onClick={() => window.location.reload()}>Edit again</button>
+          ) : (
+            <button type="button" className="gold-button text-xs" onClick={savedTrade ? startOverTrade : startOver}>{savedTrade ? 'New trade-in sale' : 'New receipt'}</button>
+          )}
           <Link href={`${adminBasePath}/buy-receipts/${receipt.id}`} className="outline-button text-xs">Open {receipt.receipt_number}</Link>
         </div>
       </div>
@@ -720,8 +828,8 @@ export default function BuyReceiptForm({
   return (
     <>
     {tabs}
-    {/* A saved draft says so, with its number and when it was last saved. */}
-    {linked && (
+    {/* A saved draft says so, with its number and when it was last saved (a reopened trade has its own banner). */}
+    {linked && !trade?.edit && (
       <p role="status" className="mx-auto mb-3 px-3 py-2 text-sm" style={{ width: 'min(8.5in, 100%)', borderRadius: '0.625rem', background: '#fbf5dd', color: '#5c4a00' }}>
         <strong>Draft {linked.receipt_number}</strong> · saved {formatReceiptDateTime(linked.updated_at)}. Open it from the Log on any device to finish it.
         {draftNote && <span className="block" style={{ color: 'var(--color-error)' }}>{draftNote}</span>}

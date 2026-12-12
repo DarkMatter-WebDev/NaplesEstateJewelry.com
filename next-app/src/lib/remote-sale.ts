@@ -27,12 +27,14 @@ import {
   normalizeSaleCustomer,
   normalizeSaleDelivery,
   normalizeSaleItems,
+  resolveSaleDiscount,
   saleSubtotal,
   saleTaxFreeSubtotal,
   type InStoreDelivery,
   type InStoreItem,
   type InStoreMetal,
   type InStoreShippingChoice,
+  type SaleDiscountInput,
 } from '@/lib/in-store-sale';
 import { normalizePersonName } from '@/lib/person-name';
 import { normalizePhoneNumber } from '@/lib/phone';
@@ -89,6 +91,9 @@ export type RemoteSaleInput = {
   /** The bullion part of the subtotal, left out of the tax (2026-11-24). */
   taxFree: number;
   taxable: number;
+  /** "Discount" (2026-12-11): dollars off the items before tax, and the percent it was typed as (or null). */
+  discount: number;
+  discountPercent: number | null;
 };
 
 /**
@@ -110,11 +115,14 @@ export function remoteTotals(
   taxExempt = false,
   /** The bullion part of the subtotal (2026-11-24): never taxed. */
   taxFree = 0,
+  /** "Discount" (2026-12-11): dollars off the items, before tax. */
+  discount = 0,
 ) {
   return inStoreTotals(subtotal, {
     shippingFee: delivery.method === 'ship' ? delivery.shippingFee ?? 0 : 0,
     chargesTax: !taxExempt && remoteChargesTax(delivery.method, state),
     taxFree,
+    discount,
   });
 }
 
@@ -162,9 +170,12 @@ export function normalizeRemoteSaleInput(body: unknown): { value: RemoteSaleInpu
   const taxExempt = normalizeTaxExemptSaleInput(source.taxExempt);
   if ('error' in taxExempt) return taxExempt;
 
+  const discount = resolveSaleDiscount(source.discount, subtotal);
+  if ('error' in discount) return discount;
+
   const taxFree = saleTaxFreeSubtotal(items.value);
-  const owed = remoteTotals(subtotal, delivery.value, delivery.value.address?.state, false, taxFree);
-  const totals = taxExempt.value ? remoteTotals(subtotal, delivery.value, delivery.value.address?.state, true, taxFree) : owed;
+  const owed = remoteTotals(subtotal, delivery.value, delivery.value.address?.state, false, taxFree, discount.value.amount);
+  const totals = taxExempt.value ? remoteTotals(subtotal, delivery.value, delivery.value.address?.state, true, taxFree, discount.value.amount) : owed;
   return {
     value: {
       items: items.value,
@@ -179,6 +190,7 @@ export function normalizeRemoteSaleInput(body: unknown): { value: RemoteSaleInpu
       taxExempt: taxExempt.value,
       taxNotCharged: taxExempt.value ? owed.tax : 0,
       ...totals,
+      discountPercent: discount.value.percent,
     },
   };
 }
@@ -219,6 +231,8 @@ export type RemoteDraftForm = {
   message: string;
   /** "Receipt language" (2026-11-21); a draft saved before it reopens on English. */
   receiptLanguage?: 'en' | 'es';
+  /** "Discount" (2026-12-11) as typed; a draft saved before has none. */
+  discount?: SaleDiscountInput;
 };
 
 export type RemoteDraftCardData = { id: string; customer: string | null; itemCount: number; updatedAt: string };
@@ -281,7 +295,13 @@ export function sanitizeRemoteDraft(raw: unknown): RemoteDraftForm {
     linkHours: hours,
     message: draftText(source.message, REMOTE_MESSAGE_MAX),
     receiptLanguage: source.receiptLanguage === 'es' ? 'es' : 'en',
+    discount: sanitizeDraftDiscount(source.discount),
   };
+}
+
+function sanitizeDraftDiscount(raw: unknown): SaleDiscountInput {
+  const source = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  return { kind: source.kind === 'percent' ? 'percent' : 'amount', value: draftText(source.value, 12) };
 }
 
 /** Something worth keeping: a name, an email, or an item with anything in it. */
@@ -453,8 +473,25 @@ export function formatWireDate(dateKey: string | null | undefined, isEs = false)
 }
 
 /** orders.payment_reference for a wire: "Invoice · Wire transfer · received Dec 11, 2026 · FH-2291". */
-export function wireReceiptReference(receipt: WireReceipt): string {
-  return `Invoice · Wire transfer · received ${formatWireDate(receipt.receivedOn)}${receipt.memo ? ` · ${receipt.memo}` : ''}`;
+export function wireReceiptReference(receipt: WireReceipt, prefix: 'Invoice' | 'In store' = 'Invoice'): string {
+  return `${prefix} · Wire transfer · received ${formatWireDate(receipt.receivedOn)}${receipt.memo ? ` · ${receipt.memo}` : ''}`;
+}
+
+/**
+ * Wire transfer everywhere (owner, 2026-12-11): when any part of a sale's
+ * payments is a wire, the body carries `wire: { paidOn, memo }` (the
+ * payments editor sends it; the invoice card's "Mark paid by wire" sends the
+ * two fields at the top). No wire part → null, nothing asked.
+ */
+export function saleWireReceipt(body: unknown, payments: readonly { method: string }[], now: Date = new Date()): { value: WireReceipt | null } | { error: string } {
+  if (!payments.some((part) => part.method === 'wire')) return { value: null };
+  const source = (body ?? {}) as Record<string, unknown>;
+  return normalizeWireReceipt(source.wire && typeof source.wire === 'object' ? source.wire : source, now);
+}
+
+/** `payment_response.wire` as `recordOfflinePayment` stores it. */
+export function wireReceiptColumn(receipt: WireReceipt | null): { received_on: string; memo: string | null } | null {
+  return receipt ? { received_on: receipt.receivedOn, memo: receipt.memo } : null;
 }
 
 /** `payment_response.wire` read back (`WIRE_RECEIPT_COLUMN`), or null. */
@@ -531,7 +568,7 @@ export function normalizePayPageCustomer(
  * the number only ever goes down (out of state), never up.
  */
 export function payPageTotals(
-  order: { subtotal: number; shipping_fee: number; shipping_method: string | null; tax_exempt?: boolean },
+  order: { subtotal: number; shipping_fee: number; shipping_method: string | null; tax_exempt?: boolean; discount?: number | null },
   state: string | null,
   /** The invoice's bullion lines (2026-11-24, `loadBullionTaxFree`): never taxed. */
   taxFree = 0,
@@ -542,5 +579,7 @@ export function payPageTotals(
     // A tax-exempt invoice carries no Florida tax at any address.
     chargesTax: !order.tax_exempt && (ships ? remoteChargesTax('ship', state) : true),
     taxFree,
+    // The invoice's "Discount" (2026-12-11): the same dollars at any address.
+    discount: Math.max(0, Number(order.discount ?? 0)),
   });
 }

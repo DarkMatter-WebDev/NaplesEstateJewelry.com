@@ -20,6 +20,7 @@ import { loadCustomerSendsLabel } from '@/lib/customer-label-server';
 import AdminHeader from '@/components/admin/AdminHeader';
 import type { Order, OrderItem } from '@/types/sales';
 import { loadOrderChanges } from '@/lib/order-edit-server';
+import { loadSaleFormKind } from '@/lib/sale-edit-server';
 import { loadThankYouNote } from '@/lib/thank-you-note-server';
 import type { Product } from '@/types/product';
 import { calcSpotMeltValue } from '@/lib/pricing';
@@ -301,6 +302,7 @@ export default async function AdminOrderDetailPage({ params }: Props) {
         deliveryEmails={await loadDeliveryEmailSetting(supabase, id)}
         pickup={isPickupOrder(order as unknown as Order) ? await loadOrderPickup(supabase, id) : undefined}
         orderChanges={await loadOrderChanges(supabase, id)}
+        saleForm={await loadSaleFormKind(createServiceClient(), id)}
         thankYouNote={await loadThankYouNote(createServiceClient(), 'order', id)}
       />
     </div>

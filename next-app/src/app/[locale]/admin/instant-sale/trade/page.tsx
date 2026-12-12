@@ -8,11 +8,16 @@ import { createPublicClient } from '@/lib/supabase/public';
 import { fetchSpecialPriceDefault } from '@/lib/shop-settings';
 import { calcSpotMeltValue, getProductPriceValue } from '@/lib/pricing';
 import { resolveAdvertisedTradeInPrice, shouldShowSpotPrice, type Product, type SpotData } from '@/types/product';
+import { redirect } from 'next/navigation';
+import { SALE_FORM_PATH } from '@/lib/sale-edit';
+import { loadSaleForEdit } from '@/lib/sale-edit-server';
 
 export const metadata: Metadata = { title: 'Admin - Instant Sale · Trade-in' };
+export const dynamic = 'force-dynamic';
 
 interface Props {
   params: Promise<{ locale: string }>;
+  searchParams: Promise<{ edit?: string }>;
 }
 
 const TRADE_IN_COLUMNS = [
@@ -56,11 +61,20 @@ async function loadTradeInPrices(spotData: SpotData | null): Promise<Record<stri
  * Admin → Instant Sale → Trade-in sale (owner, 2026-11-21, option C mockup 1):
  * the buy receipt for the gold the customer trades and the sale of what they
  * buy, on one screen with one save. Both records name each other.
+ * `?edit=<orderId>` (owner decision 4, 2026-12-11) reopens a saved trade, both halves.
  */
-export default async function AdminTradeInSalePage({ params }: Props) {
+export default async function AdminTradeInSalePage({ params, searchParams }: Props) {
   const { locale } = await params;
+  const { edit: editId } = await searchParams;
   const page = await loadInstantSalePage(locale, { products: true });
-  const tradeInPrices = await loadTradeInPrices(page.spotData);
+  const [tradeInPrices, edit] = await Promise.all([
+    loadTradeInPrices(page.spotData),
+    editId ? loadSaleForEdit(createServiceClient(), editId) : Promise.resolve(null),
+  ]);
+  // Not an Instant Sale order → its order page (the small Edit order window); another form's sale → that form.
+  if (editId && !edit) redirect(`${page.adminBasePath}/orders/${encodeURIComponent(editId)}`);
+  if (edit && edit.kind !== 'trade') redirect(`${page.adminBasePath}/instant-sale/${SALE_FORM_PATH[edit.kind]}?edit=${edit.orderId}`);
+  if (edit && !edit.tradeReceipt) redirect(`${page.adminBasePath}/orders/${edit.orderId}`);
 
   return (
     <div style={{ minHeight: '100vh', background: 'var(--color-background, #fafaf8)' }}>
@@ -69,17 +83,20 @@ export default async function AdminTradeInSalePage({ params }: Props) {
         <div className="mx-auto max-w-[1360px]">
           <div className="mb-6">
             <p className="text-[0.65rem] font-bold uppercase tracking-[0.35em] mb-3" style={{ color: 'var(--color-primary)', fontFamily: 'var(--font-label)' }}>
-              <Link href={`${page.adminBasePath}/instant-sale`} className="underline-offset-2 hover:underline">Instant Sale</Link> › Trade-in
+              <Link href={`${page.adminBasePath}/instant-sale`} className="underline-offset-2 hover:underline">Instant Sale</Link> › Trade-in{edit ? ' · edit' : ''}
             </p>
             <h1 className="text-3xl md:text-4xl font-bold" style={{ fontFamily: 'var(--font-headline)', color: 'var(--color-on-surface)' }}>
-              Trade-in Sale
+              {edit ? `Edit · ${edit.orderNumber}` : 'Trade-in Sale'}
             </h1>
             <p className="mt-2 text-sm max-w-3xl" style={{ color: 'var(--color-on-surface-variant)' }}>
-              Left: the buy receipt for the gold, exactly as you fill it in on Buy Receipts. Right: what they are buying.
-              The difference works itself out, and one save records both — each receipt names the other.
+              {edit
+                ? `Both halves as they were saved — the buy receipt ${edit.tradeReceipt?.receipt_number ?? ''} on the left, the sale on the right. One save changes both in place; the credit follows the receipt.`
+                : <>Left: the buy receipt for the gold, exactly as you fill it in on Buy Receipts. Right: what they are buying. The difference works itself out, and one save records both — each receipt names the other.</>}
             </p>
           </div>
           <TradeInSaleForm
+            key={edit?.orderId ?? 'new'}
+            edit={edit}
             adminBasePath={page.adminBasePath}
             nowIso={new Date().toISOString()}
             products={page.products}

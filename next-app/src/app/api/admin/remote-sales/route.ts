@@ -5,7 +5,7 @@ import { requireAdmin } from '@/lib/admin-auth';
 import { createServiceClient } from '@/lib/supabase/service';
 import { buildAddressObject, generateOrderNumber } from '@/lib/sales';
 import { buildSaleItemPayloads, bullionInternalNote, bullionNotReadyError, createOrderErrorStatus, markBullionLines } from '@/lib/instant-sale-server';
-import { IN_STORE_SHIPPING_LABELS } from '@/lib/in-store-sale';
+import { IN_STORE_SHIPPING_LABELS, saleDiscountNote } from '@/lib/in-store-sale';
 import { normalizeRemoteSaleInput, remoteLinkExpiry } from '@/lib/remote-sale';
 import { legacyRemoteLinkDays } from '@/lib/link-hours';
 import { upsertOrderInvoice } from '@/lib/order-invoices';
@@ -74,7 +74,7 @@ export async function POST(req: Request) {
     ? `Ship · ${IN_STORE_SHIPPING_LABELS[delivery.shipping]} ${formatCurrency(delivery.shippingFee)}${delivery.address ? '' : ' · address from the customer'}`
     : null;
   const exemptNote = certificate ? `Tax-exempt · ${exemptShortTag({ certType: certificate.cert_type, certNumber: certificate.cert_number })}` : null;
-  const internalNotes = [`Remote sale · invoice · sent by ${admin.user.email ?? 'admin'}`, deliveryNote, exemptNote, bullionInternalNote(lines.payloads), sale.note]
+  const internalNotes = [`Remote sale · invoice · sent by ${admin.user.email ?? 'admin'}`, deliveryNote, exemptNote, saleDiscountNote({ amount: sale.discount, percent: sale.discountPercent }), bullionInternalNote(lines.payloads), sale.note]
     .filter(Boolean)
     .join(' | ');
   const orderNumber = generateOrderNumber();
@@ -87,7 +87,7 @@ export async function POST(req: Request) {
     subtotal: sale.subtotal,
     tax: sale.tax,
     shipping_fee: sale.shippingFee,
-    discount: 0,
+    discount: sale.discount,
     total: sale.total,
     payment_method: 'invoice',
     shipping_method: shipped ? 'shipping' : 'pickup',

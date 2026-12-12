@@ -7,8 +7,27 @@ import { loadOrderGift } from '@/lib/order-gift-server';
 import { loadBullionLineIds } from '@/lib/bullion-sale-server';
 import { getProductImages, getProductMetal, getProductWeight, getSnapshotPrice } from '@/lib/sales';
 import { fetchSpotData } from '@/lib/spot-price';
-import { BULLION_SQL_FILE, bullionColumnReady } from '@/lib/instant-sale-server';
-import { SALE_TRADE_CREDIT, salePaymentReference, SPLIT_PAYMENTS_COLUMN, TRADE_IN_COLUMN, withBullionFlags } from '@/lib/in-store-sale';
+import { BULLION_SQL_FILE, bullionColumnReady, recordOfflinePayment } from '@/lib/instant-sale-server';
+import {
+  IN_STORE_PAYMENT_LABELS,
+  formatSalePayments,
+  inStorePaymentMethodValue,
+  remotePaymentMethodValue,
+  SALE_TRADE_CREDIT,
+  salePaymentReference,
+  SPLIT_PAYMENTS_COLUMN,
+  TRADE_IN_COLUMN,
+  withBullionFlags,
+  type SalePaidBy,
+} from '@/lib/in-store-sale';
+import { formatLinkHours, legacyRemoteLinkDays } from '@/lib/link-hours';
+import { orderLanguageName, type OrderLanguage } from '@/lib/order-language';
+import { loadOrderLanguage, saveOrderLanguage } from '@/lib/order-language-server';
+import { WIRE_RECEIPT_COLUMN, invoiceLinkHours, remoteLinkExpiry, wireReceiptColumn, wireReceiptReference } from '@/lib/remote-sale';
+import { REMOTE_ORDER_LABEL_COLUMN, findRemoteInvoiceById, payOptionsOf, selectInvoiceRows, sendRemoteInvoiceEmail, type RemoteInvoiceRow } from '@/lib/remote-sale-server';
+import { inStoreNoteHead, readSaleEditExtras, remotePayOptionsText, rewriteSaleNote, saleFreeNote, saleRecordedBy, type SaleEditExtras } from '@/lib/sale-edit';
+import { exemptShortTag, snapshotFromCertificate } from '@/lib/tax-exempt';
+import { applyOrderExemption, resolveSaleCertificate } from '@/lib/tax-exempt-server';
 import {
   addressObject,
   describeChanges,
@@ -24,6 +43,7 @@ import {
   refundPaymentStatus,
   settlePayments,
   totalsChanges,
+  wireChanged,
   type OrderChange,
   type OrderEditState,
   type OrderRowForEdit,
@@ -37,22 +57,31 @@ import type { Product } from '@/types/product';
  * library): items first, then the order row, then listings, invoice, buyers,
  * follow-ups and the history. Each later step only follows a successful
  * earlier one, and the reply names any step that failed so nothing is silent.
+ *
+ * Reopened sale forms (owner, 2026-12-11, lib/sale-edit.ts): the same save with
+ * `sale: {…}` on the body — the free note (the automatic note is rewritten to
+ * match), the receipt language, a certificate for a sale that had none, and
+ * on a Remote sale the invoice's own options (+ "Save & resend invoice"). A
+ * "Paid by" picked on an UNPAID order RECORDS the payment (decision 2) with
+ * `recordOfflinePayment` — exactly what the invoice card's Record payment does.
  */
 
 const ORDER_COLUMNS = [
   'id', 'order_number', 'customer_name', 'customer_email', 'customer_phone',
   'subtotal', 'tax', 'shipping_fee', 'discount', 'total',
   'payment_status', 'order_status', 'payment_method', 'refund_amount', 'deleted_at', 'tax_exempt', 'tax_exempt_snapshot',
-  'shipping_method', 'shipping_address', 'billing_address', 'customer_notes', 'payment_response',
-  SPLIT_PAYMENTS_COLUMN, TRADE_IN_COLUMN,
-  'order_items(id, product_id, inventory_number, title_snapshot, price_snapshot, quantity, discount)',
+  'shipping_method', 'shipping_address', 'billing_address', 'customer_notes', 'internal_notes', 'payment_response',
+  SPLIT_PAYMENTS_COLUMN, TRADE_IN_COLUMN, WIRE_RECEIPT_COLUMN,
+  'order_items(id, product_id, inventory_number, title_snapshot, price_snapshot, quantity, discount, metal_snapshot, purity_snapshot, gram_weight_snapshot, image_snapshot)',
 ].join(', ');
 
-type LoadedOrder = OrderRowForEdit & {
+export type LoadedOrder = OrderRowForEdit & {
   id: string;
   order_number: string;
   tax_exempt_snapshot: unknown;
   payment_response: unknown;
+  internal_notes: string | null;
+  created_at?: string;
 };
 
 function likeExact(email: string): string {
@@ -65,13 +94,69 @@ export async function loadOrderForEdit(client: SupabaseClient, orderId: string):
   if (!data) return null;
   const order = data as unknown as LoadedOrder;
   order.order_items = withBullionFlags(order.order_items ?? [], await loadBullionLineIds(client, orderId));
+  // A Remote sale's order (its invoice row exists) keeps the `remote_` prefix however it is paid; false when the table is missing.
+  order.remote_invoice = await hasRemoteInvoice(client, orderId);
   const gift = await loadOrderGift(client, orderId).catch(() => null);
   return { order, state: editStateFromOrder(order, gift) };
 }
 
+async function hasRemoteInvoice(client: SupabaseClient, orderId: string): Promise<boolean> {
+  try {
+    const { data, error } = await client.from('remote_sale_invoices').select('id').eq('order_id', orderId).limit(1);
+    return !error && (data ?? []).length > 0;
+  } catch {
+    return false;
+  }
+}
+
+/** The order's live (not cancelled) invoice row, newest first; null when none or before the SQL. */
+export async function loadRemoteInvoiceRow(service: SupabaseClient, orderId: string): Promise<RemoteInvoiceRow | null> {
+  try {
+    const { data } = await selectInvoiceRows((columns) => service
+      .from('remote_sale_invoices')
+      .select(columns)
+      .eq('order_id', orderId)
+      .is('cancelled_at', null)
+      .order('created_at', { ascending: false })
+      .limit(1));
+    return ((data ?? []) as unknown as RemoteInvoiceRow[])[0] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** "Save & resend invoice": a fresh invoice email, counted on the row. */
+async function resendInvoice(service: SupabaseClient, row: RemoteInvoiceRow, byEmail: string | null): Promise<{ ok: true } | { ok: false; error: string }> {
+  const found = await findRemoteInvoiceById(service, row.id);
+  if (!found) return { ok: false, error: 'The invoice could not be read back.' };
+  const sent = await sendRemoteInvoiceEmail(service, found.invoice, found.order, { id: null, email: byEmail });
+  if (!sent.ok) return sent;
+  await service.from('remote_sale_invoices').update({ sent_count: found.invoice.sent_count + 1, last_sent_at: new Date().toISOString() }).eq('id', row.id);
+  return { ok: true };
+}
+
 export type OrderEditResult =
-  | { ok: true; changes: OrderChange[]; historySaved: boolean; warnings: string[]; emailChanged: boolean }
+  | {
+    ok: true;
+    changes: OrderChange[];
+    historySaved: boolean;
+    warnings: string[];
+    emailChanged: boolean;
+    /** An unpaid order's payment was recorded by this save (owner decision 2, 2026-12-11). */
+    recorded: boolean;
+    /** …and the paid receipt went out. */
+    receiptEmailed: boolean;
+    /** "Save & resend invoice": true sent, false failed (a warning says why), null not asked. */
+    invoiceEmailed: boolean | null;
+  }
   | { ok: false; status: number; error: string };
+
+export type OrderEditOptions = {
+  /** The Trade-in screen's own save: the trade-credit part is re-figured with the buy receipt, not kept. */
+  tradeEditable?: boolean;
+  /** The Trade-in screen's own save: the automatic note's leading segments, written anew. */
+  tradeHead?: string[];
+};
 
 /** Listing columns for a piece added to an unpaid order. */
 const ADD_PRODUCT_COLUMNS = '*';
@@ -82,6 +167,7 @@ export async function applyOrderEdit(
   body: unknown,
   byEmail: string | null,
   source: 'edit' | 'fix_name' = 'edit',
+  options: OrderEditOptions = {},
 ): Promise<OrderEditResult> {
   const loaded = await loadOrderForEdit(service, orderId);
   if (!loaded) return { ok: false, status: 404, error: 'Order not found.' };
@@ -89,8 +175,11 @@ export async function applyOrderEdit(
 
   const read = readEditBody(body);
   if ('error' in read) return { ok: false, status: 400, error: read.error };
+  const extrasRead = readSaleEditExtras(body);
+  if ('error' in extrasRead) return { ok: false, status: 400, error: extrasRead.error };
+  const extras: SaleEditExtras | null = extrasRead.value;
   const rules = orderEditRules(order);
-  let after: OrderEditState = keepFixedMoney(rules, before, { ...read.state, isGift: before.isGift });
+  let after: OrderEditState = keepFixedMoney(rules, before, { ...read.state, isGift: before.isGift }, { tradeEditable: options.tradeEditable });
 
   // Items must be this order's own (or new); a listing number can never be swapped in.
   const ownIds = new Set(before.items.map((item) => item.id));
@@ -108,8 +197,21 @@ export async function applyOrderEdit(
     if (!after.items.some((item) => item.id === was.id)) after.items.push({ ...was });
   }
 
-  const money = moneyChanged(before, after);
-  const taxExempt = Boolean(order.tax_exempt);
+  // A certificate for a sale that had no exemption yet (a reopened form's Tax-exempt box).
+  let taxExempt = Boolean(order.tax_exempt);
+  let certificate: Exclude<Awaited<ReturnType<typeof resolveSaleCertificate>>, { error: string }> | null = null;
+  if (extras?.taxExempt && !taxExempt) {
+    const resolved = await resolveSaleCertificate(service, extras.taxExempt, {
+      source: extras.kind === 'remote' ? 'remote_sale' : 'in_store',
+      approvedBy: byEmail,
+      customer: { name: after.customerName || null, email: after.customerEmail || null, phone: after.customerPhone || null },
+    });
+    if ('error' in resolved) return { ok: false, status: 400, error: resolved.error };
+    certificate = resolved;
+    taxExempt = true;
+  }
+
+  const money = moneyChanged(before, after) || certificate !== null;
   // Unchanged numbers keep the order's saved totals (a name fix never re-figures an old order's tax).
   const totals = money
     ? editTotals(after, taxExempt)
@@ -118,11 +220,55 @@ export async function applyOrderEdit(
   const refusal = editRefusal(rules, after, totals);
   if (refusal) return { ok: false, status: 409, error: refusal };
 
-  const payments = rules.paymentsEditable && paymentsChanged(before, after);
+  // Not paid yet + a method picked = this save records the payment (owner decision 2, 2026-12-11).
+  const recording = rules.recordsPayment && after.payments.length > 0;
+  const prefixLabel = rules.paymentPrefix === 'remote' ? 'Invoice' : 'In store';
+  const payments = paymentsChanged(before, after) || wireChanged(before, after);
   const refund = rules.refundEditable && Math.round(before.refundAmount * 100) !== Math.round(after.refundAmount * 100);
-  const changes = [...describeChanges(before, after), ...(money ? totalsChanges(order, totals) : [])];
-  if (changes.length === 0) return { ok: true, changes: [], historySaved: true, warnings: [], emailChanged: false };
+  const changes = [...describeChanges(before, after, rules.emptyPaidBy), ...(money ? totalsChanges(order, totals) : [])];
+  if (certificate) changes.push({ label: 'Tax-exempt', before: 'No', after: exemptShortTag({ certType: certificate.cert_type, certNumber: certificate.cert_number }) });
   const warnings: string[] = [];
+
+  // The reopened form's own fields: the free note, the receipt language, the invoice's options.
+  let languageBefore: OrderLanguage | null = null;
+  let invoiceRow: RemoteInvoiceRow | null = null;
+  let invoiceHoursBefore: number | null = null;
+  if (extras) {
+    const savedNote = saleFreeNote(order.internal_notes);
+    if (savedNote !== extras.note) changes.push({ label: 'Note', before: savedNote || '—', after: extras.note || '—' });
+    languageBefore = await loadOrderLanguage(service, orderId);
+    if (languageBefore !== extras.receiptLanguage) changes.push({ label: 'Receipt language', before: orderLanguageName(languageBefore), after: orderLanguageName(extras.receiptLanguage) });
+    if (extras.invoice) {
+      invoiceRow = await loadRemoteInvoiceRow(service, orderId);
+      if (invoiceRow) {
+        const inv = extras.invoice;
+        const waysBefore = remotePayOptionsText(payOptionsOf(invoiceRow));
+        const waysAfter = remotePayOptionsText(inv.pay);
+        if (waysBefore !== waysAfter) changes.push({ label: 'Ways to pay', before: waysBefore, after: waysAfter });
+        if ((invoiceRow.wire_instructions ?? null) !== (inv.pay.wire ? inv.wireInstructions : null) && (inv.pay.wire || invoiceRow.pay_wire === true)) {
+          changes.push({ label: 'Wire instructions', before: invoiceRow.wire_instructions ? 'as saved' : '—', after: inv.pay.wire ? 'updated' : '—' });
+        }
+        // link_hours is read on its own: before the 2026-11-29 SQL the column is not there.
+        const { data: lengthRow } = await service.from('remote_sale_invoices').select('link_hours').eq('id', invoiceRow.id).maybeSingle();
+        invoiceHoursBefore = invoiceLinkHours({ link_hours: (lengthRow as { link_hours?: number | null } | null)?.link_hours ?? null, link_days: invoiceRow.link_days });
+        if (invoiceHoursBefore !== inv.linkHours) changes.push({ label: 'Link good for', before: formatLinkHours(invoiceHoursBefore), after: formatLinkHours(inv.linkHours) });
+        if ((invoiceRow.message ?? '').trim() !== (inv.message ?? '').trim()) changes.push({ label: 'Message on the invoice', before: invoiceRow.message?.trim() || '—', after: inv.message?.trim() || '—' });
+      } else {
+        warnings.push('The invoice row was not found, so its options were not saved.');
+      }
+    }
+  }
+  const wantsResend = Boolean(extras?.invoice?.resend) && invoiceRow !== null && !rules.paid && !recording;
+
+  if (changes.length === 0) {
+    let invoiceEmailed: boolean | null = null;
+    if (wantsResend && invoiceRow) {
+      const sent = await resendInvoice(service, invoiceRow, byEmail);
+      invoiceEmailed = sent.ok;
+      if (!sent.ok) warnings.push(`The invoice was not resent: ${sent.error}`);
+    }
+    return { ok: true, changes: [], historySaved: true, warnings, emailChanged: false, recorded: false, receiptEmailed: false, invoiceEmailed };
+  }
 
   // A bullion mark needs its column (order-items-bullion-2026-11.sql) — refused before anything is written.
   const bullionTouched = after.items.some((item) => {
@@ -151,6 +297,15 @@ export async function applyOrderEdit(
       if (was.quantity !== item.quantity) update.quantity = item.quantity;
       if (was.discount !== item.discount) update.discount = item.discount;
       if (was.bullion !== item.bullion) update.tax_free_bullion = item.bullion;
+      // An unlisted piece's description, when the reopened form sent it (a listed piece keeps the listing's).
+      if (item.details !== undefined && !was.productId) {
+        const d = item.details;
+        const w = was.details ?? null;
+        if ((d?.metal ?? null) !== (w?.metal ?? null)) update.metal_snapshot = d?.metal ?? null;
+        if ((d?.purity ?? null) !== (w?.purity ?? null)) update.purity_snapshot = d?.purity ?? null;
+        if ((d?.gramWeight ?? null) !== (w?.gramWeight ?? null)) update.gram_weight_snapshot = d?.gramWeight ?? null;
+        if ((d?.photoUrl ?? null) !== (w?.photoUrl ?? null)) update.image_snapshot = d?.photoUrl ?? null;
+      }
       if (Object.keys(update).length === 0) continue;
       const { error } = await service.from('order_items').update(update).eq('id', item.id as string).eq('order_id', orderId);
       if (error) return { ok: false, status: 500, error: `Could not save "${item.title}": ${error.message}` };
@@ -168,6 +323,10 @@ export async function applyOrderEdit(
       discount: item.discount,
       // Only when ticked: an order without bullion still saves before the bullion SQL.
       ...(item.bullion ? { tax_free_bullion: true } : {}),
+      // A new unlisted piece from a reopened form: its description, as the sale route writes it.
+      ...(item.details && !item.productId
+        ? { metal_snapshot: item.details.metal, purity_snapshot: item.details.purity, gram_weight_snapshot: item.details.gramWeight, image_snapshot: item.details.photoUrl }
+        : {}),
     };
     if (item.productId) {
       const { data: product, error: productError } = await service.from('products').select(ADD_PRODUCT_COLUMNS).eq('id', item.productId).maybeSingle();
@@ -218,19 +377,38 @@ export async function applyOrderEdit(
       update.tax_exempt_snapshot = { ...(order.tax_exempt_snapshot as Record<string, unknown>), taxNotCharged: totals.taxNotCharged };
     }
   }
-  // "Paid by" (paid outside the site): saved the way Instant Sale saves it — the
-  // method value, the readable reference and the parts on `payment_response`.
-  if (rules.paymentsEditable && rules.paymentPrefix && (payments || money)) {
+  // "Paid by" on a PAID order: saved the way Instant Sale saves it — the method
+  // value, the readable reference and the parts (and the wire's day) on
+  // `payment_response`. A PayPal order re-recorded another way is a RECORD only
+  // (owner decision 3). An unpaid order's parts go through `recordOfflinePayment` below.
+  if (!recording && after.payments.length > 0 && (payments || money)) {
     const parts = after.payments;
     const hasTrade = parts.some((part) => part.method === SALE_TRADE_CREDIT);
-    const paidBy = parts.length > 1 ? 'split' : parts[0].method;
+    const paidBy: SalePaidBy = parts.length > 1 ? 'split' : parts[0].method;
     const response = order.payment_response && typeof order.payment_response === 'object' ? { ...(order.payment_response as Record<string, unknown>) } : {};
     response.paid_by = paidBy;
     if (paidBy === 'split' || hasTrade) response.payments = parts;
     else delete response.payments;
+    if (after.wire) response.wire = wireReceiptColumn(after.wire);
+    else delete response.wire;
     update.payment_method = `${rules.paymentPrefix}_${paidBy}`;
-    update.payment_reference = salePaymentReference(rules.paymentPrefix === 'remote' ? 'Invoice' : 'In store', paidBy, parts);
+    update.payment_reference = after.wire && paidBy === 'wire' ? wireReceiptReference(after.wire, prefixLabel) : salePaymentReference(prefixLabel, paidBy, parts);
     update.payment_response = response;
+  }
+  // The automatic note rewritten to match (the free note last, the exemption segment kept).
+  if (extras) {
+    const live = after.items.filter((item) => !item.removed);
+    const paidByLabel = after.payments.length === 0
+      ? rules.emptyPaidBy
+      : after.payments.length > 1 ? `Split · ${formatSalePayments(after.payments)}` : IN_STORE_PAYMENT_LABELS[after.payments[0].method];
+    update.internal_notes = rewriteSaleNote(order.internal_notes, {
+      head: options.tradeHead ?? (extras.kind === 'in_store' ? inStoreNoteHead(paidByLabel, saleRecordedBy(order.internal_notes, byEmail)) : undefined),
+      deliveryNote: extras.deliveryNote,
+      exemptNote: certificate ? `Tax-exempt · ${exemptShortTag({ certType: certificate.cert_type, certNumber: certificate.cert_number })}` : null,
+      discount: { amount: after.orderDiscount, percent: extras.discountPercent },
+      bullion: live.filter((item) => item.bullion).map((item) => ({ title: item.title, price: item.price })),
+      note: extras.note,
+    });
   }
   // Refunded (paid, not PayPal): the amount and the status it gives.
   if (rules.refundEditable && (refund || money)) {
@@ -247,6 +425,25 @@ export async function applyOrderEdit(
     ({ error: orderError } = await service.from('orders').update(update).eq('id', orderId));
   }
   if (orderError) return { ok: false, status: 500, error: `The items were saved but the order was not: ${orderError.message}. Open Edit order again and save.` };
+
+  // A certificate added by this edit: noted on the order before any receipt goes out.
+  if (certificate && extras) {
+    const applied = await applyOrderExemption(service, orderId, snapshotFromCertificate(certificate, {
+      approvedVia: extras.kind === 'remote' ? 'remote_sale' : 'in_store',
+      taxNotCharged: totals.taxNotCharged,
+      approvedBy: byEmail,
+    }));
+    if ('error' in applied) warnings.push(`The tax exemption was not noted on the order: ${applied.error}`);
+  }
+  // The receipt language, before any receipt is built in it.
+  if (extras && languageBefore !== null && languageBefore !== extras.receiptLanguage) {
+    if (!(await saveOrderLanguage(service, orderId, extras.receiptLanguage))) warnings.push('The receipt language was not saved.');
+  }
+  // "Customer sends label" (a Remote sale, its own column since 2026-12-11): on its own so a missing column never blocks the save.
+  if (extras?.customerLabel !== undefined) {
+    const { error: labelError } = await service.from('orders').update({ [REMOTE_ORDER_LABEL_COLUMN]: extras.customerLabel }).eq('id', orderId);
+    if (labelError && extras.customerLabel) warnings.push('“Customer sends label” was not saved on the order (its SQL has not run).');
+  }
 
   // ---- 3. Listings -------------------------------------------------------------------
   // A removed listed piece goes back on sale (held for an unpaid order, or sold on a
@@ -273,8 +470,67 @@ export async function applyOrderEdit(
     if (result.error) warnings.push(`An added piece could not be ${paidOrder ? 'marked Sold' : 'held for this order'}: ${result.error}`);
   }
 
+  // ---- 3b. Recording the payment (not paid yet + a "Paid by" picked) -------------------
+  // The invoice card's Record payment, from the form: the order is marked paid,
+  // listed pieces sold (listings end on the next sweep), the paid receipt emailed.
+  let recorded = false;
+  let receiptEmailed = false;
+  if (recording) {
+    const parts = after.payments;
+    const paidBy: SalePaidBy = parts.length > 1 ? 'split' : parts[0].method;
+    const paid = await recordOfflinePayment(service, {
+      orderId,
+      orderNumber: order.order_number,
+      listedIds: after.items.filter((item) => !item.removed && item.productId).map((item) => item.productId as string),
+      paidBy,
+      payments: parts,
+      paymentMethodValue: rules.paymentPrefix === 'remote' ? remotePaymentMethodValue(paidBy) : inStorePaymentMethodValue(paidBy),
+      reference: after.wire && paidBy === 'wire' ? wireReceiptReference(after.wire, prefixLabel) : salePaymentReference(prefixLabel, paidBy, parts),
+      captureIdPrefix: rules.paymentPrefix === 'remote' ? 'remote' : 'in-store',
+      pickedUp: rules.paymentPrefix === 'in_store' && after.shippingMethod !== 'shipping',
+      note: extras?.note || null,
+      recordedBy: byEmail,
+      sendCustomerReceipt: true,
+      wire: wireReceiptColumn(after.wire),
+    });
+    if (paid.ok) {
+      recorded = true;
+      receiptEmailed = paid.receiptEmailed;
+    } else {
+      warnings.push(`The changes were saved, but the payment was NOT recorded: ${paid.error} Use Record payment on the invoice card, or Mark Paid on the order.`);
+    }
+  }
+
+  // ---- 3c. The invoice's own options (a reopened Remote sale) -----------------------
+  let invoiceEmailed: boolean | null = null;
+  if (extras?.invoice && invoiceRow) {
+    const inv = extras.invoice;
+    const rowUpdate: Record<string, unknown> = { pay_online: inv.pay.online, pay_zelle: inv.pay.zelle, pay_check: inv.pay.check, pay_phone: inv.pay.phone, message: inv.message };
+    // The wire keys only when they are needed, so an invoice without wire still saves before the wire SQL.
+    if (inv.pay.wire) Object.assign(rowUpdate, { pay_wire: true, wire_instructions: inv.wireInstructions });
+    else if (invoiceRow.pay_wire === true) Object.assign(rowUpdate, { pay_wire: false, wire_instructions: null });
+    // A new length runs from now, as Change deadline does.
+    if (invoiceHoursBefore !== null && invoiceHoursBefore !== inv.linkHours) {
+      Object.assign(rowUpdate, { expires_at: remoteLinkExpiry(new Date(), inv.linkHours).toISOString(), link_hours: inv.linkHours, link_days: legacyRemoteLinkDays(inv.linkHours) });
+    }
+    let { error: invoiceError } = await service.from('remote_sale_invoices').update(rowUpdate).eq('id', invoiceRow.id);
+    if (invoiceError && /link_hours/.test(invoiceError.message ?? '') && 'link_hours' in rowUpdate) {
+      delete rowUpdate.link_hours;
+      ({ error: invoiceError } = await service.from('remote_sale_invoices').update(rowUpdate).eq('id', invoiceRow.id));
+    }
+    if (invoiceError) {
+      warnings.push(/pay_wire|wire_instructions/.test(invoiceError.message ?? '')
+        ? 'Wire transfer on the invoice needs its one-time database update first — the other changes were saved.'
+        : `The invoice's options were not saved: ${invoiceError.message}`);
+    } else if (wantsResend) {
+      const sent = await resendInvoice(service, invoiceRow, byEmail);
+      invoiceEmailed = sent.ok;
+      if (!sent.ok) warnings.push(`The changes were saved, but the invoice was not resent: ${sent.error}`);
+    }
+  }
+
   // ---- 4. Invoice record ------------------------------------------------------------
-  if (money || payments || refund) {
+  if (money || payments || refund || recorded) {
     const { data: hasInvoice } = await service.from('invoices').select('id').eq('order_id', orderId).limit(1);
     if ((hasInvoice ?? []).length > 0) {
       const invoice = await upsertOrderInvoice(service, orderId);
@@ -286,7 +542,7 @@ export async function applyOrderEdit(
   const oldEmail = (before.customerEmail || '').toLowerCase();
   const newEmail = (after.customerEmail || '').toLowerCase();
   const emailChanged = oldEmail !== newEmail;
-  if (rules.paid && (emailChanged || money || refund)) {
+  if ((rules.paid || recorded) && (emailChanged || money || refund || recorded)) {
     for (const email of new Set([oldEmail, newEmail].filter(Boolean))) {
       const problem = await recomputeBuyer(service, email);
       if (problem) warnings.push(problem);
@@ -305,8 +561,8 @@ export async function applyOrderEdit(
   }
 
   // ---- 6. History ---------------------------------------------------------------------
-  const historySaved = await recordOrderChange(service, orderId, byEmail, source, changes, money || payments || refund);
-  return { ok: true, changes, historySaved, warnings, emailChanged };
+  const historySaved = await recordOrderChange(service, orderId, byEmail, source, changes, money || payments || refund || recorded);
+  return { ok: true, changes, historySaved, warnings, emailChanged, recorded, receiptEmailed, invoiceEmailed };
 }
 
 /** Buyers row = that email's paid, not-deleted orders (count, total, first / last). */

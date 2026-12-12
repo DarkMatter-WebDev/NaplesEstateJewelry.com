@@ -22,6 +22,7 @@ import {
   type ShippingMethodValue,
 } from '@/lib/order-edit';
 import type { AddableProduct } from '@/lib/order-edit-server';
+import { WIRE_MEMO_MAX, naplesDateKey } from '@/lib/remote-sale';
 import { formatCurrency } from '@/types/sales';
 import {
   IN_STORE_PAYMENT_LABELS,
@@ -92,7 +93,10 @@ export default function EditOrderWindow({
   const savedTotals: EditTotals = { subtotal: Number(order.subtotal), discount: Number(order.discount), shippingFee: Number(order.shipping_fee), tax: Number(order.tax), total: Number(order.total), taxNotCharged: 0 };
   const totals = money ? editTotals(typed, taxExempt) : savedTotals;
   const after: OrderEditState = { ...typed, payments: settlePayments(typed.payments, totals.total) };
-  const changes = [...describeChanges(before, after), ...(money ? totalsChanges(order, totals) : [])];
+  const changes = [...describeChanges(before, after, rules.emptyPaidBy), ...(money ? totalsChanges(order, totals) : [])];
+  // Wire transfer among the payments (2026-12-11): the day it landed + the bank's reference travel with the save.
+  const hasWire = after.payments.some((part) => part.method === 'wire');
+  const wire = draft.wire ?? { receivedOn: naplesDateKey(), memo: null };
   const problem = editRefusal(rules, after, totals);
   const paidTotal = Number(order.total) || 0;
   const docLabel = rules.paid ? 'receipt' : 'invoice';
@@ -153,7 +157,7 @@ export default function EditOrderWindow({
       const res = await fetch(`/api/admin/orders/${order.id}/edit`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(after),
+        body: JSON.stringify({ ...after, wire: hasWire ? { paidOn: wire.receivedOn, memo: wire.memo ?? '' } : undefined }),
       });
       const data = (await res.json().catch(() => ({}))) as { error?: string; changes?: unknown[]; warnings?: string[]; historySaved?: boolean };
       if (!res.ok) {
@@ -384,6 +388,12 @@ export default function EditOrderWindow({
           {rules.paymentsEditable && (
             <section>
               <h3 className={GROUP} style={{ color: 'var(--color-primary)' }}>Paid by</h3>
+              {before.payments.length === 0 && (
+                <p className="mb-1.5 text-[12.5px]">
+                  <span className="inline-block rounded-full border px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-[0.1em]" style={{ borderColor: 'var(--color-primary)', background: '#fbf5dd', color: 'var(--color-primary)' }}>{rules.emptyPaidBy}</span>
+                  <span className="ml-2" style={MUTED}>{draft.payments.length === 0 ? (rules.recordsPayment ? 'Add a payment to record how it was paid — this save then marks the order paid.' : 'Add a payment to change our record of how it was paid.') : rules.recordsPayment ? 'This save records the payment.' : 'Our record changes; nothing moves in PayPal.'}</span>
+                </p>
+              )}
               <ul className="space-y-1.5">
                 {draft.payments.map((part, index) => {
                   const trade = part.method === SALE_TRADE_CREDIT;
@@ -411,6 +421,18 @@ export default function EditOrderWindow({
                   );
                 })}
               </ul>
+              {hasWire && (
+                <div className="mt-2 grid grid-cols-[9rem_1fr] gap-2 rounded-lg border p-2" style={{ borderColor: '#e9c349', background: '#fffbea' }}>
+                  <label className="block text-[11.5px]">
+                    <span className="form-label">Wire received on</span>
+                    <input className="form-field text-sm" type="date" max={naplesDateKey()} value={wire.receivedOn} onChange={(e) => set('wire', { receivedOn: e.target.value, memo: wire.memo })} />
+                  </label>
+                  <label className="block text-[11.5px]">
+                    <span className="form-label">Bank reference <span className="normal-case tracking-normal font-normal" style={MUTED}>optional</span></span>
+                    <input className="form-field text-sm" value={wire.memo ?? ''} maxLength={WIRE_MEMO_MAX} placeholder="Fed reference / IMAD" onChange={(e) => set('wire', { receivedOn: wire.receivedOn, memo: e.target.value || null })} />
+                  </label>
+                </div>
+              )}
               {draft.payments.length < SALE_PAYMENTS_MAX && (
                 <button type="button" className="outline-button mt-2" style={SMALL} onClick={addPayment}>+ Add a payment</button>
               )}
@@ -418,7 +440,9 @@ export default function EditOrderWindow({
                 ? <p className="mt-1 text-[11.5px]" style={MUTED}>One payment follows the total. Add a payment to split it.</p>
                 : paymentsGap
                   ? <p className={NOTE} style={BAD} role="alert">{paymentsGap} Fix a payment so the receipt&rsquo;s &ldquo;Paid by&rdquo; matches.</p>
-                  : <p className={NOTE} style={GOOD}>✓ The payments add up to {formatCurrency(paymentsSum)}, the {money ? 'new ' : ''}total.</p>}
+                  : draft.payments.length > 0
+                    ? <p className={NOTE} style={GOOD}>✓ The payments add up to {formatCurrency(paymentsSum)}, the {money ? 'new ' : ''}total.</p>
+                    : null}
             </section>
           )}
 

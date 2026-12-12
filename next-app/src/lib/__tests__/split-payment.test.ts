@@ -162,6 +162,7 @@ describe('the form side (SalePaymentsEditor helpers)', () => {
     paidBy: 'zettle',
     split: true,
     lines: lines.map(([method, amount, typed], index) => ({ key: `k${index}`, method: method as SalePaymentsDraft['paidBy'], amount, typed: typed ?? amount !== '' })),
+    wire: { paidOn: '2026-12-11', memo: '' },
   });
 
   it('fills the last line with what is left until it is typed in (decision 1)', () => {

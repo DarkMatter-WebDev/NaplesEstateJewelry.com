@@ -209,18 +209,39 @@ NEJ-…* (+ the payout line); sale receipt — *In store · Trade-in credit ·
 BUY-00142 $900.00*, *Card · Zettle $1,750.00*, and *Your trade-in: … (receipt
 BUY-00142, $900.00).* The order page shows **Trade-in: $900 of gold on BUY-00142 ›**.
 
-**Mistakes:** a trade receipt cannot be edited or deleted on its own. Void it
-(its dialog offers an unticked *Also move sale NEJ-… to the Recycle Bin*), or
-move the order to the Recycle Bin (its confirm offers an unticked *Also void
-BUY-…*), then record the trade again. Moving the sale to the Recycle Bin keeps
-the item sold — use *Move to Recycle Bin and return to inventory* on the order
-when the piece is back in the case.
+**Mistakes:** since 2026-12-11 a trade is **edited as a whole** — Orders → the
+sale → ✎ Edit order, or **Edit** on the buy receipt, reopens both halves on this
+screen and one save changes both in place (see "Reopen a saved sale" below). A
+trade receipt still cannot be edited or deleted on its own. To undo a trade,
+void the receipt (its dialog offers an unticked *Also move sale NEJ-… to the
+Recycle Bin*), or move the order to the Recycle Bin (its confirm offers an
+unticked *Also void BUY-…*), then record the trade again. Moving the sale to the
+Recycle Bin keeps the item sold — use *Move to Recycle Bin and return to
+inventory* on the order when the piece is back in the case.
 
 **Good to know:** pickup only (ship it? do two receipts); no drafts; no
 store-credit balance — leftover value is paid out the same day. (Customer input
 mode, which this screen also had, was removed on 2026-11-25.) Code: `lib/trade-in-sale.ts`,
 `app/api/admin/trade-in-sales/route.ts`, `components/admin/instant-sale/TradeInSaleForm.tsx`
 (+ `BuyReceiptForm`'s `trade` prop).
+
+## Reopen a saved sale — ✎ Edit order (2026-12-11)
+
+- **Where:** Admin → Orders → the order → **✎ Edit order**. On a sale made on one of these three forms it opens that form at `/admin/instant-sale/<in-store | remote | trade>?edit=<orderId>` — every box as it was saved, under a gold banner "Editing · NEJ-… · Recorded <date> by <who> · <Paid by> · paid". Open invoices cards have the same **✎ Edit**. A web-checkout order keeps the small Edit order window. (Code: `src/lib/sale-edit.ts`, `src/lib/sale-edit-server.ts`, `components/admin/instant-sale/SaleEditParts.tsx`, `sale-edit-form.ts`; each form's `edit` prop.)
+- **What you can change:** anything the form had — items (a listed piece removed goes back on sale, one added is marked sold; an unlisted item's name, metal, weight, purity, price, photo), customer, pickup / ship + address, discount, note, receipt language, **Paid by** (In-store: §4; Remote: the new **5. Paid by**), and on a Remote invoice the ways to pay, wire instructions, link length and message (only while the link is still open). The Total panel lists **What will change** (before struck → after) and the gold button reads **Save changes · $x** (In-store also *Save & print receipt*; Remote also *Save & resend invoice* while unpaid and open).
+- **What a save does:** writes the SAME order — same NEJ- number — through the Edit order engine: the order page, receipts and Change history ("Edit order", every before → after) show the new values; the internal note's automatic part is rewritten to match and your own note stays as you leave it. **Nothing is emailed unless you tick "Email the customer the updated receipt."** One exception: **a Paid by on an invoice that was not paid yet RECORDS the payment** (same as Record payment: order paid, listed pieces sold, paid receipt emailed, pay link closed) — the button then reads *Save & record payment*. The chip "Not paid yet · as saved" leaves the invoice unpaid. On a PayPal-paid order a different Paid by only changes our record (the warning says so).
+- **Trade-in:** ✎ Edit order (or **Edit** on the buy receipt) opens BOTH halves on the Trade-in screen — the buy receipt as saved on the left (pictures already stored), the sale on the right; one save changes both in place (same BUY- and NEJ- numbers), the credit follows the receipt's new total. "Email copy" ticked = both updated receipts go out. (`PUT /api/admin/trade-in-sales/<orderId>`.)
+- **Wire transfer (2026-12-11):** a Paid by choice on every form and in Edit order — pick it, enter the day the wire landed (required) and the bank's reference (optional); the receipt prints "Wire transfer · received <date>".
+- **Cannot:** edit a sale in the Recycle Bin (restore it first) or a voided buy receipt (record the trade again).
+
+## Discount (2026-12-11)
+
+- **Where:** the Total panel of all three forms (In-store "Total", Remote "Invoice total", Trade-in "3. The difference"), right under the items line: "Discount · comes off the items, before tax", a **$ | %** switch and a box. Empty = no discount (nothing extra on the receipt). Component `src/components/admin/instant-sale/SaleDiscountRow.tsx`; rules `src/lib/in-store-sale.ts` → `resolveSaleDiscount`, `inStoreTotals({ discount })`, `saleDiscountNote`.
+- **What it does:** the dollars (a percent is figured to the cent on the server, once) come off the ITEMS before the 6%; shipping is never discounted; the box cannot exceed the items total. With a bullion line on the sale the discount comes off the taxed items first, so the bullion stays fully tax-free (✎ Edit order's rule). The sub-line under the box says it: "Off the items · **−$60.00** · tax on $1,800.00" (or "10% of $1,860.00 …" / "Off the taxed items first …"); the tax line reads "FL sales tax · 6% on $1,800.00". A word in the box → the red line "Enter the discount as dollars (e.g. 60) or a percent up to 100 (e.g. 10)." and the sale cannot be sent until it is fixed; too much → "The discount cannot be more than the items total."
+- **On the record:** `orders.discount` (the same box Orders → ✎ Edit order shows as "Order discount", so an edit later starts from it); the internal note gains "Discount $60.00" or "Discount 10% ($186.00)"; the paper receipt, the receipt / invoice email, the customer's order page and the pay page print their existing "Discount −$x" line. A split payment must add up to the discounted total. In-store: the "Sale recorded" panel shows a Discount line.
+- **Remote sale:** the invoice email and `/pay/<token>` show the discount; the pay page keeps the same dollars at any address (tax still comes off out of state) and sends it to PayPal as the breakdown `discount`. "Save draft" keeps the box as typed; a draft from before 2026-12-11 reopens with it empty. The "Out of Florida: $x" hint is items − discount + shipping.
+- **Trade-in sale:** the discount shrinks the sale total, so "Customer pays" drops (or "You pay <name>" grows) — the trade-in credit itself is unchanged.
+- **Not a discount code:** web checkout's codes (Admin → Discount Codes) are separate and untouched; a manual sale never records a `discount_code`.
 
 ## Tax-exempt sale (2026-10-27)
 

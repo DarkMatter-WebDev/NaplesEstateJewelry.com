@@ -37,7 +37,12 @@ import { normalizeTaxExemptSaleInput, type TaxExemptSaleChoice } from '@/lib/tax
 
 // Cash App, Venmo and store credit added 2026-10-20 (owner). Store credit is
 // recorded as paid like the rest: the credit was issued earlier, outside the site.
-export const IN_STORE_PAYMENT_METHODS = ['zettle', 'cash', 'zelle', 'check', 'cashapp', 'venmo', 'store_credit'] as const;
+// Wire transfer added to EVERY list 2026-12-11 (owner, reopen mockup 3: "paid by
+// should include wire transfer everywhere") — in store, remote, the edit form and
+// every split; recorded with the day it landed and the bank's reference
+// (`WireReceipt` in lib/remote-sale.ts). This reverses the 2026-12-11 wire
+// mockup's decision 4, which had kept it off the In-store chips.
+export const IN_STORE_PAYMENT_METHODS = ['zettle', 'cash', 'zelle', 'check', 'cashapp', 'venmo', 'store_credit', 'wire'] as const;
 export type InStorePaymentMethod = (typeof IN_STORE_PAYMENT_METHODS)[number];
 /**
  * Every method a recorded sale can carry: the form's list above, plus the
@@ -46,17 +51,17 @@ export type InStorePaymentMethod = (typeof IN_STORE_PAYMENT_METHODS)[number];
  * In-store or Remote forms (they list `IN_STORE_PAYMENT_METHODS`, and
  * `normalizeSalePayments` accepts only those); only `lib/trade-in-sale.ts` writes it.
  */
-export type SalePaymentMethod = InStorePaymentMethod | 'trade_credit' | 'wire';
+export type SalePaymentMethod = InStorePaymentMethod | 'trade_credit';
 export const SALE_TRADE_CREDIT = 'trade_credit' as const;
 /**
- * Wire transfer (owner, mockup 1 approved 2026-12-11): offered on a Remote
- * sale invoice and recorded with "Mark paid by wire" or the Record payment
- * chips. NOT on the In-store form (the owner's decision 4: it would be the
- * 8th chip at the counter) — `REMOTE_PAYMENT_METHODS` is the list that has it.
+ * Wire transfer (owner, mockup 1 approved 2026-12-11): first a Remote-invoice
+ * method only; since the reopen mockup (2026-12-11, decision 6) one of the
+ * `IN_STORE_PAYMENT_METHODS` like any other. `REMOTE_PAYMENT_METHODS` is kept
+ * as a name for the invoice card and is now the SAME list.
  */
 export const SALE_WIRE = 'wire' as const;
-export const REMOTE_PAYMENT_METHODS = [...IN_STORE_PAYMENT_METHODS, SALE_WIRE] as const;
-export type RemotePaymentMethod = (typeof REMOTE_PAYMENT_METHODS)[number];
+export const REMOTE_PAYMENT_METHODS = IN_STORE_PAYMENT_METHODS;
+export type RemotePaymentMethod = InStorePaymentMethod;
 
 export const IN_STORE_PAYMENT_LABELS: Record<SalePaymentMethod, string> = {
   zettle: 'Card · Zettle',
@@ -149,8 +154,8 @@ export function salePaymentsMismatch(sum: number, total: number): string | null 
  * `payments: [{ method, amount }, …]` (a split — must add up to the cent) or
  * the single `paidBy` the form always sent. A one-line `payments` list is a
  * single method. Every sale comes back with its parts (one part = the total).
- * `methods` is the list a form offers: the In-store chips by default, or
- * `REMOTE_PAYMENT_METHODS` (adds Wire transfer) for a Remote invoice.
+ * `methods` is the list a form offers: the sale chips by default (Wire transfer
+ * included since 2026-12-11); the Trade-in route adds `trade_credit`.
  */
 export function normalizeSalePayments(
   body: unknown,
@@ -416,9 +421,71 @@ export type InStoreSaleInput = {
   total: number;
   /** The bullion part of the subtotal, left out of the tax (2026-11-24); 0 when none. */
   taxFree: number;
-  /** The item amount the 6% was figured on (subtotal − taxFree). */
+  /** The item amount the 6% was figured on (subtotal − discount − taxFree). */
   taxable: number;
+  /** "Discount" (owner, mockup 1 approved 2026-12-11): dollars off the items, before tax; 0 when none. */
+  discount: number;
+  /** The percent typed when the discount was entered as one ("10% off"), else null; for the order note. */
+  discountPercent: number | null;
 };
+
+// ---- Discount (owner, mockup 1 approved 2026-12-11) ------------------------
+// One "Discount" row in the Total panel of the In-store, Remote and Trade-in
+// forms: typed as dollars or as a percent of the items, stored as the dollar
+// amount in `orders.discount` — the box ✎ Edit order already shows as "Order
+// discount", so an edit later starts from it. It comes off the items BEFORE
+// the 6% (the customer pays tax on what they actually pay), and off the TAXED
+// items first when bullion is on the sale (`inStoreTotals`), the rule
+// `computeEditTotals` already follows. Shipping is never discounted.
+
+export type SaleDiscountKind = 'amount' | 'percent';
+/** What the form sends: the switch and the box as typed ('' = no discount). */
+export type SaleDiscountInput = { kind: SaleDiscountKind; value: string };
+/** A resolved discount: the dollars off, and the percent it came from (null when typed in dollars). */
+export type SaleDiscount = { amount: number; percent: number | null };
+export const SALE_DISCOUNT_NONE: SaleDiscount = { amount: 0, percent: null };
+export const SALE_DISCOUNT_ERROR = 'Enter the discount as dollars (e.g. 60) or a percent up to 100 (e.g. 10).';
+export const SALE_DISCOUNT_TOO_BIG = 'The discount cannot be more than the items total.';
+
+/** "$60", "60.00", "10", "12.5" → a number with at most 2 decimals; blank → 0; anything else → null. */
+function parseDiscountNumber(raw: unknown): number | null {
+  const text = String(raw ?? '').replace(/[$,%\s]/g, '');
+  if (!text) return 0;
+  if (!/^\d+(\.\d{1,2})?$/.test(text)) return null;
+  const value = Number(text);
+  return Number.isFinite(value) ? value : null;
+}
+
+/**
+ * The typed discount → dollars off `subtotal` (the items total). A percent is
+ * figured to the cent here, once, so the form, the route and the receipt all
+ * carry the same dollars. Blank or absent = no discount.
+ */
+export function resolveSaleDiscount(raw: unknown, subtotal: number): { value: SaleDiscount } | { error: string } {
+  if (raw == null || raw === '') return { value: SALE_DISCOUNT_NONE };
+  const source = (typeof raw === 'object' ? raw : { kind: 'amount', value: raw }) as Record<string, unknown>;
+  const kind: SaleDiscountKind = source.kind === 'percent' ? 'percent' : 'amount';
+  const number = parseDiscountNumber(source.value);
+  if (number == null) return { error: SALE_DISCOUNT_ERROR };
+  if (number === 0) return { value: SALE_DISCOUNT_NONE };
+  if (kind === 'percent') {
+    if (number > 100) return { error: SALE_DISCOUNT_ERROR };
+    return { value: { amount: round2((Math.max(0, subtotal) * number) / 100), percent: number } };
+  }
+  if (number > subtotal) return { error: SALE_DISCOUNT_TOO_BIG };
+  return { value: { amount: round2(number), percent: null } };
+}
+
+/** "Discount $60.00" / "Discount 10% ($186.00)" for the order's internal note; null when none. */
+export function saleDiscountNote(discount: Pick<SaleDiscount, 'amount' | 'percent'>): string | null {
+  if (!(discount.amount > 0)) return null;
+  return discount.percent != null ? `Discount ${percentLabel(discount.percent)} (${money(discount.amount)})` : `Discount ${money(discount.amount)}`;
+}
+
+/** "10%", "12.5%" — no trailing zeros. */
+export function percentLabel(percent: number): string {
+  return `${Number(percent.toFixed(2))}%`;
+}
 
 /** "$1,460", "1460.50", " 1,460 " → 1460 / 1460.5; anything else → null. */
 export function parseInStorePrice(raw: unknown): number | null {
@@ -441,17 +508,24 @@ export function parseInStorePrice(raw: unknown): number | null {
  * all-bullion shipment carries no tax on shipping at all). `taxable` is the
  * item amount the 6% was figured on, for the "6% on $1,460.00" line.
  */
+export type SaleTotals = { subtotal: number; discount: number; shippingFee: number; tax: number; total: number; taxFree: number; taxable: number };
+
 export function inStoreTotals(
   price: number,
-  options: { shippingFee?: number; chargesTax?: boolean; taxFree?: number } = {},
-): { subtotal: number; shippingFee: number; tax: number; total: number; taxFree: number; taxable: number } {
+  options: { shippingFee?: number; chargesTax?: boolean; taxFree?: number; discount?: number } = {},
+): SaleTotals {
   const subtotal = round2(price);
+  // "Discount" (2026-12-11): off the items before tax, never more than them.
+  const discount = round2(Math.min(Math.max(0, options.discount ?? 0), subtotal));
+  const base = round2(subtotal - discount);
   const shippingFee = round2(Math.max(0, options.shippingFee ?? 0));
-  const taxFree = round2(Math.min(Math.max(0, options.taxFree ?? 0), subtotal));
-  const taxable = round2(subtotal - taxFree);
-  const taxableShipping = taxFree > 0 && subtotal > 0 ? round2((shippingFee * taxable) / subtotal) : shippingFee;
+  // Off the TAXED items first: the bullion stays fully tax-free until the
+  // discount is bigger than everything else (the ✎ Edit order rule).
+  const taxFree = round2(Math.min(Math.max(0, options.taxFree ?? 0), base));
+  const taxable = round2(base - taxFree);
+  const taxableShipping = taxFree > 0 && base > 0 ? round2((shippingFee * taxable) / base) : shippingFee;
   const tax = options.chargesTax === false ? 0 : calculateFlSalesTax(taxable, taxableShipping);
-  return { subtotal, shippingFee, tax, total: round2(subtotal + shippingFee + tax), taxFree, taxable };
+  return { subtotal, discount, shippingFee, tax, total: round2(base + shippingFee + tax), taxFree, taxable };
 }
 
 /** The bullion part of a sale's price (items ticked "Bullion — no sales tax"), to the cent. */
@@ -688,11 +762,14 @@ export function normalizeInStoreSaleInput(body: unknown): { value: InStoreSaleIn
   const taxExempt = normalizeTaxExemptSaleInput(source.taxExempt);
   if ('error' in taxExempt) return taxExempt;
 
+  const discount = resolveSaleDiscount(source.discount, subtotal);
+  if ('error' in discount) return discount;
+
   const shippingFee = delivery.value.method === 'ship' ? delivery.value.shippingFee : 0;
   const taxFree = saleTaxFreeSubtotal(items.value);
   const owes = inStoreChargesTax(delivery.value.method, delivery.value.address?.state);
-  const totals = inStoreTotals(subtotal, { shippingFee, chargesTax: owes && !taxExempt.value, taxFree });
-  const taxNotCharged = owes && taxExempt.value ? inStoreTotals(subtotal, { shippingFee, chargesTax: true, taxFree }).tax : 0;
+  const totals = inStoreTotals(subtotal, { shippingFee, chargesTax: owes && !taxExempt.value, taxFree, discount: discount.value.amount });
+  const taxNotCharged = owes && taxExempt.value ? inStoreTotals(subtotal, { shippingFee, chargesTax: true, taxFree, discount: discount.value.amount }).tax : 0;
   // Checked against the total computed HERE, so a split the form showed as
   // adding up must still add up to what is recorded.
   const paid = normalizeSalePayments(source, totals.total);
@@ -710,6 +787,7 @@ export function normalizeInStoreSaleInput(body: unknown): { value: InStoreSaleIn
       taxExempt: taxExempt.value,
       taxNotCharged,
       ...totals,
+      discountPercent: discount.value.percent,
     },
   };
 }

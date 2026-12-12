@@ -2,6 +2,7 @@
 
 import { formatCurrency } from '@/types/sales';
 import { round2 } from '@/lib/checkout-pricing';
+import { WIRE_MEMO_MAX, naplesDateKey } from '@/lib/remote-sale';
 import {
   IN_STORE_PAYMENT_LABELS,
   IN_STORE_PAYMENT_METHODS,
@@ -21,10 +22,12 @@ import {
 // Remote invoice's "Record payment"; the server checks the sum again
 // (`normalizeSalePayments`).
 
-/** A chip the editor can offer: the In-store list, plus Wire transfer on a Remote invoice (2026-12-11). */
-export type EditorPaymentMethod = InStorePaymentMethod | 'wire';
+/** A chip the editor can offer: the sale list — Wire transfer included everywhere since 2026-12-11. */
+export type EditorPaymentMethod = InStorePaymentMethod;
 export type SalePaymentLine = { key: string; method: EditorPaymentMethod; amount: string; typed: boolean };
-export type SalePaymentsDraft = { paidBy: EditorPaymentMethod; split: boolean; lines: SalePaymentLine[] };
+/** Wire transfer (2026-12-11): the day it landed (today by default) and the bank's reference, asked whenever a wire is among the payments. */
+export type SaleWireDraft = { paidOn: string; memo: string };
+export type SalePaymentsDraft = { paidBy: EditorPaymentMethod; split: boolean; lines: SalePaymentLine[]; wire: SaleWireDraft };
 
 let lineCounter = 0;
 function newLine(method: EditorPaymentMethod): SalePaymentLine {
@@ -32,8 +35,13 @@ function newLine(method: EditorPaymentMethod): SalePaymentLine {
   return { key: `pay-${lineCounter}`, method, amount: '', typed: false };
 }
 
-export function newSalePayments(paidBy: EditorPaymentMethod = 'zettle'): SalePaymentsDraft {
-  return { paidBy, split: false, lines: [] };
+export function newSalePayments(paidBy: EditorPaymentMethod = 'zettle', wire: SaleWireDraft = { paidOn: naplesDateKey(), memo: '' }): SalePaymentsDraft {
+  return { paidBy, split: false, lines: [], wire };
+}
+
+/** A wire transfer is among the payments (the one method, or any split line). */
+export function salePaymentsHaveWire(draft: SalePaymentsDraft): boolean {
+  return draft.split ? draft.lines.some((line) => line.method === 'wire') : draft.paidBy === 'wire';
 }
 
 /**
@@ -63,6 +71,7 @@ export function salePaymentParts(draft: SalePaymentsDraft, total: number | null)
 
 /** Why the payments cannot be recorded yet, or null. */
 export function salePaymentsProblem(draft: SalePaymentsDraft, total: number | null): string | null {
+  if (salePaymentsHaveWire(draft) && !/^\d{4}-\d{2}-\d{2}$/.test(draft.wire.paidOn.trim())) return 'Enter the date the wire was received.';
   if (!draft.split || total == null) return null;
   const amounts = salePaymentLineAmounts(draft, total);
   const blank = amounts.findIndex((value) => value == null);
@@ -70,10 +79,17 @@ export function salePaymentsProblem(draft: SalePaymentsDraft, total: number | nu
   return salePaymentsMismatch(round2(amounts.reduce<number>((sum, value) => sum + (value ?? 0), 0)), total);
 }
 
-/** The request body's payment part: `{ paidBy }` or `{ payments }`. */
-export function salePaymentsPayload(draft: SalePaymentsDraft, total: number | null): { paidBy: EditorPaymentMethod } | { payments: SalePaymentPart[] } {
-  if (!draft.split) return { paidBy: draft.paidBy };
-  return { payments: salePaymentParts(draft, total) ?? [] };
+/** `{ paidOn, memo }` for the body when a wire is among the payments (`saleWireReceipt` on the server), else nothing. */
+export function saleWirePayload(draft: SalePaymentsDraft): { wire?: { paidOn: string; memo: string } } {
+  return salePaymentsHaveWire(draft) ? { wire: { paidOn: draft.wire.paidOn.trim(), memo: draft.wire.memo.trim() } } : {};
+}
+
+/** The request body's payment part: `{ paidBy }` or `{ payments }`, plus `wire` when one is among them. */
+export type SalePaymentsPayload = ({ paidBy: EditorPaymentMethod } | { payments: SalePaymentPart[] }) & { wire?: { paidOn: string; memo: string } };
+export function salePaymentsPayload(draft: SalePaymentsDraft, total: number | null): SalePaymentsPayload {
+  const wire = saleWirePayload(draft);
+  if (!draft.split) return { paidBy: draft.paidBy, ...wire };
+  return { payments: salePaymentParts(draft, total) ?? [], ...wire };
 }
 
 const hintStyle = { color: 'var(--color-on-surface-variant)' } as const;
@@ -103,9 +119,38 @@ export default function SalePaymentsEditor({
   compact?: boolean;
   /** "total" (in store) or "invoice". */
   totalWord?: string;
-  /** The chips offered: the In-store list (default) or `REMOTE_PAYMENT_METHODS` (adds Wire transfer). */
+  /** The chips offered: the sale list (default — Wire transfer included since 2026-12-11). */
   methods?: readonly EditorPaymentMethod[];
 }) {
+  // Wire transfer (owner, 2026-12-11, everywhere): the day it landed and the bank's reference, under the chips or the split lines.
+  const wireFields = salePaymentsHaveWire(draft) ? (
+    <div className="grid gap-2 rounded-xl border p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]" style={{ borderColor: '#e9d7a0', background: '#fbf5dd' }}>
+      <label className="block min-w-0">
+        <span className="form-label" style={{ color: 'var(--color-primary)' }}>Wire received on</span>
+        <input
+          className="form-field"
+          type="date"
+          value={draft.wire.paidOn}
+          max={naplesDateKey()}
+          onChange={(e) => onChange({ ...draft, wire: { ...draft.wire, paidOn: e.target.value } })}
+          aria-label="The day the wire transfer was received"
+          required
+        />
+      </label>
+      <label className="block min-w-0">
+        <span className="form-label" style={{ color: 'var(--color-primary)' }}>Bank reference<span style={{ ...hintStyle, letterSpacing: '0.06em' }}> optional</span></span>
+        <input
+          className="form-field"
+          value={draft.wire.memo}
+          maxLength={WIRE_MEMO_MAX}
+          onChange={(e) => onChange({ ...draft, wire: { ...draft.wire, memo: e.target.value } })}
+          placeholder="FH-2291"
+          autoComplete="off"
+        />
+      </label>
+      <span className="text-xs sm:col-span-2" style={hintStyle}>The receipt reads Wire transfer; the order keeps the day it landed and the reference.</span>
+    </div>
+  ) : null;
   const chipClass = compact
     ? 'rounded-full border px-3 py-1.5 text-[0.65rem] font-bold uppercase tracking-[0.08em]'
     : 'rounded-full border px-4 py-2.5 text-[0.7rem] font-bold uppercase tracking-[0.08em]';
@@ -141,6 +186,7 @@ export default function SalePaymentsEditor({
             </button>
           ))}
         </div>
+        {wireFields}
         {splitButton}
       </div>
     );
@@ -160,7 +206,7 @@ export default function SalePaymentsEditor({
   function removeLine(index: number) {
     const rest = draft.lines.filter((_, i) => i !== index);
     // Down to one line = one method again, the one left.
-    if (rest.length < 2) onChange({ paidBy: rest[0]?.method ?? draft.paidBy, split: false, lines: [] });
+    if (rest.length < 2) onChange({ ...draft, paidBy: rest[0]?.method ?? draft.paidBy, split: false, lines: [] });
     else onChange({ ...draft, lines: rest });
   }
 
@@ -236,11 +282,12 @@ export default function SalePaymentsEditor({
       {total != null && !allTyped && draft.lines.length > 2 && (
         <span className="text-xs" style={hintStyle}>Type each amount; the last line fills with what is left.</span>
       )}
+      {wireFields}
       <button
         type="button"
         className="justify-self-start text-xs underline"
         style={hintStyle}
-        onClick={() => onChange({ paidBy: draft.lines[0]?.method ?? draft.paidBy, split: false, lines: [] })}
+        onClick={() => onChange({ ...draft, paidBy: draft.lines[0]?.method ?? draft.paidBy, split: false, lines: [] })}
       >
         Back to one method
       </button>

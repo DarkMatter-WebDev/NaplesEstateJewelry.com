@@ -54,7 +54,24 @@ describe('trade-in sale: the money', () => {
   });
 
   it('taxes the full price, like every pickup (owner pick 3 — until the accountant says otherwise)', () => {
-    expect(tradeInSaleTotals(2500)).toEqual({ subtotal: 2500, shippingFee: 0, tax: 150, total: 2650, taxFree: 0, taxable: 2500 });
+    expect(tradeInSaleTotals(2500)).toEqual({ subtotal: 2500, discount: 0, shippingFee: 0, tax: 150, total: 2650, taxFree: 0, taxable: 2500 });
+  });
+
+  // "Discount" (owner, mockup 1 approved 2026-12-11): it shrinks the sale, so the customer pays less on top of the credit.
+  it('a 5% discount on a $2,400 ring with $1,500 of gold: the customer pays $916.80', () => {
+    expect(tradeInSaleTotals(2400, 0, 120)).toMatchObject({ discount: 120, taxable: 2280, tax: 136.8, total: 2416.8 });
+    const result = normalizeTradeInSaleInput({
+      receipt: receipt([{ description: '14K scrap · 30 g', amount: '1500' }]),
+      sale: { items: [{ ...ring, price: '2400' }], paidBy: 'zettle', note: '', discount: { kind: 'percent', value: '5' } },
+    }, now);
+    if ('error' in result) throw new Error(result.error);
+    expect(result.value.sale).toMatchObject({ subtotal: 2400, discount: 120, discountPercent: 5, total: 2416.8 });
+    expect(result.value.balance).toEqual({ credit: 1500, customerPays: 916.8, payout: 0 });
+    expect(result.value.sale.collect).toEqual([{ method: 'zettle', amount: 916.8 }]);
+    expect(normalizeTradeInSaleInput({
+      receipt: receipt([{ description: '14K scrap · 30 g', amount: '1500' }]),
+      sale: { items: [ring], paidBy: 'zettle', note: '', discount: { kind: 'amount', value: '9000' } },
+    }, now)).toHaveProperty('error');
   });
 
   it('example A: $900 of gold toward a $2,500 ring — the customer pays $1,750 on Zettle', () => {

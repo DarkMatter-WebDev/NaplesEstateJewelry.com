@@ -25,12 +25,14 @@ import {
 import {
   SALE_TRADE_CREDIT,
   inStorePaymentMethodValue,
+  saleDiscountNote,
   salePaymentReference,
   type SalePaidBy,
   type SalePaymentPart,
   type SaleTradeIn,
 } from '@/lib/in-store-sale';
 import { normalizeTradeInSaleInput } from '@/lib/trade-in-sale';
+import { saleWireReceipt, wireReceiptColumn } from '@/lib/remote-sale';
 import { formatCurrency } from '@/types/sales';
 import { loadPaperReceipt } from '@/lib/order-receipt-paper-server';
 import { queueSalePrint } from '@/lib/sale-print-requests-server';
@@ -72,6 +74,9 @@ export async function POST(req: Request) {
   // "Bullion — no sales tax" (2026-11-24): refused before anything is written if the SQL has not run.
   const bullionBlocked = await bullionNotReadyError(service, sale.items);
   if (bullionBlocked) return NextResponse.json({ error: bullionBlocked }, { status: 503 });
+  // Wire transfer (2026-12-11, everywhere): a wire among the customer's payments carries the day it landed — checked before anything is written.
+  const wire = saleWireReceipt(body?.sale, sale.collect);
+  if ('error' in wire) return NextResponse.json({ error: wire.error }, { status: 400 });
 
   // 1. The buy receipt.
   const { data: inserted, error: insertError } = await supabase
@@ -112,6 +117,7 @@ export async function POST(req: Request) {
     reference,
     balance.payout > 0 ? `Paid to the seller: ${formatCurrency(balance.payout)} (on ${receipt.receipt_number})` : null,
     `recorded by ${email ?? 'admin'}`,
+    saleDiscountNote({ amount: sale.discount, percent: sale.discountPercent }),
     bullionInternalNote(lines.payloads),
     sale.note,
   ].filter(Boolean).join(' | ');
@@ -126,7 +132,7 @@ export async function POST(req: Request) {
       subtotal: sale.subtotal,
       tax: sale.tax,
       shipping_fee: 0,
-      discount: 0,
+      discount: sale.discount,
       total: sale.total,
       payment_method: inStorePaymentMethodValue(paidBy),
       shipping_method: 'pickup',
@@ -169,6 +175,7 @@ export async function POST(req: Request) {
     recordedBy: email,
     sendCustomerReceipt: trade.emailCopy,
     trade: tradeIn,
+    wire: wireReceiptColumn(wire.value),
   });
   if (!paid.ok) {
     const undone = await undoReceipt();

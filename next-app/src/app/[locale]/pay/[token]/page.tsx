@@ -91,6 +91,8 @@ export default async function PayInvoicePage({ params }: Props) {
         price: Number(item.price_snapshot),
       })),
       subtotal: Number(order.subtotal),
+      // "Discount" (2026-12-11): shown as its own line and taken off before the tax.
+      discount: Math.max(0, Number(order.discount ?? 0)),
       taxFree: Math.round(items.reduce((sum, item) => sum + (bullionIds.has(item.id) ? Number(item.price_snapshot) : 0), 0) * 100) / 100,
       shippingFee: Number(order.shipping_fee),
       ships: order.shipping_method === 'shipping',

@@ -10,6 +10,10 @@ import {
   parseInStoreShippingFee,
   paymentMethodLabel,
   remotePaymentMethodValue,
+  resolveSaleDiscount,
+  saleDiscountNote,
+  SALE_DISCOUNT_ERROR,
+  SALE_DISCOUNT_TOO_BIG,
   SALE_ITEMS_MAX,
 } from '../in-store-sale';
 
@@ -28,12 +32,57 @@ describe('parseInStorePrice', () => {
 
 describe('inStoreTotals', () => {
   it('applies the Florida rate the way local pickup does online', () => {
-    expect(inStoreTotals(1460)).toEqual({ subtotal: 1460, shippingFee: 0, tax: 87.6, total: 1547.6, taxFree: 0, taxable: 1460 });
-    expect(inStoreTotals(1026)).toEqual({ subtotal: 1026, shippingFee: 0, tax: 61.56, total: 1087.56, taxFree: 0, taxable: 1026 });
+    expect(inStoreTotals(1460)).toEqual({ subtotal: 1460, discount: 0, shippingFee: 0, tax: 87.6, total: 1547.6, taxFree: 0, taxable: 1460 });
+    expect(inStoreTotals(1026)).toEqual({ subtotal: 1026, discount: 0, shippingFee: 0, tax: 61.56, total: 1087.56, taxFree: 0, taxable: 1026 });
   });
   it('taxes item + shipping in Florida and nothing out of state (the web checkout rule)', () => {
-    expect(inStoreTotals(1460, { shippingFee: 59 })).toEqual({ subtotal: 1460, shippingFee: 59, tax: 91.14, total: 1610.14, taxFree: 0, taxable: 1460 });
-    expect(inStoreTotals(1460, { shippingFee: 59, chargesTax: false })).toEqual({ subtotal: 1460, shippingFee: 59, tax: 0, total: 1519, taxFree: 0, taxable: 1460 });
+    expect(inStoreTotals(1460, { shippingFee: 59 })).toEqual({ subtotal: 1460, discount: 0, shippingFee: 59, tax: 91.14, total: 1610.14, taxFree: 0, taxable: 1460 });
+    expect(inStoreTotals(1460, { shippingFee: 59, chargesTax: false })).toEqual({ subtotal: 1460, discount: 0, shippingFee: 59, tax: 0, total: 1519, taxFree: 0, taxable: 1460 });
+  });
+
+  // "Discount" (owner, mockup 1 approved 2026-12-11): off the items before the 6%.
+  it('takes a discount off the items before the tax — the mockup\'s $60 and 10% examples', () => {
+    expect(inStoreTotals(1860, { discount: 60 })).toEqual({ subtotal: 1860, discount: 60, shippingFee: 0, tax: 108, total: 1908, taxFree: 0, taxable: 1800 });
+    expect(inStoreTotals(1860, { discount: 186 })).toEqual({ subtotal: 1860, discount: 186, shippingFee: 0, tax: 100.44, total: 1774.44, taxFree: 0, taxable: 1674 });
+  });
+  it('never discounts the shipping, and a discount bigger than the items is cut to them', () => {
+    expect(inStoreTotals(1460, { discount: 100, shippingFee: 59 })).toMatchObject({ discount: 100, shippingFee: 59, taxable: 1360, tax: 85.14, total: 1504.14 });
+    expect(inStoreTotals(100, { discount: 250 })).toMatchObject({ discount: 100, taxable: 0, tax: 0, total: 0 });
+    expect(inStoreTotals(100, { discount: -5 })).toMatchObject({ discount: 0, total: 106 });
+  });
+  it('comes off the taxed items first when bullion is on the sale (the ✎ Edit order rule)', () => {
+    // $4,300 Gold Eagle + $700 bracelet, $100 off: the bullion stays whole, tax on $600.
+    expect(inStoreTotals(5000, { discount: 100, taxFree: 4300 })).toMatchObject({ discount: 100, taxFree: 4300, taxable: 600, tax: 36, total: 4936 });
+    // A discount bigger than the taxed part eats into the bullion, never below zero.
+    expect(inStoreTotals(5000, { discount: 800, taxFree: 4300 })).toMatchObject({ discount: 800, taxFree: 4200, taxable: 0, tax: 0, total: 4200 });
+  });
+});
+
+describe('resolveSaleDiscount · the typed box → dollars off', () => {
+  it('reads dollars and percents the way the owner types them; blank is no discount', () => {
+    expect(resolveSaleDiscount({ kind: 'amount', value: '$60' }, 1860)).toEqual({ value: { amount: 60, percent: null } });
+    expect(resolveSaleDiscount({ kind: 'amount', value: '60.50' }, 1860)).toEqual({ value: { amount: 60.5, percent: null } });
+    expect(resolveSaleDiscount({ kind: 'percent', value: '10' }, 1860)).toEqual({ value: { amount: 186, percent: 10 } });
+    expect(resolveSaleDiscount({ kind: 'percent', value: '12.5%' }, 1000)).toEqual({ value: { amount: 125, percent: 12.5 } });
+    // A percent is rounded to the cent once, here, so every record carries the same dollars.
+    expect(resolveSaleDiscount({ kind: 'percent', value: '7' }, 1026)).toEqual({ value: { amount: 71.82, percent: 7 } });
+    for (const raw of [undefined, null, '', { kind: 'amount', value: '' }, { kind: 'percent', value: ' ' }, { kind: 'amount', value: '0' }]) {
+      expect(resolveSaleDiscount(raw, 1860)).toEqual({ value: { amount: 0, percent: null } });
+    }
+  });
+  it('refuses words, negatives, more than the items and more than 100%', () => {
+    expect(resolveSaleDiscount({ kind: 'amount', value: 'ten' }, 1860)).toEqual({ error: SALE_DISCOUNT_ERROR });
+    expect(resolveSaleDiscount({ kind: 'amount', value: '-5' }, 1860)).toEqual({ error: SALE_DISCOUNT_ERROR });
+    expect(resolveSaleDiscount({ kind: 'amount', value: '1.234' }, 1860)).toEqual({ error: SALE_DISCOUNT_ERROR });
+    expect(resolveSaleDiscount({ kind: 'amount', value: '1861' }, 1860)).toEqual({ error: SALE_DISCOUNT_TOO_BIG });
+    expect(resolveSaleDiscount({ kind: 'percent', value: '101' }, 1860)).toEqual({ error: SALE_DISCOUNT_ERROR });
+    expect(resolveSaleDiscount({ kind: 'percent', value: '100' }, 1860)).toEqual({ value: { amount: 1860, percent: 100 } });
+  });
+  it('writes the order note the Orders list reads', () => {
+    expect(saleDiscountNote({ amount: 60, percent: null })).toBe('Discount $60.00');
+    expect(saleDiscountNote({ amount: 186, percent: 10 })).toBe('Discount 10% ($186.00)');
+    expect(saleDiscountNote({ amount: 125, percent: 12.5 })).toBe('Discount 12.5% ($125.00)');
+    expect(saleDiscountNote({ amount: 0, percent: null })).toBeNull();
   });
 });
 
@@ -145,6 +194,23 @@ describe('normalizeInStoreSaleInput', () => {
       note: null,
       total: 1547.6,
     });
+  });
+
+  it('records a discount off the items before the tax, and refuses one it cannot read', () => {
+    const base = { item: { kind: 'unlisted', title: 'Chain', metal: 'Gold', price: '1860' }, customer, paidBy: 'zettle' };
+    expect(normalizeInStoreSaleInput({ ...base, discount: { kind: 'amount', value: '60' } })).toMatchObject({
+      value: { subtotal: 1860, discount: 60, discountPercent: null, taxable: 1800, tax: 108, total: 1908 },
+    });
+    expect(normalizeInStoreSaleInput({ ...base, discount: { kind: 'percent', value: '10' } })).toMatchObject({
+      value: { discount: 186, discountPercent: 10, tax: 100.44, total: 1774.44 },
+    });
+    // No box on the request (a form from before 2026-12-11): no discount.
+    expect(normalizeInStoreSaleInput(base)).toMatchObject({ value: { discount: 0, discountPercent: null, total: 1971.6 } });
+    expect(normalizeInStoreSaleInput({ ...base, discount: { kind: 'amount', value: '2000' } })).toEqual({ error: SALE_DISCOUNT_TOO_BIG });
+    expect(normalizeInStoreSaleInput({ ...base, discount: { kind: 'percent', value: 'half' } })).toEqual({ error: SALE_DISCOUNT_ERROR });
+    // A split must add up to the DISCOUNTED total.
+    expect(normalizeInStoreSaleInput({ ...base, discount: { kind: 'amount', value: '60' }, payments: [{ method: 'cash', amount: '1000' }, { method: 'zettle', amount: '908' }] })).toHaveProperty('value.paidBy', 'split');
+    expect(normalizeInStoreSaleInput({ ...base, discount: { kind: 'amount', value: '60' }, payments: [{ method: 'cash', amount: '1000' }, { method: 'zettle', amount: '971.60' }] })).toHaveProperty('error');
   });
 
   it('refuses the inputs that would leave a bad record', () => {

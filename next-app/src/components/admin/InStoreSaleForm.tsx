@@ -48,6 +48,23 @@ import SalePaymentsEditor, {
   salePaymentsPayload,
   salePaymentsProblem,
 } from '@/components/admin/instant-sale/SalePaymentsEditor';
+import SaleDiscountRow, {
+  newSaleDiscount,
+  saleDiscountAmount,
+  saleDiscountPayload,
+  saleDiscountProblem,
+} from '@/components/admin/instant-sale/SaleDiscountRow';
+import { saleWirePayload, salePaymentsHaveWire } from '@/components/admin/instant-sale/SalePaymentsEditor';
+import { EMPTY_ADDRESS, describeChanges, totalsChanges, type OrderChange, type OrderEditState } from '@/lib/order-edit';
+import { saleDeliveryNote, splitCustomerName, type SaleEditSource } from '@/lib/sale-edit';
+import {
+  editAddressFromSale,
+  editItemsPayload,
+  saleDiscountFromEdit,
+  saleItemsFromEdit,
+  salePaymentsFromEdit,
+} from '@/components/admin/instant-sale/sale-edit-form';
+import { SaleEditBanner, SaleEditChanges, SaleEditSaved, type SaleEditSavedResult } from '@/components/admin/instant-sale/SaleEditParts';
 
 export type { InStoreProduct } from '@/components/admin/instant-sale/SaleItemsEditor';
 
@@ -64,6 +81,8 @@ type Recorded = {
   stationRequest: SalePrintRequestRef | null;
   stationError: string | null;
   total: number;
+  /** "Discount" (2026-12-11): the dollars taken off the items; 0 when none. */
+  discount: number;
   /** One part for a single method; several for a split (2026-11-16). */
   payments: SalePaymentPart[];
   customer: string;
@@ -89,33 +108,48 @@ export default function InStoreSaleForm({
   adminBasePath,
   products,
   spotData,
+  edit = null,
 }: {
   adminBasePath: string;
   products: InStoreProduct[];
   spotData: SpotData | null;
+  /**
+   * "✎ Edit order" on a saved In-store sale (owner, mockup 3, 2026-12-11): the
+   * form opens filled in exactly as saved and saves to the SAME order through
+   * the edit engine (lib/order-edit-server.ts) — no new order number.
+   */
+  edit?: SaleEditSource | null;
 }) {
-  const [items, setItems] = useState<SaleItemDraft[]>(() => [newSaleItem()]);
-  const [firstName, setFirstName] = useState('');
-  const [lastName, setLastName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [email, setEmail] = useState('');
+  const before = edit?.state ?? null;
+  const startName = splitCustomerName(before?.customerName);
+  const startAddress = before?.shippingAddress ?? EMPTY_ADDRESS;
+  const startAddressTyped = Boolean(before) && Object.values(startAddress).some((value) => value.trim());
+  const [items, setItems] = useState<SaleItemDraft[]>(() => (before ? saleItemsFromEdit(before.items, products) : [newSaleItem()]));
+  const [firstName, setFirstName] = useState(startName.firstName);
+  const [lastName, setLastName] = useState(startName.lastName);
+  const [phone, setPhone] = useState(before?.customerPhone ?? '');
+  const [email, setEmail] = useState(before?.customerEmail ?? '');
   // "Email copy" (owner, 2026-10-21): ticks itself when an email is typed in;
-  // unticking it keeps the email on the order but sends no receipt now.
+  // unticking it keeps the email on the order but sends no receipt now. On an
+  // edit it is "Email the customer the updated receipt" — OFF unless ticked.
   const [emailCopy, setEmailCopy] = useState(false);
   // "Receipt language" (owner, 2026-11-21): starts on English every sale.
-  const [receiptLanguage, setReceiptLanguage] = useState<OrderLanguage>('en');
-  const [delivery, setDelivery] = useState<DeliveryMethod>('pickup');
-  const [mailingOn, setMailingOn] = useState(false);
-  const [line1, setLine1] = useState('');
-  const [line2, setLine2] = useState('');
-  const [city, setCity] = useState('');
-  const [shipState, setShipState] = useState('');
-  const [zip, setZip] = useState('');
-  const [shipping, setShipping] = useState<InStoreShippingChoice>('insured');
-  const [customFee, setCustomFee] = useState('');
+  const [receiptLanguage, setReceiptLanguage] = useState<OrderLanguage>(edit?.receiptLanguage ?? 'en');
+  const [delivery, setDelivery] = useState<DeliveryMethod>(before?.shippingMethod === 'shipping' ? 'ship' : 'pickup');
+  const [mailingOn, setMailingOn] = useState(Boolean(before) && before?.shippingMethod !== 'shipping' && startAddressTyped);
+  const [line1, setLine1] = useState(startAddress.line1);
+  const [line2, setLine2] = useState(startAddress.line2);
+  const [city, setCity] = useState(startAddress.city);
+  const [shipState, setShipState] = useState(startAddress.state);
+  const [zip, setZip] = useState(startAddress.postalCode);
+  const [shipping, setShipping] = useState<InStoreShippingChoice>(edit?.shippingChoice ?? 'insured');
+  const [customFee, setCustomFee] = useState(edit?.shippingChoice === 'custom' && before ? String(before.shippingFee) : '');
   // "Paid by": one method, or a split across several (owner, 2026-11-16).
-  const [payments, setPayments] = useState(() => newSalePayments('zettle'));
-  const [note, setNote] = useState('');
+  const [payments, setPayments] = useState(() => (before ? salePaymentsFromEdit(before.payments, before.wire, 'zettle') : newSalePayments('zettle')));
+  const [note, setNote] = useState(edit?.note ?? '');
+  // "Discount" (owner, mockup 1 approved 2026-12-11): dollars or a percent off the items, before tax.
+  const [discount, setDiscount] = useState(() => (edit && before ? saleDiscountFromEdit(before.orderDiscount, edit.discountPercent) : newSaleDiscount()));
+  const [saved, setSaved] = useState<SaleEditSavedResult | null>(null);
   // "Tax-exempt sale" (owner, 2026-10-27): Florida certificate, AI-read photo or physical copy.
   const [taxBox, setTaxBox] = useState(newTaxExemptBox);
   const [busy, setBusy] = useState<RecordAction | null>(null);
@@ -133,7 +167,8 @@ export default function InStoreSaleForm({
   // Same rules the route records with (lib/in-store-sale.ts). Until a valid
   // state is typed a shipment is shown taxed, so the total never drops on a typo.
   const owesTax = shipped && stateCode ? inStoreChargesTax('ship', stateCode) : true;
-  const exempt = taxExemptApplies(taxBox);
+  // A saved exemption stays (the certificate is on the order); the box only adds one to a sale that had none.
+  const exempt = Boolean(edit?.exempt) || taxExemptApplies(taxBox);
   const chargesTax = owesTax && !exempt;
   const shippingFee = !shipped
     ? 0
@@ -142,14 +177,44 @@ export default function InStoreSaleForm({
       : priceValue != null ? inStoreTableShippingFee(shipping, priceValue) : null;
   // "Bullion — no sales tax" items (2026-11-24) are left out of the 6%.
   const taxFree = saleItemsTaxFree(items);
-  const totals = priceValue != null && shippingFee != null
-    ? inStoreTotals(priceValue, { shippingFee, chargesTax, taxFree })
+  // The discount in dollars for the items typed so far; null while the box holds something that is not one.
+  const discountAmount = saleDiscountAmount(discount, priceValue);
+  const totals = priceValue != null && shippingFee != null && discountAmount != null
+    ? inStoreTotals(priceValue, { shippingFee, chargesTax, taxFree, discount: discountAmount })
     : null;
   const paymentParts = salePaymentParts(payments, totals?.total ?? null);
   const paymentsProblem = salePaymentsProblem(payments, totals?.total ?? null);
 
+  /** Edit mode: the form as the edit engine's "after" state (null until the totals are known). */
+  const after: OrderEditState | null = edit && before && totals && shippingFee != null
+    ? {
+      ...before,
+      customerName: `${firstName.trim()} ${lastName.trim()}`.trim(),
+      customerEmail: email.trim(),
+      customerPhone: phone.trim(),
+      shippingAddress: showAddress ? editAddressFromSale({ line1, line2, city, state: shipState, zip }, startAddress.country) : { ...EMPTY_ADDRESS },
+      shippingMethod: shipped ? 'shipping' : 'pickup',
+      shippingFee,
+      orderDiscount: totals.discount,
+      // An exempt order is saved with the tax rule off (the certificate decides): keep it, or the list shows a change nobody made.
+      chargesTax: exempt ? before.chargesTax : true,
+      items: editItemsPayload(before.items, items),
+      payments: paymentParts ?? before.payments,
+      wire: salePaymentsHaveWire(payments) ? { receivedOn: payments.wire.paidOn, memo: payments.wire.memo.trim() || null } : null,
+    }
+    : null;
+  const editChanges: OrderChange[] = edit && before && after && totals
+    ? [
+      ...describeChanges(before, after, edit.rules.emptyPaidBy),
+      ...totalsChanges(edit.saved, { subtotal: totals.subtotal, discount: totals.discount, shippingFee: totals.shippingFee, tax: totals.tax, total: totals.total, taxNotCharged: 0 }),
+      ...(!edit.exempt && taxExemptApplies(taxBox) ? [{ label: 'Tax-exempt', before: '—', after: taxBox.certificateId ? 'certificate on file' : exemptShortTag({ certType: taxBox.certType || null, certNumber: taxBox.certNumber }) }] : []),
+      ...(note.trim() !== edit.note ? [{ label: 'Note', before: edit.note || '—', after: note.trim() || '—' }] : []),
+      ...(receiptLanguage !== edit.receiptLanguage ? [{ label: 'Receipt language', before: edit.receiptLanguage === 'es' ? 'Spanish' : 'English', after: receiptLanguage === 'es' ? 'Spanish' : 'English' }] : []),
+    ]
+    : [];
+
   function changeEmail(next: string) {
-    if (!email.trim() && next.trim()) setEmailCopy(true);
+    if (!edit && !email.trim() && next.trim()) setEmailCopy(true);
     if (!next.trim()) setEmailCopy(false);
     setEmail(next);
   }
@@ -159,6 +224,7 @@ export default function InStoreSaleForm({
     setFirstName(''); setLastName(''); setPhone(''); setEmail(''); setEmailCopy(false); setReceiptLanguage('en'); setPayments(newSalePayments('zettle')); setNote('');
     setDelivery('pickup'); setMailingOn(false); setLine1(''); setLine2(''); setCity(''); setShipState(''); setZip('');
     setShipping('insured'); setCustomFee('');
+    setDiscount(newSaleDiscount());
     setTaxBox(newTaxExemptBox());
     setError(null); setRecorded(null); setPrintNote(null);
   }
@@ -186,6 +252,8 @@ export default function InStoreSaleForm({
     const problem = saleItemsProblem(items);
     if (problem) { setError(problem.charAt(0).toUpperCase() + problem.slice(1)); return; }
     if (priceValue == null) { setError('Enter the price sold, e.g. 1460.'); return; }
+    const discountProblem = saleDiscountProblem(discount, priceValue);
+    if (discountProblem) { setError(discountProblem); return; }
     const exemptProblem = taxExemptProblem(taxBox);
     if (exemptProblem) { setError(exemptProblem); return; }
     if (!totals) {
@@ -193,6 +261,7 @@ export default function InStoreSaleForm({
       return;
     }
     if (paymentsProblem || !paymentParts) { setError(paymentsProblem ?? 'Enter each payment amount.'); return; }
+    if (edit) { await saveEdit(print); return; }
     setBusy(action);
     setPrintNote(null);
     try {
@@ -212,6 +281,7 @@ export default function InStoreSaleForm({
           },
           ...salePaymentsPayload(payments, totals.total),
           note,
+          discount: saleDiscountPayload(discount),
           taxExempt: taxExemptPayload(taxBox),
           print,
           sendToStation: action === 'station',
@@ -232,6 +302,7 @@ export default function InStoreSaleForm({
         emailCopy: emailCopy && Boolean(email.trim()),
         summary: items.map((item) => (item.mode === 'listed' && item.selected ? `#${item.selected.inventory_number ?? '—'} · ${item.selected.title}` : saleItemLabel(item))),
         total: totals.total,
+        discount: totals.discount,
         payments: paymentParts,
         customer: `${firstName.trim()} ${lastName.trim()} · ${phone.trim()}`,
         shipTo: data.shipped
@@ -256,6 +327,74 @@ export default function InStoreSaleForm({
     } finally {
       setBusy(null);
     }
+  }
+
+  /**
+   * Edit mode (owner, mockup 3, 2026-12-11): the same save as ✎ Edit order —
+   * `/api/admin/orders/[id]/edit` with the form as the "after" state plus
+   * `sale: {…}` (the note, the receipt language, a new certificate). The engine
+   * writes the Change history row; nothing is emailed unless ticked.
+   */
+  async function saveEdit(print: boolean) {
+    if (!edit || !after || !totals) return;
+    setBusy(print ? 'print' : 'record');
+    setPrintNote(null);
+    try {
+      const res = await fetch(`/api/admin/orders/${edit.orderId}/edit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...after,
+          ...saleWirePayload(payments),
+          sale: {
+            kind: 'in_store',
+            note,
+            receiptLanguage,
+            discountPercent: discount.kind === 'percent' && discountAmount ? Number(discount.value) : null,
+            deliveryNote: saleDeliveryNote({ method: delivery, shipping, shippingFee: shippingFee ?? 0, hasAddress: showAddress && [line1, line2, city, shipState, zip].some((value) => value.trim()) }),
+            taxExempt: edit.exempt ? null : taxExemptPayload(taxBox),
+          },
+          print,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { setError(data.error ?? 'Could not save the changes.'); return; }
+      const warnings: string[] = Array.isArray(data.warnings) ? data.warnings : [];
+      let emailed: boolean | null = data.recorded ? Boolean(data.receiptEmailed) : null;
+      if (emailCopy && email.trim() && !data.recorded) {
+        const sent = await fetch(`/api/admin/orders/${edit.orderId}/email-invoice`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ recipient: email.trim(), itemDiscounts: {} }),
+        });
+        emailed = sent.ok;
+        if (!sent.ok) warnings.push('Saved, but the updated receipt was not emailed. Send it from the order.');
+      }
+      const paper: PaperReceipt | null = data.paper ?? null;
+      setSaved({ changes: Array.isArray(data.changes) ? data.changes : [], warnings, emailed, recorded: Boolean(data.recorded), paper, historySaved: data.historySaved !== false });
+      if (print) {
+        if (paper) void printReceipt(paper);
+        else setPrintNote('The changes are saved, but the receipt could not be read back to print. Press Print receipt.');
+      }
+      window.scrollTo({ top: 0 });
+    } catch {
+      setError('Could not reach the server. Nothing was saved — try again.');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  if (saved && edit) {
+    return (
+      <SaleEditSaved
+        edit={edit}
+        result={saved}
+        adminBasePath={adminBasePath}
+        onPrint={(paper) => void printReceipt(paper)}
+        printNote={printNote}
+        onEditAgain={() => window.location.reload()}
+      />
+    );
   }
 
   if (recorded) {
@@ -292,6 +431,7 @@ export default function InStoreSaleForm({
               </span>
             </div>
           )}
+          {recorded.discount > 0 && <div className="flex justify-between gap-3"><span style={hintStyle}>Discount</span><span>−{formatCurrency(recorded.discount)}</span></div>}
           <div className="flex justify-between gap-3 border-t pt-3 text-xl font-bold" style={{ ...cardStyle, fontFamily: 'var(--font-headline)' }}><span>Total</span><span>{formatCurrency(recorded.total)}</span></div>
         </div>
         <div className="rounded-[1.25rem] border bg-white p-5 grid gap-2 text-sm" style={cardStyle}>
@@ -320,6 +460,8 @@ export default function InStoreSaleForm({
   }
 
   return (
+    <div className="grid gap-4">
+    {edit && <SaleEditBanner edit={edit} adminBasePath={adminBasePath} />}
     <form onSubmit={onSubmit} className="grid gap-6 lg:grid-cols-[1.25fr_1fr] items-start">
       <div className="grid gap-4">
         <section className="rounded-[1.25rem] border bg-white p-5 grid gap-4" style={cardStyle}>
@@ -335,7 +477,7 @@ export default function InStoreSaleForm({
             products={products}
             spotData={spotData}
             priceLabel="Price sold (before tax)"
-            listedNote="marketplace listings end on save"
+            listedNote={edit ? 'a piece removed here goes back on sale; one added is marked sold' : 'marketplace listings end on save'}
           />
         </section>
 
@@ -348,7 +490,7 @@ export default function InStoreSaleForm({
             <div className="block">
               <div className="flex items-baseline justify-between gap-2">
                 <label htmlFor="in-store-email" className={label} style={{ ...labelStyle, margin: 0 }}>Email<Optional /></label>
-                <label className="flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap cursor-pointer" style={{ color: 'var(--color-on-surface)', opacity: email.trim() ? 1 : 0.45 }}>
+                {!edit && <label className="flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap cursor-pointer" style={{ color: 'var(--color-on-surface)', opacity: email.trim() ? 1 : 0.45 }}>
                   <input
                     type="checkbox"
                     checked={emailCopy && Boolean(email.trim())}
@@ -359,11 +501,13 @@ export default function InStoreSaleForm({
                     style={{ accentColor: 'var(--color-primary)' }}
                   />
                   Email copy
-                </label>
+                </label>}
               </div>
               <input id="in-store-email" className="form-field mt-[0.3rem]" inputMode="email" value={email} onChange={(e) => changeEmail(e.target.value)} placeholder="name@example.com" autoComplete="off" />
               <span className="mt-1 block text-xs" style={hintStyle}>
-                {!email.trim()
+                {edit
+                  ? 'Where receipts for this order go. Tick “Email the customer the updated receipt” under the total to send one now.'
+                  : !email.trim()
                   ? 'Type an email to send the receipt.'
                   : emailCopy
                     ? (shipped ? 'The receipt is emailed when you record the sale; the tracking email goes here too.' : 'The receipt is emailed when you record the sale.')
@@ -377,7 +521,14 @@ export default function InStoreSaleForm({
               <span className="text-xs" style={hintStyle}>The receipt you print and the emails the customer gets are in Spanish. Your copy of the order stays in English.</span>
             )}
           </div>
-          <TaxExemptSaleBox box={taxBox} onChange={(next) => { setTaxBox(next); setError(null); }} />
+          {edit?.exempt ? (
+            <div className="rounded-xl border px-3 py-2 text-sm flex items-center gap-2" style={{ borderColor: '#b7dcc4', background: '#f1f8f3' }}>
+              <strong style={{ color: '#16653c' }}>Tax-exempt · {edit.exempt}</strong>
+              <span className="text-xs" style={hintStyle}>on file for this order — the exemption stays; the certificate is under the order.</span>
+            </div>
+          ) : (
+            <TaxExemptSaleBox box={taxBox} onChange={(next) => { setTaxBox(next); setError(null); }} />
+          )}
         </section>
 
         <SaleDeliverySection
@@ -404,7 +555,11 @@ export default function InStoreSaleForm({
 
         <section className="rounded-[1.25rem] border bg-white p-5 grid gap-4" style={cardStyle}>
           <h2 className="text-lg font-bold" style={{ fontFamily: 'var(--font-headline)', color: 'var(--color-on-surface)' }}>{payments.split ? '4. Paid by · split' : '4. Paid by'}</h2>
+          {edit && before && before.payments.length === 0 && (
+            <span className="text-xs" style={hintStyle}>Saved as <strong>{edit.paymentLabel}</strong>. The method picked here {edit.rules.recordsPayment ? 'records the payment with this save' : 'only changes our record of how it was paid'}.</span>
+          )}
           <SalePaymentsEditor draft={payments} onChange={(next) => { setPayments(next); setError(null); }} total={totals?.total ?? null} />
+          {edit?.rules.notes.map((warning) => <span key={warning} className="text-xs" style={{ color: '#8a6d00' }}>{warning}</span>)}
           <label className="block">
             <span className={label} style={labelStyle}>Note<Optional /></span>
             <input className="form-field" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder="Traded in a ring, $200 credit applied" />
@@ -428,6 +583,7 @@ export default function InStoreSaleForm({
             <span>{items.length > 1 ? `Items · ${items.length}` : 'Item'}</span>
             <span>{priceValue != null ? formatCurrency(priceValue) : '—'}</span>
           </div>
+          <SaleDiscountRow draft={discount} onChange={(next) => { setDiscount(next); setError(null); }} subtotal={priceValue} totals={totals} disabled={Boolean(busy)} />
           {shipped && (
             <div className="flex justify-between text-sm">
               <span>{shipping === 'none' ? 'Shipping · no charge' : `Shipping · ${shipping === 'custom' ? 'custom' : IN_STORE_SHIPPING_LABELS[shipping].replace(' shipping', '')}`}</span>
@@ -439,7 +595,7 @@ export default function InStoreSaleForm({
               {exempt && owesTax
                 ? <>FL sales tax · <strong style={{ color: '#16653c' }}>exempt</strong></>
                 : chargesTax
-                  ? totals && totals.taxFree > 0
+                  ? totals && (totals.taxFree > 0 || totals.discount > 0)
                     ? totals.tax > 0 ? `FL sales tax · 6% on ${formatCurrency(totals.taxable)}` : 'FL sales tax · none'
                     : 'FL sales tax · 6%'
                   : 'FL sales tax'}
@@ -460,7 +616,7 @@ export default function InStoreSaleForm({
               <span>{IN_STORE_PAYMENT_LABELS[part.method]}</span><span>{formatCurrency(part.amount)}</span>
             </div>
           ))}
-          <span className="text-xs" style={hintStyle}>
+          {!edit && <span className="text-xs" style={hintStyle}>
             {payments.split
               ? paymentParts && !paymentsProblem
                 ? <>Collect <strong>{salePaymentsCollectPhrase(paymentParts)}</strong> before recording.</>
@@ -470,13 +626,30 @@ export default function InStoreSaleForm({
                 : payments.paidBy === 'store_credit'
                   ? 'Recording does not take a payment — the customer’s store credit covers it.'
                   : 'Recording does not take a payment — the money is already in hand.'}
-          </span>
+          </span>}
           {payments.split && paymentsProblem && paymentParts && (
             <div className="rounded-lg px-3 py-2 text-sm" role="alert" style={{ background: 'color-mix(in srgb, var(--color-error) 10%, transparent)', color: 'var(--color-error)' }}>{paymentsProblem}</div>
           )}
           {error && (
             <div className="rounded-lg px-3 py-2 text-sm" role="alert" style={{ background: 'color-mix(in srgb, var(--color-error) 10%, transparent)', color: 'var(--color-error)' }}>{error}</div>
           )}
+          {edit ? (
+            <>
+              <SaleEditChanges changes={editChanges} />
+              <label className="flex items-start gap-2.5 text-sm cursor-pointer" style={{ opacity: email.trim() ? 1 : 0.5 }}>
+                <input type="checkbox" checked={emailCopy && Boolean(email.trim())} disabled={!email.trim()} onChange={(e) => setEmailCopy(e.target.checked)} className="w-[18px] h-[18px] mt-0.5 flex-shrink-0" style={{ accentColor: 'var(--color-primary)' }} />
+                <span>Email the customer the updated receipt<span className="block text-xs" style={hintStyle}>{email.trim() ? `To ${email.trim()} — off unless ticked.` : 'Type an email above to send one.'}</span></span>
+              </label>
+              <div className="grid gap-2 pt-1">
+                <button type="submit" className="gold-button text-xs" disabled={Boolean(busy) || (payments.split && Boolean(paymentsProblem))}>{busy === 'record' ? 'Saving…' : totals ? `Save changes · ${formatCurrency(totals.total)}` : 'Save changes'}</button>
+                <button type="button" className="outline-button text-xs" style={{ borderWidth: '1.5px', borderColor: '#b5890c' }} disabled={Boolean(busy) || (payments.split && Boolean(paymentsProblem))} onClick={() => void record('print')}>
+                  {busy === 'print' ? 'Saving…' : 'Save & print receipt'}
+                </button>
+                <Link href={`${adminBasePath}/orders/${edit.orderId}`} className="outline-button text-xs">Cancel</Link>
+              </div>
+              <span className="text-xs" style={hintStyle}>Saved to the same order (no new order number). The order’s Change history gets an “Edit order” entry with every before → after.</span>
+            </>
+          ) : (
           <div className="grid gap-2 pt-1">
             <button type="submit" className="gold-button text-xs" disabled={Boolean(busy) || (payments.split && Boolean(paymentsProblem))}>{busy === 'record' ? 'Recording…' : totals ? `Record sale · ${formatCurrency(totals.total)}` : 'Record sale'}</button>
             <button type="button" className="outline-button text-xs" style={{ borderWidth: '1.5px', borderColor: '#b5890c' }} disabled={Boolean(busy) || (payments.split && Boolean(paymentsProblem))} onClick={() => void record('print')}>
@@ -487,10 +660,15 @@ export default function InStoreSaleForm({
             </button>
             <button type="button" className="text-xs underline justify-self-start" style={hintStyle} onClick={clearAll} disabled={Boolean(busy)}>Clear</button>
           </div>
+          )}
         </section>
         <section className="rounded-[1.25rem] border bg-white p-5 grid gap-2" style={cardStyle}>
           <h2 className="text-sm font-bold" style={{ fontFamily: 'var(--font-headline)', color: 'var(--color-on-surface)' }}>On record</h2>
-          {shipped ? (
+          {edit ? (
+            <span className="text-xs" style={hintStyle}>
+              The same order, corrected: the receipt, the order page and the Change history all show the new values. A listed piece removed here goes back on sale; one added is marked sold. The internal note is rewritten to match; your note stays as you leave it here.
+            </span>
+          ) : shipped ? (
             <span className="text-xs" style={hintStyle}>
               An order like any web sale, marked paid and <strong>waiting to ship</strong>. Listed items are marked sold and their eBay/Etsy listings end on the next sweep. The receipt shows the Ship-to address. When you mark it <strong>Shipped</strong> in Orders and add the tracking number, the customer gets the &ldquo;Your order has shipped&rdquo; email.
             </span>
@@ -502,5 +680,6 @@ export default function InStoreSaleForm({
         </section>
       </div>
     </form>
+    </div>
   );
 }

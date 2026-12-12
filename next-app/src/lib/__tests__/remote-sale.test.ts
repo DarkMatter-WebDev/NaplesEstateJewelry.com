@@ -86,6 +86,18 @@ describe('remote invoice rules', () => {
     expect(payPageTotals({ subtotal: 2610, shipping_fee: 99, shipping_method: 'shipping' }, null)).toMatchObject({ tax: 162.54, total: 2871.54 });
   });
 
+  // "Discount" (owner, mockup 1 approved 2026-12-11).
+  it('keeps the invoice\'s discount at every address — the same dollars, off before the tax', () => {
+    const order = { subtotal: 1460, discount: 100, shipping_fee: 59, shipping_method: 'shipping' };
+    expect(payPageTotals(order, 'FL')).toMatchObject({ discount: 100, taxable: 1360, tax: 85.14, total: 1504.14 });
+    expect(payPageTotals(order, 'GA')).toMatchObject({ discount: 100, tax: 0, total: 1419 });
+    expect(payPageTotals({ ...order, discount: null }, 'FL')).toMatchObject({ discount: 0, total: 1610.14 });
+    const sent = normalizeRemoteSaleInput({ items: [chain], customer, pay, discount: { kind: 'amount', value: '100' } });
+    expect(sent).toMatchObject({ value: { subtotal: 1460, discount: 100, discountPercent: null, tax: 81.6, total: 1441.6 } });
+    expect(normalizeRemoteSaleInput({ items: [chain], customer, pay, discount: { kind: 'percent', value: '5' } })).toMatchObject({ value: { discount: 73, discountPercent: 5 } });
+    expect(normalizeRemoteSaleInput({ items: [chain], customer, pay, discount: { kind: 'amount', value: '9999' } })).toHaveProperty('error');
+  });
+
   it('reads the invoice state from the order first, then the row', () => {
     const row = { cancelled_at: null, expires_at: '2026-10-28T12:00:00Z' };
     const now = new Date('2026-10-21T12:00:00Z');
@@ -239,6 +251,10 @@ describe('Save draft (owner, 2026-10-21)', () => {
     expect(form.linkHours).toBe(168);
     expect(sanitizeRemoteDraft({ linkDays: 3 }).linkHours).toBe(72);
     expect(sanitizeRemoteDraft({ linkHours: 5 }).linkHours).toBe(5);
+    // The discount box as typed (2026-12-11); a draft from before reopens empty, in dollars.
+    expect(sanitizeRemoteDraft({ discount: { kind: 'percent', value: '10' } }).discount).toEqual({ kind: 'percent', value: '10' });
+    expect(sanitizeRemoteDraft({ discount: { kind: 'bogus', value: 42 } }).discount).toEqual({ kind: 'amount', value: '' });
+    expect(sanitizeRemoteDraft({}).discount).toEqual({ kind: 'amount', value: '' });
     expect(form.message).toHaveLength(300);
     expect(sanitizeRemoteDraft(null).items).toEqual([]);
     expect(sanitizeRemoteDraft({ items: Array.from({ length: 30 }, () => ({ mode: 'unlisted', title: 'x' })) }).items).toHaveLength(20);

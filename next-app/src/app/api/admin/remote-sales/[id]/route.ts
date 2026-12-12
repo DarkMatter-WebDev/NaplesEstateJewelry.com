@@ -3,7 +3,7 @@ import { requireAdmin } from '@/lib/admin-auth';
 import { createServiceClient } from '@/lib/supabase/service';
 import { recordOfflinePayment } from '@/lib/instant-sale-server';
 import { REMOTE_PAYMENT_METHODS, normalizeSalePayments, remotePaymentMethodValue, salePaymentReference } from '@/lib/in-store-sale';
-import { invoiceLinkHours, normalizeWireReceipt, remoteLinkExpiry, wireReceiptReference } from '@/lib/remote-sale';
+import { invoiceLinkHours, remoteLinkExpiry, saleWireReceipt, wireReceiptColumn, wireReceiptReference } from '@/lib/remote-sale';
 import { legacyRemoteLinkDays, linkHoursProblem, parseLinkHours } from '@/lib/link-hours';
 import { cardData, findRemoteInvoiceById, sendRemoteInvoiceEmail } from '@/lib/remote-sale-server';
 
@@ -98,10 +98,10 @@ export async function POST(req: Request, { params }: Props) {
     const payment = normalizeSalePayments(body, Number(found.order.total), { methods: REMOTE_PAYMENT_METHODS });
     if ('error' in payment) return NextResponse.json({ error: payment.error }, { status: 400 });
     const { paidBy, payments } = payment.value;
-    // A wire on its own carries the day it landed; a wire inside a split is recorded like any other part.
-    const wire = paidBy === 'wire' ? normalizeWireReceipt(body) : null;
-    if (wire && 'error' in wire) return NextResponse.json({ error: wire.error }, { status: 400 });
-    const wireReceipt = wire && 'value' in wire ? wire.value : null;
+    // A wire among the payments carries the day it landed (`wire: { paidOn, memo }` from the chips, or the two fields from "Mark paid by wire").
+    const wire = saleWireReceipt(body, payments);
+    if ('error' in wire) return NextResponse.json({ error: wire.error }, { status: 400 });
+    const wireReceipt = wire.value;
     const paid = await recordOfflinePayment(service, {
       orderId: found.order.id,
       orderNumber: found.order.order_number,
@@ -109,13 +109,13 @@ export async function POST(req: Request, { params }: Props) {
       paidBy,
       payments,
       paymentMethodValue: remotePaymentMethodValue(paidBy),
-      reference: wireReceipt ? wireReceiptReference(wireReceipt) : salePaymentReference('Invoice', paidBy, payments),
+      reference: wireReceipt && paidBy === 'wire' ? wireReceiptReference(wireReceipt) : salePaymentReference('Invoice', paidBy, payments),
       captureIdPrefix: 'remote',
       pickedUp: false,
       note: null,
       recordedBy: admin.user.email ?? null,
       sendCustomerReceipt: true,
-      wire: wireReceipt ? { received_on: wireReceipt.receivedOn, memo: wireReceipt.memo } : null,
+      wire: wireReceiptColumn(wireReceipt),
     });
     if (!paid.ok) return NextResponse.json({ error: paid.error }, { status: paid.status });
     return NextResponse.json({ recorded: true, receiptEmailed: paid.receiptEmailed, wire: wireReceipt });

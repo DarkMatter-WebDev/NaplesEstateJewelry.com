@@ -16,6 +16,8 @@ export type PayInvoiceData = {
   due: string;
   items: PayInvoiceItem[];
   subtotal: number;
+  /** "Discount" (2026-12-11): dollars off the items before tax; absent or 0 = none. */
+  discount?: number;
   /** The bullion lines' total (2026-11-24): never taxed, at any address. */
   taxFree?: number;
   shippingFee: number;
@@ -67,7 +69,7 @@ export default function PayInvoiceClient({ data, locale, paypalClientId }: { dat
   const set = (patch: Partial<typeof form>) => setForm((current) => ({ ...current, ...patch }));
 
   const stateCode = data.ships ? normalizeUsState(form.state) : null;
-  const totals = payPageTotals({ subtotal: data.subtotal, shipping_fee: data.shippingFee, shipping_method: data.ships ? 'shipping' : 'pickup', tax_exempt: Boolean(data.taxExempt) }, stateCode, data.taxFree ?? 0);
+  const totals = payPageTotals({ subtotal: data.subtotal, discount: data.discount ?? 0, shipping_fee: data.shippingFee, shipping_method: data.ships ? 'shipping' : 'pickup', tax_exempt: Boolean(data.taxExempt) }, stateCode, data.taxFree ?? 0);
 
   const missing: string[] = [];
   if (!form.first_name.trim()) missing.push(isEs ? 'nombre' : 'first name');
@@ -166,6 +168,7 @@ export default function PayInvoiceClient({ data, locale, paypalClientId }: { dat
 
       <section className="rounded-[1.25rem] border p-5 grid gap-2.5" style={{ ...cardStyle, background: 'var(--color-surface-container-low)' }}>
         <div className="flex justify-between text-sm"><span>{isEs ? `Artículos · ${data.items.length}` : `Items · ${data.items.length}`}</span><span>{formatCheckoutCurrency(totals.subtotal)}</span></div>
+        {totals.discount > 0 && <div className="flex justify-between text-sm"><span>{isEs ? 'Descuento' : 'Discount'}</span><span>−{formatCheckoutCurrency(totals.discount)}</span></div>}
         {data.ships && <div className="flex justify-between text-sm"><span>{data.shippingLabel}</span><span>{formatCheckoutCurrency(totals.shippingFee)}</span></div>}
         {data.taxExempt && (
           <div className="text-sm" style={{ borderLeft: '3px solid #d4af37', background: '#fbf7e8', padding: '0.6rem 0.8rem', borderRadius: 10 }}>

@@ -15,20 +15,32 @@
  *   (with their share of shipping); a tax-exempt certificate = none. Ship with
  *   no state typed yet keeps the tax on. "Charge FL sales tax when it applies"
  *   (`chargesTax`) turns it off by hand.
- * - PAID BY (orders paid outside the site: `in_store_*` / `remote_*`): the
- *   payments must add up to the new total to save (owner pick 1). One payment
- *   follows the total by itself. A Trade-in credit part stays as it is (it is
- *   the buy receipt's amount).
+ * - PAID BY — on EVERY order since the reopen mockup (owner, 2026-12-11,
+ *   decisions 2 + 3 + 6):
+ *   · paid outside the site (`in_store_*` / `remote_*`): the payments must add
+ *     up to the new total to save (owner pick 1). One payment follows the
+ *     total by itself. A Trade-in credit part stays as it is (it is the buy
+ *     receipt's amount) — except on the Trade-in screen's own edit, which
+ *     changes both halves together (`keepFixedMoney` → `tradeEditable`).
+ *   · NOT PAID YET (an unpaid invoice, a web order left at checkout): the chip
+ *     "Not paid yet" is the saved state; picking a method RECORDS the payment
+ *     on save — the same as the invoice card's Record payment (order paid,
+ *     listed pieces sold, paid receipt out, pay link closed).
+ *   · paid through PayPal (or marked paid by hand): "Paid by" can be changed as
+ *     a RECORD — with the warning, never a lock. PayPal's refund stays PayPal's.
+ *   · Wire transfer is a method everywhere; it carries the day it landed and
+ *     the bank's reference (`wire`, a `WireReceipt`).
  * - REFUNDED (paid, not PayPal): a refund that was only marked can be set back
- *   to 0. ⛔ PayPal orders keep "Paid by" and Refunded read-only — PayPal's own
- *   refunds (`apply_paypal_refund`) keep that number right — and get a warning
- *   that changing the total charges / refunds nothing in PayPal.
+ *   to 0. ⛔ PayPal orders keep Refunded read-only — PayPal's own refunds
+ *   (`apply_paypal_refund`) keep that number right — and get a warning that
+ *   changing the total charges / refunds nothing in PayPal.
  */
 
 import {
   IN_STORE_PAYMENT_METHODS,
   inStoreChargesTax,
   inStoreTotals,
+  paymentMethodLabel,
   readSalePaymentParts,
   readSaleTradeIn,
   SALE_PAYMENTS_MAX,
@@ -39,6 +51,7 @@ import {
   type SalePaymentMethod,
   type SalePaymentPart,
 } from '@/lib/in-store-sale';
+import { formatWireDate, readWireReceipt, saleWireReceipt, type WireReceipt } from '@/lib/remote-sale';
 import { normalizeUsState } from '@/lib/us-address';
 
 export const ORDER_CHANGES_SQL_FILE = 'supabase/order-changes-2026-11.sql';
@@ -126,6 +139,10 @@ export type OrderForEdit = {
   trade_in?: unknown;
   /** `payment_response->payments` (split payment parts). */
   split_payments?: unknown;
+  /** `payment_response->wire` (a wire transfer's day received + reference). */
+  wire_receipt?: unknown;
+  /** The order was made by Remote sale → Email invoice (a `remote_sale_invoices` row exists). */
+  remote_invoice?: boolean;
 };
 
 export type OrderEditRules = {
@@ -133,10 +150,16 @@ export type OrderEditRules = {
   deleted: boolean;
   paypal: boolean;
   tradeIn: boolean;
-  /** Paid outside the site (`in_store_*` / `remote_*`): "Paid by" can be edited. */
+  /** "Paid by" can be edited — every order that is not in the Recycle Bin (2026-12-11). */
   paymentsEditable: boolean;
-  /** `in_store` / `remote` — the prefix a changed payment method is saved with. */
-  paymentPrefix: 'in_store' | 'remote' | null;
+  /** Paid outside the site (`in_store_*` / `remote_*`): the saved parts are the starting "Paid by", and it can never be emptied. */
+  paidOffline: boolean;
+  /** Not paid yet: a method picked RECORDS the payment on save (owner decision 2, 2026-12-11). */
+  recordsPayment: boolean;
+  /** `in_store` / `remote` — the prefix a changed payment method is saved with (an invoice's order is `remote`). */
+  paymentPrefix: 'in_store' | 'remote';
+  /** How "Paid by" reads while the state has no parts: "Not paid yet", "PayPal", "Manual". */
+  emptyPaidBy: string;
   /** Paid, not PayPal: the Refunded amount can be edited (e.g. a refund only marked). */
   refundEditable: boolean;
   /** Warnings shown in the window — never locks (owner, 2026-11-26). */
@@ -154,12 +177,20 @@ export function orderEditRules(order: OrderForEdit): OrderEditRules {
   const paid = isPaidStatus(order.payment_status);
   const trade = readSaleTradeIn(order.trade_in);
   const tradeIn = Boolean(order.trade_in);
-  const paypal = String(order.payment_method ?? '').toLowerCase() === 'paypal';
-  const offline = OFFLINE_METHOD.exec(String(order.payment_method ?? ''));
-  const paymentsEditable = paid && Boolean(offline);
+  const method = String(order.payment_method ?? '').toLowerCase();
+  const paypal = method === 'paypal';
+  const offline = OFFLINE_METHOD.exec(method);
+  const deleted = Boolean(order.deleted_at);
+  const paidOffline = paid && Boolean(offline);
+  // An invoice's order stays "remote" however it ends up paid (online, by wire, recorded).
+  const remote = order.remote_invoice === true || method === 'invoice' || offline?.[1] === 'remote';
   const notes: string[] = [];
   if (paid && paypal) {
     notes.push(`PayPal charged ${money(Number(order.total) || 0)}. Changing the total here doesn't charge or refund anything in PayPal — it only changes our record. To give money back, use Refund in PayPal (it can't return more than PayPal took).`);
+    notes.push('Paid by reads PayPal. Picking another method only changes our record of how it was paid — nothing moves in PayPal.');
+  }
+  if (!paid && !deleted) {
+    notes.push('Not paid yet. Pick how it was paid to record the payment with this save: the order is marked paid, listed pieces sold, and the paid receipt emailed — the same as Record payment.');
   }
   if (tradeIn) {
     notes.push(trade
@@ -168,11 +199,14 @@ export function orderEditRules(order: OrderForEdit): OrderEditRules {
   }
   return {
     paid,
-    deleted: Boolean(order.deleted_at),
+    deleted,
     paypal,
     tradeIn,
-    paymentsEditable,
-    paymentPrefix: offline ? (offline[1] as 'in_store' | 'remote') : null,
+    paymentsEditable: !deleted,
+    paidOffline,
+    recordsPayment: !paid && !deleted,
+    paymentPrefix: remote ? 'remote' : 'in_store',
+    emptyPaidBy: paid ? (offline ? '—' : paymentMethodLabel(order.payment_method)) : 'Not paid yet',
     refundEditable: paid && !paypal,
     notes,
   };
@@ -233,6 +267,9 @@ export function defaultChargesTax(order: OrderRowForEdit): boolean {
 
 // ---- Items + totals ------------------------------------------------------------
 
+/** An unlisted piece's description beyond its name — what the receipt prints (2026-12-11, the reopened forms edit it). */
+export type EditItemDetails = { metal: string | null; purity: string | null; gramWeight: number | null; photoUrl: string | null };
+
 export type EditItem = {
   /** Existing `order_items.id`; null = added in this edit. */
   id: string | null;
@@ -246,7 +283,16 @@ export type EditItem = {
   removed: boolean;
   /** Listing number shown under a listed piece. */
   inventoryNumber?: string | null;
+  /** Metal, purity, weight and photo (an unlisted piece); undefined = not sent, leave as saved. */
+  details?: EditItemDetails | null;
 };
+
+/** "Gold · 14K · 12.4 g" for the change list; '—' when there is nothing to say. */
+export function detailsText(details: EditItemDetails | null | undefined): string {
+  if (!details) return '—';
+  const parts = [details.metal, details.purity, details.gramWeight != null && details.gramWeight > 0 ? `${details.gramWeight} g` : null].filter((part): part is string => Boolean(part && String(part).trim()));
+  return parts.length > 0 ? parts.join(' · ') : '—';
+}
 
 export function lineSubtotal(item: Pick<EditItem, 'price' | 'quantity'>): number {
   return round2(Math.max(0, Number(item.price) || 0) * Math.max(0, Math.floor(Number(item.quantity) || 0)));
@@ -303,8 +349,14 @@ export type OrderEditState = {
   giftRecipient: string;
   giftMessage: string;
   customerNotes: string;
-  /** "Paid by" (orders paid outside the site; empty otherwise). One part follows the total. */
+  /**
+   * "Paid by": the saved parts of an order paid outside the site; EMPTY on one
+   * not paid yet or paid through PayPal / by hand (`rules.emptyPaidBy` says
+   * which). One part follows the total. Parts on an unpaid order = record the payment.
+   */
   payments: SalePaymentPart[];
+  /** Wire transfer among the payments (2026-12-11): the day it landed + the bank's reference; null otherwise. */
+  wire: WireReceipt | null;
   /** Money given back (0 = none). */
   refundAmount: number;
 };
@@ -326,6 +378,10 @@ export type OrderRowForEdit = OrderForEdit & {
     quantity?: number | null;
     discount?: number | null;
     tax_free_bullion?: boolean;
+    metal_snapshot?: string | null;
+    purity_snapshot?: string | null;
+    gram_weight_snapshot?: number | null;
+    image_snapshot?: string | null;
   }>;
 };
 
@@ -333,9 +389,9 @@ export function normalizeShippingMethod(value: unknown): ShippingMethodValue {
   return value === 'shipping' || value === 'local_delivery' ? value : 'pickup';
 }
 
-/** The "Paid by" an order starts with: its saved parts, or its one method for the whole total. */
+/** The "Paid by" an order starts with: its saved parts, or its one method for the whole total; none until it is paid outside the site. */
 function paymentsFromOrder(order: OrderRowForEdit): SalePaymentPart[] {
-  if (!orderEditRules(order).paymentsEditable) return [];
+  if (!orderEditRules(order).paidOffline) return [];
   const parts = readSalePaymentParts(order.split_payments, 1);
   if (parts) return parts;
   const method = OFFLINE_METHOD.exec(String(order.payment_method ?? ''))?.[2] ?? '';
@@ -359,6 +415,12 @@ function baseStateFromOrder(order: OrderRowForEdit, gift: { recipientName: strin
     bullion: Boolean(item.tax_free_bullion),
     removed: false,
     inventoryNumber: item.inventory_number ?? null,
+    details: {
+      metal: item.metal_snapshot ?? null,
+      purity: item.purity_snapshot ?? null,
+      gramWeight: item.gram_weight_snapshot != null && Number.isFinite(Number(item.gram_weight_snapshot)) ? Number(item.gram_weight_snapshot) : null,
+      photoUrl: item.image_snapshot ?? null,
+    },
   }));
   const lineDiscounts = round2(items.reduce((sum, item) => sum + lineDiscount(item), 0));
   return {
@@ -377,6 +439,7 @@ function baseStateFromOrder(order: OrderRowForEdit, gift: { recipientName: strin
     giftMessage: gift?.message ?? '',
     customerNotes: order.customer_notes ?? '',
     payments: paymentsFromOrder(order),
+    wire: readWireReceipt(order.wire_receipt),
     refundAmount: round2(Math.max(0, Number(order.refund_amount ?? 0) || 0)),
   };
 }
@@ -387,9 +450,9 @@ export function settlePayments(payments: SalePaymentPart[], total: number): Sale
   return payments.map((part) => ({ ...part, amount: round2(Number(part.amount) || 0) }));
 }
 
-/** How "Paid by" reads in the change list: one payment by its name, several with their amounts. */
-function paymentsText(payments: SalePaymentPart[]): string {
-  if (payments.length === 0) return '—';
+/** How "Paid by" reads in the change list: one payment by its name, several with their amounts; `empty` when there are none. */
+export function paymentsText(payments: SalePaymentPart[], empty = '—'): string {
+  if (payments.length === 0) return empty;
   if (payments.length === 1 && payments[0].method !== SALE_TRADE_CREDIT) return salePaymentPartLabel(payments[0]);
   return formatSalePayments(payments);
 }
@@ -403,8 +466,23 @@ export type OrderChange = { label: string; before: string; after: string };
 
 const shown = (value: string) => (value.trim() ? value.trim() : '—');
 
-/** Every difference, worded for the "What will change" list and the history. */
-export function describeChanges(before: OrderEditState, after: OrderEditState): OrderChange[] {
+/** "received Dec 11, 2026 · FH-2291" for the change list; '—' for none. */
+export function wireText(wire: WireReceipt | null): string {
+  if (!wire) return '—';
+  return `received ${formatWireDate(wire.receivedOn)}${wire.memo ? ` · ${wire.memo}` : ''}`;
+}
+
+/** The wire's day or reference changed (only while a wire is among the payments). */
+export function wireChanged(before: OrderEditState, after: OrderEditState): boolean {
+  const hasWire = after.payments.some((part) => part.method === 'wire');
+  return hasWire && wireText(before.wire) !== wireText(after.wire);
+}
+
+/**
+ * Every difference, worded for the "What will change" list and the history.
+ * `emptyPaidBy`: how "Paid by" reads with no parts (`rules.emptyPaidBy`).
+ */
+export function describeChanges(before: OrderEditState, after: OrderEditState, emptyPaidBy = '—'): OrderChange[] {
   const changes: OrderChange[] = [];
   const text = (label: string, a: string, b: string) => {
     if (a.trim() !== b.trim()) changes.push({ label, before: shown(a), after: shown(b) });
@@ -434,12 +512,18 @@ export function describeChanges(before: OrderEditState, after: OrderEditState): 
     if (was.quantity !== item.quantity) changes.push({ label: `Qty · ${item.title.trim()}`, before: String(was.quantity), after: String(item.quantity) });
     if (round2(was.discount) !== round2(item.discount)) changes.push({ label: `Line discount · ${item.title.trim()}`, before: money(was.discount), after: money(item.discount) });
     if (was.bullion !== item.bullion) changes.push({ label: `Bullion, no sales tax · ${item.title.trim()}`, before: was.bullion ? 'Yes' : 'No', after: item.bullion ? 'Yes' : 'No' });
+    // An unlisted piece's description (only when the form sent it; listed pieces keep the listing's).
+    if (item.details !== undefined && !item.productId) {
+      if (detailsText(was.details) !== detailsText(item.details)) changes.push({ label: `Details · ${item.title.trim()}`, before: detailsText(was.details), after: detailsText(item.details) });
+      if ((was.details?.photoUrl ?? null) !== (item.details?.photoUrl ?? null)) changes.push({ label: `Photo · ${item.title.trim()}`, before: was.details?.photoUrl ? 'photo' : '—', after: item.details?.photoUrl ? 'new photo' : '—' });
+    }
   }
 
   if (round2(before.shippingFee) !== round2(after.shippingFee)) changes.push({ label: 'Shipping fee', before: money(before.shippingFee), after: money(after.shippingFee) });
   if (round2(before.orderDiscount) !== round2(after.orderDiscount)) changes.push({ label: 'Order discount', before: money(before.orderDiscount), after: money(after.orderDiscount) });
   if (before.chargesTax !== after.chargesTax) changes.push({ label: 'Charge FL sales tax when it applies', before: before.chargesTax ? 'On' : 'Off', after: after.chargesTax ? 'On' : 'Off' });
-  if (paymentsChanged(before, after)) changes.push({ label: 'Paid by', before: paymentsText(before.payments), after: paymentsText(after.payments) });
+  if (paymentsChanged(before, after)) changes.push({ label: 'Paid by', before: paymentsText(before.payments, emptyPaidBy), after: paymentsText(after.payments, emptyPaidBy) });
+  if (wireChanged(before, after)) changes.push({ label: 'Wire transfer', before: wireText(before.wire), after: wireText(after.wire) });
   if (round2(before.refundAmount) !== round2(after.refundAmount)) {
     changes.push({ label: 'Refunded', before: before.refundAmount > 0 ? money(before.refundAmount) : 'none', after: after.refundAmount > 0 ? money(after.refundAmount) : 'none' });
   }
@@ -543,7 +627,7 @@ export function readEditBody(body: unknown): { state: Omit<OrderEditState, 'isGi
       if (quantity === null || !Number.isInteger(quantity) || quantity < 1 || quantity > EDIT_LIMITS.quantity) return { error: `Check the quantity of "${title}" (1–${EDIT_LIMITS.quantity}).` };
       if (discount === null || discount < 0) return { error: `Check the line discount of "${title}".` };
     }
-    items.push({
+    const item: EditItem = {
       id: typeof r.id === 'string' && r.id ? r.id : null,
       productId: typeof r.productId === 'string' && r.productId ? r.productId : null,
       title,
@@ -552,7 +636,21 @@ export function readEditBody(body: unknown): { state: Omit<OrderEditState, 'isGi
       discount: round2(discount ?? 0),
       bullion: r.bullion === true,
       removed,
-    });
+    };
+    // The reopened forms send an unlisted piece's details; the small window sends none (left as saved).
+    if (r.details && typeof r.details === 'object') {
+      const d = r.details as Record<string, unknown>;
+      const gramWeight = num(d.gramWeight);
+      const photoUrl = str(d.photoUrl, 600);
+      if (photoUrl && !/^https?:\/\//.test(photoUrl)) return { error: `The photo of "${title}" did not upload. Take it again.` };
+      item.details = {
+        metal: str(d.metal, 40) || null,
+        purity: str(d.purity, 30) || null,
+        gramWeight: gramWeight != null && gramWeight > 0 && gramWeight < 100_000 ? Math.round(gramWeight * 1000) / 1000 : null,
+        photoUrl: photoUrl || null,
+      };
+    }
+    items.push(item);
   }
   if (!items.some((item) => !item.removed)) return { error: 'An order needs at least one item. To drop the whole sale, Cancel the order instead.' };
 
@@ -568,6 +666,9 @@ export function readEditBody(body: unknown): { state: Omit<OrderEditState, 'isGi
     const reference = typeof r.reference === 'string' && r.reference.trim() ? r.reference.trim().slice(0, 30) : null;
     payments.push(reference ? { method: method as SalePaymentMethod, amount: round2(amount), reference } : { method: method as SalePaymentMethod, amount: round2(amount) });
   }
+  // Wire transfer (2026-12-11): a wire among the parts needs the day it landed (`wire: { paidOn, memo }`).
+  const wire = saleWireReceipt(b, payments);
+  if ('error' in wire) return { error: wire.error };
   const refundAmount = num(b.refundAmount ?? 0);
   if (refundAmount === null || refundAmount < 0 || refundAmount > EDIT_LIMITS.price) return { error: 'Enter a refunded amount of $0 or more.' };
 
@@ -587,6 +688,7 @@ export function readEditBody(body: unknown): { state: Omit<OrderEditState, 'isGi
       giftMessage: str(b.giftMessage, EDIT_LIMITS.giftMessage),
       customerNotes: str(b.customerNotes, EDIT_LIMITS.notes),
       payments,
+      wire: wire.value,
       refundAmount: round2(refundAmount),
     },
   };
@@ -594,15 +696,21 @@ export function readEditBody(body: unknown): { state: Omit<OrderEditState, 'isGi
 
 /**
  * The parts of a request the rules keep as saved (the server applies this
- * before anything else): PayPal / unpaid orders keep their "Paid by" and
- * Refunded; a Trade-in credit part always stays exactly as saved.
+ * before anything else): PayPal / unpaid orders keep their Refunded; a
+ * Trade-in credit part stays exactly as saved — unless the save comes from the
+ * Trade-in screen itself (`tradeEditable`), which re-figures the credit with
+ * the buy receipt (owner decision 4, 2026-12-11). No wire among the parts =
+ * no wire receipt.
  */
-export function keepFixedMoney(rules: OrderEditRules, before: OrderEditState, after: OrderEditState): OrderEditState {
+export function keepFixedMoney(rules: OrderEditRules, before: OrderEditState, after: OrderEditState, options: { tradeEditable?: boolean } = {}): OrderEditState {
   const tradeParts = before.payments.filter((part) => part.method === SALE_TRADE_CREDIT);
-  const payments = rules.paymentsEditable
-    ? [...tradeParts, ...after.payments.filter((part) => part.method !== SALE_TRADE_CREDIT)]
-    : before.payments;
-  return { ...after, payments, refundAmount: rules.refundEditable ? after.refundAmount : before.refundAmount };
+  const payments = !rules.paymentsEditable
+    ? before.payments
+    : options.tradeEditable
+      ? after.payments
+      : [...tradeParts, ...after.payments.filter((part) => part.method !== SALE_TRADE_CREDIT)];
+  const wire = payments.some((part) => part.method === 'wire') ? after.wire : null;
+  return { ...after, payments, wire, refundAmount: rules.refundEditable ? after.refundAmount : before.refundAmount };
 }
 
 /**
@@ -611,8 +719,9 @@ export function keepFixedMoney(rules: OrderEditRules, before: OrderEditState, af
  */
 export function editRefusal(rules: OrderEditRules, after: OrderEditState, totals: EditTotals): string | null {
   if (rules.deleted) return 'This order is in the Recycle Bin. Restore it before editing.';
-  if (rules.paymentsEditable) {
-    if (after.payments.length === 0) return 'Add how this order was paid ("Paid by").';
+  // Paid outside the site: never without a "Paid by". Unpaid / PayPal: no parts = as it was.
+  if (rules.paidOffline && after.payments.length === 0) return 'Add how this order was paid ("Paid by").';
+  if (after.payments.length > 0) {
     if (after.payments.length > 1 && after.payments.some((part) => part.amount <= 0)) return 'Every payment needs an amount (or remove it).';
     const sum = round2(after.payments.reduce((total, part) => total + part.amount, 0));
     const mismatch = salePaymentsMismatch(sum, totals.total);

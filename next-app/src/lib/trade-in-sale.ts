@@ -29,6 +29,7 @@ import {
 import {
   IN_STORE_NOTE_MAX,
   inStoreTotals,
+  resolveSaleDiscount,
   normalizeSaleItems,
   normalizeSalePayments,
   saleSubtotal,
@@ -51,9 +52,11 @@ export function tradeInBalance(tradeValue: number, saleTotal: number): TradeInBa
  * if the accountant confirms that Florida taxes only the difference on a
  * trade-in, this is the one place that changes.
  */
-export function tradeInSaleTotals(subtotal: number, taxFree = 0) {
+export function tradeInSaleTotals(subtotal: number, taxFree = 0, discount = 0) {
   // `taxFree` (2026-11-24): the bullion items on the sale, never taxed.
-  return inStoreTotals(subtotal, { chargesTax: true, taxFree });
+  // `discount` (2026-12-11): dollars off the items before tax — it shrinks the sale,
+  // so the customer pays less on top of the credit (or the payout to them grows).
+  return inStoreTotals(subtotal, { chargesTax: true, taxFree, discount });
 }
 
 /** "14K yellow gold scrap · 18.2 g; 14K Cuban bracelet · 11 g" — the receipt's lines, for the sale's receipt. */
@@ -78,6 +81,9 @@ export type TradeInSaleInput = {
     /** The bullion part of the subtotal, left out of the tax (2026-11-24). */
     taxFree: number;
     taxable: number;
+    /** "Discount" (2026-12-11): dollars off the items before tax, and the percent it was typed as (or null). */
+    discount: number;
+    discountPercent: number | null;
   };
   balance: TradeInBalance;
   tradeDescription: string;
@@ -152,7 +158,9 @@ export function normalizeTradeInSaleInput(body: unknown, now: Date = new Date())
   const items = normalizeSaleItems(saleSource);
   if ('error' in items) return { error: `What they're buying: ${items.error.charAt(0).toLowerCase()}${items.error.slice(1)}` };
   const subtotal = saleSubtotal(items.value);
-  const totals = tradeInSaleTotals(subtotal, saleTaxFreeSubtotal(items.value));
+  const discount = resolveSaleDiscount(saleSource.discount, subtotal);
+  if ('error' in discount) return discount;
+  const totals = tradeInSaleTotals(subtotal, saleTaxFreeSubtotal(items.value), discount.value.amount);
   const balance = tradeInBalance(gold.value.total, totals.total);
 
   const payments = receiptPayments(receiptSource.payments, balance);
@@ -181,6 +189,7 @@ export function normalizeTradeInSaleInput(body: unknown, now: Date = new Date())
         collect,
         note: noteText ? noteText.slice(0, IN_STORE_NOTE_MAX) : null,
         ...totals,
+        discountPercent: discount.value.percent,
       },
       balance,
       tradeDescription: tradeInDescription(receipt.value.items),

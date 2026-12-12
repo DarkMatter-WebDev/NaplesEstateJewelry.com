@@ -37,6 +37,7 @@ import ThankYouNoteCard from '@/components/admin/ThankYouNoteCard';
 import type { ThankYouNoteState } from '@/lib/thank-you-note';
 import type { OrderChangeRow } from '@/lib/order-edit-server';
 import type { OrderRowForEdit } from '@/lib/order-edit';
+import { SALE_FORM_PATH, type SaleFormKind } from '@/lib/sale-edit';
 
 const GOLD = '#735c00';
 const BORDER = 'var(--color-outline-variant)';
@@ -126,6 +127,12 @@ interface Props {
   orderChanges?: { ready: boolean; rows: OrderChangeRow[] };
   /** "Note for the thank-you email" (lib/thank-you-note.ts, 2026-11-25) — internal only; `ready: false` until its SQL runs. */
   thankYouNote?: ThankYouNoteState;
+  /**
+   * The Instant Sale form this order was made on (lib/sale-edit-server.ts,
+   * owner decision 1, 2026-12-11): "✎ Edit order" reopens that form, every
+   * field as saved. Null = a web-checkout order: the small Edit order window.
+   */
+  saleForm?: SaleFormKind | null;
 }
 
 export default function OrderDetailPanel({
@@ -148,6 +155,7 @@ export default function OrderDetailPanel({
   pickupHoursEs,
   customerLanguage: initialCustomerLanguage = { value: 'en', ready: false },
   spanishTitles = {},
+  saleForm = null,
   orderChanges = { ready: true, rows: [] },
   thankYouNote,
 }: Props) {
@@ -809,7 +817,24 @@ export default function OrderDetailPanel({
           </div>
           <div className="flex flex-col gap-2">
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => setShowEditOrder(true)} className="outline-button text-sm" disabled={Boolean(order.deleted_at)} title={order.deleted_at ? 'Restore the order before editing' : 'Fix the customer, items, delivery or notes'}>✎ Edit order</button>
+              <button
+                type="button"
+                onClick={() => {
+                  // An Instant Sale order reopens in the form it was made in (owner, mockup 3, 2026-12-11); a web order gets the small window.
+                  if (saleForm) {
+                    const path = `${adminBasePath}/instant-sale/${SALE_FORM_PATH[saleForm]}?edit=${order.id}`;
+                    startRouteProgress(path);
+                    router.push(path);
+                  } else {
+                    setShowEditOrder(true);
+                  }
+                }}
+                className="outline-button text-sm"
+                disabled={Boolean(order.deleted_at)}
+                title={order.deleted_at ? 'Restore the order before editing' : saleForm ? 'Reopen the sale in the form it was recorded on — every field' : 'Fix the customer, items, delivery or notes'}
+              >
+                ✎ Edit order
+              </button>
               <button type="button" onClick={() => setShowEmailInvoice(true)} className="outline-button text-sm">Email {invoiceDocLabel}{languageTag}</button>
               <button type="button" onClick={openOrderPrintPreview} className="outline-button text-sm">Print Order</button>
               <button

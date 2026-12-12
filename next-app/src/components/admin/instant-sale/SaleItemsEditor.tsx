@@ -44,6 +44,8 @@ export type SaleItemDraft = {
   photoError: string | null;
   /** "Bullion — no sales tax" (owner, 2026-11-24): this item is left out of the Florida tax. */
   bullion: boolean;
+  /** A reopened sale (2026-12-11): the `order_items` row this card came from; undefined on a new line. */
+  lineId?: string | null;
 };
 
 let keySeed = 0;
@@ -242,7 +244,7 @@ export default function SaleItemsEditor({
                       <div className="w-14 h-14 rounded-lg flex-shrink-0" style={{ background: 'var(--color-surface-container-high)' }} />
                     )}
                     <div className="min-w-0 grid gap-0.5">
-                      <span className="text-[0.65rem] font-bold uppercase tracking-[0.12em]" style={{ color: 'var(--color-primary)', fontFamily: 'var(--font-label)' }}>#{item.selected.inventory_number ?? '—'} · {item.selected.category} · In stock</span>
+                      <span className="text-[0.65rem] font-bold uppercase tracking-[0.12em]" style={{ color: 'var(--color-primary)', fontFamily: 'var(--font-label)' }}>#{item.selected.inventory_number ?? '—'}{item.selected.category ? ` · ${item.selected.category}` : ''} · {item.lineId ? 'On this order' : 'In stock'}</span>
                       <span className="text-sm font-semibold leading-snug" style={{ color: 'var(--color-on-surface)' }}>{item.selected.title}</span>
                       <span className="text-xs" style={hintStyle}>
                         Listed at {formatCurrency(getSnapshotPrice(item.selected as Product, spotData))}

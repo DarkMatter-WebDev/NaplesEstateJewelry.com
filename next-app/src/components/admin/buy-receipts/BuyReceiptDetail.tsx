@@ -293,8 +293,10 @@ export default function BuyReceiptDetail({
               <Link href={`${adminBasePath}/buy-receipts?from=${receipt.id}`} className="outline-button text-xs">Duplicate</Link>
               {!isVoid && (
                 <>
-                  {/* A Trade-in receipt is tied to its sale by amount: it is voided and redone, never edited alone. */}
-                  {!trade && (
+                  {/* A Trade-in receipt is tied to its sale by amount: its Edit reopens BOTH halves on the Trade-in screen (2026-12-11), never this one alone. */}
+                  {trade ? (
+                    trade.orderId && <Link href={`${adminBasePath}/instant-sale/trade?edit=${trade.orderId}`} className="outline-button text-xs">Edit</Link>
+                  ) : (
                     <button type="button" className="outline-button text-xs" onClick={() => { setDraft(draftFromReceipt(receipt)); setError(null); }}>
                       Edit
                     </button>
@@ -318,7 +320,7 @@ export default function BuyReceiptDetail({
                 {trade.orderId ? (
                   <Link href={`${adminBasePath}/orders/${trade.orderId}`} className="font-bold underline-offset-4 hover:underline" style={{ color: 'var(--color-primary)' }}>{trade.orderNumber ?? 'the sale'} ›</Link>
                 ) : (trade.orderNumber ?? 'a sale')}
-                {!isVoid && <span className="block text-xs" style={hintStyle}>Tied to the sale — to change it, void both and record the trade again.</span>}
+                {!isVoid && <span className="block text-xs" style={hintStyle}>Tied to the sale — Edit reopens both halves together on the Trade-in screen.</span>}
               </span>
             </div>
           )}

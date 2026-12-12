@@ -77,8 +77,9 @@ export async function POST(req: Request, { params }: Props) {
   const exemption = await loadOrderTaxExemption(service, order.id);
   // Bullion lines (2026-11-24) stay out of the tax at any address.
   const taxFree = await loadBullionTaxFree(service, order.id);
+  // The invoice's "Discount" (2026-12-11) stays the same dollars at any address.
   const totals = payPageTotals(
-    { subtotal: Number(order.subtotal), shipping_fee: Number(order.shipping_fee), shipping_method: order.shipping_method, tax_exempt: Boolean(exemption) },
+    { subtotal: Number(order.subtotal), discount: Number(order.discount ?? 0), shipping_fee: Number(order.shipping_fee), shipping_method: order.shipping_method, tax_exempt: Boolean(exemption) },
     address?.state ?? null,
     taxFree,
   );
@@ -132,6 +133,8 @@ export async function POST(req: Request, { params }: Props) {
     const paypalOrder = await createPayPalOrder({
       currency: 'USD',
       subtotal: totals.subtotal,
+      // PayPal's breakdown: item_total − discount + tax + shipping = the amount (lib/paypal.ts).
+      discount: totals.discount,
       tax: totals.tax,
       shipping: totals.shippingFee,
       total: totals.total,

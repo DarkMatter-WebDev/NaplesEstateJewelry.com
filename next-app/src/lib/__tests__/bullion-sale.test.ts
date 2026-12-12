@@ -36,11 +36,11 @@ const read = (...p: string[]) => readFileSync(join(ROOT, ...p), 'utf8');
 
 describe('inStoreTotals with bullion', () => {
   it('matches the mockup: $4,150 Maple Leaf (bullion) + $1,460 chain → tax on $1,460 only', () => {
-    expect(inStoreTotals(5610, { taxFree: 4150 })).toEqual({ subtotal: 5610, shippingFee: 0, tax: 87.6, total: 5697.6, taxFree: 4150, taxable: 1460 });
+    expect(inStoreTotals(5610, { taxFree: 4150 })).toEqual({ subtotal: 5610, discount: 0, shippingFee: 0, tax: 87.6, total: 5697.6, taxFree: 4150, taxable: 1460 });
   });
 
   it('is unchanged with no bullion', () => {
-    expect(inStoreTotals(5610)).toEqual({ subtotal: 5610, shippingFee: 0, tax: 336.6, total: 5946.6, taxFree: 0, taxable: 5610 });
+    expect(inStoreTotals(5610)).toEqual({ subtotal: 5610, discount: 0, shippingFee: 0, tax: 336.6, total: 5946.6, taxFree: 0, taxable: 5610 });
     expect(inStoreTotals(1460, { shippingFee: 59 })).toMatchObject({ tax: 91.14, total: 1610.14 });
   });
 

@@ -144,6 +144,8 @@ export default function RemoteInvoiceCard({ invoice: initial, adminBasePath }: {
       ) : (
         <>
           <div className="flex flex-wrap gap-2">
+            {/* "✎ Edit" (owner, mockup 3, 2026-12-11): the Remote form reopened on this invoice — every field, and Paid by records a payment. */}
+            <Link href={`${adminBasePath}/instant-sale/remote?edit=${invoice.orderId}`} className="outline-button text-xs" aria-disabled={Boolean(busy)}>✎ Edit</Link>
             {invoice.payOnline && (
               <button type="button" className="outline-button text-xs" disabled={Boolean(busy)} onClick={() => void copyLink()}>Copy pay link</button>
             )}

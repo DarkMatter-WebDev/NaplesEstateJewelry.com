@@ -3,6 +3,7 @@ import { requireAdmin } from '@/lib/admin-auth';
 import { resetOpenings } from '@/lib/follow-up-opening-server';
 import { createServiceClient } from '@/lib/supabase/service';
 import { applyOrderEdit, loadAddableProducts } from '@/lib/order-edit-server';
+import { loadPaperReceipt } from '@/lib/order-receipt-paper-server';
 
 export const runtime = 'nodejs';
 
@@ -39,7 +40,9 @@ export async function POST(req: Request, { params }: Params) {
     if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
     // The items / names may have changed: the queued thank-you's AI opening is written again (2026-11-25).
     await resetOpenings(service, 'order', id);
-    return NextResponse.json(result);
+    // A reopened form's "Save & print receipt" (2026-12-11): the one-page paper, as saved now.
+    const paper = (body as Record<string, unknown> | null)?.print === true ? await loadPaperReceipt(service, id).catch(() => null) : null;
+    return NextResponse.json({ ...result, paper });
   } catch (saveError) {
     return NextResponse.json({ error: saveError instanceof Error ? saveError.message : 'Could not save the order.' }, { status: 500 });
   }

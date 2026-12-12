@@ -17,14 +17,18 @@ import {
   normalizeWireReceipt,
   readWireReceipt,
   remoteWireBlock,
+  saleWireReceipt,
   sanitizeRemoteDraft,
   wirePaidNote,
+  wireReceiptColumn,
   wireReceiptReference,
 } from '../remote-sale';
 import {
   CUSTOMER_LABEL_TEXT,
+  IN_STORE_PAYMENT_METHODS,
   IN_STORE_SHIPPING_CHOICES,
   REMOTE_PAYMENT_METHODS,
+  inStorePaymentMethodValue,
   inStoreTableShippingFee,
   normalizeSaleDelivery,
   normalizeSalePayments,
@@ -146,17 +150,36 @@ describe('Mark paid by wire', () => {
     expect(readWireReceipt(null)).toBeNull();
   });
 
-  it('is a Remote payment method, labelled everywhere, but not an In-store chip (owner decision 4)', () => {
-    expect(REMOTE_PAYMENT_METHODS).toContain('wire');
-    expect(normalizeSalePayments({ paidBy: 'wire' }, 100, { methods: REMOTE_PAYMENT_METHODS })).toEqual({ value: { paidBy: 'wire', payments: [{ method: 'wire', amount: 100 }] } });
-    expect(normalizeSalePayments({ paidBy: 'wire' }, 100)).toEqual({ error: 'Pick how it was paid.' });
-    expect(normalizeSalePayments({ payments: [{ method: 'wire', amount: '60' }, { method: 'zelle', amount: '40' }] }, 100, { methods: REMOTE_PAYMENT_METHODS }))
+  it('is a payment method EVERYWHERE (owner, 2026-12-11: "paid by should include wire transfer everywhere" — reverses decision 4)', () => {
+    expect(IN_STORE_PAYMENT_METHODS).toContain('wire');
+    expect(REMOTE_PAYMENT_METHODS).toBe(IN_STORE_PAYMENT_METHODS);
+    // The default list takes it: In-store, Trade-in and the edit engine all normalize with it.
+    expect(normalizeSalePayments({ paidBy: 'wire' }, 100)).toEqual({ value: { paidBy: 'wire', payments: [{ method: 'wire', amount: 100 }] } });
+    expect(normalizeSalePayments({ payments: [{ method: 'wire', amount: '60' }, { method: 'zelle', amount: '40' }] }, 100))
       .toHaveProperty('value.paidBy', 'split');
     expect(remotePaymentMethodValue('wire')).toBe('remote_wire');
     expect(paymentMethodLabel('remote_wire')).toBe('Invoice · Wire transfer');
-    // The In-store form never asks for the wire chip list.
-    expect(read('src', 'components', 'admin', 'InStoreSaleForm.tsx')).not.toContain('REMOTE_PAYMENT_METHODS');
+    expect(inStorePaymentMethodValue('wire')).toBe('in_store_wire');
+    expect(paymentMethodLabel('in_store_wire')).toBe('In store · Wire transfer');
+    expect(wireReceiptReference({ receivedOn: '2026-12-11', memo: 'FH-2291' }, 'In store')).toBe('In store · Wire transfer · received Dec 11, 2026 · FH-2291');
     expect(read('src', 'components', 'admin', 'instant-sale', 'RemoteInvoiceCard.tsx')).toContain('methods={REMOTE_PAYMENT_METHODS}');
+  });
+
+  it('a wire among the payments carries the day it landed, on every sale body; no wire asks for nothing', () => {
+    const now = new Date('2026-12-11T20:00:00Z');
+    expect(saleWireReceipt({ paidBy: 'cash' }, [{ method: 'cash' }], now)).toEqual({ value: null });
+    expect(saleWireReceipt({ paidBy: 'wire' }, [{ method: 'wire' }], now)).toEqual({ error: 'Enter the date the wire was received.' });
+    // The payments editor nests it; the card's "Mark paid by wire" sends the two fields at the top.
+    expect(saleWireReceipt({ paidBy: 'wire', wire: { paidOn: '2026-12-10', memo: ' FH-2291 ' } }, [{ method: 'wire' }], now)).toEqual({ value: { receivedOn: '2026-12-10', memo: 'FH-2291' } });
+    expect(saleWireReceipt({ paidBy: 'wire', paidOn: '2026-12-10', memo: '' }, [{ method: 'wire' }], now)).toEqual({ value: { receivedOn: '2026-12-10', memo: null } });
+    // Inside a split too.
+    expect(saleWireReceipt({ wire: { paidOn: '2026-12-10', memo: '' } }, [{ method: 'cash' }, { method: 'wire' }], now)).toEqual({ value: { receivedOn: '2026-12-10', memo: null } });
+    expect(wireReceiptColumn({ receivedOn: '2026-12-10', memo: null })).toEqual({ received_on: '2026-12-10', memo: null });
+    expect(wireReceiptColumn(null)).toBeNull();
+    // Every recording route stores it.
+    for (const route of ['in-store-sales', 'trade-in-sales', 'remote-sales/[id]']) {
+      expect(read('src', 'app', 'api', 'admin', ...route.split('/'), 'route.ts')).toContain('wire: wireReceiptColumn(');
+    }
   });
 
   it('the paid receipt says when the wire landed (owner decision 6)', () => {

@@ -18,6 +18,8 @@ import {
   settlePayments,
   taxReason,
   totalsChanges,
+  wireChanged,
+  wireText,
   type EditItem,
   type OrderEditState,
   type OrderRowForEdit,
@@ -67,8 +69,20 @@ function dennis(): OrderRowForEdit {
 }
 
 describe('full control (owner, 2026-11-26: "near god mode") — warnings, never locks', () => {
-  it('unpaid: everything; no "Paid by" / Refunded', () => {
-    expect(orderEditRules(order())).toMatchObject({ paid: false, paymentsEditable: false, refundEditable: false, notes: [] });
+  it('unpaid: everything; "Paid by" starts as "Not paid yet" and a method picked RECORDS the payment (owner decision 2, 2026-12-11)', () => {
+    const rules = orderEditRules(order());
+    expect(rules).toMatchObject({ paid: false, paymentsEditable: true, paidOffline: false, recordsPayment: true, paymentPrefix: 'in_store', emptyPaidBy: 'Not paid yet', refundEditable: false });
+    expect(rules.notes.join(' ')).toMatch(/record the payment/);
+    expect(editStateFromOrder(order(), null).payments).toEqual([]);
+    // An unpaid invoice's order is "remote" however it is paid.
+    expect(orderEditRules(order({ payment_method: 'invoice' })).paymentPrefix).toBe('remote');
+    expect(orderEditRules(order({ remote_invoice: true })).paymentPrefix).toBe('remote');
+    // "Not paid yet" → Cash in the change list; no parts = as it was, never a refusal.
+    const before = editStateFromOrder(order(), null);
+    const paid = { ...before, payments: [{ method: 'cash' as const, amount: 2200.56 }] };
+    expect(describeChanges(before, paid, rules.emptyPaidBy)).toEqual([{ label: 'Paid by', before: 'Not paid yet', after: 'Cash' }]);
+    expect(editRefusal(rules, before, editTotals(before, false))).toBeNull();
+    expect(editRefusal(rules, { ...paid, payments: [{ method: 'cash', amount: 1 }, { method: 'zelle', amount: 1 }] }, editTotals(before, false))).toMatch(/add up/);
   });
 
   it('paid in store (split): "Paid by" and Refunded can be edited', () => {
@@ -76,10 +90,42 @@ describe('full control (owner, 2026-11-26: "near god mode") — warnings, never 
     expect(orderEditRules(order({ payment_status: 'paid', payment_method: 'remote_zelle' })).paymentPrefix).toBe('remote');
   });
 
-  it('PayPal: editable with a warning; "Paid by" and Refunded stay PayPal\'s', () => {
+  it('PayPal: editable with a warning; "Paid by" changeable as a RECORD (owner decision 3, 2026-12-11), Refunded stays PayPal\'s', () => {
     const rules = orderEditRules(order({ payment_status: 'paid', payment_method: 'paypal' }));
-    expect(rules).toMatchObject({ paymentsEditable: false, refundEditable: false, paypal: true });
+    expect(rules).toMatchObject({ paymentsEditable: true, paidOffline: false, recordsPayment: false, refundEditable: false, paypal: true, emptyPaidBy: 'PayPal' });
     expect(rules.notes.join(' ')).toMatch(/doesn't charge or refund anything in PayPal/);
+    expect(rules.notes.join(' ')).toMatch(/only changes our record/);
+    const before = editStateFromOrder(order({ payment_status: 'paid', payment_method: 'paypal' }), null);
+    expect(describeChanges(before, { ...before, payments: [{ method: 'zelle', amount: 2200.56 }] }, rules.emptyPaidBy)).toEqual([{ label: 'Paid by', before: 'PayPal', after: 'Zelle' }]);
+    expect(orderEditRules(order({ payment_status: 'paid', payment_method: 'manual' })).emptyPaidBy).toBe('Manual');
+  });
+
+  it('a paid-in-store order can never lose its "Paid by"', () => {
+    const before = editStateFromOrder(dennis(), null);
+    expect(editRefusal(orderEditRules(dennis()), { ...before, payments: [] }, editTotals(before, false))).toMatch(/Add how this order was paid/);
+  });
+
+  it('Wire transfer everywhere (owner, 2026-12-11): the body carries the day it landed; the change list shows it', () => {
+    const before = editStateFromOrder(dennis(), null);
+    expect(before.wire).toBeNull();
+    const wired = order({ payment_status: 'paid', payment_method: 'in_store_wire', wire_receipt: { received_on: '2026-12-10', memo: 'FH-2291' } });
+    const state = editStateFromOrder(wired, null);
+    expect(state.payments).toEqual([{ method: 'wire', amount: Number(wired.total) }]);
+    expect(state.wire).toEqual({ receivedOn: '2026-12-10', memo: 'FH-2291' });
+    expect(wireText(state.wire)).toBe('received Dec 10, 2026 · FH-2291');
+    const later = { ...state, wire: { receivedOn: '2026-12-11', memo: null } };
+    expect(wireChanged(state, later)).toBe(true);
+    expect(describeChanges(state, later)).toEqual([{ label: 'Wire transfer', before: 'received Dec 10, 2026 · FH-2291', after: 'received Dec 11, 2026' }]);
+    // Not a wire any more: the receipt is dropped, nothing to say about it.
+    const cash = keepFixedMoney(orderEditRules(wired), state, { ...later, payments: [{ method: 'cash', amount: 2200.56 }] });
+    expect(cash.wire).toBeNull();
+    expect(wireChanged(state, cash)).toBe(false);
+    // readEditBody: a wire part without its day is refused; with it, kept.
+    const body = { customerName: 'x', shippingFee: 0, orderDiscount: 0, items: [{ id: 'bar', title: 'bar', price: 1, quantity: 1 }], payments: [{ method: 'wire', amount: 1 }] };
+    expect(readEditBody(body)).toEqual({ error: 'Enter the date the wire was received.' });
+    const read = readEditBody({ ...body, wire: { paidOn: '2026-12-10', memo: ' FH-2291 ' } });
+    expect('state' in read && read.state.wire).toEqual({ receivedOn: '2026-12-10', memo: 'FH-2291' });
+    expect('state' in read && read.state.payments).toEqual([{ method: 'wire', amount: 1 }]);
   });
 
   it('Trade-in: editable with a warning naming the credit', () => {
@@ -88,16 +134,22 @@ describe('full control (owner, 2026-11-26: "near god mode") — warnings, never 
     expect(rules.notes.join(' ')).toMatch(/BUY-1 credited \$500\.00/);
   });
 
-  it('PayPal / unpaid keep their payments and refund; a Trade-in credit part always stays as saved', () => {
+  it('PayPal keeps its refund (its "Paid by" is now a record); a Trade-in credit part stays as saved — except on the Trade-in screen\'s own edit', () => {
     const paypal = order({ payment_status: 'paid', payment_method: 'paypal', refund_amount: 0 });
     const before = editStateFromOrder(paypal, null);
     const kept = keepFixedMoney(orderEditRules(paypal), before, { ...before, refundAmount: 99, payments: [{ method: 'cash', amount: 1 }] });
-    expect(kept).toMatchObject({ refundAmount: 0, payments: [] });
+    expect(kept).toMatchObject({ refundAmount: 0, payments: [{ method: 'cash', amount: 1 }] });
+    const deleted = orderEditRules(order({ deleted_at: '2026-12-01T00:00:00Z' }));
+    expect(deleted.paymentsEditable).toBe(false);
+    expect(keepFixedMoney(deleted, before, { ...before, payments: [{ method: 'cash', amount: 1 }] }).payments).toEqual([]);
 
     const trade = order({ payment_status: 'paid', payment_method: 'in_store_split', total: 1000, split_payments: [{ method: 'trade_credit', amount: 600, reference: 'BUY-1' }, { method: 'cash', amount: 400 }] });
     const tBefore = editStateFromOrder(trade, null);
     const tKept = keepFixedMoney(orderEditRules(trade), tBefore, { ...tBefore, payments: [{ method: 'trade_credit', amount: 1, reference: 'BUY-9' }, { method: 'zelle', amount: 400 }] });
     expect(tKept.payments).toEqual([{ method: 'trade_credit', amount: 600, reference: 'BUY-1' }, { method: 'zelle', amount: 400 }]);
+    // The Trade-in screen's edit (owner decision 4, 2026-12-11) re-figures the credit with the buy receipt.
+    const tOwn = keepFixedMoney(orderEditRules(trade), tBefore, { ...tBefore, payments: [{ method: 'trade_credit', amount: 650, reference: 'BUY-1' }, { method: 'zelle', amount: 350 }] }, { tradeEditable: true });
+    expect(tOwn.payments).toEqual([{ method: 'trade_credit', amount: 650, reference: 'BUY-1' }, { method: 'zelle', amount: 350 }]);
   });
 });
 

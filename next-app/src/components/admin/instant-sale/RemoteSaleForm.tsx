@@ -37,6 +37,17 @@ import SaleDeliverySection, { EMPTY_SALE_ADDRESS, type DeliveryMethod, type Sale
 import RemoteInvoiceCard from './RemoteInvoiceCard';
 import ReceiptLanguageSwitch from '@/components/admin/instant-sale/ReceiptLanguageSwitch';
 import type { OrderLanguage } from '@/lib/order-language';
+import SaleDiscountRow, { newSaleDiscount, saleDiscountAmount, saleDiscountPayload, saleDiscountProblem, type SaleDiscountDraft } from './SaleDiscountRow';
+import SalePaymentsEditor, { newSalePayments, salePaymentParts, salePaymentsHaveWire, salePaymentsProblem, saleWirePayload } from './SalePaymentsEditor';
+import { EMPTY_ADDRESS, describeChanges, totalsChanges, type OrderChange, type OrderEditState } from '@/lib/order-edit';
+import { remotePayOptionsText, saleDeliveryNote, splitCustomerName, type SaleEditSource } from '@/lib/sale-edit';
+import { formatLinkHours } from '@/lib/link-hours';
+import { formatRemoteDue } from '@/lib/remote-sale';
+import { exemptShortTag } from '@/lib/tax-exempt';
+import { paperReceiptDocument, type PaperReceipt } from '@/lib/order-receipt-paper';
+import { printPaperInFrame } from '@/lib/print-paper';
+import { editAddressFromSale, editItemsPayload, saleAddressFromEdit, saleDiscountFromEdit, saleItemsFromEdit, salePaymentsFromEdit } from './sale-edit-form';
+import { SaleEditBanner, SaleEditChanges, SaleEditSaved, type SaleEditSavedResult } from './SaleEditParts';
 
 const label = 'form-label';
 const labelStyle = { color: 'var(--color-primary)' } as const;
@@ -88,6 +99,7 @@ export default function RemoteSaleForm({
   draft = null,
   draftMissing = false,
   wireDefault = '',
+  edit = null,
 }: {
   adminBasePath: string;
   products: InStoreProduct[];
@@ -98,37 +110,57 @@ export default function RemoteSaleForm({
   draftMissing?: boolean;
   /** Admin → Settings → Wire transfer details as lines (2026-12-11); '' when none are saved. */
   wireDefault?: string;
+  /**
+   * "✎ Edit" on an invoice / "✎ Edit order" on a Remote sale's order (owner,
+   * mockup 3, 2026-12-11): the form opens as saved and saves to the SAME
+   * order through the edit engine. A "Paid by" picked on an unpaid invoice
+   * records the payment with the save (decision 2).
+   */
+  edit?: SaleEditSource | null;
 }) {
   const start = draft?.form ?? null;
+  const before = edit?.state ?? null;
+  const savedInvoice = edit?.invoice ?? null;
+  const startName = splitCustomerName(before?.customerName);
+  const startAddress = before?.shippingAddress ?? EMPTY_ADDRESS;
+  const startAddressTyped = Boolean(before) && Object.values(startAddress).some((value) => value.trim());
   const [restored] = useState(() => itemsFromDraft(start, products));
-  const [items, setItems] = useState<SaleItemDraft[]>(restored.items);
-  const [firstName, setFirstName] = useState(start?.customer.firstName ?? '');
-  const [lastName, setLastName] = useState(start?.customer.lastName ?? '');
-  const [email, setEmail] = useState(start?.customer.email ?? '');
-  const [phone, setPhone] = useState(start?.customer.phone ?? '');
-  const [delivery, setDelivery] = useState<DeliveryMethod>(start?.delivery.method ?? 'pickup');
-  const [mailingOn, setMailingOn] = useState(start?.delivery.mailingOn ?? false);
-  const [address, setAddress] = useState<SaleAddressDraft>(start?.delivery.address ?? EMPTY_SALE_ADDRESS);
-  const [shipping, setShipping] = useState<InStoreShippingChoice>(start?.delivery.shipping ?? 'insured');
-  const [customFee, setCustomFee] = useState(start?.delivery.customFee ?? '');
-  const [payOnline, setPayOnline] = useState(start?.pay.online ?? true);
-  const [payZelle, setPayZelle] = useState(start?.pay.zelle ?? true);
-  const [payCheck, setPayCheck] = useState(start?.pay.check ?? false);
-  const [payPhone, setPayPhone] = useState(start?.pay.phone ?? false);
+  const [items, setItems] = useState<SaleItemDraft[]>(() => (before ? saleItemsFromEdit(before.items, products) : restored.items));
+  const [firstName, setFirstName] = useState(before ? startName.firstName : start?.customer.firstName ?? '');
+  const [lastName, setLastName] = useState(before ? startName.lastName : start?.customer.lastName ?? '');
+  const [email, setEmail] = useState(before?.customerEmail ?? start?.customer.email ?? '');
+  const [phone, setPhone] = useState(before?.customerPhone ?? start?.customer.phone ?? '');
+  const [delivery, setDelivery] = useState<DeliveryMethod>(before ? (before.shippingMethod === 'shipping' ? 'ship' : 'pickup') : start?.delivery.method ?? 'pickup');
+  const [mailingOn, setMailingOn] = useState(before ? before.shippingMethod !== 'shipping' && startAddressTyped : start?.delivery.mailingOn ?? false);
+  const [address, setAddress] = useState<SaleAddressDraft>(before ? saleAddressFromEdit(startAddress) : start?.delivery.address ?? EMPTY_SALE_ADDRESS);
+  const [shipping, setShipping] = useState<InStoreShippingChoice>(edit?.shippingChoice ?? start?.delivery.shipping ?? 'insured');
+  const [customFee, setCustomFee] = useState(edit && before ? (edit.shippingChoice === 'custom' ? String(before.shippingFee) : '') : start?.delivery.customFee ?? '');
+  const [payOnline, setPayOnline] = useState(savedInvoice?.pay.online ?? start?.pay.online ?? true);
+  const [payZelle, setPayZelle] = useState(savedInvoice?.pay.zelle ?? start?.pay.zelle ?? true);
+  const [payCheck, setPayCheck] = useState(savedInvoice?.pay.check ?? start?.pay.check ?? false);
+  const [payPhone, setPayPhone] = useState(savedInvoice?.pay.phone ?? start?.pay.phone ?? false);
+  // Edit mode, section 5 "Paid by": the saved parts, or — "Not paid yet" / "PayPal" — none until a method is picked.
+  const [payments, setPayments] = useState(() => (before ? salePaymentsFromEdit(before.payments, before.wire, 'zelle') : newSalePayments('zelle')));
+  const [recordPaid, setRecordPaid] = useState(Boolean(before && before.payments.length > 0));
+  const [emailReceipt, setEmailReceipt] = useState(false);
+  const [saved, setSaved] = useState<SaleEditSavedResult | null>(null);
+  const [printNote, setPrintNote] = useState<string | null>(null);
   // Wire transfer (owner, mockup 1, 2026-12-11): the bank lines print on the invoice. Prefilled from
   // Settings when ticked; a draft keeps what was typed for it.
-  const [payWire, setPayWire] = useState(start?.pay.wire ?? false);
-  const [wireInstructions, setWireInstructions] = useState(start?.wireInstructions ?? '');
+  const [payWire, setPayWire] = useState(savedInvoice?.pay.wire ?? start?.pay.wire ?? false);
+  const [wireInstructions, setWireInstructions] = useState(savedInvoice?.wireInstructions ?? start?.wireInstructions ?? '');
   function tickWire(on: boolean) {
     setPayWire(on);
     if (on && !wireInstructions.trim()) setWireInstructions(wireDefault);
     setError(null);
   }
   // How long the Pay online link works (owner, 2026-11-29): whole hours 1–720; null while a custom entry is unfinished.
-  const [linkHours, setLinkHours] = useState<number | null>(start?.linkHours ?? REMOTE_LINK_HOURS_DEFAULT);
-  const [message, setMessage] = useState(start?.message ?? '');
+  const [linkHours, setLinkHours] = useState<number | null>(savedInvoice?.linkHours ?? start?.linkHours ?? REMOTE_LINK_HOURS_DEFAULT);
+  const [message, setMessage] = useState(savedInvoice?.message ?? start?.message ?? '');
   // "Receipt language" (owner, 2026-11-21): the invoice email, the Pay page it links to and the receipt.
-  const [receiptLanguage, setReceiptLanguage] = useState<OrderLanguage>(start?.receiptLanguage === 'es' ? 'es' : 'en');
+  const [receiptLanguage, setReceiptLanguage] = useState<OrderLanguage>(edit?.receiptLanguage ?? (start?.receiptLanguage === 'es' ? 'es' : 'en'));
+  // "Discount" (owner, mockup 1 approved 2026-12-11): dollars or a percent off the items, before tax; a draft keeps it as typed.
+  const [discount, setDiscount] = useState<SaleDiscountDraft>(() => (edit && before ? saleDiscountFromEdit(before.orderDiscount, edit.discountPercent) : start?.discount ?? newSaleDiscount()));
   const [draftId, setDraftId] = useState<string | null>(draft?.id ?? null);
   const [draftSavedAt, setDraftSavedAt] = useState<string | null>(draft?.updatedAt ?? null);
   const [draftBusy, setDraftBusy] = useState(false);
@@ -157,11 +189,119 @@ export default function RemoteSaleForm({
       ? parseInStoreShippingFee(customFee)
       : priceValue != null ? inStoreTableShippingFee(shipping, priceValue) : null;
   // The route's rule (lib/remote-sale.ts): no address yet = drawn with Florida tax.
-  const exempt = taxExemptApplies(taxBox);
+  // A saved exemption stays (the certificate is on the order); the box only adds one to a sale that had none.
+  const exempt = Boolean(edit?.exempt) || taxExemptApplies(taxBox);
   // "Bullion — no sales tax" items (2026-11-24) are left out of the 6%.
   const taxFree = saleItemsTaxFree(items);
-  const totals = priceValue != null && shippingFee != null ? remoteTotals(priceValue, { method: delivery, shippingFee }, shipped ? stateCode : null, exempt, taxFree) : null;
-  const outOfStateTotal = !exempt && shipped && !stateCode && totals ? round2(totals.subtotal + totals.shippingFee) : null;
+  const discountAmount = saleDiscountAmount(discount, priceValue);
+  const totals = priceValue != null && shippingFee != null && discountAmount != null ? remoteTotals(priceValue, { method: delivery, shippingFee }, shipped ? stateCode : null, exempt, taxFree, discountAmount) : null;
+  const outOfStateTotal = !exempt && shipped && !stateCode && totals ? round2(totals.subtotal - totals.discount + totals.shippingFee) : null;
+
+  // ---- Edit mode: the "after" state and what will change ----
+  const paymentParts = recordPaid ? salePaymentParts(payments, totals?.total ?? null) : [];
+  const paymentsProblem = recordPaid ? salePaymentsProblem(payments, totals?.total ?? null) : null;
+  const invoiceOpen = Boolean(edit && savedInvoice && edit.rules.recordsPayment);
+  const after: OrderEditState | null = edit && before && totals && shippingFee != null
+    ? {
+      ...before,
+      customerName: `${firstName.trim()} ${lastName.trim()}`.trim(),
+      customerEmail: email.trim(),
+      customerPhone: phone.trim(),
+      shippingAddress: showAddress ? editAddressFromSale(address, startAddress.country) : { ...EMPTY_ADDRESS },
+      shippingMethod: shipped ? 'shipping' : 'pickup',
+      shippingFee,
+      orderDiscount: totals.discount,
+      // An exempt order is saved with the tax rule off (the certificate decides): keep it, or the list shows a change nobody made.
+      chargesTax: exempt ? before.chargesTax : true,
+      items: editItemsPayload(before.items, items),
+      payments: recordPaid ? paymentParts ?? before.payments : [],
+      wire: recordPaid && salePaymentsHaveWire(payments) ? { receivedOn: payments.wire.paidOn, memo: payments.wire.memo.trim() || null } : null,
+    }
+    : null;
+  const pay = { online: payOnline, zelle: payZelle, check: payCheck, phone: payPhone, wire: payWire };
+  const editChanges: OrderChange[] = edit && before && after && totals
+    ? [
+      ...describeChanges(before, after, edit.rules.emptyPaidBy),
+      ...totalsChanges(edit.saved, { subtotal: totals.subtotal, discount: totals.discount, shippingFee: totals.shippingFee, tax: totals.tax, total: totals.total, taxNotCharged: 0 }),
+      ...(!edit.exempt && taxExemptApplies(taxBox) ? [{ label: 'Tax-exempt', before: '—', after: taxBox.certificateId ? 'certificate on file' : exemptShortTag({ certType: taxBox.certType || null, certNumber: taxBox.certNumber }) }] : []),
+      ...(receiptLanguage !== edit.receiptLanguage ? [{ label: 'Receipt language', before: edit.receiptLanguage === 'es' ? 'Spanish' : 'English', after: receiptLanguage === 'es' ? 'Spanish' : 'English' }] : []),
+      ...(savedInvoice && remotePayOptionsText(savedInvoice.pay) !== remotePayOptionsText(pay) ? [{ label: 'Ways to pay', before: remotePayOptionsText(savedInvoice.pay), after: remotePayOptionsText(pay) }] : []),
+      ...(savedInvoice && payWire && wireInstructions.trim() !== savedInvoice.wireInstructions.trim() ? [{ label: 'Wire instructions', before: savedInvoice.wireInstructions.trim() ? 'as saved' : '—', after: 'updated' }] : []),
+      ...(savedInvoice && linkHours != null && linkHours !== savedInvoice.linkHours ? [{ label: 'Link good for', before: formatLinkHours(savedInvoice.linkHours), after: formatLinkHours(linkHours) }] : []),
+      ...(savedInvoice && message.trim() !== savedInvoice.message.trim() ? [{ label: 'Message on the invoice', before: savedInvoice.message.trim() || '—', after: message.trim() || '—' }] : []),
+    ]
+    : [];
+
+  /** Print the one-page receipt in place (a hidden frame — no pop-up to block). */
+  async function printReceipt(paper: PaperReceipt) {
+    setPrintNote(null);
+    try {
+      await printPaperInFrame(paperReceiptDocument(paper));
+    } catch {
+      setPrintNote('The changes are saved, but printing did not open. Press Print receipt to try again.');
+    }
+  }
+
+  /**
+   * Edit mode (owner, mockup 3, 2026-12-11): the same save as ✎ Edit order —
+   * `/api/admin/orders/[id]/edit` with the form as the "after" state plus
+   * `sale: {…, invoice: {…}}`. "Save & resend invoice" adds a fresh invoice
+   * email; a method under Paid by records the payment (paid receipt out).
+   */
+  async function saveEdit(resend: boolean) {
+    if (!edit || !after || !totals) return;
+    setBusy(true);
+    setPrintNote(null);
+    try {
+      const res = await fetch(`/api/admin/orders/${edit.orderId}/edit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...after,
+          ...(recordPaid ? saleWirePayload(payments) : {}),
+          sale: {
+            kind: 'remote',
+            note: edit.note,
+            receiptLanguage,
+            discountPercent: discount.kind === 'percent' && discountAmount ? Number(discount.value) : null,
+            deliveryNote: saleDeliveryNote({ method: delivery, shipping, shippingFee: shippingFee ?? 0, hasAddress: showAddress && addressTyped }),
+            taxExempt: edit.exempt ? null : taxExemptPayload(taxBox),
+            customerLabel: shipped && shipping === 'customer_label',
+            invoice: savedInvoice
+              ? { pay, wireInstructions: payWire ? wireInstructions : null, linkHours, message, resend: resend && !recordPaid }
+              : null,
+          },
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { setError(data.error ?? 'Could not save the changes.'); return; }
+      const warnings: string[] = Array.isArray(data.warnings) ? data.warnings : [];
+      let emailed: boolean | null = data.recorded ? Boolean(data.receiptEmailed) : null;
+      if (emailReceipt && email.trim() && edit.rules.paid) {
+        const sent = await fetch(`/api/admin/orders/${edit.orderId}/email-invoice`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ recipient: email.trim(), itemDiscounts: {} }),
+        });
+        emailed = sent.ok;
+        if (!sent.ok) warnings.push('Saved, but the updated receipt was not emailed. Send it from the order.');
+      }
+      setSaved({
+        changes: Array.isArray(data.changes) ? data.changes : [],
+        warnings,
+        emailed,
+        invoiceEmailed: typeof data.invoiceEmailed === 'boolean' ? data.invoiceEmailed : null,
+        recorded: Boolean(data.recorded),
+        paper: null,
+        historySaved: data.historySaved !== false,
+      });
+      window.scrollTo({ top: 0 });
+    } catch {
+      setError('Could not reach the server. Nothing was saved — try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
 
   /** The form as typed — what "Save draft" keeps (`sanitizeRemoteDraft` on the server). */
   function draftForm(): RemoteDraftForm {
@@ -184,6 +324,7 @@ export default function RemoteSaleForm({
       linkHours: linkHours ?? REMOTE_LINK_HOURS_DEFAULT,
       message,
       receiptLanguage,
+      discount,
     };
   }
 
@@ -231,16 +372,19 @@ export default function RemoteSaleForm({
     setFirstName(''); setLastName(''); setEmail(''); setPhone('');
     setDelivery('pickup'); setMailingOn(false); setAddress(EMPTY_SALE_ADDRESS); setShipping('insured'); setCustomFee('');
     setPayOnline(true); setPayZelle(true); setPayCheck(false); setPayPhone(false); setPayWire(false); setWireInstructions(''); setLinkHours(REMOTE_LINK_HOURS_DEFAULT); setMessage(''); setReceiptLanguage('en');
+    setDiscount(newSaleDiscount());
     setTaxBox(newTaxExemptBox());
     setError(null); setSent(null);
   }
 
-  async function onSubmit(event: React.FormEvent) {
+  async function onSubmit(event: React.FormEvent, resend = false) {
     event.preventDefault();
     if (busy) return;
     setError(null);
     const problem = saleItemsProblem(items);
     if (problem) { setError(problem.charAt(0).toUpperCase() + problem.slice(1)); return; }
+    const discountProblem = saleDiscountProblem(discount, priceValue);
+    if (discountProblem) { setError(discountProblem); return; }
     if (!totals) {
       setError(shipping === 'custom' ? 'Enter the shipping charge, e.g. 25.' : 'Express overnight is not offered at $5,000 and up. Pick another shipping charge.');
       return;
@@ -249,6 +393,11 @@ export default function RemoteSaleForm({
     if (payWire && !wireInstructions.trim()) { setError(WIRE_INSTRUCTIONS_MISSING); return; }
     const exemptProblem = taxExemptProblem(taxBox);
     if (exemptProblem) { setError(exemptProblem); return; }
+    if (edit) {
+      if (recordPaid && (paymentsProblem || !paymentParts)) { setError(paymentsProblem ?? 'Enter each payment amount.'); return; }
+      await saveEdit(resend);
+      return;
+    }
     setBusy(true);
     try {
       const res = await fetch('/api/admin/remote-sales', {
@@ -268,6 +417,7 @@ export default function RemoteSaleForm({
           linkHours,
           message,
           receiptLanguage,
+          discount: saleDiscountPayload(discount),
           taxExempt: taxExemptPayload(taxBox),
           draftId,
         }),
@@ -283,6 +433,19 @@ export default function RemoteSaleForm({
     } finally {
       setBusy(false);
     }
+  }
+
+  if (saved && edit) {
+    return (
+      <SaleEditSaved
+        edit={edit}
+        result={saved}
+        adminBasePath={adminBasePath}
+        onPrint={(paper) => void printReceipt(paper)}
+        printNote={printNote}
+        onEditAgain={() => window.location.reload()}
+      />
+    );
   }
 
   if (sent) {
@@ -317,7 +480,14 @@ export default function RemoteSaleForm({
     </label>
   );
 
+  // The banner already says "paid"; the invoice's own state is worth a word only while it is open, or when it ended unpaid.
+  const invoiceFact = savedInvoice && savedInvoice.state !== 'paid'
+    ? savedInvoice.state === 'open' ? `invoice · link ends ${formatRemoteDue(savedInvoice.expiresAt)}` : `invoice · ${savedInvoice.state}`
+    : null;
+
   return (
+    <div className="grid gap-4">
+    {edit && <SaleEditBanner edit={edit} adminBasePath={adminBasePath} extra={invoiceFact} />}
     <form onSubmit={onSubmit} className="grid gap-6 lg:grid-cols-[1.25fr_1fr] items-start">
       <div className="grid gap-4">
         <section className="rounded-[1.25rem] border bg-white p-5 grid gap-4" style={cardStyle}>
@@ -331,7 +501,7 @@ export default function RemoteSaleForm({
             products={products}
             spotData={spotData}
             priceLabel="Price (before tax)"
-            listedNote="stays for sale until paid"
+            listedNote={edit ? (edit.rules.paid ? 'a piece removed here goes back on sale; one added is marked sold' : 'held for this invoice until paid') : 'stays for sale until paid'}
           />
         </section>
 
@@ -357,7 +527,14 @@ export default function RemoteSaleForm({
               <span className="text-xs" style={hintStyle}>The invoice email, its Pay page and the receipt are in Spanish. Your message prints as you type it.</span>
             )}
           </div>
-          <TaxExemptSaleBox box={taxBox} onChange={(next) => { setTaxBox(next); setError(null); }} />
+          {edit?.exempt ? (
+            <div className="rounded-xl border px-3 py-2 text-sm flex items-center gap-2" style={{ borderColor: '#b7dcc4', background: '#f1f8f3' }}>
+              <strong style={{ color: '#16653c' }}>Tax-exempt · {edit.exempt}</strong>
+              <span className="text-xs" style={hintStyle}>on file for this order — the exemption stays; the certificate is under the order.</span>
+            </div>
+          ) : (
+            <TaxExemptSaleBox box={taxBox} onChange={(next) => { setTaxBox(next); setError(null); }} />
+          )}
         </section>
 
         <SaleDeliverySection
@@ -376,8 +553,9 @@ export default function RemoteSaleForm({
           itemCount={items.length}
         />
 
+        {(!edit || savedInvoice) && (
         <section className="rounded-[1.25rem] border bg-white p-5 grid gap-4" style={cardStyle}>
-          <h2 className="text-lg font-bold" style={{ fontFamily: 'var(--font-headline)', color: 'var(--color-on-surface)' }}>4. How they can pay</h2>
+          <h2 className="text-lg font-bold" style={{ fontFamily: 'var(--font-headline)', color: 'var(--color-on-surface)' }}>4. How they can pay{edit && !invoiceOpen ? <span className="text-xs font-normal" style={hintStyle}> · as the invoice was sent</span> : null}</h2>
           {check(
             payOnline,
             setPayOnline,
@@ -421,6 +599,38 @@ export default function RemoteSaleForm({
             <span className="mt-1 block text-xs" style={hintStyle}>Shown in the email, which then ends with your signature block.</span>
           </label>
         </section>
+        )}
+
+        {edit && before && (
+          <section className="rounded-[1.25rem] border bg-white p-5 grid gap-3" style={cardStyle}>
+            <h2 className="text-lg font-bold" style={{ fontFamily: 'var(--font-headline)', color: 'var(--color-on-surface)' }}>5. Paid by</h2>
+            {before.payments.length === 0 && (
+              <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Paid by">
+                <button
+                  type="button"
+                  onClick={() => { setRecordPaid(false); setError(null); }}
+                  aria-pressed={!recordPaid}
+                  className="rounded-full border px-3.5 py-2 text-[0.65rem] font-bold uppercase tracking-[0.12em] lift-tile"
+                  style={{ fontFamily: 'var(--font-label)', borderColor: !recordPaid ? 'var(--color-primary)' : 'var(--color-outline-variant)', background: !recordPaid ? '#fbf5dd' : '#fff', color: !recordPaid ? 'var(--color-primary)' : 'var(--color-on-surface-variant)' }}
+                >
+                  {edit.rules.emptyPaidBy}{!recordPaid ? ' · as saved' : ''}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setRecordPaid(true); setError(null); }}
+                  aria-pressed={recordPaid}
+                  className="rounded-full border px-3.5 py-2 text-[0.65rem] font-bold uppercase tracking-[0.12em] lift-tile"
+                  style={{ fontFamily: 'var(--font-label)', borderColor: recordPaid ? 'var(--color-primary)' : 'var(--color-outline-variant)', background: recordPaid ? '#fbf5dd' : '#fff', color: recordPaid ? 'var(--color-primary)' : 'var(--color-on-surface-variant)' }}
+                >
+                  {edit.rules.recordsPayment ? 'Record a payment' : 'Change our record'}
+                </button>
+              </div>
+            )}
+            {recordPaid && <SalePaymentsEditor draft={payments} onChange={(next) => { setPayments(next); setError(null); }} total={totals?.total ?? null} />}
+            {edit.rules.notes.map((warning) => <span key={warning} className="text-xs" style={{ color: '#8a6d00' }}>{warning}</span>)}
+            {!recordPaid && edit.rules.recordsPayment && <span className="text-xs" style={hintStyle}>Left as “Not paid yet”, the save changes the invoice only — the customer still pays through the link or you record it later.</span>}
+          </section>
+        )}
       </div>
 
       <div className="grid gap-4 lg:sticky lg:top-6">
@@ -439,6 +649,7 @@ export default function RemoteSaleForm({
             <span>{items.length > 1 ? `Items · ${items.length}` : 'Item'}</span>
             <span>{priceValue != null ? formatCurrency(priceValue) : '—'}</span>
           </div>
+          <SaleDiscountRow draft={discount} onChange={(next) => { setDiscount(next); setError(null); }} subtotal={priceValue} totals={totals} disabled={busy || draftBusy} />
           {shipped && (
             <div className="flex justify-between text-sm">
               <span>{shipping === 'none' ? 'Shipping · no charge' : shipping === 'customer_label' ? 'Shipping · customer\u2019s label' : `Shipping · ${shipping === 'custom' ? 'custom' : IN_STORE_SHIPPING_LABELS[shipping].replace(' shipping', '')}`}</span>
@@ -450,7 +661,7 @@ export default function RemoteSaleForm({
               <span>FL sales tax · <strong style={{ color: '#16653c' }}>exempt</strong> <span className="text-xs" style={hintStyle}>(any address)</span></span>
             ) : (
             <span>
-              {totals && totals.tax === 0 ? 'FL sales tax' : totals && totals.taxFree > 0 ? `FL sales tax · 6% on ${formatCurrency(totals.taxable)}` : 'FL sales tax · 6%'}
+              {totals && totals.tax === 0 ? 'FL sales tax' : totals && (totals.taxFree > 0 || totals.discount > 0) ? `FL sales tax · 6% on ${formatCurrency(totals.taxable)}` : 'FL sales tax · 6%'}
               {totals && totals.taxFree > 0 && <span className="text-xs" style={hintStyle}> (bullion {formatCurrency(totals.taxFree)} · <strong style={{ color: '#16653c' }}>no tax</strong>)</span>}
               {shipped && <span className="text-xs" style={hintStyle}>{totals && totals.tax === 0 ? ` · none, ships to ${stateCode}` : stateCode ? ' (FL address)' : ' (until an address is in)'}</span>}
             </span>
@@ -464,6 +675,34 @@ export default function RemoteSaleForm({
           {error && (
             <div className="rounded-lg px-3 py-2 text-sm" role="alert" style={{ background: 'color-mix(in srgb, var(--color-error) 10%, transparent)', color: 'var(--color-error)' }}>{error}</div>
           )}
+          {edit ? (
+            <>
+              <SaleEditChanges changes={editChanges} />
+              {edit.rules.paid && (
+                <label className="flex items-start gap-2.5 text-sm cursor-pointer" style={{ opacity: email.trim() ? 1 : 0.5 }}>
+                  <input type="checkbox" checked={emailReceipt && Boolean(email.trim())} disabled={!email.trim()} onChange={(e) => setEmailReceipt(e.target.checked)} className="w-[18px] h-[18px] mt-0.5 flex-shrink-0" style={{ accentColor: 'var(--color-primary)' }} />
+                  <span>Email the customer the updated receipt<span className="block text-xs" style={hintStyle}>{email.trim() ? `To ${email.trim()} — off unless ticked.` : 'Type an email above to send one.'}</span></span>
+                </label>
+              )}
+              <div className="grid gap-2 pt-1">
+                <button type="submit" className="gold-button text-xs" disabled={busy || (payOnline && linkHours == null) || Boolean(paymentsProblem)}>
+                  {busy ? 'Saving…' : recordPaid && edit.rules.recordsPayment ? `Save & record payment${totals ? ` · ${formatCurrency(totals.total)}` : ''}` : `Save changes${totals ? ` · ${formatCurrency(totals.total)}` : ''}`}
+                </button>
+                {invoiceOpen && !recordPaid && (
+                  <button type="button" className="outline-button text-xs" style={{ borderWidth: '1.5px', borderColor: '#b5890c' }} disabled={busy || (payOnline && linkHours == null)} onClick={(event) => void onSubmit(event, true)}>
+                    {busy ? 'Saving…' : 'Save & resend invoice'}
+                  </button>
+                )}
+                <Link href={`${adminBasePath}/orders/${edit.orderId}`} className="outline-button text-xs">Cancel</Link>
+              </div>
+              <span className="text-xs" style={hintStyle}>
+                {invoiceOpen
+                  ? <><strong>Save changes</strong> = the record only. <strong>Save &amp; resend</strong> = the record + a fresh invoice email with the link, so the customer sees the corrected invoice.{recordPaid ? ' Recording the payment marks the order paid, the listed pieces sold, and emails the paid receipt.' : ''}</>
+                  : <>Saved to the same order (no new order number). The order’s Change history gets an “Edit order” entry with every before → after.</>}
+              </span>
+            </>
+          ) : (
+          <>
           <div className="flex gap-2 pt-1">
             <button type="button" className="outline-button text-xs" onClick={() => void saveDraft()} disabled={busy || draftBusy}>{draftBusy ? 'Saving…' : 'Save draft'}</button>
             <button type="submit" className="gold-button text-xs flex-1" disabled={busy || draftBusy || (payOnline && linkHours == null)}>{busy ? 'Sending…' : totals ? `Email invoice · ${formatCurrency(totals.total)}` : 'Email invoice'}</button>
@@ -478,15 +717,24 @@ export default function RemoteSaleForm({
           <button type="button" className="text-xs underline justify-self-start" style={hintStyle} onClick={clearAll} disabled={busy || draftBusy}>
             {draftId ? 'Start a new remote sale (the draft stays saved)' : 'Clear the form'}
           </button>
+          </>
+          )}
         </section>
         <section className="rounded-[1.25rem] border bg-white p-5 grid gap-2" style={cardStyle}>
           <h2 className="text-sm font-bold" style={{ fontFamily: 'var(--font-headline)', color: 'var(--color-on-surface)' }}>On record</h2>
+          {edit ? (
+            <span className="text-xs" style={hintStyle}>
+              The same order, corrected: the invoice, its Pay page, the order page and the Change history all show the new values. Nothing is emailed unless you press Save &amp; resend or record a payment.
+            </span>
+          ) : (
           <span className="text-xs" style={hintStyle}>
             Nothing is held: listed items stay for sale until someone pays, the same as a counter-offer. If one sells first, the payment page says so and takes no money.
             Paid online, the invoice closes by itself; paid by wire, press <strong>Mark paid by wire</strong> on its card; by Zelle or check, <strong>Record payment</strong>.
           </span>
+          )}
         </section>
       </div>
     </form>
+    </div>
   );
 }

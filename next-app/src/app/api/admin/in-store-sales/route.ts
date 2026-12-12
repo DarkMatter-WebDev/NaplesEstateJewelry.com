@@ -19,8 +19,10 @@ import {
   formatSalePayments,
   inStorePaymentMethodValue,
   normalizeInStoreSaleInput,
+  saleDiscountNote,
   salePaymentReference,
 } from '@/lib/in-store-sale';
+import { saleWireReceipt, wireReceiptColumn, wireReceiptReference } from '@/lib/remote-sale';
 import { formatCurrency } from '@/types/sales';
 import { loadPaperReceipt } from '@/lib/order-receipt-paper-server';
 import { queueSalePrint } from '@/lib/sale-print-requests-server';
@@ -67,6 +69,10 @@ export async function POST(req: Request) {
   if ('error' in input) return NextResponse.json({ error: input.error }, { status: 400 });
   const sale = input.value;
 
+  // Wire transfer (2026-12-11, everywhere): a wire among the payments carries the day it landed.
+  const wire = saleWireReceipt(body, sale.payments);
+  if ('error' in wire) return NextResponse.json({ error: wire.error }, { status: 400 });
+
   const service = createServiceClient();
   const paidByLabel = sale.paidBy === 'split' ? `Split · ${formatSalePayments(sale.payments)}` : IN_STORE_PAYMENT_LABELS[sale.paidBy];
 
@@ -99,7 +105,7 @@ export async function POST(req: Request) {
     ? `Ship · ${IN_STORE_SHIPPING_LABELS[delivery.shipping]} ${formatCurrency(delivery.shippingFee)}`
     : null;
   const exemptNote = certificate ? `Tax-exempt · ${exemptShortTag({ certType: certificate.cert_type, certNumber: certificate.cert_number })}` : null;
-  const internalNotes = [`In-store sale · ${paidByLabel} · recorded by ${admin.user.email ?? 'admin'}`, deliveryNote, exemptNote, bullionInternalNote(lines.payloads), sale.note]
+  const internalNotes = [`In-store sale · ${paidByLabel} · recorded by ${admin.user.email ?? 'admin'}`, deliveryNote, exemptNote, saleDiscountNote({ amount: sale.discount, percent: sale.discountPercent }), bullionInternalNote(lines.payloads), sale.note]
     .filter(Boolean)
     .join(' | ');
   const shippingAddress = delivery.address
@@ -121,7 +127,7 @@ export async function POST(req: Request) {
     subtotal: sale.subtotal,
     tax: sale.tax,
     shipping_fee: sale.shippingFee,
-    discount: 0,
+    discount: sale.discount,
     total: sale.total,
     payment_method: inStorePaymentMethodValue(sale.paidBy),
     // The same narrowed values web checkout stores (`shippingMethodForDb`).
@@ -168,13 +174,14 @@ export async function POST(req: Request) {
     paidBy: sale.paidBy,
     payments: sale.payments,
     paymentMethodValue: inStorePaymentMethodValue(sale.paidBy),
-    reference: salePaymentReference('In store', sale.paidBy, sale.payments),
+    reference: wire.value && sale.paidBy === 'wire' ? wireReceiptReference(wire.value, 'In store') : salePaymentReference('In store', sale.paidBy, sale.payments),
     captureIdPrefix: 'in-store',
     // A shipped sale stays `pending` (as created) until Mark Shipped.
     pickedUp: !shipped,
     note: sale.note,
     recordedBy: admin.user.email ?? null,
     sendCustomerReceipt: sale.emailCopy,
+    wire: wireReceiptColumn(wire.value),
   });
   if (!paid.ok) return NextResponse.json({ error: paid.error, orderId }, { status: paid.status });
 

@@ -62,7 +62,7 @@ export type RemoteInvoiceRow = {
 
 /** The order columns an invoice card / pay page needs — never internal notes. */
 export const REMOTE_ORDER_COLUMNS =
-  'id, order_number, customer_name, customer_email, customer_phone, subtotal, tax, shipping_fee, total, payment_status, order_status, payment_method, shipping_method, shipping_address, paypal_order_id, created_at';
+  'id, order_number, customer_name, customer_email, customer_phone, subtotal, discount, tax, shipping_fee, total, payment_status, order_status, payment_method, shipping_method, shipping_address, paypal_order_id, created_at';
 
 export type RemoteOrderRow = {
   id: string;
@@ -71,6 +71,8 @@ export type RemoteOrderRow = {
   customer_email: string | null;
   customer_phone: string | null;
   subtotal: number;
+  /** "Discount" (2026-12-11): dollars off the items, before tax; 0 on an invoice without one. */
+  discount: number | null;
   tax: number;
   shipping_fee: number;
   total: number;
