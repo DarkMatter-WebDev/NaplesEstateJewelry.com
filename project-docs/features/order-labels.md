@@ -122,6 +122,10 @@ Void           ─► DELETE /api/admin/orders/[id]/label     ─► voidOrderLa
 - **$1,000+ of goods** (items − discount): a gold box beside Buy and after buying. It says: driver or UPS Customer Center with a signed high-value shipment summary; never a drop box or The UPS Store; no contents markings. Source: UPS U.S. Tariff, read 12-13 (`CHANGELOG` (23)).
 - After buying, `orders.shipping_carrier` = "UPS 2nd Day Air" etc. Tracking registers as UPS; the shipped email links ups.com. USPS Service Standards never apply.
 
+## Folded on shipped orders (2026-12-13 (28))
+
+A shipped order with no label bought on the page shows one line ("Shipped with a label you already have · carrier · tracking") and **Buy another label ▾**. That button opens the full form, and **Close ▴** folds it again. The fold is worked out from `fulfillment_status` on every render, plus a local `unfolded` flag. A label bought on the page keeps its compact PDF / Copy / Void block; voiding it resets the order and brings back the full form.
+
 ## Files
 
 - `src/lib/order-labels.ts` — pure: packages, signatures, defaults per shipping

@@ -26,9 +26,18 @@
 > try-out, the `/gold-services` look and the ads-agent items were closed on the
 > owner's word on 10-07.
 
-## 🟡 2026-12-13 (25) — 📦 UPS labels on the order page — BUILT + STAGED, not pushed (no SQL)
+## 🟡 2026-12-13 (28) — 📦 Label area folds on shipped orders — BUILT + STAGED, not pushed
 
-- [ ] **Owner: push** (it carries the (22) late-package guard too, if not yet pushed).
+- [ ] Owner: push (no SQL, no env vars). `CHANGELOG.md` 2026-12-13 (28).
+- **Staging (28):** ✅ synced 12-13 ~5:33 PM.
+  - ⚠️ The first run left out `/XD .git worktrees` and `/XF *.log tsconfig.tsbuildinfo next-env.d.ts`. It copied `.git` (5,246 files) and `.claude\worktrees` (862 files) into staging, both created at 17:32.
+  - Both folders were deleted at once and are confirmed absent. Re-run with the exact command from the memory `confirm-staging-after-each-change`: dry run 0 copied, 0 Extras; SHA-256 of `OrderLabelPurchase.tsx` MATCH; no `.env.local` leak.
+  - ⛔ Always use that exact exclude list.
+- [ ] 📅 Check-up ~Dec 18 (with the first UPS buy): on a live shipped order the line + Buy another label show, the form opens and buys normally, and a label bought there replaces the folded line with the PDF / Copy / Void block. To reverse: `CHANGELOG.md` (28).
+
+## 🟡 2026-12-13 (25) — 📦 UPS labels on the order page — ✅ LIVE 12-13 (27), live rates checked (nothing bought)
+
+- [x] ~~Owner: push~~ ✅ pushed + deployed + env var set (12-13 (27)).
 - [x] ~~Owner: EasyPost Dashboard → Carriers → switch on UPS~~ ✅ DONE 12-13 (26), account ca_89d0d1faa8a640c295cb63b206653e93 (UPSDAP). (EasyPost's own UPS account, "UPS Wallet"; accepting UPS's terms there is the owner's click). Optional env var `EASYPOST_UPS_CARRIER_ACCOUNT_ID` (the `ca_…` id) in Netlify; without it all switched-on accounts are priced and only UPS rates kept.
 - [ ] **First real UPS quote (check-up ~Dec 18, or the first UPS order):**
   - rates appear for all 5 services;

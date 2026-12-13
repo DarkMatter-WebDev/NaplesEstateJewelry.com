@@ -143,6 +143,8 @@ export default function OrderLabelPurchase({ order, gift, initialLabel, enabled,
   const [busy, setBusy] = useState<'rates' | 'buy' | 'void' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmVoid, setConfirmVoid] = useState(false);
+  /** "Buy another label" pressed on a shipped order (fold mockup 1, 2026-12-13 (28)). */
+  const [unfolded, setUnfolded] = useState(false);
 
   const blocker = labelBlocker(order, carrier);
   const goodsValue = orderGoodsValue(order);
@@ -341,6 +343,25 @@ export default function OrderLabelPurchase({ order, gift, initialLabel, enabled,
     );
   }
 
+  // ---- Shipped without a label bought here: folded (2026-12-13 (28)) -------
+  // Shipped by PayPal / a typed number / Mark Shipped: one line + "Buy another
+  // label". Derived from the order each render, so Mark Shipped folds it and
+  // Unmark shipped opens it without a reload.
+  if (shipped && !unfolded) {
+    const shippedWith = [order.shipping_carrier, order.tracking_number].filter(Boolean).join(' · ');
+    return (
+      <div className="mt-4 flex flex-wrap items-center gap-x-3.5 gap-y-2.5 rounded-xl border px-4 py-3" style={{ borderColor: BORDER, background: 'var(--color-surface-container-low)' }}>
+        <div className="min-w-0 flex-[1_1_260px] text-sm">
+          <span className="form-label block">Shipping label</span>
+          Shipped with a label you already have{shippedWith ? <span style={{ color: MUTED }}> · {shippedWith}</span> : null}
+        </div>
+        <button type="button" className="outline-button text-sm" aria-expanded={false} onClick={() => setUnfolded(true)}>
+          Buy another label ▾
+        </button>
+      </div>
+    );
+  }
+
   // ---- Before buying --------------------------------------------------------
   const unavailable = !enabled
     ? 'EasyPost is not connected (Admin → Settings → Delivery Tracking), so labels cannot be bought here.'
@@ -348,7 +369,14 @@ export default function OrderLabelPurchase({ order, gift, initialLabel, enabled,
 
   return (
     <div className="mt-4 border-t pt-4" style={{ borderColor: BORDER }}>
-      {heading}
+      {shipped ? (
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">{heading}</div>
+          <button type="button" className="outline-button shrink-0 text-sm" aria-expanded onClick={() => { setUnfolded(false); setError(null); }}>
+            Close ▴
+          </button>
+        </div>
+      ) : heading}
       {enabled && (
         <div className="mt-2.5 flex flex-wrap items-center gap-2" role="group" aria-label="Carrier">
           {LABEL_CARRIERS.map((option) => (

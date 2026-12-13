@@ -1,7 +1,41 @@
 
 # Changelog
 
-## 2026-12-13 (26) — ✅ UPS switched on in EasyPost (owner: "Yes, create it")
+## 2026-12-13 (28) — 📦 Label area folds on shipped orders ("Buy another label") — BUILT + STAGED, not pushed; no SQL, no env vars
+
+- **Owner asked:** once an order is marked Shipped, the label form should not take up the order page. Mockup 1 (folded line · opened · bought-here unchanged) approved: "Yes, build it", wording "Buy another label" everywhere.
+- **Before:** a shipped order without a label bought on the page showed the whole USPS/UPS form (ship-to, insured value, signature, package tiles, Get rates, PayPal note).
+- **Now** (`src/components/admin/OrderLabelPurchase.tsx`):
+  - Shipped (PayPal, typed number or Mark Shipped) shows ONE grey line, "Shipping label · Shipped with a label you already have · <carrier> · <tracking>", plus an outline **Buy another label ▾** button.
+  - Pressing it opens the full form as before, with a **Close ▴** button beside the heading.
+  - The fold follows the order each render: Mark Shipped folds it, Unmark shipped opens it, with no reload.
+  - Not shipped: unchanged. A label bought on the page: its compact block (PDF / Copy / Void) is unchanged.
+- **Checked:**
+  - `npx tsc --noEmit` 0; eslint on the file 0; `npx vitest run` **231 files / 2874 tests** pass; `npm run build` exit 0.
+  - Dev in the owner's Chrome, order NEJ-20261212-CITNC (shipped): the folded line shows "USPS Priority Express · 9471…"; Buy another label opens the form (dev has no EasyPost key, so it reads "not connected"); Close folds it. Nothing bought or saved.
+- **To reverse:** remove the `unfolded` state, the "Shipped without a label bought here" block and the Close button in that file.
+
+## 2026-12-13 (27) — ✅ UPS labels LIVE + checked in Chrome (rates only, nothing bought)
+
+- **Owner:** added `EASYPOST_UPS_CARRIER_ACCOUNT_ID` in Netlify, pushed and deployed.
+- **Checked live** on order NEJ-20261212-CITNC (gift; $599; already shipped by USPS):
+  - The USPS / UPS pills show; UPS switches the heading to "UPS label" and the package to "Own box" only.
+  - Own box 8 oz, 8×6×4, Adult signature, insured $599, ship today → "Get UPS rates" returned all five services:
+    - Next Day Air $44.48 (guaranteed Tue Dec 15);
+    - **Next Day Air Saver $37.76** (guaranteed Tue Dec 15, preselected because the order was Express);
+    - 2nd Day Air $22.47 (Wed Dec 16);
+    - 3 Day Select $20.97 (Thu Dec 17);
+    - Ground $16.26 (Tue Dec 15).
+  - Address "✓ USPS-verified". Total with $5.99 insurance: $43.75 (customer paid $55).
+  - The $1,000 hand-off box was correctly absent ($599).
+  - **Not done:** Buy label (it would have bought a real label); the hand-off box on a $1,000+ order; void/refund.
+- **Answers to (25)'s open items:**
+  - UPS IS on and priced;
+  - **Adult signature is accepted** in the quote (no error);
+  - whether the $16 air surcharge is inside the shown price: the Next Day prices are what EasyPost returned, so presumably all-in; confirm on the first real buy's EasyPost charge.
+- Side note: James's expected-date email went out automatically Dec 13 2:20 PM ("expected Wednesday, December 16"), seen in Email history.
+
+ — ✅ UPS switched on in EasyPost (owner: "Yes, create it")
 
 - EasyPost → Account Settings → Carriers → **UPS Through EasyPost** → both boxes ticked (UPS Technology Agreement + T&C; no prohibited items) → Create Account. The details form was filled with the shop's public details:
   - company **Naples Antiques LLC** (the box takes 20 characters, too few for "Naples Estate Jewelry"; the legal name fits);
