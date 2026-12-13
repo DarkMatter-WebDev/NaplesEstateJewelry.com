@@ -52,6 +52,7 @@ import {
   type BuyReceiptDraftPayment,
   type BuyReceiptRow,
 } from '@/lib/buy-receipts';
+import type { SellerFillKey } from '@/lib/customer-fill';
 import { formatCurrency } from '@/types/sales';
 import { BUY_RECEIPT_SHEET_CSS } from './buy-receipt-sheet-css';
 
@@ -91,6 +92,10 @@ type EditProps = {
   /** `BUY-00042`, or null while the receipt has not been saved yet. */
   receiptNumber: string | null;
   dateIso: string;
+  /** "Previous customer" (2026-12-12): the search line under the Seller title. Screen only, never printed. */
+  pickerSlot?: ReactNode;
+  /** The seller boxes a "Previous customer" pick filled: drawn gold-tinted (`is-filled`). */
+  filled?: ReadonlySet<SellerFillKey>;
   /** The "Seller ID photo" strip: a screen-only control, never printed. */
   idPhotoSlot?: ReactNode;
   /** The "Seller thumbprint" strip under it (owner, 2026-10-06): a screen-only control too. */
@@ -313,6 +318,8 @@ function EditSheet({
   onChange,
   receiptNumber,
   dateIso,
+  pickerSlot,
+  filled,
   idPhotoSlot,
   thumbprintSlot,
   emailCopy = false,
@@ -321,6 +328,8 @@ function EditSheet({
   onMailingListChange,
   trade,
 }: EditProps) {
+  /** The cell's classes, plus `is-filled` when a "Previous customer" pick filled that box. */
+  const fc = (classes: string, key: SellerFillKey) => (filled?.has(key) ? `${classes} is-filled` : classes);
   // Set when the owner picks "Check", so the check-number field takes focus as it appears.
   const focusCheckRow = useRef<number | null>(null);
   const emailId = useId();
@@ -532,23 +541,24 @@ function EditSheet({
           No mark = both copies · <Mark kind="shop" /> shop copy only · <Mark kind="internal" /> never printed
         </span>
       </h2>
+      {pickerSlot}
       {/* Mockup 2 (owner, 2026-12-04): EVERY seller detail in this one section, nothing asked twice. The
           ◇ boxes are kept internally for the sheriff's FinderPawn ticket and never printed; a grey one is
           still empty — a reminder only, nothing here is required. */}
       <div className="brs-grid brs-seller">
-        <label className="brs-c3 brs-f-last">
+        <label className={fc('brs-c3 brs-f-last', 'sellerLastName')}>
           <input className="sheet-input" value={draft.sellerLastName} autoComplete="off" onChange={(e) => set({ sellerLastName: e.target.value })} />
           <span className="brs-label">Last name</span>
         </label>
-        <label className="brs-c3 brs-f-first">
+        <label className={fc('brs-c3 brs-f-first', 'sellerFirstName')}>
           <input className="sheet-input" value={draft.sellerFirstName} autoComplete="off" onChange={(e) => set({ sellerFirstName: e.target.value })} />
           <span className="brs-label">First name</span>
         </label>
-        <label className="brs-c2 brs-f-middle">
+        <label className={fc('brs-c2 brs-f-middle', 'sellerMiddleName')}>
           <input className="sheet-input" value={draft.sellerMiddleName} autoComplete="off" onChange={(e) => set({ sellerMiddleName: e.target.value })} />
           <span className="brs-label">Middle</span>
         </label>
-        <label className={cell('brs-c2 brs-f-dob', draft.sellerDob)}>
+        <label className={fc(cell('brs-c2 brs-f-dob', draft.sellerDob), 'sellerDob')}>
           <input className="sheet-input" type="date" value={draft.sellerDob} onChange={(e) => set({ sellerDob: e.target.value })} />
           <span className="brs-label">
             <span className="brs-dob-long">Date of birth</span>
@@ -556,16 +566,16 @@ function EditSheet({
             <Mark kind="shop" />
           </span>
         </label>
-        <label className={cell('brs-c2 brs-f-gender is-internal', draft.sellerGender)}>
+        <label className={fc(cell('brs-c2 brs-f-gender is-internal', draft.sellerGender), 'sellerGender')}>
           <CodeSelect value={draft.sellerGender} choices={SELLER_GENDERS} onChange={(sellerGender) => set({ sellerGender })} />
           <span className="brs-label">Gender<Mark kind="internal" /></span>
         </label>
 
-        <label className="brs-c3 brs-f-phone">
+        <label className={fc('brs-c3 brs-f-phone', 'sellerPhone')}>
           <input className="sheet-input" value={draft.sellerPhone} inputMode="tel" autoComplete="off" onChange={(e) => set({ sellerPhone: e.target.value })} />
           <span className="brs-label">Phone</span>
         </label>
-        <div className="brs-c5 brs-f-email brs-cell-email">
+        <div className={fc('brs-c5 brs-f-email brs-cell-email', 'sellerEmail')}>
           <input id={emailId} className="sheet-input" value={draft.sellerEmail} inputMode="email" autoComplete="off" placeholder="name@example.com" onChange={(e) => set({ sellerEmail: e.target.value })} />
           {/* `brs-two`: with both small boxes on the line, "(optional)" gives way when the box is narrow (see the styles). */}
           <div className={onEmailCopyChange && onMailingListChange ? 'brs-label-row brs-two' : 'brs-label-row'}>
@@ -596,33 +606,33 @@ function EditSheet({
             )}
           </div>
         </div>
-        <label className={cell('brs-c4 brs-f-employer is-internal', draft.sellerEmployer)}>
+        <label className={fc(cell('brs-c4 brs-f-employer is-internal', draft.sellerEmployer), 'sellerEmployer')}>
           <input className="sheet-input" value={draft.sellerEmployer} maxLength={SELLER_EMPLOYER_MAX} autoComplete="off" onChange={(e) => set({ sellerEmployer: e.target.value })} />
           <span className="brs-label">Employer<span className="brs-hint"> · “Retired” is fine</span><Mark kind="internal" /></span>
         </label>
 
-        <label className="brs-c4 brs-f-street">
+        <label className={fc('brs-c4 brs-f-street', 'sellerStreet')}>
           <input className="sheet-input" value={draft.sellerStreet} autoComplete="off" onChange={(e) => set({ sellerStreet: e.target.value })} />
           <span className="brs-label">Street</span>
         </label>
-        <label className="brs-c3 brs-f-city">
+        <label className={fc('brs-c3 brs-f-city', 'sellerCity')}>
           <input className="sheet-input" value={draft.sellerCity} autoComplete="off" onChange={(e) => set({ sellerCity: e.target.value })} />
           <span className="brs-label">City</span>
         </label>
-        <label className="brs-c1 brs-f-state">
+        <label className={fc('brs-c1 brs-f-state', 'sellerState')}>
           <input className="sheet-input" value={draft.sellerState} maxLength={2} autoComplete="off" onChange={(e) => set({ sellerState: e.target.value.toUpperCase() })} />
           <span className="brs-label">State</span>
         </label>
-        <label className="brs-c2 brs-f-zip">
+        <label className={fc('brs-c2 brs-f-zip', 'sellerZip')}>
           <input className="sheet-input" value={draft.sellerZip} inputMode="numeric" maxLength={10} autoComplete="off" onChange={(e) => set({ sellerZip: e.target.value })} />
           <span className="brs-label">ZIP</span>
         </label>
-        <label className={cell('brs-c2 brs-f-country is-internal', draft.sellerCountry)}>
+        <label className={fc(cell('brs-c2 brs-f-country is-internal', draft.sellerCountry), 'sellerCountry')}>
           <CodeSelect value={draft.sellerCountry} choices={SELLER_COUNTRIES} onChange={(sellerCountry) => set({ sellerCountry })} />
           <span className="brs-label">Country<Mark kind="internal" /></span>
         </label>
 
-        <label className={cell('brs-c3 brs-f-idtype', draft.sellerIdType)}>
+        <label className={fc(cell('brs-c3 brs-f-idtype', draft.sellerIdType), 'sellerIdType')}>
           <select className="sheet-input" value={draft.sellerIdType} onChange={(e) => set({ sellerIdType: e.target.value })}>
             <option value="">Choose…</option>
             {BUY_RECEIPT_ID_TYPES.map((type) => (
@@ -631,11 +641,11 @@ function EditSheet({
           </select>
           <span className="brs-label">ID type<Mark kind="shop" /></span>
         </label>
-        <label className={cell('brs-c4 brs-f-idnumber', draft.sellerIdNumber)}>
+        <label className={fc(cell('brs-c4 brs-f-idnumber', draft.sellerIdNumber), 'sellerIdNumber')}>
           <input className="sheet-input" value={draft.sellerIdNumber} maxLength={SELLER_ID_NUMBER_MAX} autoComplete="off" spellCheck={false} onChange={(e) => set({ sellerIdNumber: e.target.value.toUpperCase() })} />
           <span className="brs-label">ID number<span className="brs-hint"> · prints last 4</span><Mark kind="shop" /></span>
         </label>
-        <label className={cell('brs-c2 brs-f-issued is-internal', draft.sellerIdIssuedBy)}>
+        <label className={fc(cell('brs-c2 brs-f-issued is-internal', draft.sellerIdIssuedBy), 'sellerIdIssuedBy')}>
           <select className="sheet-input" value={draft.sellerIdIssuedBy} onChange={(e) => set({ sellerIdIssuedBy: e.target.value })}>
             <option value="">Choose…</option>
             {withCurrent(US_STATE_CODES, draft.sellerIdIssuedBy).map((code) => (
@@ -644,12 +654,12 @@ function EditSheet({
           </select>
           <span className="brs-label">Issued by<Mark kind="internal" /></span>
         </label>
-        <label className={cell('brs-c3 brs-f-race is-internal', draft.sellerRace)}>
+        <label className={fc(cell('brs-c3 brs-f-race is-internal', draft.sellerRace), 'sellerRace')}>
           <CodeSelect value={draft.sellerRace} choices={SELLER_RACES} onChange={(sellerRace) => set({ sellerRace })} />
           <span className="brs-label">Race<span className="brs-hint"> · you pick</span><Mark kind="internal" /></span>
         </label>
 
-        <label className={cell('brs-c3 brs-f-height is-internal', draft.sellerHeight)}>
+        <label className={fc(cell('brs-c3 brs-f-height is-internal', draft.sellerHeight), 'sellerHeight')}>
           <select className="sheet-input" value={draft.sellerHeight} onChange={(e) => set({ sellerHeight: e.target.value })}>
             <option value="">Choose…</option>
             {HEIGHT_CHOICES.map((inches) => (
@@ -658,15 +668,15 @@ function EditSheet({
           </select>
           <span className="brs-label">Height<Mark kind="internal" /></span>
         </label>
-        <label className={cell('brs-c3 brs-f-weight is-internal', draft.sellerWeight)}>
+        <label className={fc(cell('brs-c3 brs-f-weight is-internal', draft.sellerWeight), 'sellerWeight')}>
           <input className="sheet-input" value={draft.sellerWeight} inputMode="numeric" maxLength={9} placeholder="lbs" autoComplete="off" onChange={(e) => set({ sellerWeight: e.target.value })} />
           <span className="brs-label">Weight<Mark kind="internal" /></span>
         </label>
-        <label className={cell('brs-c3 brs-f-hair is-internal', draft.sellerHair)}>
+        <label className={fc(cell('brs-c3 brs-f-hair is-internal', draft.sellerHair), 'sellerHair')}>
           <CodeSelect value={draft.sellerHair} choices={SELLER_HAIR} onChange={(sellerHair) => set({ sellerHair })} />
           <span className="brs-label">Hair<Mark kind="internal" /></span>
         </label>
-        <label className={cell('brs-c3 brs-f-eyes is-internal', draft.sellerEyes)}>
+        <label className={fc(cell('brs-c3 brs-f-eyes is-internal', draft.sellerEyes), 'sellerEyes')}>
           <CodeSelect value={draft.sellerEyes} choices={SELLER_EYES} onChange={(sellerEyes) => set({ sellerEyes })} />
           <span className="brs-label">Eyes<Mark kind="internal" /></span>
         </label>

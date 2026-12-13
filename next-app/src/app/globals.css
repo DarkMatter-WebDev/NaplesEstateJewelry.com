@@ -3574,3 +3574,113 @@ main a.underline {
     margin-top: 0;
   }
 }
+
+/* "Have a photo? Text it anytime." band under the seller landers' heroes
+   (components/cta/TextPhotoBand.tsx, owner-approved 2026-12-12). Phones get the
+   gold Text button; from md the button gives way to the QR card, because a
+   computer cannot open a text message. Unlayered on purpose, like the contact
+   bar: Tailwind utilities would not win against it. */
+.text-photo-band {
+  background: var(--color-surface-container-lowest);
+  border-bottom: 1px solid var(--color-outline-variant);
+  padding: 1.75rem 0;
+}
+.text-photo-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 1rem;
+}
+.text-photo-icon {
+  display: inline-flex;
+  height: 3rem;
+  width: 3rem;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.9rem;
+  background: rgba(115, 92, 0, 0.08);
+  color: var(--color-primary);
+}
+.text-photo-h {
+  margin: 0;
+  font-family: var(--font-headline);
+  font-weight: 700;
+  font-size: 1.5rem;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  color: var(--color-on-surface);
+  text-wrap: balance;
+}
+.text-photo-p {
+  margin: 0.4rem 0 0;
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--color-on-surface-variant);
+  text-wrap: pretty;
+}
+.text-photo-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+.text-photo-num {
+  font-family: var(--font-label);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  color: var(--color-on-surface-variant);
+}
+.text-photo-qr {
+  display: none;
+}
+@media (min-width: 768px) {
+  .text-photo-band {
+    padding: 2.25rem 0;
+  }
+  .text-photo-inner {
+    flex-direction: row;
+    text-align: left;
+    gap: 1.5rem;
+  }
+  .text-photo-copy {
+    flex: 1 1 auto;
+  }
+  .text-photo-actions {
+    display: none;
+  }
+  .text-photo-qr {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.9rem;
+    padding: 0.6rem 0.9rem 0.6rem 0.6rem;
+    border: 1px solid var(--color-outline-variant);
+    border-radius: 1rem;
+    background: #fff;
+  }
+  .text-photo-qr svg {
+    display: block;
+    width: 5.5rem;
+    height: 5.5rem;
+    border-radius: 0.5rem;
+  }
+  .text-photo-qr p {
+    margin: 0;
+    max-width: 12rem;
+    font-family: var(--font-label);
+    font-size: 0.72rem;
+    line-height: 1.35;
+    letter-spacing: 0.04em;
+    color: var(--color-on-surface-variant);
+  }
+  .text-photo-qr p strong {
+    display: block;
+    margin-bottom: 0.2rem;
+    font-size: 0.78rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--color-on-surface);
+  }
+}

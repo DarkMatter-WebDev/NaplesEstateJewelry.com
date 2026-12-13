@@ -28,6 +28,7 @@ possible.
 | Lead form submit (Primary) | `AW-18463845461/KySvCNOCo44dENXYn-RE` |
 | Click-to-call tap (the site's call signal — make it Primary in Google Ads) | `AW-18463845461/4vRpCNmCo44dENXYn-RE` |
 | Get directions click (Secondary) | `AW-18463845461/kH-kCM6d5v4cENXYn-RE` |
+| Text tap (Primary) — **2026-12-12: NOT YET CREATED in Google Ads**; its label goes in `TEXT_TAP_LABEL` (`ads-tracking.ts`); empty = the site sends nothing for it | pending |
 | Website call, 60+ s, via forwarding number — **exists in Google Ads, NOT used by the site** | `AW-18463845461/FIP-CNaCo44dENXYn-RE` |
 | Google Ads account | 321-137-8976 (login info@naplesestatejewelry.com) |
 
@@ -83,6 +84,7 @@ stays for the page session (client-side navigation never reloads it).
 | Lead form | `EvalForm.tsx` (`/free-evaluation`), `MessageUsForm.tsx` (`/contact`) | Only after `res.ok` from the API, once per submission. ⛔ Never on the button, never from the `?submitted=1` page state. Not the shop's product inquiry (`InquiryForm.tsx`, a buyer) and not Join the List. |
 | Click-to-call tap | one capture-phase listener on `document` (`ads-tracking-browser.ts`) | `a[href^="tel:"]` that dials the shop's number (`dialsBusinessNumber`); one event per tap; the link is never blocked, delayed or changed — it dials exactly what the page says. |
 | Directions | same listener | `isDirectionsHref`: Google Maps links (`mapsUrl()`); the Business Profile `?cid=` link, the embedded map and the review link do not count. |
+| Text tap (2026-12-12) | same listener | `a[href^="sms:"]` whose number is the shop's cell (`textsBusinessNumber` — the part before `?`/`&`/`;`, body or not): the "Text a Photo" band, the contact bar's Text, the menu's Text, "Text Chris". One event per tap; the link is never changed. Fires only once `TEXT_TAP_LABEL` holds the action's label. |
 | Website call (forwarding number) | — | Not used. Exists in Google Ads only. |
 
 One `gtag('event', 'conversion')` makes **three** requests that carry the
@@ -169,7 +171,7 @@ production build (`next start`, http://localhost:3003): **55 / 55** — organic
 visit loads nothing · ad visit loads the tag once, no `gstatic.com` script
 and no forwarding lookup, visible number and every call link unchanged,
 nothing blocked, no console error · one tap = one click-to-call conversion,
-one Directions click = one directions conversion, a Text link fires nothing ·
+one Directions click = one directions conversion, a Text link fires nothing (2026-10-02; since 2026-12-12 a Text link to the shop number fires `textTap` once its label exists) ·
 free-evaluation and contact forms: one lead conversion after a 200, none
 after a 500, none on an invalid phone, none for an organic visitor; click ID
 in the POST; product inquiry fires no lead conversion · Essential only / the
@@ -222,4 +224,4 @@ taken out.)
   `lib/spanish-legal-copy.ts`.
 - Policy: `next.config.ts` (`GOOGLE_ADS_CSP`), root `netlify.toml`.
 - SQL: `supabase/inquiries-ad-click-2026-10.sql`.
-- Guard: `lib/__tests__/ads-tracking.test.ts`.
+- Guard: `lib/__tests__/ads-tracking.test.ts`; the Text tap branch and the band: `lib/__tests__/text-photo-band.test.ts`.

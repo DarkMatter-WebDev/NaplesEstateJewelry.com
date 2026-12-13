@@ -32,6 +32,38 @@
   `features/google-ads-conversion-tracking.md`. Nothing changes for anyone
   else.
 
+## "Have a photo? Text it anytime." band on the seller landers (2026-12-12)
+
+- **What:** `components/cta/TextPhotoBand.tsx`, mounted right after the hero
+  `</section>` in the eleven lander page files (the contact bar's sections —
+  `free-evaluation`, `gold-services`, `silver-services`, `estate-jewelry`,
+  `estate-services`, `bullion`, `gold-silver-coins`, `sell/[city]`,
+  `diamond-buyers`, `watch-buyers`, `jewelry-appraisal`; not their guide
+  sub-pages, not the homepage). `lib/__tests__/text-photo-band.test.ts` holds
+  the list, the wording and the placement.
+- **Lines (owner's, 2026-12-12):** "Have a photo? Text it anytime." · "We
+  usually reply quickly, depending on the hour." ⛔ Never "store hours" /
+  "showroom hours". Spanish: "¿Tiene una foto? Envíela por texto cuando
+  quiera." · "Solemos responder rápido, según la hora."
+- **Phones (below 768px):** gold **Text a Photo** → `smsHref(sellerTextBody(isEs))`,
+  the same `sms:2394048505?&body=…` link the contact bar uses, the number
+  printed under it.
+- **Computers (768px up):** the button is hidden and a **QR card** shows — an
+  inline SVG drawn at render time with the `qrcode` package from
+  `smsQrPayload(sellerTextBody(isEs))` = `SMSTO:2394048505:<seller line> `
+  (`lib/contact-links.ts`; `SMSTO:` is what iPhone and Android cameras open as a
+  text — a camera scan does not reliably honour an `sms:?&body=` URL), plus "On
+  a computer? Scan with your phone, or text (239) 404-8505." The number comes
+  from `CONTACT_PHONE_DIGITS`, so the QR can never drift to another number.
+- **CSS:** the unlayered `.text-photo-*` block at the end of `globals.css`;
+  the button/QR swap is `@media (min-width: 768px)`.
+- **Google Ads:** a tap on the button is a `textTap` conversion once the action
+  exists — `features/google-ads-conversion-tracking.md` → "What fires".
+- **Verify (dev):** `curl -s http://localhost:3007/free-evaluation | grep -c
+  '<section class="text-photo-band"'` → 1; the `sms:` href carries the page's
+  language; the wrap check is a headless-Chrome CDP sweep (320–1280, EN + ES):
+  no horizontal overflow, no one-word last line.
+
 ## Homepage "Join the List" window — email, text alerts, or both (2026-09-15)
 
 The hero's Name / Email / Join row is gone. The block is the caption ("Get

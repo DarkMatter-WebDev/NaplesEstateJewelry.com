@@ -5,6 +5,7 @@ import { jsonLdHtml } from '@/lib/json-ld';
 import SiteHeader from '@/components/layout/SiteHeader';
 import { BreadcrumbTrailFromLd } from '@/components/BreadcrumbTrail';
 import SiteFooter from '@/components/layout/SiteFooter';
+import TextPhotoBand from '@/components/cta/TextPhotoBand';
 import ClayMark from '@/components/ClayMark';
 
 interface Props {
@@ -162,6 +163,7 @@ export default async function WatchBuyersPage({ params }: Props) {
             </div>
           </div>
         </section>
+        <TextPhotoBand isEs={isEs} />
 
         {/* What drives the offer */}
         <section className="border-y border-[#d0c5af] bg-[#f3f3f3] py-16">

@@ -5,6 +5,7 @@ import SiteHeader from '@/components/layout/SiteHeader';
 import BreadcrumbTrail from '@/components/BreadcrumbTrail';
 import BreadcrumbJsonLd from '@/components/BreadcrumbJsonLd';
 import SiteFooter from '@/components/layout/SiteFooter';
+import TextPhotoBand from '@/components/cta/TextPhotoBand';
 import EvalForm from '@/components/free-evaluation/EvalForm';
 import { AppIcon } from '@/components/AppIcon';
 import ClayMark, { type ClayMarkName } from '@/components/ClayMark';
@@ -376,6 +377,7 @@ export default async function FreeEvaluationPage({ params, searchParams }: Props
             </ul>
           </div>
         </section>
+        <TextPhotoBand isEs={isEs} />
 
         {/* Two ways to get the appraisal (2026-09-11, owner-approved mockup).
             Replaces the form in second position: people who want a free
@@ -398,8 +400,8 @@ export default async function FreeEvaluationPage({ params, searchParams }: Props
               </h2>
               <p className="text-lg max-w-2xl mx-auto" style={{ color: 'var(--color-on-surface-variant)' }}>
                 {isEs
-                  ? 'Sin fotos ni formularios. Traiga un solo anillo o una herencia completa — clasifico, pruebo y peso todo delante de usted y le explico cada número.'
-                  : 'No photos or forms needed. Bring a single ring or a whole estate — I sort, test and weigh everything in front of you and explain every number.'}
+                  ? 'Sin cita ni formularios. Traiga un solo anillo o una herencia completa — clasifico, pruebo y peso todo delante de usted y le explico cada número.'
+                  : 'No appointment or forms needed. Bring a single ring or a whole estate — I sort, test and weigh everything in front of you and explain every number.'}
               </p>
             </div>
 

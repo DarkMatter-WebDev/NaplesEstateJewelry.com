@@ -6,6 +6,7 @@ import SiteHeader from '@/components/layout/SiteHeader';
 import BreadcrumbTrail from '@/components/BreadcrumbTrail';
 import BreadcrumbJsonLd from '@/components/BreadcrumbJsonLd';
 import SiteFooter from '@/components/layout/SiteFooter';
+import TextPhotoBand from '@/components/cta/TextPhotoBand';
 import { AppIcon } from '@/components/AppIcon';
 import { phoneHoursLabel, wayfindingSentence } from '@/lib/business-location';
 
@@ -134,6 +135,7 @@ export default async function EstateJewelryPage({ params }: Props) {
             </div>
           </div>
         </section>
+        <TextPhotoBand isEs={isEs} />
 
         {/* How pieces are valued */}
         <section className="py-20 md:py-28" style={{ background: 'var(--color-background)' }}>

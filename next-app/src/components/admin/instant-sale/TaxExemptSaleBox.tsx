@@ -124,7 +124,16 @@ const aiTag = (
   <span className="ml-1.5 rounded px-1 py-0.5 text-[0.5rem] font-bold tracking-[0.12em]" style={{ background: '#efe7ff', color: '#5a3fa0' }}>AI</span>
 );
 
-export default function TaxExemptSaleBox({ box, onChange }: { box: TaxExemptBoxState; onChange: (next: TaxExemptBoxState) => void }) {
+export default function TaxExemptSaleBox({
+  box,
+  onChange,
+  applied = null,
+}: {
+  box: TaxExemptBoxState;
+  onChange: (next: TaxExemptBoxState) => void;
+  /** "Previous customer" (2026-12-12) applied this certificate with the pick: the green line says so. */
+  applied?: { summary: string; name: string } | null;
+}) {
   const [picker, setPicker] = useState<PickerRow[] | null>(null);
   const [reading, setReading] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
@@ -239,13 +248,23 @@ export default function TaxExemptSaleBox({ box, onChange }: { box: TaxExemptBoxS
               }}
             >
               <option value="">New certificate</option>
+              {/* A certificate applied by a "Previous customer" pick, shown by name until the list has loaded. */}
+              {box.certificateId && !(picker ?? []).some((row) => row.id === box.certificateId) && (
+                <option value={box.certificateId}>{applied ? `${applied.summary} — ${applied.name}` : 'Certificate on file'}</option>
+              )}
               {(picker ?? []).map((row) => (
                 <option key={row.id} value={row.id}>{row.summary}{row.customer ? ` — ${row.customer}` : ''}</option>
               ))}
             </select>
-            <span className="mt-1 block text-xs" style={hintStyle}>
-              {picker === null ? 'Loading certificates on file…' : picker.length > 0 ? 'Or pick one on file — one pick, nothing to retype.' : 'None on file yet. Each new one is saved for next time.'}
-            </span>
+            {applied ? (
+              <span className="mt-1 block text-xs" style={{ color: '#16653c' }}>
+                <strong>✓ On file for this customer — applied.</strong> Untick Tax-exempt if this sale is taxable. “New certificate” and the others on file are still in the list.
+              </span>
+            ) : (
+              <span className="mt-1 block text-xs" style={hintStyle}>
+                {picker === null ? 'Loading certificates on file…' : picker.length > 0 ? 'Or pick one on file — one pick, nothing to retype.' : 'None on file yet. Each new one is saved for next time.'}
+              </span>
+            )}
           </label>
 
           {box.certificateId && !box.pickedHasCopy && (

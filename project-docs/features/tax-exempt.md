@@ -15,7 +15,12 @@ Instant Sale → section **2. Customer** → tick **Tax-exempt sale (Florida cer
 
 - **Certificate:** "New certificate", or pick one **on file** (one pick, nothing
   to retype). Every new certificate is stored; "Save for next time" decides
-  whether it shows in this list later.
+  whether it shows in this list later. **Since 2026-12-12** a **Previous
+  customer** pick at the top of 2. Customer applies the person's certificate on
+  file by itself (matched by their email, else phone): the box ticks, the
+  certificate is picked, and a green "On file for this customer — applied" line
+  says so — untick the box for a taxable sale. See `features/instant-sale.md` →
+  "Previous customer".
 - **Take photo / Choose photo or PDF** → the AI reads it in a few seconds and
   fills Type, Name, Number and Valid through (same AI set-up as "Fill form
   from ID"). ✓/✕ lines show: Florida, the form, still valid. If the AI was

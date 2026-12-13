@@ -41,6 +41,18 @@ export function sellerTextBody(isEs: boolean): string {
     : 'Hi, I have something I’d like to sell. Sending photos:';
 }
 
+/**
+ * The text a QR code holds so a phone camera opens Messages to the shop with
+ * the opening line typed (2026-12-12, the "Text a photo" band on computers).
+ *
+ * `SMSTO:<number>:<message>` is the form iPhone and Android cameras both read;
+ * an `sms:` URL with `?&body=` is not reliably honoured from a camera scan.
+ * Same number as every Call link — never the text-deals number.
+ */
+export function smsQrPayload(body: string): string {
+  return `SMSTO:${CONTACT_PHONE_DIGITS}:${body.trim()} `;
+}
+
 /** Google Maps directions to the showroom, built from the one address source. */
 export function directionsHref(): string {
   return mapsUrl();

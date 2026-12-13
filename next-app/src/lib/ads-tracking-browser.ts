@@ -15,6 +15,7 @@ import {
   GOOGLE_TAG_SCRIPT_URL,
   adClickFromCookie,
   dialsBusinessNumber,
+  textsBusinessNumber,
   hasAdClick,
   isAdsTagExcludedPath,
   isDirectionsHref,
@@ -158,11 +159,14 @@ export function sendAdsConversion(kind: AdsEventConversion): boolean {
   if (typeof window === 'undefined' || !booted || stopped) return false;
   const gtag = (window as AdsWindow).gtag;
   if (typeof gtag !== 'function') return false;
-  gtag('event', 'conversion', { send_to: ADS_CONVERSIONS[kind] });
+  const sendTo = ADS_CONVERSIONS[kind];
+  // An action not yet created in Google Ads has no label — send nothing.
+  if (!sendTo) return false;
+  gtag('event', 'conversion', { send_to: sendTo });
   return true;
 }
 
-// One listener for every call and directions link on the site, present and
+// One listener for every call, text and directions link on the site, present and
 // future. Capture phase, so it runs before the browser follows the link; it
 // never prevents, delays or changes the link — a tap dials exactly what the
 // page says.
@@ -176,6 +180,11 @@ function onDocumentClick(event: MouseEvent): void {
   if (/^tel:/i.test(href)) {
     // Only the shop's own number counts as a call lead.
     if (dialsBusinessNumber(href)) sendAdsConversion('callTap');
+    return;
+  }
+  if (/^sms:/i.test(href)) {
+    // The Text buttons: the band, the contact bar, the menu. Counts the tap only.
+    if (textsBusinessNumber(href)) sendAdsConversion('textTap');
     return;
   }
   if (isDirectionsHref(href)) sendAdsConversion('directions');

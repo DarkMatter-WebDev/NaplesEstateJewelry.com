@@ -6,6 +6,7 @@ import SiteHeader from '@/components/layout/SiteHeader';
 import BreadcrumbTrail from '@/components/BreadcrumbTrail';
 import BreadcrumbJsonLd from '@/components/BreadcrumbJsonLd';
 import SiteFooter from '@/components/layout/SiteFooter';
+import TextPhotoBand from '@/components/cta/TextPhotoBand';
 import TradingViewMini from '@/components/trading/TradingViewMini';
 import { fetchSpotData } from '@/lib/spot-price';
 import { AppIcon } from '@/components/AppIcon';
@@ -182,6 +183,7 @@ export default async function SilverServicesPage({ params }: Props) {
             </div>
           </div>
         </section>
+        <TextPhotoBand isEs={isEs} />
 
         {/* Silver Spot Reference */}
         <section className="py-16 bg-[#f3f3f3] border-y border-[#d0c5af]">

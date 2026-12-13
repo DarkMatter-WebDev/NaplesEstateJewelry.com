@@ -24,8 +24,12 @@
    photo** picks a file. A listed item shows its listing photo until you take
    one; yours replaces it on **this sale's order and receipt only** — the
    listing is not touched.
-3. **Customer.** First / last name and cell as before. **Email** is optional;
-   **Email copy** ticks itself as soon as an email is typed. Untick it to keep
+3. **Customer.** **Previous customer** (2026-12-12) at the top: start typing a
+   name or phone, pick from the list, and first / last name, cell and email fill
+   where they are empty (see "Previous customer" below). Otherwise first / last
+   name and cell as before. **Email** is optional;
+   **Email copy** ticks itself as soon as an email is typed (also when a pick
+   fills it). Untick it to keep
    the email on the order but send no receipt now (send it later from the order).
 4. **Pickup or ship**, **Paid by**, **Note**. Shipping fees go by the
    items' total. **Paid by** is one method (tap the chip) or — 2026-11-16 —
@@ -242,6 +246,14 @@ mode, which this screen also had, was removed on 2026-11-25.) Code: `lib/trade-i
 - **Remote sale:** the invoice email and `/pay/<token>` show the discount; the pay page keeps the same dollars at any address (tax still comes off out of state) and sends it to PayPal as the breakdown `discount`. "Save draft" keeps the box as typed; a draft from before 2026-12-11 reopens with it empty. The "Out of Florida: $x" hint is items − discount + shipping.
 - **Trade-in sale:** the discount shrinks the sale total, so "Customer pays" drops (or "You pay <name>" grows) — the trade-in credit itself is unchanged.
 - **Not a discount code:** web checkout's codes (Admin → Discount Codes) are separate and untouched; a manual sale never records a `discount_code`.
+
+## Previous customer (2026-12-12)
+
+> 🟡 BUILT + STAGED 2026-12-12 (3), not pushed; no SQL. Rules: `DECISIONS.md` → *A "previous customer" is the receipts and orders we already keep*.
+
+At the top of **2. Customer** on the In-store and Remote forms (not on a reopened sale — the order already has its customer). Type two or more letters of a first or last name, or a few digits of a phone; the list shows everyone who sold to us or bought from us (web orders included), newest first, with "tax certificate on file" when they have one. Pick → **first name, last name, cell and email** fill where they are **empty** (gold-tinted; typed boxes stay; Clear undoes only the fill; typing in a filled box makes it yours). The line then reads "Maria Teresa Lopez · from BUY-00142 and NEJ-20261112-Q4R7T · Clear".
+
+**Tax certificate:** when the person has a usable Florida certificate on file (approved, saved for reuse, not expired; matched by their email, else phone), **Tax-exempt sale** ticks itself with that certificate picked and a green line: "✓ On file for this customer — applied. Untick Tax-exempt if this sale is taxable." A certificate you picked by hand is never replaced by a pick; a no-copy certificate still asks for this sale's FL authorization number as always. Same list and route as buy receipts (`features/buy-receipts.md` → "Previous customer"); the sale half is `components/admin/instant-sale/sale-customer-pick.ts`.
 
 ## Tax-exempt sale (2026-10-27)
 

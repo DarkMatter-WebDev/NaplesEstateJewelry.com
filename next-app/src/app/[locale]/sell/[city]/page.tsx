@@ -9,6 +9,7 @@ import { routing } from '@/i18n/routing';
 import SiteHeader from '@/components/layout/SiteHeader';
 import { BreadcrumbTrailFromLd } from '@/components/BreadcrumbTrail';
 import SiteFooter from '@/components/layout/SiteFooter';
+import TextPhotoBand from '@/components/cta/TextPhotoBand';
 import ShowroomAddress from '@/components/ShowroomAddress';
 import ShowroomHours from '@/components/ShowroomHours';
 import StorefrontPhoto from '@/components/StorefrontPhoto';
@@ -274,6 +275,7 @@ export default async function SellCityPage({ params }: Props) {
             </div>
           </div>
         </section>
+        <TextPhotoBand isEs={isEs} />
 
         {/* Local intro */}
         <section className="border-y border-[#d0c5af] bg-[#f3f3f3] py-14">

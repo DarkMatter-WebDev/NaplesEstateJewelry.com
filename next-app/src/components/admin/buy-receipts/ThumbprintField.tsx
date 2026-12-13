@@ -114,6 +114,7 @@ export default function ThumbprintField({
   note,
   onPick,
   onRemove,
+  reuse,
   folderSource,
 }: {
   /** What to show: an object URL for a print not uploaded yet, or a signed link. */
@@ -125,6 +126,13 @@ export default function ThumbprintField({
   onRemove: () => void;
   /** Where the folder comes from. Left out everywhere: the browser's own folder picker. */
   folderSource?: (fresh: boolean) => Promise<PrintFolder | null>;
+  /**
+   * "Previous customer" (owner, 2026-12-12: "give option to re-do thumbprint or
+   * re-use"): a print is on file from an earlier receipt. With none attached yet
+   * the strip says so and offers "Re-use last print"; a fresh print is still the
+   * default and takes the same buttons as always.
+   */
+  reuse?: { from: string; onReuse: () => void; busy?: boolean };
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [viewing, setViewing] = useState(false);
@@ -251,12 +259,15 @@ export default function ThumbprintField({
       : has
         ? 'Seller thumbprint attached'
         : 'Seller thumbprint (optional)';
+  const offerReuse = Boolean(reuse) && !has && !waiting;
   const line = problem
     ? { text: problem, ok: false }
     : note ?? {
         text: watch
           ? `In the SecuGen window: File → Save Image (BMP), into "${watch.folder.name}". It will appear here by itself.`
-          : "Kept with this receipt. Not printed on the seller's copy.",
+          : offerReuse
+            ? `On file from ${reuse?.from} — take a fresh one for this receipt, or re-use it.`
+            : "Kept with this receipt. Not printed on the seller's copy.",
         ok: true,
       };
 
@@ -304,6 +315,11 @@ export default function ThumbprintField({
       <button type="button" className={buttonClass} style={buttonStyle} disabled={working} onClick={() => fileRef.current?.click()}>
         Choose a file
       </button>
+      {offerReuse && reuse && (
+        <button type="button" className={buttonClass} style={buttonStyle} disabled={working || reuse.busy} onClick={reuse.onReuse} title={`Copy the thumbprint from ${reuse.from} to this receipt`}>
+          {reuse.busy ? 'Copying…' : 'Re-use last print'}
+        </button>
+      )}
       {has && (
         <button type="button" className="brs-strip-remove text-xs underline" style={{ color: '#746b5b' }} disabled={working} onClick={onRemove}>
           Remove

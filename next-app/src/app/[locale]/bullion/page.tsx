@@ -6,6 +6,7 @@ import SiteHeader from '@/components/layout/SiteHeader';
 import BreadcrumbTrail from '@/components/BreadcrumbTrail';
 import BreadcrumbJsonLd from '@/components/BreadcrumbJsonLd';
 import SiteFooter from '@/components/layout/SiteFooter';
+import TextPhotoBand from '@/components/cta/TextPhotoBand';
 import TradingViewMini from '@/components/trading/TradingViewMini';
 import TradingViewTicker from '@/components/trading/TradingViewTicker';
 import { AppIcon } from '@/components/AppIcon';
@@ -123,6 +124,7 @@ export default async function BullionPage({ params }: Props) {
             <p className="mt-4 text-sm text-[#d7d0c3]">{phoneHoursLabel(isEs)}</p>
           </div>
         </section>
+        <TextPhotoBand isEs={isEs} />
 
         {/* Live Ticker */}
         <section

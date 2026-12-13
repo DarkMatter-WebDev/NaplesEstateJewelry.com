@@ -153,6 +153,8 @@ export const BUY_RECEIPT_SHEET_CSS = `
 .buy-receipt-sheet .is-internal .sheet-input { background: #f6f4ee; border-bottom-style: dashed; }
 .buy-receipt-sheet .is-missing .sheet-input { background: #e6e4dd; border-bottom: 1px solid #a79e8b; }
 .buy-receipt-sheet .is-missing .sheet-input:focus { background: #fffdf3; border-bottom-color: #735c00; }
+/* A box a "Previous customer" pick filled (2026-12-12): gold-tinted until the owner types in it or clears the pick. */
+.buy-receipt-sheet .is-filled .sheet-input { background: #fffdf3; border-bottom-color: #d4af37; }
 
 .buy-receipt-sheet .brs-value {
   display: block;

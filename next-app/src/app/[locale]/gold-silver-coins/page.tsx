@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { pageMetadata } from '@/lib/seo';
 import SiteHeader from '@/components/layout/SiteHeader';
 import SiteFooter from '@/components/layout/SiteFooter';
+import TextPhotoBand from '@/components/cta/TextPhotoBand';
 import BreadcrumbTrail from '@/components/BreadcrumbTrail';
 import BreadcrumbJsonLd from '@/components/BreadcrumbJsonLd';
 import { AppIcon } from '@/components/AppIcon';
@@ -236,6 +237,7 @@ export default async function GoldSilverCoinsPage({ params }: Props) {
             <p className="mt-4 text-sm text-[#d7d0c3]">{phoneHoursLabel(isEs)}</p>
           </div>
         </section>
+        <TextPhotoBand isEs={isEs} />
 
         {/* Gold */}
         <section className="py-14 md:py-20">

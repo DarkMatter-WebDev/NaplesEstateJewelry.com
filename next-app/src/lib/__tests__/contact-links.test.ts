@@ -8,6 +8,7 @@ import {
   directionsHref,
   sellerTextBody,
   smsHref,
+  smsQrPayload,
 } from '../contact-links';
 import { mapsUrl } from '../business-location';
 import { CARD_HOLDERS } from '../card-holders';
@@ -27,6 +28,11 @@ describe('contact links', () => {
     expect(href.startsWith('sms:2394048505?&body=')).toBe(true);
     expect(decodeURIComponent(href.split('body=')[1])).toBe('Hi, I have something to sell. ');
     expect(smsHref('   ')).toBe('sms:2394048505');
+  });
+
+  it('builds a QR payload a phone camera opens as a text to the same number', () => {
+    expect(smsQrPayload('Hi there.')).toBe('SMSTO:2394048505:Hi there. ');
+    expect(smsQrPayload('  Hola  ')).toBe('SMSTO:2394048505:Hola ');
   });
 
   it('has a seller opening line in both languages', () => {

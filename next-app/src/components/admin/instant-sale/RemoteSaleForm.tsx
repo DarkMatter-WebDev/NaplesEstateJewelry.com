@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import CustomerPicker from '@/components/admin/CustomerPicker';
+import { useSaleCustomerPick } from './sale-customer-pick';
 import TaxExemptSaleBox, {
   newTaxExemptBox,
   taxExemptApplies,
@@ -173,6 +175,14 @@ export default function RemoteSaleForm({
   );
   // "Tax-exempt sale" (owner, 2026-10-27). Not kept in a saved draft: tick it when sending.
   const [taxBox, setTaxBox] = useState(newTaxExemptBox);
+  // "Previous customer" (2026-12-12): fills the four boxes above and, when they have one, applies their certificate.
+  const previous = useSaleCustomerPick({
+    customer: { firstName, lastName, phone, email },
+    setCustomer: (next) => { setFirstName(next.firstName); setLastName(next.lastName); setPhone(next.phone); setEmail(next.email); },
+    taxBox,
+    setTaxBox,
+    allowCertificate: !edit,
+  });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState<{ invoice: RemoteInvoiceCardData; emailed: boolean; emailError: string | null } | null>(null);
@@ -370,6 +380,7 @@ export default function RemoteSaleForm({
     setDraftId(null); setDraftSavedAt(null); setDraftNote(null); showDraftAddress(null);
     setItems([newSaleItem()]);
     setFirstName(''); setLastName(''); setEmail(''); setPhone('');
+    previous.reset();
     setDelivery('pickup'); setMailingOn(false); setAddress(EMPTY_SALE_ADDRESS); setShipping('insured'); setCustomFee('');
     setPayOnline(true); setPayZelle(true); setPayCheck(false); setPayPhone(false); setPayWire(false); setWireInstructions(''); setLinkHours(REMOTE_LINK_HOURS_DEFAULT); setMessage(''); setReceiptLanguage('en');
     setDiscount(newSaleDiscount());
@@ -507,17 +518,28 @@ export default function RemoteSaleForm({
 
         <section className="rounded-[1.25rem] border bg-white p-5 grid gap-4" style={cardStyle}>
           <h2 className="text-lg font-bold" style={{ fontFamily: 'var(--font-headline)', color: 'var(--color-on-surface)' }}>2. Customer</h2>
+          {/* Not on an edit: the order already has its customer. */}
+          {!edit && (
+            <CustomerPicker
+              variant="sale"
+              picked={previous.picked ? { name: previous.picked.name, from: previous.picked.from } : null}
+              onPick={previous.pick}
+              onClear={previous.clear}
+              withCertificates
+              disabled={busy}
+            />
+          )}
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block"><span className={label} style={labelStyle}>First name</span><input className="form-field" value={firstName} onChange={(e) => setFirstName(e.target.value)} autoComplete="off" required /></label>
-            <label className="block"><span className={label} style={labelStyle}>Last name</span><input className="form-field" value={lastName} onChange={(e) => setLastName(e.target.value)} autoComplete="off" required /></label>
+            <label className="block"><span className={label} style={labelStyle}>First name</span><input className="form-field" style={previous.fieldStyle('firstName')} value={firstName} onChange={(e) => { previous.typed('firstName'); setFirstName(e.target.value); }} autoComplete="off" required /></label>
+            <label className="block"><span className={label} style={labelStyle}>Last name</span><input className="form-field" style={previous.fieldStyle('lastName')} value={lastName} onChange={(e) => { previous.typed('lastName'); setLastName(e.target.value); }} autoComplete="off" required /></label>
             <label className="block">
               <span className={label} style={labelStyle}>Email</span>
-              <input className="form-field" type="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" autoComplete="off" required />
+              <input className="form-field" style={previous.fieldStyle('email')} type="email" inputMode="email" value={email} onChange={(e) => { previous.typed('email'); setEmail(e.target.value); }} placeholder="name@example.com" autoComplete="off" required />
               <span className="mt-1 block text-xs" style={hintStyle}>The invoice goes here.</span>
             </label>
             <label className="block">
               <span className={label} style={labelStyle}>Cell<Optional /></span>
-              <input className="form-field" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="(239) 555-0134" autoComplete="off" />
+              <input className="form-field" style={previous.fieldStyle('phone')} inputMode="tel" value={phone} onChange={(e) => { previous.typed('phone'); setPhone(e.target.value); }} placeholder="(239) 555-0134" autoComplete="off" />
               <span className="mt-1 block text-xs" style={hintStyle}>Left blank, the customer fills it in when paying.</span>
             </label>
           </div>
@@ -533,7 +555,7 @@ export default function RemoteSaleForm({
               <span className="text-xs" style={hintStyle}>on file for this order — the exemption stays; the certificate is under the order.</span>
             </div>
           ) : (
-            <TaxExemptSaleBox box={taxBox} onChange={(next) => { setTaxBox(next); setError(null); }} />
+            <TaxExemptSaleBox box={taxBox} onChange={(next) => { setTaxBox(next); setError(null); }} applied={previous.applied} />
           )}
         </section>
 

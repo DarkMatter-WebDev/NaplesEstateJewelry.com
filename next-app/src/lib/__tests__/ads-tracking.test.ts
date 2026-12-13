@@ -37,13 +37,16 @@ const read = (...parts: string[]) => readFileSync(join(process.cwd(), ...parts),
 //   - the security policy allows the tag in BOTH header files.
 
 describe('ads tracking: the account values', () => {
-  it('uses the tag ID and the three conversion labels the site fires', () => {
+  it('uses the tag ID and the conversion labels the site fires', () => {
     expect(GOOGLE_TAG_ID).toBe('AW-18463845461');
     expect(GOOGLE_TAG_SCRIPT_URL).toBe('https://www.googletagmanager.com/gtag/js?id=AW-18463845461');
     expect(ADS_CONVERSIONS).toEqual({
       leadForm: 'AW-18463845461/KySvCNOCo44dENXYn-RE',
       callTap: 'AW-18463845461/4vRpCNmCo44dENXYn-RE',
       directions: 'AW-18463845461/kH-kCM6d5v4cENXYn-RE',
+      // 2026-12-12: empty until the "Text tap" action is created in Google Ads
+      // and its label pasted into TEXT_TAP_LABEL (ads-tracking.ts).
+      textTap: '',
     });
     // The forwarding-number action exists in Google Ads and is deliberately not used.
     expect(JSON.stringify(ADS_CONVERSIONS)).not.toContain('FIP-CNaCo44dENXYn-RE');

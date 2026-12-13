@@ -6,6 +6,7 @@ import SiteHeader from '@/components/layout/SiteHeader';
 import BreadcrumbTrail from '@/components/BreadcrumbTrail';
 import BreadcrumbJsonLd from '@/components/BreadcrumbJsonLd';
 import SiteFooter from '@/components/layout/SiteFooter';
+import TextPhotoBand from '@/components/cta/TextPhotoBand';
 import { AppIcon } from '@/components/AppIcon';
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -148,6 +149,7 @@ export default async function EstateServicesPage({ params }: Props) {
             </a>
           </div>
         </section>
+        <TextPhotoBand isEs={isEs} />
 
         {/* When Families Call Us */}
         <section className="py-16 md:py-24 bg-[#f3f3f3]">

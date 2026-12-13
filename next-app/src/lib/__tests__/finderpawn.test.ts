@@ -142,7 +142,8 @@ describe('finderPawnMissing — a reminder, never required (owner, 2026-12-04)',
     const card = readFileSync(join(dir, 'FinderPawnCard.tsx'), 'utf8');
     expect(card).toContain('Not filled in (optional):');
     expect(card).toContain('Copy works without them');
-    expect(readFileSync(join(dir, 'BuyReceiptSheet.tsx'), 'utf8').match(/className=\{cell\('/g)).toHaveLength(12);
+    // Since "Previous customer" (2026-12-12) every cell goes through fc() for the gold tint; cell() still marks the grey ones.
+    expect(readFileSync(join(dir, 'BuyReceiptSheet.tsx'), 'utf8').match(/className=\{fc\(cell\('/g)).toHaveLength(12);
     expect(readFileSync(join(dir, 'buy-receipt-sheet-css.ts'), 'utf8')).toContain('.is-missing .sheet-input');
   });
 });

@@ -41,6 +41,8 @@ import TaxExemptSaleBox, {
 } from '@/components/admin/instant-sale/TaxExemptSaleBox';
 import { exemptShortTag } from '@/lib/tax-exempt';
 import ReceiptLanguageSwitch from '@/components/admin/instant-sale/ReceiptLanguageSwitch';
+import CustomerPicker from '@/components/admin/CustomerPicker';
+import { useSaleCustomerPick } from '@/components/admin/instant-sale/sale-customer-pick';
 import type { OrderLanguage } from '@/lib/order-language';
 import SalePaymentsEditor, {
   newSalePayments,
@@ -152,6 +154,14 @@ export default function InStoreSaleForm({
   const [saved, setSaved] = useState<SaleEditSavedResult | null>(null);
   // "Tax-exempt sale" (owner, 2026-10-27): Florida certificate, AI-read photo or physical copy.
   const [taxBox, setTaxBox] = useState(newTaxExemptBox);
+  // "Previous customer" (2026-12-12): fills the four boxes above and, when they have one, applies their certificate.
+  const previous = useSaleCustomerPick({
+    customer: { firstName, lastName, phone, email },
+    setCustomer: (next) => { setFirstName(next.firstName); setLastName(next.lastName); setPhone(next.phone); changeEmail(next.email); },
+    taxBox,
+    setTaxBox,
+    allowCertificate: !edit,
+  });
   const [busy, setBusy] = useState<RecordAction | null>(null);
   const [printNote, setPrintNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -222,6 +232,7 @@ export default function InStoreSaleForm({
   function clearAll() {
     setItems([newSaleItem()]);
     setFirstName(''); setLastName(''); setPhone(''); setEmail(''); setEmailCopy(false); setReceiptLanguage('en'); setPayments(newSalePayments('zettle')); setNote('');
+    previous.reset();
     setDelivery('pickup'); setMailingOn(false); setLine1(''); setLine2(''); setCity(''); setShipState(''); setZip('');
     setShipping('insured'); setCustomFee('');
     setDiscount(newSaleDiscount());
@@ -483,10 +494,21 @@ export default function InStoreSaleForm({
 
         <section className="rounded-[1.25rem] border bg-white p-5 grid gap-4" style={cardStyle}>
           <h2 className="text-lg font-bold" style={{ fontFamily: 'var(--font-headline)', color: 'var(--color-on-surface)' }}>2. Customer</h2>
+          {/* Not on an edit: the order already has its customer. */}
+          {!edit && (
+            <CustomerPicker
+              variant="sale"
+              picked={previous.picked ? { name: previous.picked.name, from: previous.picked.from } : null}
+              onPick={previous.pick}
+              onClear={previous.clear}
+              withCertificates
+              disabled={Boolean(busy)}
+            />
+          )}
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block"><span className={label} style={labelStyle}>First name</span><input className="form-field" value={firstName} onChange={(e) => setFirstName(e.target.value)} autoComplete="off" required /></label>
-            <label className="block"><span className={label} style={labelStyle}>Last name</span><input className="form-field" value={lastName} onChange={(e) => setLastName(e.target.value)} autoComplete="off" required /></label>
-            <label className="block"><span className={label} style={labelStyle}>Cell</span><input className="form-field" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="(239) 555-0134" autoComplete="off" required /></label>
+            <label className="block"><span className={label} style={labelStyle}>First name</span><input className="form-field" style={previous.fieldStyle('firstName')} value={firstName} onChange={(e) => { previous.typed('firstName'); setFirstName(e.target.value); }} autoComplete="off" required /></label>
+            <label className="block"><span className={label} style={labelStyle}>Last name</span><input className="form-field" style={previous.fieldStyle('lastName')} value={lastName} onChange={(e) => { previous.typed('lastName'); setLastName(e.target.value); }} autoComplete="off" required /></label>
+            <label className="block"><span className={label} style={labelStyle}>Cell</span><input className="form-field" style={previous.fieldStyle('phone')} inputMode="tel" value={phone} onChange={(e) => { previous.typed('phone'); setPhone(e.target.value); }} placeholder="(239) 555-0134" autoComplete="off" required /></label>
             <div className="block">
               <div className="flex items-baseline justify-between gap-2">
                 <label htmlFor="in-store-email" className={label} style={{ ...labelStyle, margin: 0 }}>Email<Optional /></label>
@@ -503,7 +525,7 @@ export default function InStoreSaleForm({
                   Email copy
                 </label>}
               </div>
-              <input id="in-store-email" className="form-field mt-[0.3rem]" inputMode="email" value={email} onChange={(e) => changeEmail(e.target.value)} placeholder="name@example.com" autoComplete="off" />
+              <input id="in-store-email" className="form-field mt-[0.3rem]" style={previous.fieldStyle('email')} inputMode="email" value={email} onChange={(e) => { previous.typed('email'); changeEmail(e.target.value); }} placeholder="name@example.com" autoComplete="off" />
               <span className="mt-1 block text-xs" style={hintStyle}>
                 {edit
                   ? 'Where receipts for this order go. Tick “Email the customer the updated receipt” under the total to send one now.'
@@ -527,7 +549,7 @@ export default function InStoreSaleForm({
               <span className="text-xs" style={hintStyle}>on file for this order — the exemption stays; the certificate is under the order.</span>
             </div>
           ) : (
-            <TaxExemptSaleBox box={taxBox} onChange={(next) => { setTaxBox(next); setError(null); }} />
+            <TaxExemptSaleBox box={taxBox} onChange={(next) => { setTaxBox(next); setError(null); }} applied={previous.applied} />
           )}
         </section>
 

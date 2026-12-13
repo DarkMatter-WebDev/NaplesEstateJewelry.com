@@ -142,6 +142,20 @@ export async function deleteReceipt(id: string): Promise<DeleteReceiptResult> {
   }
 }
 
+/** One saved receipt, by id — the one a "Previous customer" pick fills the seller boxes from (2026-12-12). */
+export function loadReceipt(id: string): Promise<ReceiptResult> {
+  return call(`/api/admin/buy-receipts/${id}`, { method: 'GET', cache: 'no-store' }, 'Could not load the previous receipt.');
+}
+
+/**
+ * "Previous customer" (2026-12-12): copy the seller's last ID photo and/or
+ * thumbprint from receipt `from` into this receipt's own folder (the server
+ * copies inside the private bucket; nothing passes through the browser).
+ */
+export function copyReceiptPictures(id: string, from: string, which: { idPhoto: boolean; thumbprint: boolean }): Promise<ReceiptResult> {
+  return call(`/api/admin/buy-receipts/${id}/copy-pictures`, json('POST', { from, ...which }), 'The previous pictures could not be copied.');
+}
+
 export function removeIdPhoto(id: string): Promise<ReceiptResult> {
   return call(`/api/admin/buy-receipts/${id}/id-photo`, { method: 'DELETE' }, 'Could not remove the photo.');
 }

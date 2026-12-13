@@ -36,6 +36,9 @@ export const GOOGLE_TAG_SCRIPT_URL = `https://www.googletagmanager.com/gtag/js?i
  * number)", `AW-18463845461/FIP-CNaCo44dENXYn-RE` — it would need the phone
  * snippet, which the owner ruled out (see the header).
  */
+/** The Google Ads label of the "Text tap" conversion action — see `textTap` below. */
+const TEXT_TAP_LABEL = '';
+
 export const ADS_CONVERSIONS = {
   /** Primary. A seller form the server accepted. */
   leadForm: `${GOOGLE_TAG_ID}/KySvCNOCo44dENXYn-RE`,
@@ -43,6 +46,14 @@ export const ADS_CONVERSIONS = {
   callTap: `${GOOGLE_TAG_ID}/4vRpCNmCo44dENXYn-RE`,
   /** Secondary. A click on a Google Maps directions link. */
   directions: `${GOOGLE_TAG_ID}/kH-kCM6d5v4cENXYn-RE`,
+  /**
+   * Primary. A tap on any `sms:` link to the shop's number — the "Text a
+   * Photo" band and the contact bar's Text button (owner, 2026-12-12).
+   * ⛔ Empty until the "Text tap" action exists in Google Ads: paste its label
+   * into TEXT_TAP_LABEL; while empty, `sendAdsConversion('textTap')` sends
+   * nothing.
+   */
+  textTap: TEXT_TAP_LABEL ? `${GOOGLE_TAG_ID}/${TEXT_TAP_LABEL}` : '',
 } as const;
 
 export type AdsEventConversion = keyof typeof ADS_CONVERSIONS;
@@ -223,5 +234,15 @@ export function isDirectionsHref(href: string | null | undefined): boolean {
 export function dialsBusinessNumber(href: string | null | undefined): boolean {
   if (!href || !/^tel:/i.test(href)) return false;
   const digits = href.replace(/\D/g, '');
+  return digits === CONTACT_PHONE_DIGITS || digits === `1${CONTACT_PHONE_DIGITS}`;
+}
+
+/**
+ * True for an `sms:` link to the shop's number (the Text buttons), whatever
+ * the prefilled body says. Only the part before `?`, `&` or `;` is the number.
+ */
+export function textsBusinessNumber(href: string | null | undefined): boolean {
+  if (!href || !/^sms:/i.test(href)) return false;
+  const digits = href.slice(4).split(/[?&;,]/)[0].replace(/\D/g, '');
   return digits === CONTACT_PHONE_DIGITS || digits === `1${CONTACT_PHONE_DIGITS}`;
 }
