@@ -59,6 +59,11 @@ carrier and EasyPost never email the customer.
   Request Tracking Access, which first needs an Enterprise Payment account. Until the
   owner buys USPS labels under the business account (or gets that access), EasyPost is
   the only USPS date source and the fallback just logs one refused line per pass.
+- **Late-package guard (2026-12-13 (22)):** the Service Standard is only asked when
+  USPS accepted the package today or yesterday (Eastern), and only a day still ahead is
+  used. A stored USPS day that passes while the package is still moving drops the
+  source lock, so a newer USPS or EasyPost day replaces it (normal "date updated" email,
+  cap 2). Helpers are in `lib/usps-service-standards.ts`: `acceptanceIsFresh`, `standardDayIsAhead`.
 - **USPS first + Service Standards (2026-12-13 (19), owner "Yes, do both"; supersedes
   "EasyPost first" above):** for a USPS package not locked to EasyPost, USPS is asked
   BEFORE EasyPost's day is used: Tracking v3 (own-MID labels), else **Service Standards

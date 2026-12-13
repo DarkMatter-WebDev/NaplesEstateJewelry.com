@@ -11,13 +11,20 @@ import {
   defaultInsuredValue,
   estimateInsuranceFee,
   INSURANCE_MAX_VALUE,
+  LABEL_CARRIERS,
   LABEL_PACKAGES,
   LABEL_SIGNATURES,
   labelBlocker,
   labelDefaultsFor,
   labelTotal,
+  orderGoodsValue,
+  packagesFor,
   preselectRate,
+  serviceCarrier,
+  upsNeedsHandoff,
+  upsPreferredService,
   validateLabelQuote,
+  type LabelCarrier,
   type LabelOrderRow,
   type LabelPackageKey,
   type LabelQuoteResult,
@@ -33,6 +40,9 @@ import type { OrderTrackingRow } from '@/lib/shipment-tracking';
 // the shipping method the customer paid for, Get USPS rates → Buy label.
 // After: the Bought badge, the PDF, the void link. The shipped email stays the
 // owner's click — the same dialog Mark Shipped opens (onBought opens it).
+// UPS (2026-12-13 (25), UPS mockup 1 → "Any value, remind"): a USPS / UPS
+// switch above the form; USPS stays the preset. UPS = own box, any value,
+// the $1,000+ hand-off box before AND after buying, the over-$5,000 warning.
 
 export interface LabelOrderView extends LabelOrderRow {
   shipping_fee: number | string | null;
@@ -99,6 +109,20 @@ function shortDay(iso: string | null, days: number | null): string | null {
   return null;
 }
 
+/** UPS's own rule for a package of $1,000+ (UPS U.S. Tariff, read 2026-12-13): shown before and after buying. */
+function UpsHandoff() {
+  return (
+    <div className="mt-3.5 rounded-xl px-4 py-3 text-sm" style={{ border: `1.5px solid ${GOLD}`, background: '#fffaea', color: 'var(--color-on-surface)' }}>
+      <b>$1,000 and up: how UPS must get this package</b>
+      <ul className="mt-1 list-disc pl-5 leading-relaxed">
+        <li><b>Hand it to your UPS driver or a UPS Customer Center</b>, and have them sign a high‑value shipment summary.</li>
+        <li><b>Not a UPS drop box and not The UPS Store.</b> UPS’s terms do not accept a pre‑printed label of $1,000+ there.</li>
+        <li>Nothing on the box may say what is inside.</li>
+      </ul>
+    </div>
+  );
+}
+
 function boughtWhen(iso: string): string {
   return new Date(iso).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' });
 }
@@ -107,6 +131,7 @@ export default function OrderLabelPurchase({ order, gift, initialLabel, enabled,
   const service = describeShippingService(order);
   const defaults = labelDefaultsFor(service.kind);
   const [label, setLabel] = useState<OrderLabelRow | null>(initialLabel);
+  const [carrier, setCarrier] = useState<LabelCarrier>('USPS');
   const [packageKey, setPackageKey] = useState<LabelPackageKey>(defaults.packageKey);
   const [weight, setWeight] = useState(String(DEFAULT_WEIGHT_OZ));
   const [dims, setDims] = useState({ l: '', w: '', h: '' });
@@ -119,7 +144,9 @@ export default function OrderLabelPurchase({ order, gift, initialLabel, enabled,
   const [error, setError] = useState<string | null>(null);
   const [confirmVoid, setConfirmVoid] = useState(false);
 
-  const blocker = labelBlocker(order);
+  const blocker = labelBlocker(order, carrier);
+  const goodsValue = orderGoodsValue(order);
+  const isUps = carrier === 'UPS';
   const address = addressFields(order.shipping_address);
   const recipient = (gift?.recipientName?.trim()) || order.customer_name || 'Customer';
   const insured = Math.min(INSURANCE_MAX_VALUE, Math.max(0, Number(insuredValue) || 0));
@@ -129,6 +156,7 @@ export default function OrderLabelPurchase({ order, gift, initialLabel, enabled,
   const shipped = order.fulfillment_status === 'shipped';
 
   const input = {
+    carrier,
     packageKey,
     weightOz: Number(weight),
     lengthIn: dims.l ? Number(dims.l) : null,
@@ -149,6 +177,13 @@ export default function OrderLabelPurchase({ order, gift, initialLabel, enabled,
     };
   }
 
+  /** USPS ↔ UPS: UPS takes only your own box; back on USPS the paid-for preset returns. */
+  function switchCarrier(next: LabelCarrier) {
+    if (next === carrier) return;
+    change(setCarrier)(next);
+    setPackageKey(next === 'UPS' ? 'own_box' : defaults.packageKey);
+  }
+
   async function getRates() {
     const checked = validateLabelQuote(input);
     if (!checked.ok) {
@@ -165,12 +200,12 @@ export default function OrderLabelPurchase({ order, gift, initialLabel, enabled,
       });
       const result = await response.json().catch(() => null);
       if (!response.ok || !result?.shipmentId) {
-        setError(result?.error ?? 'Could not get USPS rates.');
+        setError(result?.error ?? `Could not get ${carrier} rates.`);
         return;
       }
       const next = result as LabelQuoteResult;
       setQuote(next);
-      setRateId(preselectRate(next.rates, defaults.service)?.id ?? null);
+      setRateId(preselectRate(next.rates, isUps ? upsPreferredService(service.kind) : defaults.service)?.id ?? null);
     } catch {
       setError('Could not reach the site to get rates.');
     } finally {
@@ -229,7 +264,7 @@ export default function OrderLabelPurchase({ order, gift, initialLabel, enabled,
   const heading = (
     <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
       <span className="form-label">
-        USPS label
+        {label ? serviceCarrier(label.service) : carrier} label
         {label && (
           <span className="ml-2 inline-block rounded-full px-2 py-0.5 text-[0.62rem] font-bold uppercase tracking-widest" style={{ background: '#e8f1e8', color: '#1f5e2a' }}>
             Bought · {boughtWhen(label.bought_at)}
@@ -244,13 +279,16 @@ export default function OrderLabelPurchase({ order, gift, initialLabel, enabled,
       <span className="text-xs" style={{ color: MUTED }}>
         {label
           ? `${money(labelTotal(label))} charged to EasyPost · ${label.easypost_shipment_id}`
-          : 'Bought through EasyPost on your USPS account · ships from 6240 Shirley St Ste 104'}
+          : isUps
+            ? 'Bought through EasyPost’s UPS account (no UPS account of yours needed) · ships from 6240 Shirley St Ste 104'
+            : 'Bought through EasyPost on your USPS account · ships from 6240 Shirley St Ste 104'}
       </span>
     </div>
   );
 
   // ---- After buying ---------------------------------------------------------
   if (label) {
+    const labelIsUps = serviceCarrier(label.service) === 'UPS';
     return (
       <div className="mt-4 border-t pt-4" style={{ borderColor: BORDER }}>
         {heading}
@@ -274,18 +312,22 @@ export default function OrderLabelPurchase({ order, gift, initialLabel, enabled,
           {' · '}{LABEL_SIGNATURES.find((s) => s.key === label.signature)?.label ?? 'No signature'}
           {label.ship_date ? ` · ship date ${label.ship_date}` : ''}
           <br />
-          Postage {money(label.postage)} · 4 × 6 in, thermal or letter paper · hand it to the counter or schedule a pickup in the USPS app.
+          Postage {money(label.postage)} · 4 × 6 in, thermal or letter paper ·{' '}
+          {labelIsUps
+            ? (upsNeedsHandoff(goodsValue) ? 'hand it to a UPS driver or Customer Center (see below).' : 'a UPS drop box, The UPS Store, or a UPS pickup.')
+            : 'hand it to the counter or schedule a pickup in the USPS app.'}
         </p>
+        {labelIsUps && upsNeedsHandoff(goodsValue) && <UpsHandoff />}
         {!confirmVoid ? (
           <p className="mt-2 text-xs" style={{ color: MUTED }}>
             <button type="button" className="font-bold uppercase tracking-wider underline underline-offset-2" style={{ color: GOLD }} onClick={() => setConfirmVoid(true)}>
               Void this label
             </button>
-            {' '}· refund to your EasyPost balance if USPS never scans it. Voiding clears the tracking number and un-ships the order.
+            {' '}· refund to your EasyPost balance if {labelIsUps ? 'UPS' : 'USPS'} never scans it. Voiding clears the tracking number and un-ships the order.
           </p>
         ) : (
           <div className="mt-3 grid gap-3 border px-4 py-3 text-sm" style={{ borderColor: BORDER, background: 'var(--color-surface-container-low)' }}>
-            <span>Void this label and ask USPS for the refund? The order goes back to not shipped.</span>
+            <span>Void this label and ask {labelIsUps ? 'UPS' : 'USPS'} for the refund? The order goes back to not shipped.</span>
             <div className="flex flex-wrap gap-2">
               <button type="button" className="gold-button text-sm disabled:opacity-50" disabled={busy === 'void'} onClick={() => void voidLabel()}>
                 {busy === 'void' ? 'Voiding…' : 'Yes, void it'}
@@ -307,6 +349,16 @@ export default function OrderLabelPurchase({ order, gift, initialLabel, enabled,
   return (
     <div className="mt-4 border-t pt-4" style={{ borderColor: BORDER }}>
       {heading}
+      {enabled && (
+        <div className="mt-2.5 flex flex-wrap items-center gap-2" role="group" aria-label="Carrier">
+          {LABEL_CARRIERS.map((option) => (
+            <button key={option} type="button" className="lift-tile" aria-pressed={carrier === option} style={{ ...pillStyle(carrier === option), minWidth: 72, letterSpacing: '0.12em', fontWeight: 700 }} onClick={() => switchCarrier(option)}>
+              {option}
+            </button>
+          ))}
+          <span className="text-xs" style={{ color: MUTED }}>USPS is the preset · switch for UPS</span>
+        </div>
+      )}
       {unavailable ? (
         <p className="mt-2 text-sm" style={{ color: MUTED }}>{unavailable}</p>
       ) : (
@@ -324,7 +376,7 @@ export default function OrderLabelPurchase({ order, gift, initialLabel, enabled,
                 {address.line1}{address.line2 ? <><br />{address.line2}</> : null}<br />
                 {address.city}, {address.state} {address.postalCode}
                 <div className="mt-1 text-xs" style={{ color: quote ? (quote.address.verified ? '#1f5e2a' : 'var(--color-error)') : MUTED }}>
-                  {quote ? (quote.address.verified ? '✓ USPS-verified' : `⚠ ${quote.address.message}`) : 'USPS checks it when you get the rates'}
+                  {quote ? (quote.address.verified ? '✓ USPS-verified' : `⚠ ${quote.address.message}`) : 'Checked when you get the rates'}
                   {order.customer_phone ? ` · phone ${order.customer_phone}` : ''} · fix with Edit order
                 </div>
               </div>
@@ -348,6 +400,11 @@ export default function OrderLabelPurchase({ order, gift, initialLabel, enabled,
               <div className="mt-1 text-xs" style={{ color: 'var(--color-error)' }}>
                 Not covered by EasyPost: bullion, coins, ingots and loose stones — insure those at the counter.
               </div>
+              {isUps && goodsValue > INSURANCE_MAX_VALUE && (
+                <div className="mt-1 text-xs font-semibold" style={{ color: 'var(--color-error)' }}>
+                  This order is {money(goodsValue)}: EasyPost insures up to {money(INSURANCE_MAX_VALUE)}, so {money(goodsValue - INSURANCE_MAX_VALUE)} is not covered by this label.
+                </div>
+              )}
               <div className="mt-2.5 flex flex-wrap gap-2">
                 {LABEL_SIGNATURES.map((option) => (
                   <button key={option.key} type="button" className="lift-tile" style={pillStyle(signature === option.key)} onClick={() => change(setSignature)(option.key)}>
@@ -366,9 +423,9 @@ export default function OrderLabelPurchase({ order, gift, initialLabel, enabled,
             </div>
           </div>
 
-          <span className="form-label mt-4 block">Package <span className="normal-case tracking-normal font-normal">· preset from {service.label}</span></span>
+          <span className="form-label mt-4 block">Package <span className="normal-case tracking-normal font-normal">· {isUps ? 'your own box (UPS has no flat-rate)' : `preset from ${service.label}`}</span></span>
           <div className="mt-1.5 grid grid-cols-2 gap-2.5 md:grid-cols-3">
-            {LABEL_PACKAGES.map((option) => {
+            {packagesFor(carrier).map((option) => {
               const on = packageKey === option.key;
               return (
                 <button key={option.key} type="button" className="lift-tile" style={tileStyle(on)} onClick={() => change(setPackageKey)(option.key)}>
@@ -401,14 +458,14 @@ export default function OrderLabelPurchase({ order, gift, initialLabel, enabled,
               <span className="text-xs" style={{ color: MUTED }}>weight · flat‑rate still needs one</span>
             )}
             <button type="button" className="gold-button text-sm disabled:opacity-50 sm:ml-auto" disabled={busy !== null} onClick={() => void getRates()}>
-              {busy === 'rates' ? 'Asking USPS…' : quote ? 'Get USPS rates again' : 'Get USPS rates'}
+              {busy === 'rates' ? `Asking ${carrier}…` : quote ? `Get ${carrier} rates again` : `Get ${carrier} rates`}
             </button>
           </div>
 
           {quote && (
             <div className="mt-4 grid gap-4 lg:grid-cols-[1.4fr_1fr]">
               <div>
-                <span className="form-label">Rates · USPS commercial, your account</span>
+                <span className="form-label">{isUps ? 'Rates · EasyPost’s UPS prices' : 'Rates · USPS commercial, your account'}</span>
                 <div className="mt-1.5 overflow-hidden rounded-xl border" style={{ borderColor: BORDER }}>
                   {quote.rates.map((option, index) => {
                     const on = option.id === rateId;
@@ -431,7 +488,11 @@ export default function OrderLabelPurchase({ order, gift, initialLabel, enabled,
                 {quote.messages.length > 0 && (
                   <p className="mt-2 text-xs" style={{ color: MUTED }}>{quote.messages.join(' ')}</p>
                 )}
-                <p className="mt-2 text-xs" style={{ color: MUTED }}>Flat‑rate prices are the same commercial prices PayPal shows. Registered Mail ($5,000+) stays at the counter.</p>
+                <p className="mt-2 text-xs" style={{ color: MUTED }}>
+                  {isUps
+                    ? 'UPS gives a delivery day with each rate; the expected-date email uses UPS’s own tracking. EasyPost notes a surcharge on UPS air services: check the first price against what you expect.'
+                    : 'Flat‑rate prices are the same commercial prices PayPal shows. Registered Mail ($5,000+) stays at the counter, or switch to UPS.'}
+                </p>
               </div>
               <div>
                 <span className="form-label">This label</span>
@@ -447,6 +508,7 @@ export default function OrderLabelPurchase({ order, gift, initialLabel, enabled,
                   </button>
                   <span className="text-xs" style={{ color: MUTED }}>then the order is marked Shipped with the tracking number</span>
                 </div>
+                {isUps && upsNeedsHandoff(goodsValue) && <UpsHandoff />}
                 <p className="mt-2 text-xs" style={{ color: MUTED }}>Signature fees are inside the rate. The exact insurance charge is EasyPost&apos;s and is saved with the label.</p>
               </div>
             </div>

@@ -70,7 +70,7 @@ describe('how the sweep uses it (order-tracking-server.ts)', () => {
   });
 
   it('an order keeps whichever source first gave it a day', () => {
-    expect(block).toContain("storedSource === 'usps' ? (row.est_delivery_date ?? null) : easyPostDate");
+    expect(block).toContain("storedSource === 'usps' && !uspsDayMissed ? (row.est_delivery_date ?? null) : easyPostDate");
     expect(block).toContain("storedSource ?? (easyPostDate ? 'easypost' : null)");
     expect(server).toContain('patch.est_delivery_source = dateSource');
   });

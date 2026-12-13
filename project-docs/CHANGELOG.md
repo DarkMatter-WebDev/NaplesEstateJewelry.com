@@ -1,6 +1,134 @@
 
 # Changelog
 
+## 2026-12-13 (26) — ✅ UPS switched on in EasyPost (owner: "Yes, create it")
+
+- EasyPost → Account Settings → Carriers → **UPS Through EasyPost** → both boxes ticked (UPS Technology Agreement + T&C; no prohibited items) → Create Account. The details form was filled with the shop's public details:
+  - company **Naples Antiques LLC** (the box takes 20 characters, too few for "Naples Estate Jewelry"; the legal name fits);
+  - 6240 Shirley St Ste 104, Naples FL 34109, 239-404-8505;
+  - holder name and email prefilled by EasyPost;
+  - description "UPS labels from the order page".
+- EasyPost: "UPS Through EasyPost created successfully".
+  - Account **ca_89d0d1faa8a640c295cb63b206653e93**, type UPSDAP (an account id, not a secret). The code reads "UPSDAP" as UPS (`rateCarrier` startsWith 'UPS').
+- Optional: `EASYPOST_UPS_CARRIER_ACCOUNT_ID` = that id in Netlify. Without it, quotes price every switched-on account (Canada Post, DHL ×2, FedEx Wallet, USA Export, USPS, UPS) and keep only UPS rates; with it, only UPS is asked (faster, fewer stray messages).
+- **To reverse:** EasyPost Carriers → the UPS row's ⋮ menu (delete/deactivate). The site then shows "UPS returned no rates … switch it on".
+
+ — 📦 UPS labels on the order page BUILT + STAGED ("Any value, remind")
+
+- **Owner:** "Any value, remind" (mockup 1, question 1 = (b)). I chose defaults for the other three:
+  - (2) over $5,000 is allowed with $5,000 of EasyPost cover and a red warning;
+  - (3) all five UPS services are listed;
+  - (4) the three signature pills stay; UPS's refusal, if any, shows as the error.
+  These are owner-changeable.
+- **What changed:**
+  - `next-app/src/lib/order-labels.ts`:
+    - `LabelCarrier`, UPS service keys + labels;
+    - `packagesFor` (UPS = own box only);
+    - `serviceCarrier`, `upsPreferredService`, `orderGoodsValue`, `upsNeedsHandoff` (≥ $1,000);
+    - `validateLabelQuote` takes `carrier` (missing = USPS);
+    - `labelBlocker(order, carrier)`: the $5,000 Registered-Mail stop is USPS-only;
+    - `labelCarrierText('2ndDayAir')` = "UPS 2nd Day Air", so tracking picks UPS (`easyPostCarrier`) and the email link is ups.com (`order-lookup.ts`).
+  - `next-app/src/lib/order-labels-server.ts`:
+    - `carrierAccountFor` (UPS = optional `EASYPOST_UPS_CARRIER_ACCOUNT_ID`, else every account EasyPost has on, filtered to UPS);
+    - rates/messages filtered per carrier;
+    - the `order_labels.carrier` column now gets 'UPS' (no SQL: it is free text);
+    - a "no rates" error tells the owner to switch UPS on in EasyPost.
+  - `next-app/src/components/admin/OrderLabelPurchase.tsx`:
+    - USPS / UPS pills under the heading (USPS preset); the heading, button and rate texts follow the carrier;
+    - the over-$5,000 cover warning;
+    - the `UpsHandoff` box (driver / Customer Center + signed summary; not a drop box / The UPS Store; no contents markings) beside Buy AND after buying when goods ≥ $1,000;
+    - void text per carrier.
+  - USPS Service Standards stay USPS-only (`order-tracking-server.ts` `isUsps`).
+- **Verified:**
+  - `npx vitest run` 231 files / 2874 tests ✓ (5 new UPS tests in `order-labels.test.ts`);
+  - `npx tsc --noEmit` exit 0; eslint on the 4 files exit 0;
+  - `npm run build` ✓ Compiled, 624/624, exit 0.
+  - Dev order page renders (owner's Chrome). The switch is hidden there because dev has no `EASYPOST_API_KEY` ("EasyPost is not connected"), so **the UPS form and a real UPS quote are NOT yet seen**.
+- **Not known until the first real quote:**
+  - whether UPS is switched on for EasyPost's account;
+  - the $16 air surcharge;
+  - whether UPS takes Adult signature via EasyPost.
+- **To reverse:** revert the 4 files. No data or SQL to undo; any UPS label row reads as a normal label.
+
+## 2026-12-13 (24) — UPS labels on the order page: research + MOCKUP 1 sent (no code)
+
+- **Owner:** "Yes, check and draw".
+- **EasyPost, verified:**
+  - **Shipping Insurance terms** (legal.easypost.com#shipping-insurance, v2.1 eff. June 24 2026; support article "EasyPost Shipping Insurance"):
+    - covers any carrier, UPS included, and pre-owned items;
+    - max $5,000 per shipment ($15,000 on custom plans);
+    - excludes coins, bullion, loose gemstones, bars and ingots, and "personal goods, gifts … shipped on behalf of the insured";
+    - theft claims may require signature-required delivery; paid as EasyPost account credit within 30 days.
+  - **EasyPost docs:**
+    - The shipment options have NO field for UPS's own declared value, so a UPS label from here carries no UPS declared value.
+    - `delivery_confirmation` lists USPS / FedEx but not UPS (unconfirmed for UPS).
+    - Refund is not documented on the pages read.
+    - The UPS guide mentions a $16 per-package surcharge on UPS air services. "UPS Wallet" = EasyPost's account; own account = BYOCA.
+- **Consequence (UPS U.S. Tariff, 12-13 (23)):**
+  - UPS "does not accept" a package valued $1,000+ processed in a UPS Shipping System and dropped at a Third-Party Retailer / Access Point.
+  - Handed to a driver / Customer Center over $1,000, it needs a signed high-value shipment summary. Whether an EasyPost label lets UPS produce one is unconfirmed.
+- **Mockup 1** (scratchpad `ups-mockup/ups-label-mockup-1.html` + 4 PNGs; static, `:target` states):
+  - a USPS / UPS switch at the top of the label section; the USPS side is unchanged;
+  - the UPS side: own box only, UPS services with delivery days, EasyPost insurance up to $5,000;
+  - a $1,000+ hand-off box: driver or Customer Center with a signed summary, never a drop box or The UPS Store;
+  - over $5,000: a red warning that the rest is uncovered.
+- **Four questions to the owner:**
+  1. Over $1,000: UPS only under $1,000, or any value with the reminder?
+  2. Over $5,000: stop, or allow with $5,000 of cover?
+  3. Which UPS services to list (+ the $16 air surcharge to confirm)?
+  4. Signature options if UPS has no adult signature via EasyPost.
+- **To reverse:** nothing built.
+
+## 2026-12-13 (23) — Research: UPS / FedEx value limits on jewelry (read from the carriers' own 2026 terms) — no code change
+
+- **Owner:** "double check that ups caps jewelry at the 500 no matter how i purchase the label? how about fedex?"
+- **Correction:** 12-13's "UPS caps jewelry at $500" was wrong for U.S. domestic shipments. It came from third-party guides and UPS's non-U.S. terms.
+- **UPS:** read from the U.S. Tariff/Terms PDF (terms-carriage-us-en.pdf), text extracted in the owner's Chrome, section "Maximum Declared Values".
+  - There is no jewelry-specific cap within the U.S.; jewelry caps there are international only ($1,000, or $2,500 to listed destinations).
+  - The domestic cap is $50,000 per package, or $70,000 "Enhanced" (Next Day Air + scheduled pickup + UPS Shipping System label).
+  - The cap depends on how the package is handed over:
+    - UPS Drop Box: **$500**.
+    - Third-Party Retailer (e.g. The UPS Store) without a high-value control log: $1,000.
+    - A pre-made system label dropped at a retailer or Access Point: up to $1,000.
+    - Handed to a driver or UPS Customer Center over $1,000: needs a **high-value shipment summary signed by the driver/counter**.
+    - Access Point: up to $10,000.
+  - High-value goods incl. jewelry must carry no contents markings.
+- **FedEx:** read from the 2026 Service Guide (eff. Jan 5 2026, upd. Sept 11 2026), "Declared value and limits of liability", G.
+  - Jewelry (incl. watches, mounted stones, precious-metal jewelry) and precious metals incl. bullion are "limited to a maximum declared value of US$1,000", whoever sells the label.
+  - J: "ANY EFFORT TO DECLARE A VALUE IN EXCESS … IS NULL AND VOID".
+  - The contract-only **FedEx Declared Value Advantage** (FedEx Jewelry Shipping Program PDF) raises it to US$100,000 domestic, based on FedEx history, claims and revenue.
+  - Both carriers say carrier liability is not insurance; FedEx: risk above the declared value can go "to an insurance carrier of your choice".
+- **Third-party option seen:** Parcel Pro (UPS Capital): insured UPS/FedEx shipping marketed to jewelers; terms via a rep.
+- **To reverse:** nothing changed.
+
+## 2026-12-13 (22) — Late-package guard on USPS delivery days — BUILT + STAGED, needs a push; no SQL, no env vars
+
+- **Owner:** "Yes, fix it" (the gap in 12-13 (21)).
+- **Before:** the USPS Service Standard was asked from the acceptance scan whenever an order had no day yet — however long ago that scan was — and a USPS day, once stored, stayed locked even after it had passed.
+- **Now:**
+  - `lib/usps-service-standards.ts`: new `dayBeforeKey`, `acceptanceIsFresh` (accepted today or yesterday, Eastern) and `standardDayIsAhead` (today counts).
+  - `uspsStandardForOrder` (`order-tracking-server.ts`) returns null for a stale acceptance BEFORE calling USPS, and never returns a day that has passed.
+  - `applyTrackerUpdate`: a stored USPS day that has passed while the package is still moving (`uspsDayMissed`) drops the lock, so USPS Tracking's or EasyPost's newer day can replace it. If the customer was told the missed day, the normal "date updated" email (cap 2) carries the new one. The standard is never asked again for that order.
+  - James's CITNC (accepted Fri 12-12) now never gets a standard day; it waits for EasyPost or out-for-delivery as before.
+- **Verification (from `next-app/`):** `npx vitest run` 231 files / **2869** pass (+4) · `npx tsc --noEmit` exit 0 · eslint on 4 files exit 0 · `npm run build` ✓ 624/624, exit 0 (dev server stopped first, restarted after).
+- **To reverse:** remove the two guard lines in `uspsStandardForOrder` and the `uspsDayMissed` lines in `applyTrackerUpdate`; restore `storedSource === 'usps' ? (row.est_delivery_date ?? null) : easyPostDate`.
+
+## 2026-12-13 (21) — James Peterson CITNC still no expected-date email (read-only check, owner's Chrome) — recommend a hand note; gap found in option A for LATE packages
+
+- **Seen:** NEJ-20261212-CITNC Delivery line: "In transit · Last scan: Arrived at USPS Facility · Tampa, FL 33630 · Sat, Dec 12 · 10:55 PM · Expected-date email: not yet", Shipping updates ON. Nothing pressed (Check tracking now NOT pressed: it could email him).
+- **Why still nothing:** EasyPost has no day for this Express piece; USPS Tracking v3 is blocked for PayPal labels (Mailer-ID rule); the Service Standard (option A) counts from the Fri Dec 12 Naples acceptance, so for Express it lands ~Sat Dec 13–Mon Dec 14 — while USPS's own page says Wed Dec 16 (G20 delay). The email rule refuses past days (`order-tracking-server.ts:315`), so at best it stays silent; at worst it would promise a day USPS already knows is wrong.
+- **Gap (not fixed):** a standard is computed once and then locked (`:261`, `:268`); a package already running late gets a promised day it has missed. Proposed fix (owner's call): only use the standard when the computed day is still ahead AND the package was accepted within the last day; never use it once it has passed.
+- **Recommendation to owner:** a short hand note to James from info@ — "Wednesday, December 16, by 6 PM" per USPS.
+- **To reverse:** nothing changed.
+
+## 2026-12-13 (20) — USPS question SENT (Service Request 94330056); owner: both SQL files run + everything pushed and deployed
+
+- **Owner:** "yes, submit it, but re-draft first.. payment doesnt need to be cc, so omit part about payment.. also- sql's have been run, and changes pushed / deployed".
+- **Re-draft:** the "(credit card) Enterprise Payment account" line and the payment question removed → three questions: (1) fee / minimum / contract for USPS Ship + Labels and Payments APIs at 1–5 packages a month; (2) are Labels-API labels manifested automatically, or must we submit an SSF / SCAN form; (3) how to request the Labels + Payments products for the app, approval time, Commercial pricing automatic? Intro: CRID 64829659, MIDs 904311281 / 904311283, app "NAPLES ESTATE JEWELRY" (Default Access), own labels so packages carry our own MID + Tracking API. Signed Chris Surette · info@ · (239) 404-8505.
+- **Sent in the owner's Chrome:** emailus.usps.com/s/usps-APIs → API Onboarding → topic "API Onboarding/Upgrade" → Additional Information (1,024 characters, end checked) → contact Chris Surette, info@naplesestatejewelry.com, 2394048505, response by Email, address picked from USPS's list "6240 SHIRLEY ST STE 104, NAPLES, FL 34109-6254" → Review (the page does not echo the message; stepped back to Step 1 and confirmed topic + text still held) → **Submit** → "Your request has been received", **Service Request Number 94330056**, "a response … within 1-3 business days", a confirmation email to info@. Tab closed.
+- **Owner-reported, not checked by Claude:** `supabase/order-labels-2026-12.sql` and `supabase/order-tracking-date-update-2026-12.sql` RUN; everything staged today PUSHED + DEPLOYED (label feature, Express rename, date-updated email, USPS tracking trim, picker receipts fix, option A Service Standards). So the first real label / first USPS package now tests both (TASKS 5c (g), 5c checklist).
+- **To reverse:** nothing to reverse; the USPS request can be withdrawn by replying to its confirmation email.
+
 ## 2026-12-13 (19) — ✅ Option A BUILT + STAGED: USPS's own Service Standard day for every USPS package; USPS question email DRAFTED (not sent)
 
 - **Owner:** "Yes, do both" (build A + draft the USPS email for approval).

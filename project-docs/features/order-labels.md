@@ -113,6 +113,15 @@ Void           ─► DELETE /api/admin/orders/[id]/label     ─► voidOrderLa
 5. First real label = the test: watch the Bought badge, the PDF, the Carrier +
    Tracking line, the Delivery line, and the EasyPost dashboard charge.
 
+## UPS (2026-12-13 (25), "Any value, remind")
+
+- A **USPS / UPS** pill pair under the heading; USPS is the preset. Switching clears the quote. UPS = **own box only** (UPS has no flat-rate).
+- Priced through **EasyPost's own UPS account** (no UPS account of the owner's): `EASYPOST_UPS_CARRIER_ACCOUNT_ID` if set, else every switched-on account, filtered to UPS rates.
+- Services: Next Day Air, Next Day Air Saver, 2nd Day Air, 3 Day Select, Ground. Preselected: Express → Next Day Air Saver, else 2nd Day Air.
+- **No $5,000 stop** for UPS (USPS keeps it: Registered Mail). EasyPost insurance still caps at $5,000; above that a red line says how much is uncovered. EasyPost cannot set UPS's own declared value.
+- **$1,000+ of goods** (items − discount): a gold box beside Buy and after buying. It says: driver or UPS Customer Center with a signed high-value shipment summary; never a drop box or The UPS Store; no contents markings. Source: UPS U.S. Tariff, read 12-13 (`CHANGELOG` (23)).
+- After buying, `orders.shipping_carrier` = "UPS 2nd Day Air" etc. Tracking registers as UPS; the shipped email links ups.com. USPS Service Standards never apply.
+
 ## Files
 
 - `src/lib/order-labels.ts` — pure: packages, signatures, defaults per shipping

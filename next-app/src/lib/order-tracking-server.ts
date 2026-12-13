@@ -14,7 +14,7 @@ import {
 import { buildDeliveryUpdateEmailContent, type DeliveryEmailKind } from '@/lib/order-fulfillment-email';
 import { logOrderEmail } from '@/lib/email-copies';
 import { uspsConfigured, uspsExpectedDate, uspsServiceStandardDate } from '@/lib/usps-tracking';
-import { acceptanceScan, destinationZip, standardsMailClass } from '@/lib/usps-service-standards';
+import { acceptanceIsFresh, acceptanceScan, destinationZip, standardDayIsAhead, standardsMailClass } from '@/lib/usps-service-standards';
 import { describeShippingService } from '@/lib/shipping-service';
 import { ADDRESS } from '@/lib/business-location';
 import {
@@ -258,8 +258,15 @@ export async function applyTrackerUpdate(service: SupabaseClient, tracker: EasyP
   const easyPostDate = trackerExpectedDate(tracker);
   const sourceReady = 'est_delivery_source' in row;
   const storedSource: ExpectedDateSource | null = sourceReady ? (row.est_delivery_source ?? null) : null;
-  let expectedDate: string | null = storedSource === 'usps' ? (row.est_delivery_date ?? null) : easyPostDate; // locked to USPS: EasyPost's day never leaks in
-  let dateSource: ExpectedDateSource | null = storedSource ?? (easyPostDate ? 'easypost' : null);
+  // Late package (12-13 (22)): a USPS day that has PASSED while the package is
+  // still moving was missed — the lock is dropped so a newer day (USPS's or
+  // EasyPost's) can replace it, and the standard is never asked again.
+  const uspsDayMissed = storedSource === 'usps' && !!row.est_delivery_date
+    && !standardDayIsAhead(row.est_delivery_date, easternDayKey(Date.now()));
+  let expectedDate: string | null = storedSource === 'usps' && !uspsDayMissed ? (row.est_delivery_date ?? null) : easyPostDate; // locked to USPS: EasyPost's day never leaks in
+  let dateSource: ExpectedDateSource | null = uspsDayMissed
+    ? (easyPostDate ? 'easypost' : storedSource)
+    : storedSource ?? (easyPostDate ? 'easypost' : null);
   const isUsps = tracker.carrier === 'USPS' || easyPostCarrier(row.carrier) === 'USPS';
   const wantsUsps = storedSource !== 'easypost';
   if (isUsps && wantsUsps && uspsConfigured() && (status === 'in_transit' || status === 'pre_transit')) {
@@ -416,6 +423,9 @@ async function uspsStandardForOrder(
 ): Promise<string | null> {
   const accepted = acceptanceScan(details);
   if (!accepted) return null;
+  // Late-package guard (12-13 (22)): only a fresh acceptance, only a day still ahead.
+  const todayKey = easternDayKey(Date.now());
+  if (!acceptanceIsFresh(accepted.date, todayKey)) return null;
   const { data: order, error } = await service
     .from('orders')
     .select('shipping_address, shipping_carrier, shipping_method, shipping_fee, subtotal, payment_method')
@@ -450,7 +460,7 @@ async function uspsStandardForOrder(
   });
   if (!mailClass) return null;
   const weightOz = Number(labelRow?.weight_oz);
-  return uspsServiceStandardDate({
+  const day = await uspsServiceStandardDate({
     originZip: accepted.zip ?? ADDRESS.postalCode,
     destinationZip: toZip,
     acceptanceDate: accepted.date,
@@ -458,6 +468,7 @@ async function uspsStandardForOrder(
     mailClass,
     weightLb: Number.isFinite(weightOz) && weightOz > 0 ? weightOz / 16 : null,
   });
+  return standardDayIsAhead(day, todayKey) ? day : null;
 }
 
 /** Where each automatic email is claimed (set before sending, cleared on a failed send). */

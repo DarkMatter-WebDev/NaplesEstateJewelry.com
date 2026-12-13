@@ -6,7 +6,12 @@ import {
   labelCarrierText,
   labelDefaultsFor,
   labelTotal,
+  orderGoodsValue,
+  packagesFor,
   preselectRate,
+  serviceCarrier,
+  upsNeedsHandoff,
+  upsPreferredService,
   sortLabelRates,
   validateLabelQuote,
   type LabelOrderRow,
@@ -112,5 +117,43 @@ describe('rates', () => {
     expect(labelCarrierText('Express')).toBe('USPS Priority Mail Express');
     expect(labelCarrierText('Mystery')).toBe('USPS Mystery');
     expect(labelTotal({ postage: '31.40', insurance_fee: 5.99 })).toBe(37.39);
+  });
+});
+
+describe('UPS (2026-12-13 (25): any value, remind)', () => {
+  const good = { carrier: 'UPS', packageKey: 'own_box', weightOz: 8, lengthIn: 8, widthIn: 6, heightIn: 4, signature: 'signature', shipDay: 'today', insuredValue: 650 };
+  it('takes only your own box', () => {
+    expect(packagesFor('UPS').map((p) => p.key)).toEqual(['own_box']);
+    expect(packagesFor('USPS').length).toBeGreaterThan(1);
+    const flat = validateLabelQuote({ ...good, packageKey: 'padded_envelope' });
+    expect(flat.ok).toBe(false);
+    if (!flat.ok) expect(flat.problem.message).toMatch(/own box/);
+    const ok = validateLabelQuote(good);
+    expect(ok.ok && ok.input.carrier).toBe('UPS');
+  });
+  it('defaults an old client (no carrier) to USPS and refuses an unknown carrier', () => {
+    const old = validateLabelQuote({ packageKey: 'padded_envelope', weightOz: 8, signature: 'adult', shipDay: 'today', insuredValue: 599 });
+    expect(old.ok && old.input.carrier).toBe('USPS');
+    expect(validateLabelQuote({ ...good, carrier: 'FedEx' }).ok).toBe(false);
+  });
+  it('has no $5,000 stop for UPS, but USPS keeps it', () => {
+    expect(labelBlocker({ ...order, subtotal: 8299 }, 'UPS')).toBeNull();
+    expect(labelBlocker({ ...order, subtotal: 8299 }, 'USPS')).toMatch(/Registered Mail/);
+    expect(labelBlocker({ ...order, payment_status: 'pending' }, 'UPS')).toMatch(/not paid/);
+  });
+  it('needs the driver / Customer Center hand-off from $1,000 of goods (after the discount)', () => {
+    expect(orderGoodsValue({ subtotal: 1050, discount: 100 })).toBe(950);
+    expect(upsNeedsHandoff(orderGoodsValue({ subtotal: 1050, discount: 100 }))).toBe(false);
+    expect(upsNeedsHandoff(1000)).toBe(true);
+    expect(upsNeedsHandoff(8299)).toBe(true);
+  });
+  it('names the carrier for the emails and tracking, and preselects from what was paid for', () => {
+    expect(labelCarrierText('2ndDayAir')).toBe('UPS 2nd Day Air');
+    expect(labelCarrierText('Priority')).toBe('USPS Priority Mail');
+    expect(serviceCarrier('Ground')).toBe('UPS');
+    expect(serviceCarrier('Express')).toBe('USPS');
+    expect(serviceCarrier(null)).toBe('USPS');
+    expect(upsPreferredService('express')).toBe('NextDayAirSaver');
+    expect(upsPreferredService('priority')).toBe('2ndDayAir');
   });
 });

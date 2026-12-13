@@ -22,6 +22,7 @@ import {
   type LabelOrderRow,
   LABEL_PACKAGES,
   LABEL_SIGNATURES,
+  type LabelCarrier,
   labelCarrierText,
   labelServiceLabel,
   sortLabelRates,
@@ -136,8 +137,27 @@ export function shipDateFor(day: 'today' | 'tomorrow', nowMs: number = Date.now(
   return easternDayKey(day === 'tomorrow' ? nowMs + 24 * 3600_000 : nowMs);
 }
 
-function rateOption(rate: EasyPostRate): LabelRateOption | null {
-  if (!/usps/i.test(rate.carrier) || !isOfferedService(rate.service)) return null;
+/** EasyPost's carrier name on a rate → ours ("USPS", "UPS", "UPSDAP" …; never FedEx etc.). */
+function rateCarrier(name: string | null | undefined): LabelCarrier | null {
+  const c = String(name ?? '').toUpperCase();
+  if (c.includes('USPS')) return 'USPS';
+  if (c.startsWith('UPS')) return 'UPS';
+  return null;
+}
+
+/**
+ * The EasyPost carrier account to price with. USPS: the owner's linked USPS
+ * account (EASYPOST_USPS_CARRIER_ACCOUNT_ID). UPS: EasyPost's own UPS account
+ * (EASYPOST_UPS_CARRIER_ACCOUNT_ID when set; unset = every account EasyPost
+ * has switched on, and only UPS rates are kept).
+ */
+function carrierAccountFor(carrier: LabelCarrier): string | undefined {
+  const raw = carrier === 'UPS' ? process.env.EASYPOST_UPS_CARRIER_ACCOUNT_ID : process.env.EASYPOST_USPS_CARRIER_ACCOUNT_ID;
+  return raw?.trim() || undefined;
+}
+
+function rateOption(rate: EasyPostRate, carrier: LabelCarrier = 'USPS'): LabelRateOption | null {
+  if (rateCarrier(rate.carrier) !== carrier || !isOfferedService(rate.service, carrier)) return null;
   const amount = Number(rate.rate);
   if (!Number.isFinite(amount)) return null;
   return {
@@ -151,10 +171,10 @@ function rateOption(rate: EasyPostRate): LabelRateOption | null {
   };
 }
 
-/** The rates EasyPost returned, as the block shows them: one entry per USPS service, cheapest account first. */
-export function labelRatesFrom(shipment: EasyPostShipment): LabelRateOption[] {
+/** The rates EasyPost returned, as the block shows them: one entry per service of THIS carrier, cheapest account first. */
+export function labelRatesFrom(shipment: EasyPostShipment, carrier: LabelCarrier = 'USPS'): LabelRateOption[] {
   const seen = new Set<string>();
-  return sortLabelRates((shipment.rates ?? []).map(rateOption).filter((r): r is LabelRateOption => r !== null))
+  return sortLabelRates((shipment.rates ?? []).map((rate) => rateOption(rate, carrier)).filter((r): r is LabelRateOption => r !== null))
     .filter((rate) => (seen.has(rate.service) ? false : (seen.add(rate.service), true)));
 }
 
@@ -178,13 +198,13 @@ export async function quoteOrderLabel(service: SupabaseClient, orderId: string, 
   if (!easyPostApiKey()) return fail('EasyPost is not connected (EASYPOST_API_KEY is not set).', 503);
   const order = await loadOrder(service, orderId);
   if (!order) return fail('Order not found.', 404);
-  const blocker = labelBlocker(order);
+  const blocker = labelBlocker(order, input.carrier);
   if (blocker) return fail(blocker, 409);
   if (await loadOrderLabel(service, orderId)) return fail('This order already has a label — void it first to buy another.', 409);
 
   const packageOption = LABEL_PACKAGES.find((p) => p.key === input.packageKey)!;
   const signature = LABEL_SIGNATURES.find((s) => s.key === input.signature)!;
-  const carrierAccount = process.env.EASYPOST_USPS_CARRIER_ACCOUNT_ID?.trim();
+  const carrierAccount = carrierAccountFor(input.carrier);
 
   let shipment: EasyPostShipment;
   try {
@@ -211,11 +231,18 @@ export async function quoteOrderLabel(service: SupabaseClient, orderId: string, 
     return fail(`EasyPost: ${errorText(error)}`, error instanceof EasyPostError ? Math.max(error.status, 400) : 502);
   }
 
-  const rates = labelRatesFrom(shipment);
-  const messages = (shipment.messages ?? []).map((m) => m.message).filter((m): m is string => Boolean(m));
+  const rates = labelRatesFrom(shipment, input.carrier);
+  // Only this carrier's notes (pricing every account also brings other carriers' complaints).
+  const messages = (shipment.messages ?? [])
+    .filter((m) => !m.carrier || rateCarrier(m.carrier) === input.carrier)
+    .map((m) => m.message)
+    .filter((m): m is string => Boolean(m));
   if (rates.length === 0) {
-    const why = messages[0] ? ` USPS said: ${messages[0]}` : '';
-    return fail(`USPS returned no rates for this package.${why}`, 409);
+    const why = messages[0] ? ` ${input.carrier} said: ${messages[0]}` : '';
+    const setup = input.carrier === 'UPS'
+      ? ' If UPS is not switched on in EasyPost (Dashboard → Carriers → UPS), switch it on and try again.'
+      : '';
+    return fail(`${input.carrier} returned no rates for this package.${why}${setup}`, 409);
   }
   return {
     ok: true,
@@ -256,7 +283,7 @@ export async function buyOrderLabel(service: SupabaseClient, orderId: string, in
   if (!easyPostApiKey()) return fail('EasyPost is not connected (EASYPOST_API_KEY is not set).', 503);
   const order = await loadOrder(service, orderId);
   if (!order) return fail('Order not found.', 404);
-  const blocker = labelBlocker(order);
+  const blocker = labelBlocker(order, input.carrier);
   if (blocker) return fail(blocker, 409);
   if (await loadOrderLabel(service, orderId)) return fail('This order already has a label — void it first to buy another.', 409);
 
@@ -269,7 +296,7 @@ export async function buyOrderLabel(service: SupabaseClient, orderId: string, in
   if (shipment.reference !== order.id) return fail('That quote belongs to a different order — get the rates again.', 409);
   if (shipment.postage_label?.label_url) return fail('That quote was already bought — reload the page.', 409);
   const rate = (shipment.rates ?? []).find((r) => r.id === input.rateId);
-  if (!rate || !rateOption(rate)) return fail('That rate is no longer offered — get the rates again.', 409);
+  if (!rate || !rateOption(rate, input.carrier)) return fail('That rate is no longer offered — get the rates again.', 409);
 
   let bought: EasyPostShipment;
   try {
@@ -291,7 +318,7 @@ export async function buyOrderLabel(service: SupabaseClient, orderId: string, in
     mode: easyPostKeyMode() ?? bought.mode ?? null,
     easypost_shipment_id: bought.id,
     easypost_rate_id: rate.id,
-    carrier: 'USPS',
+    carrier: input.carrier,
     service: rate.service,
     service_label: labelServiceLabel(rate.service),
     tracking_number: trackingNumber,

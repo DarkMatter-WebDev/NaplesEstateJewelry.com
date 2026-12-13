@@ -3,7 +3,10 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { scanLocalParts } from '@/lib/shipment-tracking';
 import {
+  acceptanceIsFresh,
   acceptanceScan,
+  dayBeforeKey,
+  standardDayIsAhead,
   destinationZip,
   standardsDateFromPayload,
   standardsMailClass,
@@ -144,5 +147,36 @@ describe('the client and the sweep (source checks — no network in tests)', () 
     expect(server.match(/uspsServiceStandardDate\(/g)).toHaveLength(1);
     expect(server.match(/uspsStandardForOrder\(/g)).toHaveLength(2); // definition + the one call
     expect(server).toContain('originZip: accepted.zip ?? ADDRESS.postalCode');
+  });
+
+  it('late-package guard: stale acceptance never asks USPS; a passed day is never returned; a missed USPS day unlocks (12-13 (22))', () => {
+    expect(server).toContain('if (!acceptanceIsFresh(accepted.date, todayKey)) return null;');
+    expect(server).toContain('return standardDayIsAhead(day, todayKey) ? day : null;');
+    expect(server).toContain("storedSource === 'usps' && !uspsDayMissed ? (row.est_delivery_date ?? null) : easyPostDate");
+    // The freshness check comes BEFORE the network call.
+    expect(server.indexOf('acceptanceIsFresh(accepted.date')).toBeLessThan(server.indexOf('await uspsServiceStandardDate('));
+  });
+});
+
+describe('late-package guard (owner 2026-12-13 (22))', () => {
+  it('counts the day before across month and year ends', () => {
+    expect(dayBeforeKey('2026-12-13')).toBe('2026-12-12');
+    expect(dayBeforeKey('2026-12-01')).toBe('2026-11-30');
+    expect(dayBeforeKey('2027-01-01')).toBe('2026-12-31');
+    expect(dayBeforeKey('2028-03-01')).toBe('2028-02-29');
+  });
+
+  it('only an acceptance from today or yesterday is fresh (James: Fri 12-12 on Sun 12-13 = stale)', () => {
+    expect(acceptanceIsFresh('2026-12-13', '2026-12-13')).toBe(true);
+    expect(acceptanceIsFresh('2026-12-12', '2026-12-13')).toBe(true);
+    expect(acceptanceIsFresh('2026-12-11', '2026-12-13')).toBe(false);
+    expect(acceptanceIsFresh('2026-12-12', '2026-12-14')).toBe(false);
+  });
+
+  it('a day is promised only while it is still ahead; today counts', () => {
+    expect(standardDayIsAhead('2026-12-16', '2026-12-13')).toBe(true);
+    expect(standardDayIsAhead('2026-12-13', '2026-12-13')).toBe(true);
+    expect(standardDayIsAhead('2026-12-12', '2026-12-13')).toBe(false);
+    expect(standardDayIsAhead(null, '2026-12-13')).toBe(false);
   });
 });

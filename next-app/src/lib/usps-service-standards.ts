@@ -102,6 +102,30 @@ export function destinationZip(address: unknown): string | null {
   return /^\d{5}/.exec(String(raw ?? '').trim())?.[0] ?? null;
 }
 
+/** The calendar day before a "YYYY-MM-DD" key (pure date arithmetic, no time zone). */
+export function dayBeforeKey(dayKey: string): string {
+  const ms = Date.parse(`${dayKey}T12:00:00Z`);
+  if (Number.isNaN(ms)) return dayKey;
+  return new Date(ms - 24 * 3600_000).toISOString().slice(0, 10);
+}
+
+/**
+ * Late-package guard (owner 2026-12-13 (22), "Yes, fix it"): the standard says
+ * when USPS SHOULD deliver, counted from acceptance — not where a delayed
+ * package really is. So it is only asked for while the package was accepted
+ * today or yesterday (Eastern), before any delay can have built up.
+ * (James Peterson's CITNC: accepted Fri 12-12, USPS's own page moved to Wed
+ * 12-16 with a delay alert.)
+ */
+export function acceptanceIsFresh(acceptanceDate: string, todayKey: string): boolean {
+  return acceptanceDate >= dayBeforeKey(todayKey);
+}
+
+/** A standard day is only promised while it is still ahead (today counts). */
+export function standardDayIsAhead(day: string | null | undefined, todayKey: string): day is string {
+  return typeof day === 'string' && day >= todayKey;
+}
+
 /** What we read from GET /service-standards/v3/estimates (an array of Estimate). */
 export interface StandardsEstimate {
   mailClass?: string | null;

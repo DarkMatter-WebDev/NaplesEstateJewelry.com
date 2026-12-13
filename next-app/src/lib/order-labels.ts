@@ -12,11 +12,25 @@
 import type { ShippingServiceKind } from '@/lib/shipping-service';
 import { addressFields } from '@/lib/order-edit';
 
+// UPS (owner 2026-12-13 (25), mockup 1 → "Any value, remind"): the same
+// block with a USPS / UPS switch. UPS goes through EasyPost's own UPS account
+// ("UPS Wallet" — no UPS account of the owner's), own box only (UPS has no
+// flat-rate), EasyPost insurance up to $5,000 like USPS, NO $5,000 stop, and a
+// hand-off reminder at $1,000+ (UPS U.S. Tariff: a pre-printed label of $1,000+
+// is not accepted at a drop box / The UPS Store; a driver or Customer Center
+// needs a signed high-value shipment summary). EasyPost cannot set UPS's own
+// declared value, so the label carries EasyPost's insurance only.
+
+export type LabelCarrier = 'USPS' | 'UPS';
+export const LABEL_CARRIERS: readonly LabelCarrier[] = ['USPS', 'UPS'];
 export type LabelPackageKey = 'padded_envelope' | 'small_box' | 'own_box';
 export type LabelSignatureKey = 'adult' | 'signature' | 'none';
 export type LabelShipDay = 'today' | 'tomorrow';
 /** EasyPost's USPS service keys the block offers, in display order. */
-export type LabelServiceKey = 'Express' | 'Priority' | 'GroundAdvantage';
+export type UspsServiceKey = 'Express' | 'Priority' | 'GroundAdvantage';
+/** EasyPost's UPS service keys the block offers, in display order. */
+export type UpsServiceKey = 'NextDayAir' | 'NextDayAirSaver' | '2ndDayAir' | '3DaySelect' | 'Ground';
+export type LabelServiceKey = UspsServiceKey | UpsServiceKey;
 
 export interface LabelPackageOption {
   key: LabelPackageKey;
@@ -45,13 +59,48 @@ export const LABEL_SIGNATURES: readonly LabelSignatureOption[] = [
   { key: 'none', label: 'None', easyPost: 'NO_SIGNATURE' },
 ];
 
+/** Packages each carrier takes: UPS has no flat-rate, so own box only. */
+export function packagesFor(carrier: LabelCarrier): readonly LabelPackageOption[] {
+  return carrier === 'UPS' ? LABEL_PACKAGES.filter((p) => p.predefinedPackage === null) : LABEL_PACKAGES;
+}
+
 export const LABEL_SERVICE_LABELS: Record<LabelServiceKey, string> = {
   Express: 'Priority Mail Express',
   Priority: 'Priority Mail',
   GroundAdvantage: 'Ground Advantage',
+  NextDayAir: 'UPS Next Day Air',
+  NextDayAirSaver: 'UPS Next Day Air Saver',
+  '2ndDayAir': 'UPS 2nd Day Air',
+  '3DaySelect': 'UPS 3 Day Select',
+  Ground: 'UPS Ground',
 };
 
-const SERVICE_ORDER: LabelServiceKey[] = ['Express', 'Priority', 'GroundAdvantage'];
+const SERVICE_ORDER: Record<LabelCarrier, LabelServiceKey[]> = {
+  USPS: ['Express', 'Priority', 'GroundAdvantage'],
+  UPS: ['NextDayAir', 'NextDayAirSaver', '2ndDayAir', '3DaySelect', 'Ground'],
+};
+const ALL_SERVICES: LabelServiceKey[] = [...SERVICE_ORDER.USPS, ...SERVICE_ORDER.UPS];
+
+/** Which carrier a stored service key belongs to (USPS for anything unknown, as before UPS). */
+export function serviceCarrier(service: string | null | undefined): LabelCarrier {
+  return SERVICE_ORDER.UPS.includes(service as LabelServiceKey) ? 'UPS' : 'USPS';
+}
+
+/** At/above this merchandise value a UPS package needs the driver / Customer Center hand-off (UPS U.S. Tariff). */
+export const UPS_HIGH_VALUE = 1000;
+
+/** The merchandise value (items minus the order discount, NOT capped) — what UPS's $1,000 rule reads. */
+export function orderGoodsValue(order: { subtotal: number | string | null; discount?: number | string | null }): number {
+  const subtotal = Number(order.subtotal);
+  const discount = Number(order.discount ?? 0);
+  if (!Number.isFinite(subtotal)) return 0;
+  return Math.max(0, Math.round((subtotal - (Number.isFinite(discount) ? discount : 0)) * 100) / 100);
+}
+
+/** True when a UPS label for this order must be handed to a driver / Customer Center with a signed summary. */
+export function upsNeedsHandoff(goodsValue: number): boolean {
+  return Number.isFinite(goodsValue) && goodsValue >= UPS_HIGH_VALUE;
+}
 
 /** Default weight when the owner has not typed one: a padded envelope with a small box inside. */
 export const DEFAULT_WEIGHT_OZ = 8;
@@ -95,27 +144,36 @@ export function defaultInsuredValue(order: { subtotal: number | string | null; d
   return Math.min(INSURANCE_MAX_VALUE, Math.max(0, Math.round(value * 100) / 100));
 }
 
-/** Only EasyPost's USPS services the shop uses, Express first, then by price inside a service. */
+/** Only the services the shop uses, fastest first, then by price inside a service. */
 export function serviceSortKey(service: string): number {
-  const index = SERVICE_ORDER.indexOf(service as LabelServiceKey);
-  return index === -1 ? SERVICE_ORDER.length : index;
+  const index = ALL_SERVICES.indexOf(service as LabelServiceKey);
+  return index === -1 ? ALL_SERVICES.length : index;
 }
 
-export function isOfferedService(service: string | null | undefined): service is LabelServiceKey {
-  return SERVICE_ORDER.includes(service as LabelServiceKey);
+/** A service the block offers — for one carrier when given, else for either. */
+export function isOfferedService(service: string | null | undefined, carrier?: LabelCarrier): service is LabelServiceKey {
+  return (carrier ? SERVICE_ORDER[carrier] : ALL_SERVICES).includes(service as LabelServiceKey);
 }
 
 export function labelServiceLabel(service: string | null | undefined): string {
   return isOfferedService(service) ? LABEL_SERVICE_LABELS[service] : (service ?? 'USPS');
 }
 
-/** "USPS Priority Mail Express" — what goes into `orders.shipping_carrier` so the emails read right. */
+/** "USPS Priority Mail Express" / "UPS 2nd Day Air" — what goes into `orders.shipping_carrier` so the emails and tracking read right. */
 export function labelCarrierText(service: string | null | undefined): string {
+  if (isOfferedService(service, 'UPS')) return LABEL_SERVICE_LABELS[service];
   return `USPS ${labelServiceLabel(service)}`;
+}
+
+/** The UPS service to preselect from what the customer paid for. */
+export function upsPreferredService(kind: ShippingServiceKind): UpsServiceKey {
+  return kind === 'express' ? 'NextDayAirSaver' : '2ndDayAir';
 }
 
 /** The request the block sends for rates and keeps for the buy. */
 export interface LabelQuoteInput {
+  /** USPS unless the owner switched to UPS (an old client that sends none means USPS). */
+  carrier: LabelCarrier;
   packageKey: LabelPackageKey;
   weightOz: number;
   /** Own box only, inches. */
@@ -131,8 +189,13 @@ export type LabelQuoteProblem = { field: keyof LabelQuoteInput; message: string 
 
 /** Server-side check of what the browser sent (and the same rule in the block before it asks). */
 export function validateLabelQuote(input: Record<string, unknown> | null | undefined): { ok: true; input: LabelQuoteInput } | { ok: false; problem: LabelQuoteProblem } {
-  const packageOption = LABEL_PACKAGES.find((p) => p.key === input?.packageKey);
-  if (!packageOption) return { ok: false, problem: { field: 'packageKey', message: 'Pick a package.' } };
+  const rawCarrier = input?.carrier ?? 'USPS';
+  if (!LABEL_CARRIERS.includes(rawCarrier as LabelCarrier)) return { ok: false, problem: { field: 'carrier', message: 'Pick USPS or UPS.' } };
+  const carrier = rawCarrier as LabelCarrier;
+  const packageOption = packagesFor(carrier).find((p) => p.key === input?.packageKey);
+  if (!packageOption) {
+    return { ok: false, problem: { field: 'packageKey', message: carrier === 'UPS' ? 'UPS needs your own box: enter its size and weight.' : 'Pick a package.' } };
+  }
   const weightOz = Number(input?.weightOz);
   if (!Number.isFinite(weightOz) || weightOz <= 0 || weightOz > 70 * 16) {
     return { ok: false, problem: { field: 'weightOz', message: 'Enter the weight (up to 70 lb).' } };
@@ -156,6 +219,7 @@ export function validateLabelQuote(input: Record<string, unknown> | null | undef
   return {
     ok: true,
     input: {
+      carrier,
       packageKey: packageOption.key,
       weightOz: Math.round(weightOz * 100) / 100,
       lengthIn: packageOption.predefinedPackage === null ? dims[0] : null,
@@ -168,7 +232,7 @@ export function validateLabelQuote(input: Record<string, unknown> | null | undef
   };
 }
 
-/** One USPS rate as the block shows it. */
+/** One USPS or UPS rate as the block shows it. */
 export interface LabelRateOption {
   id: string;
   service: LabelServiceKey;
@@ -258,15 +322,19 @@ export interface LabelOrderRow {
   gift_recipient_name?: string | null;
 }
 
-/** Why this order cannot get a label here, or null when it can. */
-export function labelBlocker(order: LabelOrderRow): string | null {
+/**
+ * Why this order cannot get a label here, or null when it can. The $5,000
+ * stop is USPS's only (Registered Mail at the counter); UPS takes any value
+ * ("Any value, remind" — the block shows the hand-off and the insurance cap).
+ */
+export function labelBlocker(order: LabelOrderRow, carrier: LabelCarrier = 'USPS'): string | null {
   if (order.deleted_at) return 'This order is in the Recycle Bin.';
-  if (order.shipping_method !== 'shipping') return 'Only shipping orders get a USPS label.';
+  if (order.shipping_method !== 'shipping') return 'Only shipping orders get a label.';
   if (String(order.payment_status ?? '').toLowerCase() !== 'paid') return 'The order is not paid yet.';
-  if (Number(order.subtotal) >= LABEL_MAX_SUBTOTAL) return 'Orders of $5,000 and up travel Registered Mail — buy that label at the counter.';
+  if (carrier === 'USPS' && Number(order.subtotal) >= LABEL_MAX_SUBTOTAL) return 'Orders of $5,000 and up travel Registered Mail — buy that label at the counter, or switch to UPS.';
   const address = addressFields(order.shipping_address);
   if (!address.line1 || !address.city || !address.state || !address.postalCode) return 'The order has no complete shipping address — fix it with Edit order first.';
   const country = address.country.trim().toLowerCase();
-  if (country && !['us', 'usa', 'united states', 'united states of america'].includes(country)) return 'USPS labels here are for US addresses only.';
+  if (country && !['us', 'usa', 'united states', 'united states of america'].includes(country)) return 'Labels here are for US addresses only.';
   return null;
 }
