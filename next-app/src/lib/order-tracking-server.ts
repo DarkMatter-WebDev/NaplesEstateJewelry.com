@@ -13,11 +13,13 @@ import {
 } from '@/lib/easypost';
 import { buildDeliveryUpdateEmailContent, type DeliveryEmailKind } from '@/lib/order-fulfillment-email';
 import { logOrderEmail } from '@/lib/email-copies';
+import { uspsConfigured, uspsExpectedDate } from '@/lib/usps-tracking';
 import {
   compactTrackingNumber,
   deliveredWhere,
   easternDayKey,
   easyPostCarrier,
+  type ExpectedDateSource,
   FINAL_TRACKING_STATUSES,
   formatScanPlace,
   formatScanTime,
@@ -42,6 +44,8 @@ import {
 // releases the claim and the next pass retries.
 
 const TABLE = 'order_tracking';
+/** "Delivery date updated" emails per order, at most (owner, 2026-12-13). */
+const DATE_UPDATE_EMAIL_CAP = 2;
 const SENDER = 'Naples Estate Jewelry <noreply@naplesestatejewelry.com>';
 const REPLY_TO = 'info@naplesestatejewelry.com';
 /** Shown as "Automatic (…)" in the order's email history (emailInitiatorLabel). */
@@ -230,10 +234,36 @@ export async function applyTrackerUpdate(service: SupabaseClient, tracker: EasyP
   // Expected delivery date (2026-11-19). Its own best-effort write: until
   // supabase/order-tracking-expected-date-2026-11.sql runs the columns do not
   // exist, and that must never stop the update above or the other emails.
-  const expectedDate = trackerExpectedDate(tracker);
+  //
+  // USPS fallback (owner, 2026-12-13): EasyPost relays no day for USPS
+  // packages, so when the carrier is USPS and EasyPost has none, ask USPS
+  // itself (usps-tracking.ts) — a DATE only; the decision and the send below
+  // are the same for both sources. An order keeps whichever source FIRST
+  // gave it a day (`est_delivery_source`, supabase/order-tracking-date-update-
+  // 2026-12.sql): a switch EasyPost ↔ USPS must never read as a carrier
+  // change. Until that column exists the fallback still fills gaps (EasyPost
+  // wins whenever it has a day) but cannot lock the source.
+  const easyPostDate = trackerExpectedDate(tracker);
+  const sourceReady = 'est_delivery_source' in row;
+  const storedSource: ExpectedDateSource | null = sourceReady ? (row.est_delivery_source ?? null) : null;
+  let expectedDate: string | null = storedSource === 'usps' ? null : easyPostDate; // locked to USPS: EasyPost's day never leaks in
+  let dateSource: ExpectedDateSource | null = storedSource ?? (easyPostDate ? 'easypost' : null);
+  const isUsps = tracker.carrier === 'USPS' || easyPostCarrier(row.carrier) === 'USPS';
+  const wantsUsps = storedSource === 'usps' || (!easyPostDate && storedSource !== 'easypost');
+  if (isUsps && wantsUsps && uspsConfigured() && (status === 'in_transit' || status === 'pre_transit')) {
+    const uspsDate = await uspsExpectedDate(row.tracking_number);
+    if (uspsDate) {
+      expectedDate = uspsDate;
+      dateSource = 'usps';
+    }
+  }
   const expectedColumnsReady = 'expected_email_at' in row;
-  if (expectedColumnsReady && expectedDate && expectedDate !== row.est_delivery_date) {
-    const { error } = await service.from(TABLE).update({ est_delivery_date: expectedDate }).eq('order_id', row.order_id);
+  // 2026-12-13: absent until supabase/order-tracking-date-update-2026-12.sql runs.
+  const updateColumnsReady = 'expected_emailed_date' in row;
+  if (expectedColumnsReady && expectedDate && (expectedDate !== row.est_delivery_date || (sourceReady && dateSource !== storedSource))) {
+    const patch: Record<string, unknown> = { est_delivery_date: expectedDate };
+    if (sourceReady && dateSource && dateSource !== storedSource) patch.est_delivery_source = dateSource;
+    const { error } = await service.from(TABLE).update(patch).eq('order_id', row.order_id);
     if (error) console.error('[tracking] est_delivery_date not saved:', error.message);
   }
 
@@ -277,7 +307,51 @@ export async function applyTrackerUpdate(service: SupabaseClient, tracker: EasyP
       where: null,
       message: latest?.message ?? null,
       expectedDate,
-    })) sent.push('expected_delivery');
+    }, updateColumnsReady
+      // Remember the day the customer was told, so a later change is noticed.
+      ? { set: { expected_emailed_date: expectedDate }, release: { expected_emailed_date: null } }
+      : undefined,
+    )) sent.push('expected_delivery');
+  }
+
+  // "Delivery date updated" (owner 2026-12-13, mockup 1): after the expected-
+  // date email, when the carrier moves the day — earlier or later — while the
+  // package is still in transit. At most DATE_UPDATE_EMAIL_CAP per order. The
+  // claim matches on the day the customer was LAST told
+  // (`expected_emailed_date`), so two passes racing on one change can never
+  // both send, and the same day is never announced twice in a row. `row` is
+  // the row BEFORE this pass, so an expected-date email sent just above never
+  // gets an update in the same pass. ⛔ When a second date source arrives (the
+  // USPS fallback), an order keeps whichever source first gave it a date — a
+  // source switch is not a carrier change.
+  const toldDay = row.expected_emailed_date ?? null;
+  const updateCount = row.expected_update_count ?? 0;
+  if (
+    updateColumnsReady
+    && status === 'in_transit'
+    && expectedDate
+    && toldDay
+    && expectedDate !== toldDay
+    && expectedDate >= easternDayKey(nowMs)
+    && row.expected_email_at
+    && updateCount < DATE_UPDATE_EMAIL_CAP
+    && !row.out_for_delivery_email_at
+    && !row.delivered_email_at
+    && scanAllowsDeliveryEmail(setting, latest?.datetime)
+  ) {
+    if (await sendDeliveryEmail(service, order, row, 'date_updated', {
+      when: formatScanTime(latest?.datetime),
+      place: formatScanPlace(latest?.tracking_location?.city, latest?.tracking_location?.state, latest?.tracking_location?.zip),
+      where: null,
+      message: latest?.message ?? null,
+      expectedDate,
+      previousExpectedDate: toldDay,
+    }, {
+      match: { column: 'expected_emailed_date', value: toldDay },
+      set: { expected_emailed_date: expectedDate, expected_update_count: updateCount + 1 },
+      release: { expected_emailed_date: toldDay, expected_update_count: updateCount, expected_update_email_at: row.expected_update_email_at ?? null },
+      keySuffix: expectedDate,
+    })) sent.push('date_updated');
   }
 
   if (
@@ -314,9 +388,22 @@ export async function applyTrackerUpdate(service: SupabaseClient, tracker: EasyP
 /** Where each automatic email is claimed (set before sending, cleared on a failed send). */
 const EMAIL_CLAIM_COLUMN: Record<DeliveryEmailKind, string> = {
   expected_delivery: 'expected_email_at',
+  date_updated: 'expected_update_email_at',
   out_for_delivery: 'out_for_delivery_email_at',
   delivered: 'delivered_email_at',
 };
+
+/** How one send is claimed beyond "the claim column is still NULL". */
+interface EmailClaim {
+  /** Extra columns written with the claim … */
+  set?: Record<string, unknown>;
+  /** … and put back when the send fails (the claim column itself goes back to NULL unless listed here). */
+  release?: Record<string, unknown>;
+  /** date_updated: the claim wins only while this column still holds this value (the day last told). */
+  match?: { column: string; value: string };
+  /** Extra part of the Resend idempotency key (date_updated: the new day — each change is its own email). */
+  keySuffix?: string;
+}
 
 async function sendDeliveryEmail(
   service: SupabaseClient,
@@ -324,6 +411,7 @@ async function sendDeliveryEmail(
   row: OrderTrackingRow,
   kind: DeliveryEmailKind,
   scan: Parameters<typeof buildDeliveryUpdateEmailContent>[2],
+  claim?: EmailClaim,
 ): Promise<boolean> {
   const resendKey = process.env.RESEND_API_KEY;
   if (!resendKey) {
@@ -332,14 +420,18 @@ async function sendDeliveryEmail(
   }
   const column = EMAIL_CLAIM_COLUMN[kind];
 
-  // Claim first: only the caller whose update flips NULL → now() sends.
+  // Claim first: only the caller whose conditional update changes the row
+  // sends — NULL → now() on the claim column, or (date_updated) "the day last
+  // told is still the one we compared against".
   const claimedAt = new Date().toISOString();
-  const { data: claimed, error: claimError } = await service
+  const claimUpdate = service
     .from(TABLE)
-    .update({ [column]: claimedAt })
-    .eq('order_id', row.order_id)
-    .is(column, null)
-    .select('order_id');
+    .update({ ...(claim?.set ?? {}), [column]: claimedAt })
+    .eq('order_id', row.order_id);
+  const { data: claimed, error: claimError } = await (claim?.match
+    ? claimUpdate.eq(claim.match.column, claim.match.value)
+    : claimUpdate.is(column, null)
+  ).select('order_id');
   if (claimError) throw new Error(`Could not claim the ${kind} email: ${claimError.message}`);
   if (!claimed || claimed.length === 0) return false;
 
@@ -358,7 +450,7 @@ async function sendDeliveryEmail(
         html: content.html,
         text: content.text,
       },
-      { idempotencyKey: `order-${order.id}-${kind}-${row.easypost_tracker_id ?? compactTrackingNumber(row.tracking_number)}` },
+      { idempotencyKey: `order-${order.id}-${kind}-${row.easypost_tracker_id ?? compactTrackingNumber(row.tracking_number)}${claim?.keySuffix ? `-${claim.keySuffix}` : ''}` },
     );
     if (result.error || !result.data?.id) {
       throw new Error(result.error?.message ?? 'Resend did not return an accepted email ID.');
@@ -366,7 +458,7 @@ async function sendDeliveryEmail(
   } catch (error) {
     console.error(`[tracking] ${kind} email failed for ${order.order_number}:`, errorText(error));
     // Release the claim so the next webhook or sweep retries.
-    await service.from(TABLE).update({ [column]: null }).eq('order_id', row.order_id).eq(column, claimedAt);
+    await service.from(TABLE).update({ [column]: null, ...(claim?.release ?? {}) }).eq('order_id', row.order_id).eq(column, claimedAt);
     return false;
   }
 

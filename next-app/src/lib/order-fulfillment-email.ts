@@ -3,7 +3,7 @@ import { orderStatusLabel } from '@/types/sales';
 import { BUSINESS_PHONE, buildOrderEmailFooterHtml, buildOrderEmailFooterTextLines, pinPhoneToOneLine } from '@/lib/order-email-branding';
 import { GOOGLE_REVIEW_URL } from '@/lib/business-location';
 import { trackingUrl } from '@/lib/order-lookup';
-import { compactTrackingNumber, formatExpectedDate, formatTrackingNumber, type ScanTimeParts } from '@/lib/shipment-tracking';
+import { compactTrackingNumber, dayKeyDifference, formatExpectedDate, formatTrackingNumber, type ScanTimeParts } from '@/lib/shipment-tracking';
 import { orderStatusLabelEs, spanishClock, spanishExpectedDay, spanishScanDate, type OrderLanguage } from '@/lib/order-language';
 
 export interface FulfillmentUpdateEmailContent {
@@ -147,9 +147,11 @@ export interface DeliveryScan {
   message?: string | null;
   /** Expected-date email only: the carrier's day, "YYYY-MM-DD" (trackerExpectedDate). */
   expectedDate?: string | null;
+  /** Date-updated email only: the day the customer was told before, "YYYY-MM-DD". */
+  previousExpectedDate?: string | null;
 }
 
-export type DeliveryEmailKind = 'expected_delivery' | 'out_for_delivery' | 'delivered';
+export type DeliveryEmailKind = 'expected_delivery' | 'date_updated' | 'out_for_delivery' | 'delivered';
 
 function buildShippedEmailContent(order: FulfillmentEmailOrder, options: FulfillmentEmailOptions): FulfillmentUpdateEmailContent {
   const language = options.language ?? 'en';
@@ -223,6 +225,7 @@ export function buildDeliveryUpdateEmailContent(
   const when = scan.when ? `${es ? spanishScanDate(scan.when.date) : scan.when.date} · ${scanTime}` : null;
 
   if (kind === 'expected_delivery') return buildExpectedDeliveryEmail(order, parts, greeting, scan, language);
+  if (kind === 'date_updated') return buildDateUpdatedEmail(order, parts, greeting, scan, language);
 
   if (kind === 'out_for_delivery') {
     const subject = es ? `Su pedido ${order.order_number} salió a reparto` : `Your order ${order.order_number} is out for delivery`;
@@ -466,6 +469,121 @@ interface ShipmentParts {
   /** Display form ("9405 5112 …"). */
   trackingNumber: string | null;
   link: string | null;
+}
+
+/** "one day later" / "two days earlier" / "3 days later" — Spanish "un día después". */
+function dayShiftWords(days: number, language: OrderLanguage): string {
+  const n = Math.abs(days);
+  if (language === 'es') {
+    const count = n === 1 ? 'un día' : n === 2 ? 'dos días' : `${n} días`;
+    return `${count} ${days > 0 ? 'después' : 'antes'}`;
+  }
+  const count = n === 1 ? 'one day' : n === 2 ? 'two days' : `${n} days`;
+  return `${count} ${days > 0 ? 'later' : 'earlier'}`;
+}
+
+/**
+ * "Your Delivery Date Has Changed" (owner, 2026-12-13, mockup 1): the
+ * expected-date email again, with the NEW day in the box and the previous day
+ * struck through under it ("Previously Wednesday, December 16 · one day
+ * later"). order-tracking-server.ts sends it at most twice per order, only
+ * while in transit, never after the out-for-delivery / delivered email.
+ */
+function buildDateUpdatedEmail(
+  order: FulfillmentEmailOrder,
+  parts: ShipmentParts,
+  greeting: string,
+  scan: DeliveryScan,
+  language: OrderLanguage,
+): FulfillmentUpdateEmailContent {
+  const es = language === 'es';
+  const date = formatExpectedDate(scan.expectedDate);
+  const dayLong = (es ? spanishExpectedDay(scan.expectedDate) : null) ?? date?.long ?? String(scan.expectedDate ?? '').trim();
+  const previousLong = (es ? spanishExpectedDay(scan.previousExpectedDate) : null) ?? formatExpectedDate(scan.previousExpectedDate)?.long ?? null;
+  const shift = dayKeyDifference(scan.previousExpectedDate, scan.expectedDate);
+  const shiftWords = shift ? dayShiftWords(shift, language) : null;
+  // Break after the weekday on a phone, never inside "December 17".
+  const commaAt = dayLong.indexOf(', ');
+  const dayHtml = commaAt > 0
+    ? `${escapeHtml(dayLong.slice(0, commaAt + 1))} <span style="white-space:nowrap;">${escapeHtml(dayLong.slice(commaAt + 2))}</span>`
+    : `<span style="white-space:nowrap;">${escapeHtml(dayLong)}</span>`;
+  const carrierName = parts.carrier || (es ? 'El transportista' : 'The carrier');
+  const subject = es ? `Su pedido ${order.order_number} ahora llegará el ${dayLong}` : `Your order ${order.order_number} is now expected ${dayLong}`;
+  const message = es
+    ? `${carrierName} actualizó la fecha estimada de entrega de su paquete. Ahora se espera el:`
+    : `${carrierName} has updated the expected delivery date for your package. It is now expected on:`;
+  const previousWord = es ? 'Antes:' : 'Previously';
+  const previousHtml = previousLong
+    ? `${previousWord} <span style="text-decoration:line-through;white-space:nowrap;">${escapeHtml(previousLong)}</span>${shiftWords ? ` &middot; ${escapeHtml(shiftWords)}` : ''}`
+    : null;
+  const previousText = previousLong ? `${previousWord} ${previousLong}${shiftWords ? ` (${shiftWords})` : ''}` : null;
+  const estimateNote = es
+    ? `Estimación de ${parts.carrier || 'el transportista'}: puede variar un día`
+    : `${parts.carrier ? `${parts.carrier}’s` : 'The carrier’s'} estimate — it can shift by a day`;
+  const signatureLead = es ? 'Alguien tendrá que estar presente para firmar.' : 'Someone will need to be there to sign for it.';
+  const signatureRest = es
+    ? `Si no habrá nadie en casa ese día, llame o envíe un texto al ${BUSINESS_PHONE} y le ayudaremos a resolverlo.`
+    : `If no one will be home that day, call or text us at ${BUSINESS_PHONE} and we’ll help you work it out.`;
+  const closingLine = es ? 'Le escribiremos de nuevo la mañana en que salga a reparto.' : 'We’ll email you again the morning it’s out for delivery.';
+  const scanTitle = scan.message?.trim() || (es ? 'En tránsito' : 'In transit');
+  const scanTime = scan.when ? (es ? spanishClock(scan.when.time) : scan.when.time) : null;
+  const scanLines = [scan.place, scanTime].filter((line): line is string => Boolean(line));
+  const latestScanHtml = `${escapeHtml(scanTitle)}${scanLines
+    .map((line) => `<br><span style="font-weight:400;color:${MUTED};white-space:nowrap;">${escapeHtml(line)}</span>`)
+    .join('')}`;
+
+  const html = emailShell({
+    title: es ? 'Cambió la fecha de entrega' : 'Your Delivery Date Has Changed',
+    orderNumber: order.order_number,
+    statusLabel: es ? 'En tránsito' : 'In Transit',
+    language,
+    bodyHtml: `
+      ${paragraph(escapeHtml(greeting), 14)}
+      ${paragraph(escapeHtml(message))}
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 20px;background:#fffaf0;border:1px solid #d5c697;border-left:3px solid ${GOLD};">
+        <tr><td align="center" style="padding:18px 14px;">
+          <div style="color:${MUTED};font-size:11px;letter-spacing:2px;text-transform:uppercase;line-height:16px;">${es ? 'Nueva entrega estimada' : 'New expected delivery'}</div>
+          <div style="margin-top:6px;color:${INK};font-family:Georgia,'Times New Roman',serif;font-size:24px;line-height:1.25;font-weight:700;">${dayHtml}</div>
+          ${previousHtml ? `<div style="margin-top:8px;color:${MUTED};font-size:13px;line-height:18px;">${previousHtml}</div>` : ''}
+          <div style="margin-top:4px;color:${MUTED};font-size:12px;line-height:18px;">${escapeHtml(estimateNote)}</div>
+        </td></tr>
+      </table>
+      ${progressLine(1, language)}
+      ${detailTable([
+        labelValueRow(es ? 'Último escaneo' : 'Latest scan', latestScanHtml),
+        parts.carrier ? labelValueRow(es ? 'Transportista' : 'Carrier', escapeHtml(parts.carrier)) : null,
+        parts.trackingNumber ? trackingRow(parts.trackingNumber, language) : null,
+      ])}
+      ${paragraph(`<strong>${escapeHtml(signatureLead)}</strong> ${pinPhoneToOneLine(escapeHtml(signatureRest))}`)}
+      ${parts.link ? goldButton(es ? 'Rastrear su paquete' : 'Track Your Package', parts.link) : ''}
+      ${paragraph(escapeHtml(closingLine))}
+    `,
+  });
+
+  const text = [
+    greeting,
+    '',
+    message,
+    dayLong,
+    ...(previousText ? [previousText] : []),
+    `(${estimateNote})`,
+    '',
+    `${es ? 'Pedido' : 'Order'}: ${order.order_number}`,
+    es ? 'Estado: En tránsito' : 'Status: In Transit',
+    `${es ? 'Último escaneo' : 'Latest scan'}: ${scanTitle}${scanLines.length ? ` — ${scanLines.join(', ')}` : ''}`,
+    ...shipmentTextLines(parts, language),
+    '',
+    `${signatureLead} ${signatureRest}`,
+    '',
+    closingLine,
+    '',
+    noteFor(language),
+    closingFor(language),
+    '',
+    ...buildOrderEmailFooterTextLines(order.order_number, language),
+  ].join('\n');
+
+  return { subject, html, text };
 }
 
 function shipmentParts(order: FulfillmentEmailOrder): ShipmentParts {

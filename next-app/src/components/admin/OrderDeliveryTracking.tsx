@@ -100,6 +100,9 @@ export default function OrderDeliveryTracking({
   const isDelivered = tracking?.status === 'delivered';
   // 2026-11-19: undefined until supabase/order-tracking-expected-date-2026-11.sql runs.
   const hasExpectedColumns = Boolean(tracking && 'expected_email_at' in tracking);
+  // 2026-12-13: "date updated" emails — undefined until order-tracking-date-update-2026-12.sql runs.
+  const dateUpdates = tracking && 'expected_emailed_date' in tracking ? (tracking.expected_update_count ?? 0) : 0;
+  const dateUpdateTime = formatScanTime(tracking?.expected_update_email_at);
   const expected = isDelivered ? null : formatExpectedDate(tracking?.est_delivery_date);
 
   return (
@@ -119,7 +122,7 @@ export default function OrderDeliveryTracking({
                 {trackingStatusLabel(tracking.status)}
                 {isDelivered && deliveredTime ? ` · ${deliveredTime.date} · ${deliveredTime.time}` : ''}
                 {isDelivered && where ? ` — ${where}` : ''}
-                {expected ? ` · expected ${expected.short}` : ''}
+                {expected ? ` · expected ${expected.short}${tracking.est_delivery_source === 'usps' ? ' (USPS)' : ''}` : ''}
               </p>
               {!isDelivered && tracking.last_event_message && (
                 <p className="mt-0.5 text-xs" style={muted}>
@@ -136,6 +139,7 @@ export default function OrderDeliveryTracking({
                     {hasExpectedColumns && <>Expected-date email: {emailState(tracking.expected_email_at, emails.on)} &middot; </>}
                     Out-for-delivery email: {emailState(tracking.out_for_delivery_email_at, emails.on)} &middot; Delivered email:{' '}
                     {emailState(tracking.delivered_email_at, emails.on)}
+                    {dateUpdates > 0 && <> &middot; Date-update emails: {dateUpdates}{dateUpdateTime ? ` (${dateUpdateTime.date})` : ''}</>}
                   </>
                 )}
               </p>

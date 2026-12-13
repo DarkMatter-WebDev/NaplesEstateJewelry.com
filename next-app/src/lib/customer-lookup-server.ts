@@ -16,9 +16,13 @@ import {
 import { certificateIsUsable, certificateSummary, hasCopyOnFile, type CertificateRow, CERTIFICATE_COLUMNS } from '@/lib/tax-exempt';
 
 /**
- * The queries behind "Previous customer" (2026-12-12). Both tables are read
- * with the SERVICE client — `orders` has no admin read policy for the
- * authenticated role, and the route has already passed requireAdmin().
+ * The queries behind "Previous customer" (2026-12-12). Two clients on purpose:
+ * `buy_receipts` is read with the ADMIN's request-scoped client (the table is
+ * granted to `authenticated` only — supabase/buy-receipts-2026-09.sql has no
+ * service_role grant, so the service client gets 42501 and the receipts
+ * silently vanished from the list on the first live look, 2026-12-12); `orders`
+ * and the certificates are read with the SERVICE client (`orders` has no admin
+ * read policy for the authenticated role). The route has passed requireAdmin().
  *
  * Each table is asked for the rows the typed text could match (name words or
  * phone digits, ilike), then `mergePeople` joins them and `filterPeople`
@@ -40,12 +44,15 @@ function digitsPattern(digits: string): string {
   return `%${digits.split('').join('%')}%`;
 }
 
-export async function searchPreviousCustomers(service: SupabaseClient, query: string): Promise<LookupPerson[]> {
+/** `admin` = requireAdmin()'s client (reads buy_receipts); `service` = the service client (reads orders). */
+export type LookupClients = { admin: SupabaseClient; service: SupabaseClient };
+
+export async function searchPreviousCustomers({ admin, service }: LookupClients, query: string): Promise<LookupPerson[]> {
   const q = String(query ?? '').trim();
   if (q.length < CUSTOMER_LOOKUP_MIN_CHARS) return [];
   const { words, digits } = lookupTerms(q);
 
-  let receipts = service.from('buy_receipts').select(RECEIPT_COLUMNS).eq('status', 'recorded').order('created_at', { ascending: false }).limit(ROWS_PER_TABLE);
+  let receipts = admin.from('buy_receipts').select(RECEIPT_COLUMNS).eq('status', 'recorded').order('created_at', { ascending: false }).limit(ROWS_PER_TABLE);
   let orders = service.from('orders').select(ORDER_COLUMNS).eq('payment_status', 'paid').is('deleted_at', null).order('created_at', { ascending: false }).limit(ROWS_PER_TABLE);
 
   if (digits) {

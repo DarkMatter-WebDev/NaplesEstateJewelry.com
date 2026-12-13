@@ -156,7 +156,8 @@ describe('wiring guards', () => {
   it('each email is claimed before it is sent and released on failure', () => {
     const server = read('src/lib/order-tracking-server.ts');
     expect(server).toMatch(/\.is\(column, null\)/);
-    expect(server).toMatch(/update\(\{ \[column\]: null \}\)/);
+    // 2026-12-13: the release also puts back what the date-updated claim set.
+    expect(server).toMatch(/update\(\{ \[column\]: null, \.\.\.\(claim\?\.release \?\? \{\}\) \}\)/);
   });
 
   it('the SQL schedules the hourly sweep with the existing cron secret', () => {

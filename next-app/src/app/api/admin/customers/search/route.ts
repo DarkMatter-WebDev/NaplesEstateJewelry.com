@@ -23,8 +23,10 @@ export async function GET(req: Request) {
   const q = (url.searchParams.get('q') ?? '').slice(0, 60);
   const withCertificates = url.searchParams.get('certificates') === '1';
 
+  // Receipts through the admin's own client (buy_receipts is granted to
+  // `authenticated` only), orders and certificates through the service client.
   const service = createServiceClient();
-  const people = await searchPreviousCustomers(service, q);
+  const people = await searchPreviousCustomers({ admin: admin.supabase, service }, q);
   const certificates = withCertificates && people.length > 0 ? await certificatesForPeople(service, people) : new Map();
 
   return NextResponse.json({

@@ -86,6 +86,11 @@ PAYPAL_WEBHOOK_ID=
 # Delivery Tracking -> Connect. Unset = no automatic delivery emails.
 EASYPOST_API_KEY=
 EASYPOST_WEBHOOK_SECRET=
+# USPS Tracking API fallback for the expected-delivery-date email (2026-12-13):
+# the Consumer Key / Secret of the app "NAPLES ESTATE JEWELRY" in the USPS
+# Business Portal (My Apps). Unset = no fallback (EasyPost only).
+USPS_CLIENT_ID=
+USPS_CLIENT_SECRET=
 ```
 
 Only `NEXT_PUBLIC_*` values are exposed to browser code. Never use a Supabase

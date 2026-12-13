@@ -75,7 +75,7 @@ describe('older emails (no copy): what the viewer can rebuild', () => {
     expect(rebuildPlan('pickup_receipt', 'picked_up')).toEqual({ kind: 'pickup' });
   });
   it('⛔ never the automatic delivery emails (they printed that moment\'s scan)', () => {
-    for (const status of ['expected_delivery', 'out_for_delivery', 'delivered']) {
+    for (const status of ['expected_delivery', 'date_updated', 'out_for_delivery', 'delivered']) {
       expect(rebuildPlan('fulfillment_update', status).kind).toBe('none');
     }
     expect(rebuildPlan('something_new', null).kind).toBe('none');

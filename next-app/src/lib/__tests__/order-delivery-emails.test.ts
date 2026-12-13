@@ -92,8 +92,9 @@ describe('wiring (source checks)', () => {
     expect(store).toBeGreaterThan(-1);
     expect(gate).toBeGreaterThan(store);
     expect(gate).toBeLessThan(apply.indexOf("sendDeliveryEmail(service, order, row, 'expected_delivery'"));
-    // Each of the three emails also checks its own scan time.
-    expect(apply.match(/scanAllowsDeliveryEmail\(setting,/g)).toHaveLength(3);
+    // Each of the four emails (expected date, date updated 2026-12-13, out for
+    // delivery, delivered) also checks its own scan time.
+    expect(apply.match(/scanAllowsDeliveryEmail\(setting,/g)).toHaveLength(4);
   });
 
   it('⛔ the columns are never in a shared select (a missing column would blank the page)', () => {

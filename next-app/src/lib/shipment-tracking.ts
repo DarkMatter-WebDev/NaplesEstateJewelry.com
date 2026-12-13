@@ -23,6 +23,9 @@ export type EasyPostTrackerStatus =
   | 'cancelled'
   | 'error';
 
+/** Where an order's expected day came from (2026-12-13): EasyPost's tracker, or the USPS Tracking API fallback. */
+export type ExpectedDateSource = 'easypost' | 'usps';
+
 /** One row of `public.order_tracking` (supabase/order-tracking-2026-11.sql). */
 export interface OrderTrackingRow {
   order_id: string;
@@ -50,6 +53,19 @@ export interface OrderTrackingRow {
    */
   est_delivery_date?: string | null;
   expected_email_at?: string | null;
+  /**
+   * supabase/order-tracking-date-update-2026-12.sql (2026-12-13). Absent
+   * (undefined) until that SQL runs — the "date updated" email is then skipped.
+   * `expected_emailed_date` = the day the customer was last told.
+   */
+  expected_emailed_date?: string | null;
+  expected_update_count?: number | null;
+  expected_update_email_at?: string | null;
+  /**
+   * Who first gave this order its day (same SQL). An order keeps that source:
+   * a switch EasyPost ↔ USPS must never read as a carrier change.
+   */
+  est_delivery_source?: ExpectedDateSource | null;
   checked_at: string | null;
   created_at: string | null;
   updated_at: string | null;
@@ -222,7 +238,8 @@ const LONG_WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', '
 const LONG_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 /** "2026-11-24" if `raw` starts with a real calendar date, else null. */
-function dayKeyOf(raw: unknown): string | null {
+/** "YYYY-MM-DD" from the start of any carrier value ("2026-12-16", "2026-12-16T00:00:00Z"); null if unreadable. */
+export function dayKeyOf(raw: unknown): string | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(raw ?? '').trim());
   if (!match) return null;
   const [, y, m, d] = match;
@@ -265,6 +282,21 @@ export function formatExpectedDate(dayKey: string | null | undefined): ExpectedD
     long: `${LONG_WEEKDAYS[weekday]}, ${LONG_MONTHS[month - 1]} ${day}`,
     short: `${WEEKDAYS[weekday]}, ${MONTHS[month - 1]} ${day}`,
   };
+}
+
+/**
+ * Whole days from `fromDay` to `toDay` ("YYYY-MM-DD" each): +1 = a day later,
+ * -2 = two days earlier. Null if either is unreadable. No time zone involved.
+ */
+export function dayKeyDifference(fromDay: string | null | undefined, toDay: string | null | undefined): number | null {
+  const from = dayKeyOf(fromDay);
+  const to = dayKeyOf(toDay);
+  if (!from || !to) return null;
+  const utc = (key: string) => {
+    const [year, month, day] = key.split('-').map(Number);
+    return Date.UTC(year, month - 1, day);
+  };
+  return Math.round((utc(to) - utc(from)) / 86_400_000);
 }
 
 /** Today in the shop's zone (US Eastern), "YYYY-MM-DD". */

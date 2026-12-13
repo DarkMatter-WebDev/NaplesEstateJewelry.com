@@ -11,6 +11,7 @@
 |---|---|---|
 | **Your order … has shipped** | The owner clicks Mark Shipped (or Edit Shipping Details) and Send, as before | The owner's click |
 | **Your order … is expected Tuesday, November 24** (2026-11-19) | The first time an in-transit tracker carries a carrier delivery date that has not passed (Eastern), and neither later email has gone | Automatic, once per order — never re-sent when the date moves |
+| **Your order … is now expected Thursday, December 17** (2026-12-13) | After the expected-date email, when the carrier moves the day — earlier or later — while still in transit; never after the out-for-delivery / delivered email | Automatic, at most TWO per order, never twice for one day |
 | **Your order … is out for delivery** | The carrier scans the package onto the truck | Automatic, once per order |
 | **Your order … was delivered** | The carrier scans it delivered | Automatic, once per order |
 
@@ -32,6 +33,50 @@ carrier and EasyPost never email the customer.
   `carrier_detail.est_delivery_date_local`, else the date part of
   `est_delivery_date`, printed as given (⛔ no time-zone conversion); stored TEXT in
   `order_tracking.est_delivery_date`, email claimed on `expected_email_at`.
+- **USPS date fallback (2026-12-13, owner's yes):** EasyPost relays no
+  `est_delivery_date` for USPS packages (NEJ-20261212-CITNC: two scans, no day, while
+  USPS's page showed "Scheduled Delivery by Wednesday, December 16"). So when the
+  carrier is USPS (EasyPost's `tracker.carrier` or `easyPostCarrier(row.carrier)`),
+  EasyPost has no day, and the package is `pre_transit` / `in_transit`, the sweep asks
+  USPS's Tracking API v3 itself (`src/lib/usps-tracking.ts`: OAuth client-credentials
+  token, cached per warm function; `GET /tracking/v3/tracking/{n}?expand=DETAIL`;
+  day = `expectedDeliveryDate` → `predictedDeliveryDate` → `guaranteedDeliveryDate` →
+  date part of `expectedDeliveryTimeStamp`; 8 s timeout; never throws — a failure logs
+  and answers null). **It supplies a DATE only:** the same `expectedDate` variable,
+  the same rules and the same claim send the expected-date and date-updated emails,
+  so two sources can never mean two emails. **An order keeps whichever source first
+  gave it a day** (`est_delivery_source` = `easypost` | `usps`, same SQL as the
+  date-updated email, backfilled `easypost` for days stored before): once USPS gave
+  the day, EasyPost's later day is ignored for that order, and the reverse. Admin
+  Delivery line shows "expected Wed, Dec 16 (USPS)" for a USPS-sourced day. Netlify
+  `USPS_CLIENT_ID` / `USPS_CLIENT_SECRET` (the app "NAPLES ESTATE JEWELRY" in the USPS
+  Business Portal, product Default Access); unset = no fallback. UPS and FedEx stay
+  on EasyPost alone. ⛔ No second sender, no second column for USPS — ever.
+- **Delivery date updated (2026-12-13, mockup 1 — owner: "1. Keep it. The rest of the
+  answers are ok. Go"):** "Your Delivery Date Has Changed" — "USPS has updated the
+  expected delivery date for your package. It is now expected on:" + the same big
+  box with **the NEW day** on top and, under it, "Previously ~~Wednesday, December 16~~
+  · one day later" (earlier dates send too: "one day earlier"; past two: "3 days
+  later"), then the carrier's estimate note, progress line, Latest scan, Carrier,
+  Tracking number, signature line, Track button, "We'll email you again the morning
+  it's out for delivery." Spanish: "Cambió la fecha de entrega" / "Nueva entrega
+  estimada" / "Antes: ~~miércoles, 16 de diciembre~~ · un día después". Subject "Your
+  order … is now expected Thursday, December 17" / "Su pedido … ahora llegará el
+  jueves, 17 de diciembre". **Rules (`order-tracking-server.ts`):** only after the
+  expected-date email (`expected_email_at` set), only `in_transit`, the new day ≠ the
+  day last told (`expected_emailed_date`) and ≥ today Eastern, never after OFD /
+  delivered, **cap 2 per order** (`expected_update_count`), the scan-time gate as for
+  the others. **Claim:** one conditional update `where expected_emailed_date = <the
+  day compared against>` setting the new day + count + `expected_update_email_at`,
+  so two passes racing on one change can never both send and a day is never
+  announced twice in a row; the Resend idempotency key carries the new day. A failed
+  send puts all three back. The expected-date email now records the day it told
+  (`expected_emailed_date`) through the same claim. Admin Delivery line: "Date-update
+  emails: 1 (Mon, Dec 14)"; Email History: "Update — Date Updated" (never rebuilt,
+  like the other automatic ones). SQL `supabase/order-tracking-date-update-2026-12.sql`
+  (3 columns + a backfill of the day told for orders already emailed); until it runs
+  the email is simply off. ⛔ When the USPS fallback lands, an order keeps whichever
+  source first gave it a date — a source switch is not a carrier change.
 - **Out for delivery:** "on the delivery truck and should arrive today", Latest
   scan (town, then time, each on its own line), **"Someone will need to be there
   to sign for it."** on EVERY order (the site promises signature on all shipping —
@@ -115,6 +160,11 @@ pg_cron hourly ───► POST /api/admin/orders/tracking-sweep ─┴► appl
 4. Netlify → Environment variables: `EASYPOST_API_KEY` = that key;
    `EASYPOST_WEBHOOK_SECRET` = any long random string (30+ characters). Redeploy.
 5. Admin → Settings → Delivery Tracking → **Connect** → "Webhook: Connected".
+6. (2026-12-13) Run `supabase/order-tracking-date-update-2026-12.sql` (last row: every
+   value true) → the "delivery date updated" email is on. No env vars.
+7. (2026-12-13) USPS fallback: Netlify → `USPS_CLIENT_ID` + `USPS_CLIENT_SECRET` (Consumer
+   Key / Secret of the app in the USPS Business Portal → My Apps) → redeploy. Done by the
+   owner 12-13; the same SQL above adds `est_delivery_source`.
 
 ## Files
 
@@ -128,8 +178,15 @@ tests `lib/__tests__/shipment-tracking.test.ts`, `delivery-tracking-email.test.t
 Per-order on/off (2026-11-24): `src/lib/order-delivery-emails.ts` (pure) ·
 `src/lib/order-delivery-emails-server.ts` · route `api/admin/orders/[id]/delivery-emails` (PUT `{ on }`) ·
 SQL `supabase/order-delivery-emails-2026-11.sql` · test `lib/__tests__/order-delivery-emails.test.ts`.
+Date-updated email (2026-12-13): SQL `supabase/order-tracking-date-update-2026-12.sql` ·
+test `lib/__tests__/date-updated-email.test.ts` (+ `expected-delivery-email.test.ts`).
+USPS fallback (2026-12-13): `src/lib/usps-tracking.ts` (server-only) · test `lib/__tests__/usps-tracking.test.ts`.
 
 ## To turn it off
+
+USPS fallback only: delete `USPS_CLIENT_ID` / `USPS_CLIENT_SECRET` in Netlify and redeploy →
+USPS packages are back to EasyPost's day alone (orders already locked to `usps` simply stop
+moving). Everything else:
 
 Delete `EASYPOST_API_KEY` in Netlify and redeploy → nothing registers, no
 automatic emails, the shipped email drops the "we'll email you again" line (the

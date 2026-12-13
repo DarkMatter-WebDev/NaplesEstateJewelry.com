@@ -1,6 +1,63 @@
 
 # Changelog
 
+## 2026-12-13 (5) — USPS Tracking-API date fallback BUILT + STAGED
+
+- **Owner:** "keys are in netlify, build the fallback" (`USPS_CLIENT_ID` / `USPS_CLIENT_SECRET` set by the owner; values never seen here).
+- **Before:** the expected day came from EasyPost only; USPS packages got none (CITNC, Dec 12–13).
+- **Now:** new `next-app/src/lib/usps-tracking.ts` (server-only): OAuth client-credentials token (`POST /oauth2/v3/token`, cached per warm function, dropped on 401), `GET /tracking/v3/tracking/{n}?expand=DETAIL`, day = expected → predicted → guaranteed → timestamp's date (`uspsExpectedDateFromPayload`, pure), 8 s timeout, never throws. `order-tracking-server.ts`: `easyPostDate` first; for a USPS package with no EasyPost day, pre/in transit, `uspsExpectedDate(row.tracking_number)`; result feeds the SAME `expectedDate` → same rules, same claim, same emails. `est_delivery_source` (new column in the SAME `supabase/order-tracking-date-update-2026-12.sql`, backfilled `easypost`) locks the first source per order; EasyPost's day never leaks into a USPS-locked order. `shipment-tracking.ts`: `dayKeyOf` exported, `ExpectedDateSource`, row field. Admin Delivery line: "expected Wed, Dec 16 (USPS)". `ACCOUNT_SETUP.md` env block, `CLIENTS.md` USPS row, `ARCHITECTURE.md` config line.
+- **Tests:** new `usps-tracking.test.ts` (10 tests: payload parsing, client guards, sweep wiring, source lock, SQL, admin). Full suite 229 files / 2837 tests pass.
+- **Verification:** `npx tsc --noEmit` exit 0 · `npx eslint` on the 5 touched files 0/0 · `npm run build` "✓ Compiled successfully in 11.2s", 624 pages (dev server stopped, restarted on 3007) · `npx vitest run` 229 / 2837. **Not yet exercised against USPS** — no keys locally by design; first real call = production after the push (CITNC check in TASKS 5c (b)).
+- **To reverse:** delete the two Netlify variables and redeploy (fallback off, nothing else changes), or remove the `easyPostDate`/`storedSource` block + the import in `order-tracking-server.ts` and delete `usps-tracking.ts`; the `est_delivery_source` column can stay.
+- Staging synced (robocopy /MIR).
+
+## 2026-12-13 (4) — USPS Developer Portal: business account + API app created (no code)
+
+- **Owner:** "signed in to the business gateway, go from View Your Apps" → "Yes, tick abd agree" (API Terms and Conditions).
+- **Found:** the owner's first USPS.com account was Personal; the onboarding portal (cop.usps.com) refuses those. A Business account was made through the Business Customer Gateway; the Business Portal lists NAPLES ESTATE JEWELRY, CRID 64829659, 6240 Shirley St Ste 104. The portal also signed the browser out twice (personal session, then an idle timeout while the terms dialog waited) — Log In on cop.usps.com signs straight back in while the USPS.com session lives.
+- **Done in the owner's Chrome:** My Apps → Developer Apps → Add App → Terms accepted → App Name "NAPLES ESTATE JEWELRY", Description "naplesestatejewelry.com order tracking: reads the expected delivery date for shipped orders (Tracking API only)", API product **Default Access** (OAuth, Addresses, Pricing, Locations, Service Standards, Shipping Options, UserInfo, Tracking 3.2) → App status Approved, Key Status approved, Expires Never. Consumer Key and Secret are masked on the page and were NOT read by Claude.
+- **Not done on purpose:** "Add Your Payment Account" and "Enroll in USPS SHIP" (labels only).
+- **Next:** owner copies Consumer Key → Netlify `USPS_CLIENT_ID`, Consumer Secret → `USPS_CLIENT_SECRET` (values never in chat / `.env.local`); then the fallback build (TASKS 2026-11-19 (7) item 5c (b)).
+- **To reverse:** delete the app under My Apps (the account can stay).
+- Staging synced (robocopy /MIR, docs only).
+
+## 2026-12-13 (3) — "Delivery date updated" email BUILT + STAGED (mockup 1, all five decisions as drawn)
+
+- **Owner:** "1. Keep it. The rest of the answers are 'ok'. Go" (keep the struck-through previous date; cap 2; earlier dates too; subject as drawn; admin line as drawn).
+- **Before:** the expected-date email went once per order and the date was never re-announced when the carrier moved it (2026-11-19 design).
+- **Now:** `order-tracking-server.ts` — after the expected-date email, an in-transit tracker whose day differs from the day last told (`expected_emailed_date`), not past, under `DATE_UPDATE_EMAIL_CAP = 2`, before OFD/delivered, sends `date_updated`. `sendDeliveryEmail` gained an `EmailClaim` (extra `set`/`release` columns, a `match` column instead of `.is(column, null)`, a `keySuffix` for the Resend idempotency key); the expected-date send now records the day told. `order-fulfillment-email.ts` — `buildDateUpdatedEmail` (EN/ES, new day on top, previous struck through + "one day later/earlier" / "n days …"), `DeliveryEmailKind` + `'date_updated'`, `DeliveryScan.previousExpectedDate`. `shipment-tracking.ts` — `dayKeyDifference`, three optional row fields. `OrderDeliveryTracking.tsx` — "Date-update emails: n (Mon, Dec 14)". Email History label falls out as "Update — Date Updated"; `rebuildPlan` keeps it never-rebuilt.
+- **SQL (owner runs):** `supabase/order-tracking-date-update-2026-12.sql` — `expected_emailed_date text`, `expected_update_count integer not null default 0`, `expected_update_email_at timestamptz`, backfill of the day told for orders already emailed, verify row. No grants, no env vars. Until it runs the email is off.
+- **Tests:** new `lib/__tests__/date-updated-email.test.ts` (12 tests: day math, EN/ES content, direction words, guards, claim, SQL, admin line); `order-delivery-emails.test.ts` (4 scan gates), `delivery-tracking-email.test.ts` (release regex), `order-lookup.test.ts` (6 shells), `email-copies.test.ts` (+`date_updated` never rebuilt) updated.
+- **Verification:** `npx tsc --noEmit` exit 0 · `npx eslint` on the 8 touched files 0/0 · `npm run build` "✓ Compiled successfully in 11.6s", 624 static pages · `npx vitest run` 228 files / 2827 tests pass (dev server stopped for the build, restarted on 3007 after).
+- **To reverse:** remove the `date_updated` block + the `EmailClaim` extras in `order-tracking-server.ts` and `buildDateUpdatedEmail`; the three columns can stay (harmless) or be dropped with `alter table public.order_tracking drop column expected_emailed_date, drop column expected_update_count, drop column expected_update_email_at;`.
+- Staging synced (robocopy /MIR).
+
+## 2026-12-13 (2) — "Delivery date updated" email (mockup 1 sent) + USPS Tracking-API fallback (sign-up started)
+
+- **Owner:** "Yes, we want to do the delivery date updated email, and the usps fallback. You can use chrome to start the api signup for me." Both are planned, nothing built yet; no code, SQL or env change in this entry.
+- **Email:** mockup 1 (EN 600px, ES, phone 390px with the earlier-date case, decisions) sent as PNG + HTML; same shell as the expected-date email, date box = NEW date on top, previous date struck through + "one day later/earlier". Guards agreed: same claim-before-send + Resend idempotency key (so a USPS-sourced and an EasyPost-sourced date can never produce two emails), cap 2 per order, only in transit, never after OFD/delivered. Build will need one SQL (two columns on `order_tracking`).
+- **USPS fallback:** developers.usps.com sign-up opened in the owner's Chrome → USPS.com account sign-in (owner's password; tab left open). Getting Started: **Tracking is in the default API product**, so only a USPS Business account + an App (Consumer Key/Secret) are needed, no approval request. Steps + env names recorded in TASKS 2026-11-19 (7) item 5c. Carrier wording ruled out as a cause (12-13 (1)).
+- **To reverse:** nothing to reverse yet.
+- Staging synced (robocopy /MIR, docs only).
+
+## 2026-12-13 (1) — Delivery-email check-up, NEJ-20261212-CITNC (read-only)
+
+- **Owner's question:** could the expected-date email be held because the carrier was typed as "USPS Priority Express" rather than "USPS"? **No.** `easyPostCarrier()` (`next-app/src/lib/shipment-tracking.ts:59–62`) lowercases, strips non-letters and matches `usps` anywhere in the string, so "USPS Priority Express" → `USPS`. EasyPost's scans (Naples → Tampa) prove the tracker is a USPS tracker.
+- **Delivery line 12-13 (Chrome, Check tracking now pressed once):** "In transit · Last scan: Arrived at USPS Facility · Tampa, FL 33630 · Sat, Dec 12 · 10:55 PM · Expected-date email: not yet". No `expected …` date → EasyPost still has no `est_delivery_date` for this Priority Mail Express piece; the email rule (`order-tracking-server.ts` ~264) is waiting as designed. USPS fallback stays ON HOLD (owner, 12-12).
+- **Next:** TASKS block 2026-11-19 (7) item 5b — re-check Mon Dec 14; still no date → ask the owner whether to tell James by hand.
+- **To reverse:** nothing changed in code or data.
+- Staging synced (robocopy /MIR, docs only).
+
+## 2026-12-12 (5) — ✅ (1) band + (3) picker PUSHED + DEPLOYED by the owner; live check in Chrome found ONE bug (buy receipts missing from the list) — FIXED + STAGED, **needs one more push**; no SQL, no env vars
+
+- **Owner:** "Pushed and deployed. Check it live with chrome".
+- **Live, read-only + on-screen only (nothing saved):** curl `/api/admin/customers/search?q=lop` 401 · GET `…/copy-pictures` 405 · the two forms 307 to sign-in. Chrome, signed in: **Buy Receipts → New receipt** shows the "Previous customer" line; "lo" → Mello / Lopez / Flora (Bought, web mark on the web order); pick Lopez, Ronal → Last name, First name, Phone, Email filled gold-tinted, "**Ronal Lopez** · from NEJ-20261212-STYX3 · Clear"; Clear emptied exactly those four. **In-store sale**: "yarad" → "Yarad, Emilio · (786) 327-7353 · Bought Dec 11, 2026 · tax certificate on file"; pick → four boxes filled, Email copy ticked, **Tax-exempt ticked with "Night Bloom E And M LLC · Resale ··5498 · valid through 12/31/2026" and the green "✓ On file for this customer — applied."**; Clear emptied the boxes. **Landers:** `/gold-services`, `/free-evaluation`, `/sell/naples` carry "Have a photo? Text it anytime." (QR + "On a computer?" card at desktop width; sms: link with the prefilled text).
+- **The bug:** typing "ma" or "lo" listed buyers only — "Joaquin Virreira Lopez" (BUY-00090) and the "Tome" receipts never appeared; `?q=virreira` → `people: []`. **Cause:** `searchPreviousCustomers` read `buy_receipts` with the SERVICE client, but `supabase/buy-receipts-2026-09.sql` grants the table to `authenticated` only ("nothing here uses the service role, so there is no service_role grant on purpose") — Postgres answers 42501, the code logged it and carried on with orders alone. The tests could not see it (they test the pure merge, not the grant). **Fix:** `lib/customer-lookup-server.ts` takes `{ admin, service }` — receipts through requireAdmin()'s request-scoped client (admin RLS policy + the authenticated grant, as every other buy-receipt route), orders + certificates through the service client (`orders` has no admin read policy; `tax_exempt_certificates` has its service_role grant). Route updated. No SQL: the grant stays as designed. ⛔ Rule kept: a new server read of `buy_receipts` uses the admin client, never the service client.
+- **Not yet seen live (needs the fix pushed):** a SELLER pick — all 21 boxes, "Seller ID photo · from BUY-…" with Use this ID ticked, "Re-use last print", and the copied pictures on the saved receipt (`TASKS.md` 2026-12-12 (3) item 1b).
+- **Verification (from `next-app/`):** `npx tsc --noEmit` exit 0 · `npx eslint` on the 2 files 0/0 · `npx vitest run` lookup + fill + the 2 structural files 94 pass · `npm run build` ✓ (dev server stopped first, restarted after; both routes listed).
+- **To reverse:** none needed (a revert would bring the bug back).
+- **Staging:** ✅ synced after this line (robocopy /MIR: the 2 code files, then the docs; follow-up dry run 0).
+
 ## 2026-12-12 (4) — 📦 Delivery-email check-up (read-only, owner's Chrome): why James Peterson's shipped order has no expected-date email yet — no code change; USPS fallback ON HOLD (owner)
 
 - **Owner:** "check why james peterson's order from today has not sent out the email telling him the updated delivery date for his shipped order" → then "do you recommend to use the usps fallback? … pros and cons" → **"ok, hold off on the fallback.. check it again tomorrow"**; "does easypost work with ups?" → yes (below).
