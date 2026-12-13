@@ -13,7 +13,10 @@ import {
 } from '@/lib/easypost';
 import { buildDeliveryUpdateEmailContent, type DeliveryEmailKind } from '@/lib/order-fulfillment-email';
 import { logOrderEmail } from '@/lib/email-copies';
-import { uspsConfigured, uspsExpectedDate } from '@/lib/usps-tracking';
+import { uspsConfigured, uspsExpectedDate, uspsServiceStandardDate } from '@/lib/usps-tracking';
+import { acceptanceScan, destinationZip, standardsMailClass } from '@/lib/usps-service-standards';
+import { describeShippingService } from '@/lib/shipping-service';
+import { ADDRESS } from '@/lib/business-location';
 import {
   compactTrackingNumber,
   deliveredWhere,
@@ -243,18 +246,32 @@ export async function applyTrackerUpdate(service: SupabaseClient, tracker: EasyP
   // 2026-12.sql): a switch EasyPost ↔ USPS must never read as a carrier
   // change. Until that column exists the fallback still fills gaps (EasyPost
   // wins whenever it has a day) but cannot lock the source.
+  //
+  // USPS's own day first (owner 2026-12-13 (19), "build A"; "I'd rather not
+  // assume from the predicted"): for a USPS package that has no source yet,
+  // USPS is asked BEFORE EasyPost's day is taken — its Tracking API (labels
+  // under the shop's own Mailer ID), else its Service Standard counted from
+  // the acceptance scan (any label). Once an order holds a USPS day it keeps
+  // it until USPS itself gives another; EasyPost's day never leaks in. A USPS
+  // package still waiting for its first scan takes no day at all (USPS's
+  // standard starts at acceptance), so EasyPost cannot lock the source early.
   const easyPostDate = trackerExpectedDate(tracker);
   const sourceReady = 'est_delivery_source' in row;
   const storedSource: ExpectedDateSource | null = sourceReady ? (row.est_delivery_source ?? null) : null;
-  let expectedDate: string | null = storedSource === 'usps' ? null : easyPostDate; // locked to USPS: EasyPost's day never leaks in
+  let expectedDate: string | null = storedSource === 'usps' ? (row.est_delivery_date ?? null) : easyPostDate; // locked to USPS: EasyPost's day never leaks in
   let dateSource: ExpectedDateSource | null = storedSource ?? (easyPostDate ? 'easypost' : null);
   const isUsps = tracker.carrier === 'USPS' || easyPostCarrier(row.carrier) === 'USPS';
-  const wantsUsps = storedSource === 'usps' || (!easyPostDate && storedSource !== 'easypost');
+  const wantsUsps = storedSource !== 'easypost';
   if (isUsps && wantsUsps && uspsConfigured() && (status === 'in_transit' || status === 'pre_transit')) {
-    const uspsDate = await uspsExpectedDate(row.tracking_number);
+    const uspsDate = (await uspsExpectedDate(row.tracking_number))
+      // The standard is computed once per order: only while it has no day yet.
+      ?? (row.est_delivery_date ? null : await uspsStandardForOrder(service, row.order_id, details));
     if (uspsDate) {
       expectedDate = uspsDate;
       dateSource = 'usps';
+    } else if (!storedSource && !row.est_delivery_date && status === 'pre_transit') {
+      expectedDate = null;
+      dateSource = null;
     }
   }
   const expectedColumnsReady = 'expected_email_at' in row;
@@ -383,6 +400,64 @@ export async function applyTrackerUpdate(service: SupabaseClient, tracker: EasyP
   }
 
   return { ok: true, status, emailsSent: sent };
+}
+
+/**
+ * USPS's Service Standard day for one order (12-13 (19), option A), or null.
+ * Inputs: the acceptance scan (date + time + ZIP; the shop's ZIP when the scan
+ * has none), the customer's ZIP, and the mail class from the bought label, the
+ * Carrier box or the paid service (`standardsMailClass`). Best effort: a
+ * missing input or an unrun SQL answers null — never an error into the sweep.
+ */
+async function uspsStandardForOrder(
+  service: SupabaseClient,
+  orderId: string,
+  details: EasyPostTrackingDetail[],
+): Promise<string | null> {
+  const accepted = acceptanceScan(details);
+  if (!accepted) return null;
+  const { data: order, error } = await service
+    .from('orders')
+    .select('shipping_address, shipping_carrier, shipping_method, shipping_fee, subtotal, payment_method')
+    .eq('id', orderId)
+    .maybeSingle();
+  if (error || !order) return null;
+  const toZip = destinationZip((order as { shipping_address?: unknown }).shipping_address);
+  if (!toZip) return null;
+
+  // The label bought from the order page, when there is one (absent until
+  // supabase/order-labels-2026-12.sql runs — then this read just fails).
+  const { data: label } = await service
+    .from('order_labels')
+    .select('service, weight_oz')
+    .eq('order_id', orderId)
+    .eq('status', 'bought')
+    .order('bought_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const labelRow = (label ?? null) as { service?: string | null; weight_oz?: number | string | null } | null;
+
+  const o = order as { shipping_carrier?: string | null; shipping_method?: string | null; shipping_fee?: number | string | null; subtotal?: number | string | null; payment_method?: string | null };
+  const mailClass = standardsMailClass({
+    labelService: labelRow?.service ?? null,
+    carrierText: o.shipping_carrier ?? null,
+    serviceKind: describeShippingService({
+      shipping_method: o.shipping_method,
+      shipping_fee: o.shipping_fee,
+      subtotal: o.subtotal,
+      payment_method: o.payment_method ?? null,
+    }).kind,
+  });
+  if (!mailClass) return null;
+  const weightOz = Number(labelRow?.weight_oz);
+  return uspsServiceStandardDate({
+    originZip: accepted.zip ?? ADDRESS.postalCode,
+    destinationZip: toZip,
+    acceptanceDate: accepted.date,
+    acceptanceTime: accepted.time,
+    mailClass,
+    weightLb: Number.isFinite(weightOz) && weightOz > 0 ? weightOz / 16 : null,
+  });
 }
 
 /** Where each automatic email is claimed (set before sending, cleared on a failed send). */

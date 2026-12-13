@@ -86,6 +86,10 @@ PAYPAL_WEBHOOK_ID=
 # Delivery Tracking -> Connect. Unset = no automatic delivery emails.
 EASYPOST_API_KEY=
 EASYPOST_WEBHOOK_SECRET=
+# USPS labels from the order page (2026-12-13, features/order-labels.md):
+# optional — the EasyPost carrier account id (ca_...) of the linked "USPS Ship"
+# account, to pin rates to it. Unset = every USPS account the key holds.
+EASYPOST_USPS_CARRIER_ACCOUNT_ID=
 # USPS Tracking API fallback for the expected-delivery-date email (2026-12-13):
 # the Consumer Key / Secret of the app "NAPLES ESTATE JEWELRY" in the USPS
 # Business Portal (My Apps). Unset = no fallback (EasyPost only).

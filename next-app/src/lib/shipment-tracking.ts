@@ -23,7 +23,11 @@ export type EasyPostTrackerStatus =
   | 'cancelled'
   | 'error';
 
-/** Where an order's expected day came from (2026-12-13): EasyPost's tracker, or the USPS Tracking API fallback. */
+/**
+ * Where an order's expected day came from (2026-12-13): EasyPost's tracker, or
+ * USPS itself — its Tracking API, or (12-13 (19)) its Service Standard counted
+ * from the acceptance scan. Both USPS paths are USPS's own number: 'usps'.
+ */
 export type ExpectedDateSource = 'easypost' | 'usps';
 
 /** One row of `public.order_tracking` (supabase/order-tracking-2026-11.sql). */
@@ -162,6 +166,31 @@ export function formatScanTime(raw: string | null | undefined): ScanTimeParts | 
     local.getUTCHours(),
     local.getUTCMinutes(),
   );
+}
+
+/**
+ * A scan's own local calendar day + 24-hour time ("2026-12-12", "1305") — the
+ * same reading rule as formatScanTime (offset stamps as written, "Z" stamps in
+ * Eastern). For USPS's Service Standards call, which wants the acceptance date
+ * and time at the entry location. Null if unreadable.
+ */
+export function scanLocalParts(raw: string | null | undefined): { day: string; hhmm: string } | null {
+  const value = String(raw ?? '').trim();
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/.exec(value);
+  if (!match) return null;
+  const [, y, mo, d, h, mi, zone] = match;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  if (Number(mo) < 1 || Number(mo) > 12 || Number(d) < 1 || Number(d) > 31 || Number(h) > 23 || Number(mi) > 59) return null;
+  if (zone && zone !== 'Z') {
+    const day = dayKeyOf(`${y}-${mo}-${d}`);
+    return day ? { day, hhmm: `${h}${mi}` } : null;
+  }
+  const utcMs = Date.UTC(Number(y), Number(mo) - 1, Number(d), Number(h), Number(mi));
+  const local = new Date(utcMs + easternOffsetHours(utcMs) * 3600_000);
+  return {
+    day: `${local.getUTCFullYear()}-${pad(local.getUTCMonth() + 1)}-${pad(local.getUTCDate())}`,
+    hhmm: `${pad(local.getUTCHours())}${pad(local.getUTCMinutes())}`,
+  };
 }
 
 /** Milliseconds since epoch for a scan stamp, honouring its offset. NaN if unreadable. */

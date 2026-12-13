@@ -12,7 +12,7 @@ describe('describeShippingService — the fee identifies the service', () => {
     expect(s.detail).toContain('USPS Priority Mail');
   });
 
-  it('the same subtotal with the express fee = Express Overnight', () => {
+  it('the same subtotal with the express fee = Express 1–2 Day', () => {
     const s = describeShippingService({ shipping_method: 'shipping', shipping_fee: '55', subtotal: '570' });
     expect(s.kind).toBe('express');
     expect(s.detail).toContain('Priority Mail Express');

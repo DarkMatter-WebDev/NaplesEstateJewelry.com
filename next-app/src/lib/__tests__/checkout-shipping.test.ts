@@ -82,7 +82,7 @@ describe('value-based standard shipping tiers', () => {
   });
 });
 
-describe('express overnight availability and tiers', () => {
+describe('express 1–2 day availability and tiers', () => {
   it('charges the approved express fee below the insurance cap', () => {
     const cases: Array<[number, number]> = [
       [0, 55],

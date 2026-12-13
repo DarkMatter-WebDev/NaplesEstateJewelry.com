@@ -11,7 +11,8 @@ import { loadOrderTracking } from '@/lib/order-tracking-server';
 import { loadDeliveryEmailSetting } from '@/lib/order-delivery-emails-server';
 import { loadOrderPickup } from '@/lib/order-pickup-server';
 import { isPickupOrder } from '@/lib/order-pickup';
-import { isDeliveryTrackingConfigured } from '@/lib/easypost';
+import { easyPostKeyMode, isDeliveryTrackingConfigured } from '@/lib/easypost';
+import { loadOrderLabel, orderLabelsReady } from '@/lib/order-labels-server';
 import { formatPickupHours } from '@/lib/order-invoice-email';
 import { getStoreHours } from '@/lib/store-hours';
 import { SPLIT_PAYMENTS_COLUMN, TRADE_IN_COLUMN, withBullionFlags } from '@/lib/in-store-sale';
@@ -299,6 +300,9 @@ export default async function AdminOrderDetailPage({ params }: Props) {
         gift={await loadOrderGift(supabase, id)}
         deliveryTracking={await loadOrderTracking(supabase, id)}
         deliveryTrackingEnabled={isDeliveryTrackingConfigured()}
+        orderLabel={await loadOrderLabel(supabase, id)}
+        orderLabelsReady={await orderLabelsReady(supabase)}
+        easyPostKeyMode={easyPostKeyMode()}
         deliveryEmails={await loadDeliveryEmailSetting(supabase, id)}
         pickup={isPickupOrder(order as unknown as Order) ? await loadOrderPickup(supabase, id) : undefined}
         orderChanges={await loadOrderChanges(supabase, id)}

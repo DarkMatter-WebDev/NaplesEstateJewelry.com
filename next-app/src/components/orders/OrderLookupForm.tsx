@@ -53,7 +53,7 @@ export default function OrderLookupForm({ locale, initialOrderNumber }: { locale
     switch (kind) {
       case 'pickup': return isEs ? 'Recogida en la tienda' : 'Local Pickup';
       case 'local_delivery': return isEs ? 'Entrega local' : 'Local Delivery';
-      case 'express': return isEs ? 'Express nocturno asegurado' : 'Express Overnight Insured';
+      case 'express': return isEs ? 'Express asegurado 1–2 días' : 'Express 1–2 Day Insured';
       case 'priority': return isEs ? 'Envío asegurado' : 'Insured Shipping';
       case 'registered': return isEs ? 'Envío asegurado (Registered Mail)' : 'Insured Shipping (Registered Mail)';
       default: return isEs ? 'Envío' : 'Shipping';

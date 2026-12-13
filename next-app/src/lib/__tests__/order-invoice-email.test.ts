@@ -88,7 +88,7 @@ describe('buildInvoiceEmailContent - shipping method reads as a real service', (
       subtotal: 1500,
       shipping_fee: 79, // EXPRESS_SHIPPING_TIERS, same band, different fee
     });
-    expect(content.html).toContain('Shipping method: Express Overnight Insured');
+    expect(content.html).toContain('Shipping method: Express 1–2 Day Insured');
   });
 
   it('says Local Pickup for a pickup order', () => {

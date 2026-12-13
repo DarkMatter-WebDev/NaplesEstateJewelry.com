@@ -2,7 +2,7 @@
 //
 // Why (owner, 2026-09-17): `orders.shipping_method` stores only `pickup` /
 // `shipping` / `local_delivery`; the checkout's two paid services ("Insured
-// Shipping" = USPS Priority Mail, "Express Overnight Insured" = Priority Mail
+// Shipping" = USPS Priority Mail, "Express 1–2 Day Insured" = Priority Mail
 // Express) both land as `shipping`, so the order page could not tell the
 // owner which postage to buy. The fee is the fingerprint: every tier fee is
 // unique per subtotal band across the two services (standard 19–165 vs
@@ -63,8 +63,8 @@ export function describeShippingService(order: {
   if (expressFee !== null && sameMoney(fee, expressFee)) {
     return {
       kind: 'express',
-      label: 'Express Overnight Insured',
-      detail: 'USPS Priority Mail Express — padded flat-rate envelope, insured, signature required. Ship same or next business day.',
+      label: 'Express 1–2 Day Insured',
+      detail: 'USPS Priority Mail Express (1–2 days) — padded flat-rate envelope, insured, signature required. Ship same or next business day.',
     };
   }
   const standardFee = tierFeeAt(STANDARD_SHIPPING_TIERS, subtotal);

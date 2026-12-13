@@ -28,8 +28,8 @@ export function checkoutErrorMessageForCode(
   switch (code) {
     case 'express_unavailable':
       return isEs
-        ? 'El envío Express nocturno no está disponible para pedidos de $5,000 o más (límite de seguro del transportista). Elija la opción de envío asegurado estándar en su resumen y vuelva a intentarlo.'
-        : 'Express Overnight shipping isn’t available for orders of $5,000 or more (carrier insurance limit). Choose the standard Insured Shipping option in your order summary and try again.';
+        ? 'El envío Express 1–2 días no está disponible para pedidos de $5,000 o más (límite de seguro del transportista). Elija la opción de envío asegurado estándar en su resumen y vuelva a intentarlo.'
+        : 'Express 1–2 Day shipping isn’t available for orders of $5,000 or more (carrier insurance limit). Choose the standard Insured Shipping option in your order summary and try again.';
     case 'spot_unavailable':
       return isEs
         ? 'El precio del metal en vivo no está disponible en este momento, así que los artículos con precio spot no se pueden comprar en línea ahora. Llámenos al (239) 404-8505 para completar su compra.'

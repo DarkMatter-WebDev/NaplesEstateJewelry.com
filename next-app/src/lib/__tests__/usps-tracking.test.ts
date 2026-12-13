@@ -38,7 +38,8 @@ describe('the client itself (source checks — no network in tests)', () => {
 
   it('is server-only, off without both keys, and never throws into the sweep', () => {
     expect(client.startsWith("import 'server-only';")).toBe(true);
-    expect(client).toContain('process.env.USPS_CLIENT_ID && process.env.USPS_CLIENT_SECRET');
+    expect(client).toContain("(process.env.USPS_CLIENT_ID ?? '').trim()");
+    expect(client).toContain("(process.env.USPS_CLIENT_SECRET ?? '').trim()");
     expect(client).toContain('if (!number || !uspsConfigured()) return null;');
     expect(client).toMatch(/catch \(error\) \{\s*console\.error\(`\[tracking\] USPS fallback for \$\{number\}:`/);
   });
@@ -57,15 +58,19 @@ describe('how the sweep uses it (order-tracking-server.ts)', () => {
   const server = read('src/lib/order-tracking-server.ts');
   const block = server.slice(server.indexOf('const easyPostDate = trackerExpectedDate(tracker);'), server.indexOf("const expectedColumnsReady = 'expected_email_at' in row;"));
 
-  it('asks USPS only for a USPS package EasyPost gave no day, while it is on its way', () => {
+  it('asks USPS first for a USPS package not locked to EasyPost, while it is on its way (12-13 (19))', () => {
     expect(block).toContain("const isUsps = tracker.carrier === 'USPS' || easyPostCarrier(row.carrier) === 'USPS';");
-    expect(block).toContain("const wantsUsps = storedSource === 'usps' || (!easyPostDate && storedSource !== 'easypost');");
+    expect(block).toContain("const wantsUsps = storedSource !== 'easypost';");
     expect(block).toContain("if (isUsps && wantsUsps && uspsConfigured() && (status === 'in_transit' || status === 'pre_transit'))");
     expect(block).toContain('await uspsExpectedDate(row.tracking_number)');
+    // The Service Standard only while the order has no day yet — computed once.
+    expect(block).toContain('(row.est_delivery_date ? null : await uspsStandardForOrder(service, row.order_id, details))');
+    // A USPS package still waiting for its first scan takes no day (EasyPost cannot lock the source early).
+    expect(block).toContain("} else if (!storedSource && !row.est_delivery_date && status === 'pre_transit') {");
   });
 
   it('an order keeps whichever source first gave it a day', () => {
-    expect(block).toContain("storedSource === 'usps' ? null : easyPostDate");
+    expect(block).toContain("storedSource === 'usps' ? (row.est_delivery_date ?? null) : easyPostDate");
     expect(block).toContain("storedSource ?? (easyPostDate ? 'easypost' : null)");
     expect(server).toContain('patch.est_delivery_source = dateSource');
   });

@@ -149,6 +149,100 @@ export function retrieveTracker(trackerId: string): Promise<EasyPostTracker> {
   return easyPostRequest<EasyPostTracker>(`/trackers/${encodeURIComponent(trackerId)}`);
 }
 
+// ---- Shipments: labels bought from the order page (2026-12-13) -------------
+// Facts checked against docs.easypost.com on 2026-12-13:
+// - POST /v2/shipments {shipment:{to_address, from_address, parcel, options,
+//   reference}} creates the shipment and returns its `rates` (one per carrier
+//   account + service); `to_address.verify: ["delivery"]` makes EasyPost
+//   verify the address and report it under `to_address.verifications`.
+// - POST /v2/shipments/:id/buy {rate:{id}, insurance:"599.00"} buys the label
+//   (`postage_label.label_url`, `tracking_code`, `selected_rate`, `fees`);
+//   `options.label_format: "PDF"` makes label_url a PDF.
+// - POST /v2/shipments/:id/refund asks the carrier for the refund; the
+//   shipment's `refund_status` goes submitted → refunded | rejected.
+
+export interface EasyPostAddressInput {
+  name?: string | null;
+  company?: string | null;
+  street1: string;
+  street2?: string | null;
+  city: string;
+  state: string;
+  zip: string;
+  country: string;
+  phone?: string | null;
+  email?: string | null;
+  verify?: string[];
+}
+
+export interface EasyPostAddress extends EasyPostAddressInput {
+  id?: string;
+  verifications?: {
+    delivery?: { success?: boolean; errors?: { message?: string; code?: string; field?: string }[] } | null;
+  } | null;
+}
+
+export interface EasyPostRate {
+  id: string;
+  carrier: string;
+  service: string;
+  rate: string;
+  currency?: string;
+  carrier_account_id?: string;
+  delivery_days?: number | null;
+  delivery_date?: string | null;
+  delivery_date_guaranteed?: boolean | null;
+  est_delivery_days?: number | null;
+}
+
+export interface EasyPostShipmentInput {
+  to_address: EasyPostAddressInput;
+  from_address: EasyPostAddressInput;
+  parcel: { predefined_package?: string | null; weight: number; length?: number | null; width?: number | null; height?: number | null };
+  options?: Record<string, unknown>;
+  reference?: string;
+  carrier_accounts?: string[];
+}
+
+export interface EasyPostShipment {
+  id: string;
+  object?: string;
+  mode?: string;
+  reference?: string | null;
+  status?: string | null;
+  to_address?: EasyPostAddress | null;
+  from_address?: EasyPostAddress | null;
+  rates?: EasyPostRate[] | null;
+  selected_rate?: EasyPostRate | null;
+  postage_label?: { id?: string; label_url?: string | null; label_pdf_url?: string | null; label_file_type?: string | null } | null;
+  tracking_code?: string | null;
+  tracker?: EasyPostTracker | null;
+  insurance?: string | null;
+  fees?: { object?: string; type?: string; amount?: string; charged?: boolean; refunded?: boolean }[] | null;
+  refund_status?: string | null;
+  messages?: { carrier?: string; carrier_account_id?: string; type?: string; message?: string }[] | null;
+}
+
+export function createShipment(shipment: EasyPostShipmentInput): Promise<EasyPostShipment> {
+  return easyPostRequest<EasyPostShipment>('/shipments', { method: 'POST', body: { shipment } });
+}
+
+export function retrieveShipment(shipmentId: string): Promise<EasyPostShipment> {
+  return easyPostRequest<EasyPostShipment>(`/shipments/${encodeURIComponent(shipmentId)}`);
+}
+
+/** Buy the chosen rate; `insurance` = declared value as "599.00" (EasyPost insurance), omit for none. */
+export function buyShipment(shipmentId: string, rateId: string, insurance: string | null): Promise<EasyPostShipment> {
+  return easyPostRequest<EasyPostShipment>(`/shipments/${encodeURIComponent(shipmentId)}/buy`, {
+    method: 'POST',
+    body: insurance ? { rate: { id: rateId }, insurance } : { rate: { id: rateId } },
+  });
+}
+
+export function refundShipment(shipmentId: string): Promise<EasyPostShipment> {
+  return easyPostRequest<EasyPostShipment>(`/shipments/${encodeURIComponent(shipmentId)}/refund`, { method: 'POST' });
+}
+
 export async function listWebhooks(): Promise<EasyPostWebhook[]> {
   const data = await easyPostRequest<{ webhooks?: EasyPostWebhook[] }>('/webhooks');
   return data.webhooks ?? [];

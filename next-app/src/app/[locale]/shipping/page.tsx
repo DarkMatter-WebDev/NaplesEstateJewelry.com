@@ -36,7 +36,7 @@ export default async function ShippingPage({ params }: Props) {
           title: isEs ? 'Opciones de Entrega' : 'Fulfillment Options',
           bullets: [
             `Free local pickup at our showroom, ${addressOneLine()} — ${hoursLine(schedule, false)}.`,
-            'Priority insured and express overnight insured shipping for eligible items.',
+            'Priority insured and Express 1–2 day insured shipping for eligible items.',
             'Every shipped order is fully insured for its purchase price.',
             'Items ship in discreet, unbranded packaging for your privacy and security.',
           ],

@@ -22,6 +22,8 @@ import type { EditableCertificate, TaxExemptSnapshot } from '@/lib/tax-exempt';
 import { heardAboutAdminLabel } from '@/lib/order-heard-about';
 import type { OrderGift } from '@/lib/order-gift';
 import OrderDeliveryTracking from '@/components/admin/OrderDeliveryTracking';
+import OrderLabelPurchase, { type BoughtLabel } from '@/components/admin/OrderLabelPurchase';
+import type { OrderLabelRow } from '@/lib/order-labels';
 import type { OrderTrackingRow } from '@/lib/shipment-tracking';
 import { DEFAULT_DELIVERY_EMAIL_SETTING, type DeliveryEmailSetting } from '@/lib/order-delivery-emails';
 import OrderPickupPanel from '@/components/admin/pickup/OrderPickupPanel';
@@ -108,6 +110,13 @@ interface Props {
   /** EasyPost connected (EASYPOST_API_KEY set) — the shipped email then promises delivery updates. */
   deliveryTrackingEnabled?: boolean;
   /**
+   * USPS labels from the order page (lib/order-labels.ts, 2026-12-13): the
+   * order's live label, whether its table exists, and the EasyPost key mode.
+   */
+  orderLabel?: OrderLabelRow | null;
+  orderLabelsReady?: boolean;
+  easyPostKeyMode?: 'test' | 'production' | 'unknown' | null;
+  /**
    * "Send customer shipping updates" (lib/order-delivery-emails.ts, 2026-11-24):
    * this order's automatic carrier emails on/off; `ready: false` until its SQL runs.
    */
@@ -150,6 +159,9 @@ export default function OrderDetailPanel({
   gift = null,
   deliveryTracking: initialDeliveryTracking = null,
   deliveryTrackingEnabled = false,
+  orderLabel: initialOrderLabel = null,
+  orderLabelsReady = false,
+  easyPostKeyMode = null,
   deliveryEmails: initialDeliveryEmails = DEFAULT_DELIVERY_EMAIL_SETTING,
   pickup = { supported: true, row: null },
   pickupHoursEs,
@@ -517,6 +529,33 @@ export default function OrderDetailPanel({
     } catch {
       return 'Could not reach the site to save the shipping updates setting.';
     }
+  }
+
+  /** "Buy label" done (OrderLabelPurchase): the order is Shipped with the number; offer the shipped email as Mark Shipped does. */
+  function labelBought(result: BoughtLabel) {
+    setOrder((current) => ({ ...current, ...result.order }));
+    setShippingCarrier(result.order.shipping_carrier);
+    setTrackingNumber(result.order.tracking_number);
+    setDeliveryTracking(result.tracking);
+    setPendingFulfillmentStatus(null);
+    setMessage({ text: `Label bought — ${result.order.shipping_carrier}, tracking ${result.order.tracking_number}. The order is marked Shipped.`, ok: true });
+    router.refresh();
+    setEmailUpdateStatus('shipped');
+    setEmailUpdateRecipient(order.customer_email ?? '');
+    setEmailUpdateMessage(null);
+    setShowEmailUpdate(true);
+  }
+
+  /** "Void this label" done: the order is back to not shipped when its number was the label's. */
+  function labelVoided(orderReset: boolean) {
+    if (orderReset) {
+      setOrder((current) => ({ ...current, fulfillment_status: 'pending', shipping_carrier: null, tracking_number: null }));
+      setShippingCarrier('');
+      setTrackingNumber('');
+      setDeliveryTracking(null);
+    }
+    setMessage({ text: orderReset ? 'Label voided — refund requested from USPS. The order is back to not shipped.' : 'Label voided — refund requested from USPS.', ok: true });
+    router.refresh();
   }
 
   async function sendFulfillmentUpdateEmail() {
@@ -1290,6 +1329,17 @@ export default function OrderDetailPanel({
                   ))
                 )}
               </div>
+              {orderLabelsReady && order.shipping_method === 'shipping' && order.customer_sends_label !== true && (
+                <OrderLabelPurchase
+                  order={order}
+                  gift={gift}
+                  initialLabel={initialOrderLabel}
+                  enabled={deliveryTrackingEnabled}
+                  keyMode={easyPostKeyMode}
+                  onBought={labelBought}
+                  onVoided={labelVoided}
+                />
+              )}
               {(order.shipping_carrier || order.tracking_number) && (
                 <dl className="mt-4 grid gap-3 border-t pt-4 text-sm sm:grid-cols-2" style={{ borderColor: BORDER }}>
                   {order.shipping_carrier && (

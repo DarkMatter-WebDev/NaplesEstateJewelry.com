@@ -15,8 +15,8 @@ export const CHECKOUT_SHIPPING_OPTIONS = [
   },
   {
     value: 'express-overnight-insured',
-    labelEn: 'Express Overnight Insured',
-    labelEs: 'Express nocturno asegurado',
+    labelEn: 'Express 1–2 Day Insured',
+    labelEs: 'Express asegurado 1–2 días',
   },
   {
     value: 'priority-insured',
@@ -54,9 +54,11 @@ export const STANDARD_SHIPPING_TIERS: readonly ShippingTier[] = [
   { min: 15000, max: null, fee: 165 },
 ];
 
-// Express Overnight Insured: USPS Priority Mail Express in the padded
+// Express 1–2 Day Insured (named "Express Overnight Insured" until 2026-12-13 —
+// USPS's own promise is next-day to 2-day by 6 PM, so "overnight" overpromised;
+// the option's VALUE keeps its old key): USPS Priority Mail Express in the padded
 // flat-rate envelope (thin box inside). Not offered at $5,000+ — the USPS
-// insurance cap makes those shipments uninsurable overnight, and an
+// insurance cap makes those shipments uninsurable by Express, and an
 // uninsurable method must be rejected, never silently substituted.
 export const EXPRESS_SHIPPING_TIERS: readonly ShippingTier[] = [
   { min: 0, max: 1000, fee: 55 },

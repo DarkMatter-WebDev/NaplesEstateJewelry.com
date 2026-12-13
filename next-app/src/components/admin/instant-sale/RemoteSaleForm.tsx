@@ -397,7 +397,7 @@ export default function RemoteSaleForm({
     const discountProblem = saleDiscountProblem(discount, priceValue);
     if (discountProblem) { setError(discountProblem); return; }
     if (!totals) {
-      setError(shipping === 'custom' ? 'Enter the shipping charge, e.g. 25.' : 'Express overnight is not offered at $5,000 and up. Pick another shipping charge.');
+      setError(shipping === 'custom' ? 'Enter the shipping charge, e.g. 25.' : 'Express 1–2 day is not offered at $5,000 and up. Pick another shipping charge.');
       return;
     }
     if (!payOnline && !payZelle && !payCheck && !payPhone && !payWire) { setError('Tick at least one way for the customer to pay.'); return; }

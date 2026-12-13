@@ -425,7 +425,7 @@ export async function buildOrderDraft(
   const shippingFee = getCheckoutShippingFee(shippingMethod, subtotal);
   if (shippingFee === null) {
     return {
-      error: 'Express Overnight shipping is not available for orders of $5,000 or more. Please select the fully insured standard shipping option.',
+      error: 'Express 1–2 Day shipping is not available for orders of $5,000 or more. Please select the fully insured standard shipping option.',
       status: 400,
       code: 'express_unavailable',
     };

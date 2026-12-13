@@ -735,7 +735,7 @@ export default function CheckoutClient({ locale, paypalClientId, pickupHoursLine
                       ? `Recogida en persona en ${addressOneLine()}. ${pickupHoursLine}. No se necesita dirección de envío.`
                       : `In-person pickup at ${addressOneLine()}. ${pickupHoursLine}. No shipping address needed.`)
                   : option.value === 'express-overnight-insured'
-                    ? (isEs ? 'Entrega al día siguiente, totalmente asegurada.' : 'Next-day delivery, fully insured.')
+                    ? (isEs ? 'USPS Priority Mail Express, 1–2 días, totalmente asegurado.' : 'USPS Priority Mail Express, 1–2 days, fully insured.')
                     : (isEs ? 'Envío totalmente asegurado con firma de entrega.' : 'Fully insured shipping with delivery signature.');
                 return (
                   <label key={option.value} className="checkout-delivery-option" data-selected={selected ? 'true' : 'false'}>
@@ -768,8 +768,8 @@ export default function CheckoutClient({ locale, paypalClientId, pickupHoursLine
           {cartSubtotal >= EXPRESS_SHIPPING_MAX_SUBTOTAL && (
             <p className="text-xs leading-snug" style={{ color: 'var(--color-on-surface-variant)' }}>
               {isEs
-                ? 'El envío nocturno no está disponible para pedidos de $5,000 o más (límite de seguro del transportista).'
-                : 'Overnight shipping is unavailable for orders of $5,000 or more (carrier insurance limit).'}
+                ? 'El envío Express 1–2 días no está disponible para pedidos de $5,000 o más (límite de seguro del transportista).'
+                : 'Express 1–2 Day shipping is unavailable for orders of $5,000 or more (carrier insurance limit).'}
             </p>
           )}
 

@@ -392,8 +392,8 @@ export default function OrderSummary({
         {onShippingMethodChange && subtotal >= EXPRESS_SHIPPING_MAX_SUBTOTAL && (
           <p className="text-[0.65rem] leading-snug" style={{ color: 'var(--color-on-surface-variant)' }}>
             {isEs
-              ? 'El envío nocturno no está disponible para pedidos de $5,000 o más (límite de seguro del transportista).'
-              : 'Overnight shipping is unavailable for orders of $5,000 or more (carrier insurance limit).'}
+              ? 'El envío Express 1–2 días no está disponible para pedidos de $5,000 o más (límite de seguro del transportista).'
+              : 'Express 1–2 Day shipping is unavailable for orders of $5,000 or more (carrier insurance limit).'}
           </p>
         )}
         <div className="flex justify-between">

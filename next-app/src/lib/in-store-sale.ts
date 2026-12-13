@@ -335,7 +335,7 @@ export type InStoreShippingChoice = (typeof IN_STORE_SHIPPING_CHOICES)[number];
 
 export const IN_STORE_SHIPPING_LABELS: Record<InStoreShippingChoice, string> = {
   insured: 'Insured shipping',
-  express: 'Express overnight',
+  express: 'Express 1–2 day',
   none: 'No charge',
   custom: 'Custom amount',
   // Owner, mockup 1 approved 2026-12-11: the customer emails a prepaid label.
@@ -655,7 +655,7 @@ export function normalizeSaleDelivery(
   if (shippingFee == null) {
     return shipping === 'custom'
       ? { error: `Enter the shipping charge, e.g. 25 (up to $${IN_STORE_SHIPPING_FEE_MAX.toLocaleString('en-US')}).` }
-      : { error: 'Express overnight is not offered at $5,000 and up (USPS insurance limit). Pick Insured shipping or a custom amount.' };
+      : { error: 'Express 1–2 day is not offered at $5,000 and up (USPS insurance limit). Pick Insured shipping or a custom amount.' };
   }
   return { value: { method: 'ship', address, shipping, shippingFee } };
 }

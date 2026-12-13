@@ -52,6 +52,26 @@ carrier and EasyPost never email the customer.
   `USPS_CLIENT_ID` / `USPS_CLIENT_SECRET` (the app "NAPLES ESTATE JEWELRY" in the USPS
   Business Portal, product Default Access); unset = no fallback. UPS and FedEx stay
   on EasyPost alone. ⛔ No second sender, no second column for USPS — ever.
+  **Known limit (live 12-13):** USPS answers only for packages under the owner's own
+  Mailer IDs (904311281 / 904311283). A PayPal label carries the provider's MID (e.g.
+  CITNC = 110615) → 401 "The client application identifier is invalid." before and after
+  Refresh Claims. Tracking other companies' MIDs = Business Portal → API Licenses →
+  Request Tracking Access, which first needs an Enterprise Payment account. Until the
+  owner buys USPS labels under the business account (or gets that access), EasyPost is
+  the only USPS date source and the fallback just logs one refused line per pass.
+- **USPS first + Service Standards (2026-12-13 (19), owner "Yes, do both"; supersedes
+  "EasyPost first" above):** for a USPS package not locked to EasyPost, USPS is asked
+  BEFORE EasyPost's day is used: Tracking v3 (own-MID labels), else **Service Standards
+  v3** (`uspsServiceStandardDate` in `usps-tracking.ts`; pure rules in
+  `usps-service-standards.ts`): `GET /service-standards/v3/estimates` with the
+  acceptance scan's local date + `HHMM` time and ZIP (shop ZIP 34109 if the scan has
+  none), the order's ZIP, `destinationType=STREET`, and the class from the bought label
+  → the Carrier box → the paid service (Registered / unknown = no day). Day =
+  `delivery.expectedDeliveryDateTime` (latest street option). Computed ONCE (only while
+  the order has no day), stored as source `usps`, kept until USPS gives another. A USPS
+  package at `pre_transit` takes no day. Works for PayPal labels too — needs no MID.
+  Log line: `[tracking] USPS service standard for <class> <from>→<to> <date> <time>`.
+  First live check + decision rule: `TASKS.md` 5c (g).
 - **Delivery date updated (2026-12-13, mockup 1 — owner: "1. Keep it. The rest of the
   answers are ok. Go"):** "Your Delivery Date Has Changed" — "USPS has updated the
   expected delivery date for your package. It is now expected on:" + the same big
@@ -165,6 +185,14 @@ pg_cron hourly ───► POST /api/admin/orders/tracking-sweep ─┴► appl
 7. (2026-12-13) USPS fallback: Netlify → `USPS_CLIENT_ID` + `USPS_CLIENT_SECRET` (Consumer
    Key / Secret of the app in the USPS Business Portal → My Apps) → redeploy. Done by the
    owner 12-13; the same SQL above adds `est_delivery_source`.
+
+## Buying the label here instead of PayPal (2026-12-13)
+
+A paid shipping order's Fulfillment block can now **buy the USPS label** through
+EasyPost under the shop's own USPS account — the order is marked Shipped with
+the tracking number and registered here automatically, and a label under the
+shop's Mailer ID is one USPS Tracking v3 answers for (the fallback above).
+Runbook: `features/order-labels.md`.
 
 ## Files
 

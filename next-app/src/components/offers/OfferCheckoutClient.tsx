@@ -369,7 +369,7 @@ export default function OfferCheckoutClient({
                         ? `Recogida en persona en ${addressOneLine()}. ${pickupHoursLine}.`
                         : `In-person pickup at ${addressOneLine()}. ${pickupHoursLine}.`)
                     : option.value === 'express-overnight-insured'
-                      ? (isEs ? 'Entrega al día siguiente, totalmente asegurada.' : 'Next-day delivery, fully insured.')
+                      ? (isEs ? 'USPS Priority Mail Express, 1–2 días, totalmente asegurado.' : 'USPS Priority Mail Express, 1–2 days, fully insured.')
                       : (isEs ? 'Envío totalmente asegurado con firma de entrega.' : 'Fully insured shipping with delivery signature.');
                   return (
                     <label key={option.value} className="offer-method" data-selected={selected ? 'true' : 'false'}>

@@ -268,7 +268,7 @@ export default function InStoreSaleForm({
     const exemptProblem = taxExemptProblem(taxBox);
     if (exemptProblem) { setError(exemptProblem); return; }
     if (!totals) {
-      setError(shipping === 'custom' ? 'Enter the shipping charge, e.g. 25.' : 'Express overnight is not offered at $5,000 and up. Pick another shipping charge.');
+      setError(shipping === 'custom' ? 'Enter the shipping charge, e.g. 25.' : 'Express 1–2 day is not offered at $5,000 and up. Pick another shipping charge.');
       return;
     }
     if (paymentsProblem || !paymentParts) { setError(paymentsProblem ?? 'Enter each payment amount.'); return; }
