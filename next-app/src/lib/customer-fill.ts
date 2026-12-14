@@ -18,8 +18,10 @@ export const SELLER_FILL_KEYS = [
   'sellerFirstName',
   'sellerMiddleName',
   'sellerPhone',
+  'sellerWorkPhone',
   'sellerEmail',
   'sellerStreet',
+  'sellerApt',
   'sellerCity',
   'sellerState',
   'sellerZip',
@@ -34,6 +36,7 @@ export const SELLER_FILL_KEYS = [
   'sellerHair',
   'sellerEyes',
   'sellerEmployer',
+  'sellerMarks',
   'sellerDob',
 ] as const satisfies readonly (keyof BuyReceiptDraft)[];
 

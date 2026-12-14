@@ -90,6 +90,7 @@ export const BUY_RECEIPT_SHEET_CSS = `
 .buy-receipt-sheet .brs-c4 { grid-column: span 4; }
 .buy-receipt-sheet .brs-c5 { grid-column: span 5; }
 .buy-receipt-sheet .brs-c6 { grid-column: span 6; }
+.buy-receipt-sheet .brs-c8 { grid-column: span 8; }
 
 .buy-receipt-sheet .sheet-input {
   display: block;
@@ -357,11 +358,13 @@ export const BUY_RECEIPT_SHEET_CSS = `
   .buy-receipt-sheet .brs-grid > * { grid-column: span 6; }
   .buy-receipt-sheet .brs-grid > .brs-c5, .buy-receipt-sheet .brs-grid > .brs-c6 { grid-column: span 12; }
   /* The form's Seller section, three to a row: Last · First · Middle / DOB · Gender · Phone /
-     Email · Employer / Street · City / State · ZIP · Country · ID type / ID number · Issued by · Race /
-     Height · Weight · Hair · Eyes. */
+     Work phone · Email / Street · Apt · City / State · ZIP · Country · ID type / ID number · Issued by · Race /
+     Height · Weight · Hair · Eyes / Employer · Marks (2026-12-13: Work phone, Apt, Marks added). */
   .buy-receipt-sheet .brs-seller > * { grid-column: span 4; }
   .buy-receipt-sheet .brs-seller > .brs-f-email,
-  .buy-receipt-sheet .brs-seller > .brs-f-street { grid-column: span 8; }
+  .buy-receipt-sheet .brs-seller > .brs-f-marks { grid-column: span 8; }
+  .buy-receipt-sheet .brs-seller > .brs-f-street { grid-column: span 6; }
+  .buy-receipt-sheet .brs-seller > .brs-f-apt,
   .buy-receipt-sheet .brs-seller > .brs-f-state,
   .buy-receipt-sheet .brs-seller > .brs-f-zip { grid-column: span 2; }
   .buy-receipt-sheet .brs-seller > .brs-f-height,
@@ -387,14 +390,19 @@ export const BUY_RECEIPT_SHEET_CSS = `
   /* The form's Seller section, two to a row; the long boxes across; State · ZIP · Country three. */
   .buy-receipt-sheet .brs-seller > * { grid-column: span 6; }
   .buy-receipt-sheet .brs-seller > .brs-f-email,
+  .buy-receipt-sheet .brs-seller > .brs-f-workphone,
   .buy-receipt-sheet .brs-seller > .brs-f-employer,
-  .buy-receipt-sheet .brs-seller > .brs-f-street,
+  .buy-receipt-sheet .brs-seller > .brs-f-marks,
   .buy-receipt-sheet .brs-seller > .brs-f-city { grid-column: span 12; }
+  /* Street and its Apt share a line. */
+  .buy-receipt-sheet .brs-seller > .brs-f-street { grid-column: span 8; }
+  .buy-receipt-sheet .brs-seller > .brs-f-apt { grid-column: span 4; }
   .buy-receipt-sheet .brs-seller > .brs-f-state,
   .buy-receipt-sheet .brs-seller > .brs-f-zip,
   .buy-receipt-sheet .brs-seller > .brs-f-country { grid-column: span 4; }
   /* Half a phone is too narrow for "ID number · prints last 4": the hint gives way in place. */
-  .buy-receipt-sheet .brs-f-idnumber .brs-hint { display: none; }
+  .buy-receipt-sheet .brs-f-idnumber .brs-hint,
+  .buy-receipt-sheet .brs-f-marks .brs-hint { display: none; }
   /* "Items purchased by Naples Estate Jewelry" stays on ONE line (owner, 2026-10-20): it shrinks in
      place with the screen (13.5px at 375 px wide) instead of wrapping. */
   .buy-receipt-sheet .brs-items-title { white-space: nowrap; font-size: min(15px, 3.6vw); }

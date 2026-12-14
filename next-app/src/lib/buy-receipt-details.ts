@@ -90,6 +90,10 @@ export const SELLER_HEIGHT_MIN_IN = 36;
 export const SELLER_HEIGHT_MAX_IN = 107;
 export const SELLER_WEIGHT_MAX_LB = 500;
 export const SELLER_EMPLOYER_MAX = 80;
+/** FinderPawn's optional Apt / Work Phone / Marks boxes (2026-12-13; supabase/buy-receipts-finderpawn-extra-2026-12.sql). */
+export const SELLER_APT_MAX = 20;
+export const SELLER_WORK_PHONE_MAX = 30;
+export const SELLER_MARKS_MAX = 120;
 
 /** 64 → `5' 04"` (FinderPawn's own wording). */
 export function formatHeightInches(inches: number): string {

@@ -36,6 +36,7 @@ import {
   formatReceiptDate,
   formatReceiptDateTime,
   paymentsLine,
+  streetWithApt,
   type BuyReceiptRow,
 } from '@/lib/buy-receipts';
 import { formatCurrency } from '@/types/sales';
@@ -52,7 +53,7 @@ const GOLD = '#735c00';
 
 /** The details that were filled in; a blank optional field is left out. */
 function detailLines(row: BuyReceiptRow, w: BuyReceiptEmailWords): { label: string; value: string }[] {
-  const address = [row.seller_street, [[row.seller_city, row.seller_state].filter(Boolean).join(', '), row.seller_zip].filter(Boolean).join(' ')]
+  const address = [streetWithApt(row.seller_street, row.seller_apt, buyReceiptLanguage(row)), [[row.seller_city, row.seller_state].filter(Boolean).join(', '), row.seller_zip].filter(Boolean).join(' ')]
     .filter((part) => part && part.trim())
     .join(', ');
   // ⛔ No ID line (owner, 2026-12-04): the email follows the seller's copy, which no longer prints the

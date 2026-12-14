@@ -53,6 +53,8 @@ export type IdReadFields = {
   firstName: string | null;
   middleName: string | null;
   street: string | null;
+  /** Apartment / suite / unit from the address (2026-12-13: its own Apt box, FinderPawn "Apt"). */
+  apt: string | null;
   city: string | null;
   /** Two capital letters. */
   state: string | null;
@@ -84,6 +86,7 @@ export const EMPTY_ID_READ: IdReadFields = {
   firstName: null,
   middleName: null,
   street: null,
+  apt: null,
   city: null,
   state: null,
   zip: null,
@@ -111,14 +114,15 @@ The ID may be any kind: a US driver license or learner permit, a US state ID car
 Transcribe only what is printed on the card. Never guess: if a value is missing, cut off, blurred or you are not sure of every character, return null for that value. A wrong digit is worse than an empty box.
 
 Respond with a single raw JSON object (no markdown, no commentary), shaped exactly:
-{"lastName": string|null, "firstName": string|null, "middleName": string|null, "street": string|null, "city": string|null, "state": string|null, "zip": string|null, "country": string|null, "idType": string|null, "idNumber": string|null, "issuedBy": string|null, "sex": string|null, "height": string|null, "weight": string|null, "hair": string|null, "eyes": string|null, "dob": string|null}
+{"lastName": string|null, "firstName": string|null, "middleName": string|null, "street": string|null, "apt": string|null, "city": string|null, "state": string|null, "zip": string|null, "country": string|null, "idType": string|null, "idNumber": string|null, "issuedBy": string|null, "sex": string|null, "height": string|null, "weight": string|null, "hair": string|null, "eyes": string|null, "dob": string|null}
 
 - lastName: the holder's last name (surname), with any suffix such as Jr or III. Normal capitalisation, e.g. "Lopez", not capitals. Keep both surnames when the card prints two, e.g. "Garcia Lopez".
 - firstName: the holder's first name, normal capitalisation. On a passport this is the first of the "Given names".
 - middleName: the middle name or initial as printed (on a passport, any further given names), or null when there is none.
 - Passports and some cards carry machine-readable lines at the bottom (letters, digits and < signs). You may use them to confirm a name's spelling, the document number, the sex and the date of birth, but never copy a < sign into any value.
 - street, city, state, zip, country: from the holder's printed home ADDRESS only. Passports, passport cards, military IDs and permanent resident cards normally print no address — then all five are null. Never use the place of birth, the issuing office or the issuing authority as an address.
-- street: the street line of the address, with any apartment or unit. Normal capitalisation, e.g. "1250 Pine Ridge Rd Apt 4".
+- street: the street line of the address WITHOUT any apartment, suite or unit. Normal capitalisation, e.g. "1250 Pine Ridge Rd".
+- apt: the apartment, suite or unit on that address, just its number or letters, e.g. "4" or "4B" (not "Apt 4"); null when there is none.
 - city: the city of the address, normal capitalisation.
 - state: the two-letter postal abbreviation of the state (or province) in the ADDRESS, in capitals.
 - zip: the ZIP code of a US address, "12345" or "12345-6789"; null for a postal code outside the US.
@@ -306,6 +310,14 @@ export function parseIdReadJson(text: string): Record<string, unknown> | null {
   }
 }
 
+/** "Apt 4B", "#4b", "Unit 12" → "4B" / "12"; anything longer than an apartment number → null. */
+function cleanApt(value: unknown): string | null {
+  const text = collapse(value).slice(0, 40);
+  if (!text) return null;
+  const bare = text.replace(/^(?:apt\.?|apartment|suite|ste\.?|unit|#)\s*#?\s*/i, '').toUpperCase();
+  return /^[A-Z0-9-]{1,10}$/.test(bare) ? bare : null;
+}
+
 /** Whatever came back → values the form accepts, or null for each one that does not qualify. */
 export function coerceIdRead(raw: unknown, now: Date = new Date()): IdReadFields {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ...EMPTY_ID_READ };
@@ -319,6 +331,7 @@ export function coerceIdRead(raw: unknown, now: Date = new Date()): IdReadFields
     firstName: cleanText(legacy ? legacy.first : source.firstName, 60),
     middleName: cleanText(legacy ? legacy.middle : source.middleName, 60),
     street: cleanText(source.street, 120),
+    apt: cleanApt(source.apt),
     city: cleanText(source.city, 80),
     state: cleanState(source.state),
     zip: cleanZip(source.zip),
@@ -362,6 +375,8 @@ export function applyIdReadToDraft(draft: BuyReceiptDraft, fields: IdReadFields)
     sellerFirstName: fill(draft.sellerFirstName, fields.firstName),
     sellerMiddleName: fill(draft.sellerMiddleName, fields.middleName),
     sellerStreet: fill(draft.sellerStreet, fields.street),
+    // The Apt belongs to the street it was read with: filled only when the Street box was empty too.
+    sellerApt: empty(draft.sellerStreet) ? fill(draft.sellerApt, fields.apt) : draft.sellerApt,
     sellerCity: fill(draft.sellerCity, fields.city),
     sellerState: stateOpen && fields.state ? fields.state : draft.sellerState,
     sellerZip: fill(draft.sellerZip, fields.zip),

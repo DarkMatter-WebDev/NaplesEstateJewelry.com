@@ -14,6 +14,20 @@ import {
 import { AppIcon } from '@/components/AppIcon';
 import type { ProductFieldEditPatch, ReviewProductFields } from '@/lib/product-field-edits';
 import { normalizeProductJewelryType } from '@/types/product';
+import {
+  OFFER_MINIMUM_LABELS,
+  OFFER_MINIMUM_MODES,
+  computeOfferMinimum,
+  normalizeOfferMinimumMode,
+  offerMinimumChanged,
+  offerMinimumDraftFrom,
+  offerMinimumHowLine,
+  offerMinimumSettingsFromDraft,
+  offerMinimumTodayLine,
+  validateOfferMinimumInput,
+  type OfferMinimum,
+  type OfferMinimumDraft,
+} from '@/lib/ebay/best-offer';
 
 type Marketplace = 'etsy' | 'ebay';
 
@@ -46,6 +60,9 @@ interface ReviewPreview {
     conditionDescription?: string;
     aspects?: Record<string, string[]>;
     shippingTier?: 'standard' | 'express' | 'tiered';
+    /** eBay only: this item's saved Best Offer choice and minimum (products.ebay_best_offer / ebay_offer_min_*). */
+    bestOfferEnabled?: boolean;
+    offerMinimum?: OfferMinimum;
   };
   productType?: string | null;
   structuredProperties?: { length: string | null; ringSize: string | null };
@@ -109,6 +126,12 @@ function syncMode(marketplace: Marketplace, preview: ReviewPreview): 'publish' |
     : 'publish';
 }
 
+/** The Best Offer section's typed state for one item (eBay review only, 2026-12-13). */
+interface OfferDraft {
+  enabled: boolean;
+  minimum: OfferMinimumDraft;
+}
+
 function mergeWarnings(current: string[], incoming: string[] | undefined): string[] {
   return Array.from(new Set([...current, ...(incoming ?? [])]));
 }
@@ -137,6 +160,13 @@ export default function SelectedMarketplaceReviewFlow({ marketplace, productIds,
   const [extraTagsInput, setExtraTagsInput] = useState<string | null>(null);
   const [savingTags, setSavingTags] = useState(false);
   const [tagsError, setTagsError] = useState<string | null>(null);
+  // eBay Best Offer (owner, 2026-12-13): the review window shows the item's
+  // saved "Allow offers" + minimum; edits are held here and saved only when
+  // Submit is pressed (Skip / Back leave the item alone). "Use these offer
+  // settings for the next item too" carries the typed values to the next item.
+  const [offerDraftState, setOfferDraftState] = useState<{ productId: string; draft: OfferDraft } | null>(null);
+  const [carryOffers, setCarryOffers] = useState(false);
+  const [carriedOffer, setCarriedOffer] = useState<OfferDraft | null>(null);
 
   const currentProductId = productIds[index] ?? null;
   const name = marketplace === 'etsy' ? 'Etsy' : 'eBay';
@@ -159,6 +189,19 @@ export default function SelectedMarketplaceReviewFlow({ marketplace, productIds,
     },
   });
   const busy = submitting || savingCategory || fieldEditor.saving || savingTags;
+  const offerDraft: OfferDraft | null = marketplace !== 'ebay' || !preview || !currentProductId
+    ? null
+    : offerDraftState?.productId === currentProductId
+      ? offerDraftState.draft
+      : carriedOffer
+        ? carriedOffer
+        : {
+          enabled: preview.payload.bestOfferEnabled === true,
+          minimum: offerMinimumDraftFrom(preview.payload.offerMinimum?.settings),
+        };
+  function setOfferDraft(next: OfferDraft) {
+    if (currentProductId) setOfferDraftState({ productId: currentProductId, draft: next });
+  }
 
   useEffect(() => {
     if (!currentProductId) return;
@@ -208,6 +251,8 @@ export default function SelectedMarketplaceReviewFlow({ marketplace, productIds,
   }
 
   function advance(skippedItem: boolean) {
+    // Carry the typed offer settings to the next item when the box is ticked.
+    setCarriedOffer(carryOffers && offerDraft ? offerDraft : null);
     if (skippedItem) setSkipped((current) => current + 1);
     else setCompleted((current) => current + 1);
     resetItemState();
@@ -306,6 +351,7 @@ export default function SelectedMarketplaceReviewFlow({ marketplace, productIds,
     let collectedWarnings: string[] = [];
 
     try {
+      if (marketplace === 'ebay' && offerDraft) await saveOfferChoice(currentProductId, offerDraft, preview);
       for (;;) {
         const response = await fetch(`/api/admin/${marketplace}/sync`, {
           method: 'POST',
@@ -345,6 +391,147 @@ export default function SelectedMarketplaceReviewFlow({ marketplace, productIds,
   }
 
   const mode = preview ? syncMode(marketplace, preview) : 'publish';
+  /**
+   * Saves the Best Offer section on the product before the item is synced, through
+   * the same routes as the eBay drawer section. The minimum goes first so that
+   * turning offers on sends it to eBay in the same write. Unchanged values make no call.
+   */
+  async function saveOfferChoice(productId: string, draft: OfferDraft, current: ReviewPreview) {
+    const mode = draft.minimum.mode;
+    const value = mode ? draft.minimum[mode] : null;
+    if (offerMinimumChanged(draft.minimum, current.payload.offerMinimum)) {
+      const invalid = validateOfferMinimumInput(mode, value);
+      if (invalid) throw new Error(`Minimum offer: ${invalid}`);
+      const response = await fetch('/api/admin/ebay/offer-minimum', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ productId, mode, value: mode ? Number(value) : null }),
+      });
+      const data = (await response.json().catch(() => null)) as { ok?: boolean; message?: string } | null;
+      if (!response.ok || !data || data.ok === false) {
+        throw new Error(data?.message ?? responseError(data, 'Could not save the minimum offer.'));
+      }
+    }
+    if (draft.enabled !== (current.payload.bestOfferEnabled === true)) {
+      const response = await fetch('/api/admin/ebay/best-offer', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ productId, enabled: draft.enabled, skipIfUnchanged: true }),
+      });
+      const data = (await response.json().catch(() => null)) as { ok?: boolean; message?: string } | null;
+      if (!response.ok || !data || data.ok === false) {
+        throw new Error(data?.message ?? responseError(data, 'Could not change Best Offer.'));
+      }
+    }
+  }
+
+  function bestOfferSection() {
+    if (!offerDraft || !preview) return null;
+    const draft = offerDraft;
+    const price = preview.payload.price;
+    const typed = computeOfferMinimum(offerMinimumSettingsFromDraft(draft.minimum), price, true);
+    const warns = typed.status === 'at_or_above_price' || typed.status === 'too_low' || typed.status === 'no_price';
+    const howLine = offerMinimumHowLine(typed.settings, price);
+    const remaining = productIds.length - index - 1;
+    return (
+      <div className="sm:col-span-2">
+        <dt className="form-label">Best Offer</dt>
+        <dd>
+          <label className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide" style={{ color: 'var(--color-on-surface-variant)' }}>
+            <input
+              type="checkbox"
+              checked={draft.enabled}
+              disabled={busy}
+              onChange={(event) => setOfferDraft({ ...draft, enabled: event.target.checked })}
+              style={{ accentColor: 'var(--color-primary)' }}
+            />
+            Allow offers
+          </label>
+          {derivedNote('Offers are answered on eBay; nothing is accepted automatically. Saved on the item when you press Submit.')}
+          {!draft.enabled && derivedNote(
+            `Turn on "Allow offers" to set a minimum.${preview.payload.offerMinimum?.settings.mode ? ' A minimum you saved earlier is kept for next time.' : ''}`,
+          )}
+          {draft.enabled && (
+            <div
+              className="mt-2.5 rounded-[10px] p-3"
+              style={{
+                border: '1px solid color-mix(in srgb, var(--color-primary) 22%, transparent)',
+                background: 'linear-gradient(180deg, #fffdf8 0%, #fbf9f2 100%)',
+              }}
+            >
+              <label className="form-label" htmlFor={`review-offer-min-${currentProductId}`}>Minimum offer</label>
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  id={`review-offer-min-${currentProductId}`}
+                  className="form-field w-full sm:w-60"
+                  value={draft.minimum.mode ?? 'none'}
+                  disabled={busy}
+                  onChange={(event) => setOfferDraft({ ...draft, minimum: { ...draft.minimum, mode: normalizeOfferMinimumMode(event.target.value) } })}
+                >
+                  <option value="none">No minimum</option>
+                  {OFFER_MINIMUM_MODES.map((mode) => (
+                    <option key={mode} value={mode}>{OFFER_MINIMUM_LABELS[mode]}</option>
+                  ))}
+                </select>
+                {draft.minimum.mode && (
+                  <span className="inline-flex items-center gap-1 text-sm" style={{ color: 'var(--color-on-surface)' }}>
+                    {draft.minimum.mode !== 'off_percent' && '$'}
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      min={1}
+                      max={draft.minimum.mode === 'off_percent' ? 99 : undefined}
+                      step={draft.minimum.mode === 'off_percent' ? 1 : 'any'}
+                      className="form-field w-28"
+                      aria-label={OFFER_MINIMUM_LABELS[draft.minimum.mode]}
+                      value={draft.minimum[draft.minimum.mode]}
+                      disabled={busy}
+                      onChange={(event) => setOfferDraft({ ...draft, minimum: { ...draft.minimum, [draft.minimum.mode!]: event.target.value } })}
+                    />
+                    {draft.minimum.mode === 'off_percent' ? '% off' : draft.minimum.mode === 'off_amount' ? 'off' : ''}
+                  </span>
+                )}
+              </div>
+              <p
+                className={warns ? 'mt-2.5 px-3 py-2 text-xs' : 'mt-2.5 text-[0.8rem]'}
+                style={warns
+                  ? {
+                    color: '#7a5200',
+                    background: 'color-mix(in srgb, #a9760a 12%, transparent)',
+                    border: '1px solid color-mix(in srgb, #a9760a 35%, transparent)',
+                  }
+                  : { color: 'var(--color-on-surface)' }}
+              >
+                {offerMinimumTodayLine(typed, price)}
+                {howLine && !warns && (
+                  <span className="mt-0.5 block text-[0.7rem]" style={{ color: 'var(--color-on-surface-variant)' }}>{howLine}</span>
+                )}
+              </p>
+            </div>
+          )}
+          {remaining > 0 && (
+            <label className="mt-3 flex items-start gap-2 text-xs" style={{ color: 'var(--color-on-surface)' }}>
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                checked={carryOffers}
+                disabled={busy}
+                onChange={(event) => setCarryOffers(event.target.checked)}
+                style={{ accentColor: 'var(--color-primary)' }}
+              />
+              <span>
+                Use these offer settings for the next item too
+                <span className="block text-[0.7rem]" style={{ color: 'var(--color-on-surface-variant)' }}>
+                  {`Carried to item ${index + 2} of ${productIds.length} so you don't set it again. Each item still shows it, and you can change it there.`}
+                </span>
+              </span>
+            </label>
+          )}
+        </dd>
+      </div>
+    );
+  }
+
   const submitLabel = mode === 'update' ? `Submit ${name} updates` : `Submit to ${name}`;
 
   function derivedNote(text: string) {
@@ -615,6 +802,7 @@ export default function SelectedMarketplaceReviewFlow({ marketplace, productIds,
                       <dt className="form-label">Shipping</dt>
                       <dd>{preview.payload.shippingTier ?? '-'}{derivedNote('Insured tier chosen by price')}</dd>
                     </div>
+                    {bestOfferSection()}
                     <div className="sm:col-span-2">
                       <dt className="form-label">Aspects</dt>
                       <dd>

@@ -5,15 +5,17 @@ import { EbayAspectRows, FIELD_LABEL, useProductFieldEditor, type EditorKey } fr
 import { AppIcon } from '@/components/AppIcon';
 import type { ProductFieldEditPatch, ReviewProductFields } from '@/lib/product-field-edits';
 import {
+  OFFER_MINIMUM_LABELS,
   OFFER_MINIMUM_MODES,
   computeOfferMinimum,
   normalizeOfferMinimumMode,
+  offerMinimumDraftFrom,
   offerMinimumHowLine,
+  offerMinimumSettingsFromDraft,
   offerMinimumTodayLine,
   validateOfferMinimumInput,
   type OfferMinimum,
-  type OfferMinimumMode,
-  type OfferMinimumSettings,
+  type OfferMinimumDraft,
 } from '@/lib/ebay/best-offer';
 
 interface PreflightCheck {
@@ -85,33 +87,6 @@ interface OfferMinimumChangeResult {
   pushed: boolean;
   message: string;
   error?: { code: string; message: string };
-}
-
-// The "Minimum offer" picker — same wording as the item form's trade-in Override Type.
-const OFFER_MINIMUM_LABELS: Record<OfferMinimumMode, string> = {
-  off_amount: 'Dollar amount off asking price',
-  off_percent: 'Percent off asking price',
-  fixed: 'Fixed amount ($)',
-};
-
-type OfferMinimumDraft = { mode: OfferMinimumMode | null } & Record<OfferMinimumMode, string>;
-
-function offerMinimumDraftFrom(settings: OfferMinimumSettings | undefined): OfferMinimumDraft {
-  const text = (value: number | null | undefined) => (value == null ? '' : String(value));
-  return {
-    mode: settings?.mode ?? null,
-    off_amount: text(settings?.offAmount),
-    off_percent: text(settings?.offPercent),
-    fixed: text(settings?.fixed),
-  };
-}
-
-function offerMinimumSettingsFromDraft(draft: OfferMinimumDraft): OfferMinimumSettings {
-  const num = (value: string) => {
-    const n = Number(value);
-    return value.trim() !== '' && Number.isFinite(n) && n > 0 ? n : null;
-  };
-  return { mode: draft.mode, offAmount: num(draft.off_amount), offPercent: num(draft.off_percent), fixed: num(draft.fixed) };
 }
 
 interface SyncStepResult {

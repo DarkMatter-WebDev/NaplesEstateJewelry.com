@@ -52,12 +52,14 @@ describe('buy receipt phone layout', () => {
   it('lays the Seller section out two to a row, the long boxes across, State · ZIP · Country three (2026-12-04)', () => {
     const css = compact(phoneBlock());
     expect(css).toContain('.brs-seller > * { grid-column: span 6; }');
-    expect(css).toContain('.brs-seller > .brs-f-email, .buy-receipt-sheet .brs-seller > .brs-f-employer, .buy-receipt-sheet .brs-seller > .brs-f-street, .buy-receipt-sheet .brs-seller > .brs-f-city { grid-column: span 12; }');
+    expect(css).toContain('.brs-seller > .brs-f-email, .buy-receipt-sheet .brs-seller > .brs-f-workphone, .buy-receipt-sheet .brs-seller > .brs-f-employer, .buy-receipt-sheet .brs-seller > .brs-f-marks, .buy-receipt-sheet .brs-seller > .brs-f-city { grid-column: span 12; }');
+    // 2026-12-13: Street and its Apt share a line.
+    expect(css).toContain('.brs-seller > .brs-f-street { grid-column: span 8; } .buy-receipt-sheet .brs-seller > .brs-f-apt { grid-column: span 4; }');
     expect(css).toContain('.brs-seller > .brs-f-state, .buy-receipt-sheet .brs-seller > .brs-f-zip, .buy-receipt-sheet .brs-seller > .brs-f-country { grid-column: span 4; }');
-    // The ID number's hint gives way in place on half a phone.
-    expect(css).toContain('.brs-f-idnumber .brs-hint { display: none; }');
+    // The ID number's and Marks' hints give way in place on half a phone.
+    expect(css).toContain('.brs-f-idnumber .brs-hint, .buy-receipt-sheet .brs-f-marks .brs-hint { display: none; }');
     const sheet = read('BuyReceiptSheet.tsx');
-    for (const name of ['brs-f-last', 'brs-f-first', 'brs-f-email', 'brs-f-street', 'brs-f-city', 'brs-f-state', 'brs-f-zip', 'brs-f-country', 'brs-f-idnumber']) {
+    for (const name of ['brs-f-last', 'brs-f-first', 'brs-f-email', 'brs-f-street', 'brs-f-city', 'brs-f-state', 'brs-f-zip', 'brs-f-country', 'brs-f-idnumber', 'brs-f-apt', 'brs-f-workphone', 'brs-f-marks']) {
       // Exactly one cell carries each, and only on the form (the paper keeps its own classes).
       expect(sheet.split(`${name}`).length - 1, name).toBe(1);
     }

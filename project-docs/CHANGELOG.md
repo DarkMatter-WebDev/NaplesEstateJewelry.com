@@ -1,6 +1,70 @@
 
 # Changelog
 
+## 2026-12-13 (32) — 🪪 Buy receipts: Apt, Work phone and Marks/scars/tattoos (FinderPawn's last three customer boxes) — BUILT + STAGED, not pushed; ⛔ SQL FIRST (`supabase/buy-receipts-finderpawn-extra-2026-12.sql`); no env vars
+
+- **Owner asked:** "add a few fields to the buy receipts form still: work phone, marks/scars/tattoos, etc. Look at the customer info form on FinderPawn." Claude opened a blank FinderPawn Create Ticket form in the owner's Chrome, read all 43 boxes (nothing typed), and closed the tab. Three customer boxes were missing: **Apt** (`Suite`), **Work Phone** (`WorkPhone`) and **Marks/Scars/Tattoos** (`Marks`). All three are optional on FinderPawn. Mockup 1 was approved with "Yes, build it".
+- **Left out on purpose:** the vehicle and trailer boxes (hidden on FinderPawn's form), the pawn-loan maturity date, default date and finance charge (we buy outright), and FinderPawn's customer photo upload (browsers never let a page put a file into an upload box, so it stays manual).
+- **Form (Seller section):** Phone · **Work phone ◇** · Email / Street · **Apt** · City · State · ZIP · Country / … / Employer ◇ · **Marks / scars / tattoos ◇**. Employer moved to the last line to make room. None of the three is required, none turns grey when empty, and none is on FinderPawn's "Not filled in" reminder.
+- **Prints:** Apt only. It joins the street on both copies and in the seller email ("1450 Pine Ridge Rd, Apt 4B"; Spanish copy "Apto. 4B") through `streetWithApt` in `lib/buy-receipts.ts`. ⛔ Work phone and Marks are never printed or emailed.
+- **They flow everywhere Employer does:**
+  - The draft, save and load (`lib/buy-receipts.ts`, `BUY_RECEIPT_COLUMNS`).
+  - The "Fill FinderPawn" bookmark and "Copy for FinderPawn" (`lib/finderpawn.ts`, which sends `Suite`, `WorkPhone` as 10 digits, and `Marks`).
+  - "Previous customer" (`SELLER_FILL_KEYS`).
+  - "Fill form from ID": it now asks for the apartment separately (`apt`, e.g. "4B"; "Apt 4B" / "#4B" / "Suite 210" are reduced to the unit) and fills it only together with an empty Street. It never reads marks.
+- **SQL** (`supabase/buy-receipts-finderpawn-extra-2026-12.sql`, safe to re-run): adds `seller_apt` (≤20), `seller_work_phone` (≤30) and `seller_marks` (≤120). It also re-defines `guard_buy_receipt_finderpawn()` so a VOID receipt freezes the three new columns too. ⛔ Run it BEFORE the push: the receipt pages, the Log and the print station read these columns, and without them they show "could not be loaded". **Dev already reads the live database**, so receipt pages on dev 3007 show that error until it runs. The blank New receipt form works without it.
+- **Files:** `lib/buy-receipt-details.ts` (max lengths), `lib/buy-receipts.ts`, `lib/customer-fill.ts`, `lib/finderpawn.ts`, `lib/buy-receipt-id-read.ts`, `lib/buy-receipt-email.ts`, `components/admin/buy-receipts/BuyReceiptSheet.tsx`, `components/admin/buy-receipts/buy-receipt-sheet-css.ts` (new `.brs-c8`; tablet Street 6 + Apt 2; phone Street 8 + Apt 4, Work phone and Marks across, the Marks hint gives way in place). Tests were updated in `buy-receipts`, `buy-receipt-id-read`, `finderpawn` and `buy-receipt-phone-layout`.
+- **Verification:**
+  - `npx tsc --noEmit` 0.
+  - eslint 0 on the 12 changed files.
+  - `npx vitest run`: **232 files / 2884 tests pass**.
+  - Scratch-copy `npm run build`: exit 0, "Compiled successfully", 624/624 pages (copy removed afterwards).
+  - Chrome, dev 3007, New receipt form, read-only (nothing typed or saved): rows match the mockup at 2560 wide. In 700 and 390 popups every row is full with no holes, and there is no sideways scroll (scrollWidth 685 / 375).
+  - **Not verified:** a real save, the printed Apt, and the bookmark filling Suite / WorkPhone / Marks on live FinderPawn. The FinderPawn ids come from the form read on 12-13. All of these need the SQL and a real receipt.
+- **To reverse:** remove the three boxes and their fields (the files above). The columns can stay; they are NULL-able and unused.
+
+## 2026-12-13 (31) — 🏷️ Best Offer in the bulk "Review before submitting to eBay" window — BUILT + STAGED, not pushed; no SQL, no env vars. Plus a correction to (30)
+
+- **Owner asked:** in Products → select → Actions → sync to eBay, the review window should let you turn on Best Offer the way the single-item eBay form does. Mockup 1 approved as drawn ("Yes, build it"): below Shipping, saves on Submit, with a "use for the next item too" box. **Etsy:** nothing added. Etsy's listing API, which the site uses, has no Best Offer / Make an Offer setting.
+- **Now** (`src/components/admin/SelectedMarketplaceReviewFlow.tsx`, eBay only):
+  - A **Best Offer** section below Shipping, with "Allow offers" and, when on, the same "Minimum offer" picker as the drawer (No minimum / $ off / % off / fixed) and the same "Today: offers under …" line.
+  - It opens with what the item already has saved (`payload.bestOfferEnabled` / `payload.offerMinimum`, which the eBay preview already returned).
+  - Nothing is saved until **Submit**. Skip item and Back leave the item alone.
+  - On Submit, the minimum saves first through `/api/admin/ebay/offer-minimum`, then "Allow offers" through `/api/admin/ebay/best-offer` (`skipIfUnchanged`), then the normal sync. These are the same routes as the drawer, and an unchanged value makes no call. A bad minimum stops the submit with "Minimum offer: …".
+  - **"Use these offer settings for the next item too"** (unticked by default; hidden on the last item) carries the typed values to the next item, where they can still be changed.
+- **Shared code:** the minimum box's typed-state helpers (`OFFER_MINIMUM_LABELS`, `OfferMinimumDraft`, `offerMinimumDraftFrom`, `offerMinimumSettingsFromDraft`) moved from `EbayProductPanel.tsx` into `lib/ebay/best-offer.ts`, plus the new `offerMinimumChanged`. The drawer behaves the same. New tests: `lib/ebay/__tests__/offer-minimum-draft.test.ts`.
+- **Correction to (30):** that entry said vitest was not run because only classes changed. It should have been run. `viewport-units.test.ts` failed, because `md:min-h-dvh` put a third `h-dvh` match in `AdminShell.tsx` and broke the rule "a scrolling page must not size to dvh". Fixed: the laptop minimum is now `md:min-h-svh` (identical on a laptop, where svh = dvh). The test's comment now records the phone-only lock. (30)'s text was updated to `md:min-h-svh`.
+- **Gates:** `npx tsc --noEmit` 0; eslint 0 on the four touched files; `npx vitest run` **232 files / 2880 tests** pass; `npm run build` in a scratch copy (see 12-13 (30) for why). Browser: ✅ seen on dev in the owner's desk Chrome (read-only, nothing submitted). 2 items → Actions → Sync to eBay → Review and submit one by one. Item 1 (offers already on) opened with Allow offers ticked + No minimum. Percent off 10 → "Today: offers under $565" ($628.80 − 10%). Carry ticked → Skip item → item 2 opened with Allow offers on, 10% off, "under $1,245", and no carry box (last item). Closed: 0 requests to best-offer / offer-minimum / sync. (30) re-measured with `md:min-h-svh`: 1366×583 → 8 rows, page 895px tall.
+- **To reverse:** remove `bestOfferSection()`, `saveOfferChoice()`, the three offer states, the `saveOfferChoice` call in `submitCurrent` and the carry line in `advance` from `SelectedMarketplaceReviewFlow.tsx`. The shared helpers can stay.
+
+## 2026-12-13 (30) — 🗂️ Admin → Products: the table keeps at least 8 rows on a short laptop screen; the page scrolls instead — BUILT + STAGED, not pushed; no SQL, no env vars
+
+- **Owner asked:** on the laptop the products table shrank to fit the window and showed only 2–3 rows. Wanted: the table stops shrinking at a minimum, and the page scrolls after that. Plan repeated back and approved; minimum "8 rows".
+- **Before:** `AdminShell.tsx` locked the whole page to the window (`h-dvh overflow-hidden`), with the table taking whatever was left (`flex-1 min-h-0`). Scrolling over the table never passed on to the page (`overscroll-contain`).
+- **Now** (laptop/desktop, 768px and up only; `src/components/admin/AdminShell.tsx`):
+  - The page is at least the window's height (`md:h-auto md:min-h-svh md:overflow-visible`), not locked to it.
+  - The table's scroll box has `md:min-h-[630px] md:basis-0`. 630px = 61px header + 8 × 69px rows + the sideways scrollbar, measured on dev. The wrapper and `#admin-product-table` use `md:flex-auto` so each level sizes from its content. Without that, a % flex-basis resolves to the whole table and the page grows to every row.
+  - `md:overscroll-auto`: when the table reaches its top or bottom, the mouse wheel carries on scrolling the page.
+  - Unchanged: tall screens (the table still fills the window, no page scroll), the sticky column header, sideways scroll, drag-reorder auto-scroll, phones (old lock + the full-screen Open Product Table).
+- **Checked on dev in the owner's desk Chrome (signed in, read-only; nothing saved):**
+  - 1366 × 583 window: page 895px tall, scrolls 312px; table box 630px with 8 full rows; the table still scrolls inside.
+  - 1600 × 1043: page = window (no page scroll); table box 776px, ending 32px above the bottom as before.
+  - 420 × 793: min height 0px; page = window (phone unchanged).
+  - Gates: `npx tsc --noEmit` 0; eslint on the file 0; `npm run build` exit 0. The build ran in a temporary scratch copy (fresh `npm ci`), because the 3007 dev server was not started by this session and a build beside it crashes its hot reload. The copy was deleted afterwards. vitest was NOT run (wrongly, see (31)).
+- **To reverse:** in `AdminShell.tsx` remove `md:h-auto md:min-h-svh md:overflow-visible` (outer div), `md:flex-auto` (content wrapper and `#admin-product-table`), and `md:min-h-[630px] md:basis-0 md:overscroll-auto` (`#admin-product-table-scroll`), plus the comment above the outer div.
+
+## 2026-12-13 (29) — ✅ Label fold LIVE (owner pushed + deployed) + checked in Chrome; Larry Mandel date gap explained (no code)
+
+- **Live check:**
+  - Larry Mandel's order (NEJ-20261211-F24TE, shipped UPS) shows the folded line "Shipped with a label you already have · UPS · 1Z23H15VA614416229" + Buy another label.
+  - Pressing it opened the form (USPS preset, the $5,000 stop shown, as it should be for $8,200). Close folded it again.
+  - Unshipped order NEJ-20261121-EPKAU (Pending) still shows the full form, no fold.
+  - Nothing bought or saved.
+- **Larry's date:**
+  - ups.com shows Wed Dec 16, but our row and EasyPost still say Tue Dec 15. No new scan has come since Sat Dec 12, 2:48 PM.
+  - The hourly sweep re-reads EasyPost, so the "Delivery date updated" email sends by itself once EasyPost carries Wednesday (likely at Monday's first scan). If the next scan is Out for delivery, the out-for-delivery email covers it instead.
+  - Owner: "let it run". Nothing pressed.
+
 ## 2026-12-13 (28) — 📦 Label area folds on shipped orders ("Buy another label") — BUILT + STAGED, not pushed; no SQL, no env vars
 
 - **Owner asked:** once an order is marked Shipped, the label form should not take up the order page. Mockup 1 (folded line · opened · bought-here unchanged) approved: "Yes, build it", wording "Buy another label" everywhere.

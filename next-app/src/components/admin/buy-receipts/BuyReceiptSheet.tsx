@@ -14,7 +14,10 @@ import {
   BUY_ITEM_METALS,
   BUY_ITEM_TYPES,
   SELLER_COUNTRIES,
+  SELLER_APT_MAX,
   SELLER_EMPLOYER_MAX,
+  SELLER_MARKS_MAX,
+  SELLER_WORK_PHONE_MAX,
   SELLER_EYES,
   SELLER_GENDERS,
   SELLER_HAIR,
@@ -47,6 +50,7 @@ import {
   formatReceiptDateTime,
   paymentsBalance,
   paymentsLine,
+  streetWithApt,
   type BuyReceiptDraft,
   type BuyReceiptDraftItem,
   type BuyReceiptDraftPayment,
@@ -575,7 +579,13 @@ function EditSheet({
           <input className="sheet-input" value={draft.sellerPhone} inputMode="tel" autoComplete="off" onChange={(e) => set({ sellerPhone: e.target.value })} />
           <span className="brs-label">Phone</span>
         </label>
-        <div className={fc('brs-c5 brs-f-email brs-cell-email', 'sellerEmail')}>
+        {/* FinderPawn's optional Work Phone / Apt / Marks boxes (mockup 1, 2026-12-13): optional there, so
+            never grey when empty and never on the "not filled in" reminder. */}
+        <label className={fc('brs-c3 brs-f-workphone is-internal', 'sellerWorkPhone')}>
+          <input className="sheet-input" value={draft.sellerWorkPhone} inputMode="tel" maxLength={SELLER_WORK_PHONE_MAX} autoComplete="off" onChange={(e) => set({ sellerWorkPhone: e.target.value })} />
+          <span className="brs-label">Work phone<Mark kind="internal" /></span>
+        </label>
+        <div className={fc('brs-c6 brs-f-email brs-cell-email', 'sellerEmail')}>
           <input id={emailId} className="sheet-input" value={draft.sellerEmail} inputMode="email" autoComplete="off" placeholder="name@example.com" onChange={(e) => set({ sellerEmail: e.target.value })} />
           {/* `brs-two`: with both small boxes on the line, "(optional)" gives way when the box is narrow (see the styles). */}
           <div className={onEmailCopyChange && onMailingListChange ? 'brs-label-row brs-two' : 'brs-label-row'}>
@@ -606,16 +616,16 @@ function EditSheet({
             )}
           </div>
         </div>
-        <label className={fc(cell('brs-c4 brs-f-employer is-internal', draft.sellerEmployer), 'sellerEmployer')}>
-          <input className="sheet-input" value={draft.sellerEmployer} maxLength={SELLER_EMPLOYER_MAX} autoComplete="off" onChange={(e) => set({ sellerEmployer: e.target.value })} />
-          <span className="brs-label">Employer<span className="brs-hint"> · “Retired” is fine</span><Mark kind="internal" /></span>
-        </label>
 
         <label className={fc('brs-c4 brs-f-street', 'sellerStreet')}>
           <input className="sheet-input" value={draft.sellerStreet} autoComplete="off" onChange={(e) => set({ sellerStreet: e.target.value })} />
           <span className="brs-label">Street</span>
         </label>
-        <label className={fc('brs-c3 brs-f-city', 'sellerCity')}>
+        <label className={fc('brs-c1 brs-f-apt', 'sellerApt')}>
+          <input className="sheet-input" value={draft.sellerApt} maxLength={SELLER_APT_MAX} autoComplete="off" onChange={(e) => set({ sellerApt: e.target.value })} />
+          <span className="brs-label">Apt</span>
+        </label>
+        <label className={fc('brs-c2 brs-f-city', 'sellerCity')}>
           <input className="sheet-input" value={draft.sellerCity} autoComplete="off" onChange={(e) => set({ sellerCity: e.target.value })} />
           <span className="brs-label">City</span>
         </label>
@@ -680,6 +690,15 @@ function EditSheet({
           <CodeSelect value={draft.sellerEyes} choices={SELLER_EYES} onChange={(sellerEyes) => set({ sellerEyes })} />
           <span className="brs-label">Eyes<Mark kind="internal" /></span>
         </label>
+
+        <label className={fc(cell('brs-c4 brs-f-employer is-internal', draft.sellerEmployer), 'sellerEmployer')}>
+          <input className="sheet-input" value={draft.sellerEmployer} maxLength={SELLER_EMPLOYER_MAX} autoComplete="off" onChange={(e) => set({ sellerEmployer: e.target.value })} />
+          <span className="brs-label">Employer<span className="brs-hint"> · “Retired” is fine</span><Mark kind="internal" /></span>
+        </label>
+        <label className={fc('brs-c8 brs-f-marks is-internal', 'sellerMarks')}>
+          <input className="sheet-input" value={draft.sellerMarks} maxLength={SELLER_MARKS_MAX} autoComplete="off" onChange={(e) => set({ sellerMarks: e.target.value })} />
+          <span className="brs-label">Marks / scars / tattoos<span className="brs-hint"> · e.g. tattoo left forearm · leave blank if none</span><Mark kind="internal" /></span>
+        </label>
       </div>
       {ownerPart}
     </div>
@@ -734,7 +753,7 @@ function PrintSheet({ receipt, idPhotoUrl, showIdPhoto, thumbprintUrl, variant =
         <div className="brs-c5"><Value>{receipt.seller_name}</Value><span className="brs-label">{w.name}</span></div>
         <div className="brs-c3"><Value>{receipt.seller_phone}</Value><span className="brs-label">{w.phone}</span></div>
         <div className="brs-c4"><Value>{receipt.seller_email}</Value><span className="brs-label">{w.email}</span></div>
-        <div className="brs-c6"><Value>{receipt.seller_street}</Value><span className="brs-label">{w.street}</span></div>
+        <div className="brs-c6"><Value>{streetWithApt(receipt.seller_street, receipt.seller_apt, language)}</Value><span className="brs-label">{w.street}</span></div>
         <div className="brs-c6"><Value>{cityStateZip}</Value><span className="brs-label">{w.cityStateZip}</span></div>
         {/* ID type, last 4 and date of birth: the SHOP copy only (owner, 2026-12-04 — they printed on both
             before). The full ID number and the FinderPawn details never print on any copy. */}

@@ -25,6 +25,9 @@ import {
 import {
   DEFAULT_SELLER_COUNTRY,
   SELLER_EMPLOYER_MAX,
+  SELLER_APT_MAX,
+  SELLER_MARKS_MAX,
+  SELLER_WORK_PHONE_MAX,
   SELLER_EYES,
   SELLER_GENDERS,
   SELLER_HAIR,
@@ -281,6 +284,12 @@ export type BuyReceiptDraft = {
   sellerHair: string;
   sellerEyes: string;
   sellerEmployer: string;
+  /** Apartment / suite — prints with the street (2026-12-13). */
+  sellerApt: string;
+  /** ◇ never printed (FinderPawn "Work Phone"). */
+  sellerWorkPhone: string;
+  /** ◇ never printed (FinderPawn "Marks/Scars/Tattoos"). */
+  sellerMarks: string;
   /** `YYYY-MM-DD`, the value of an `<input type="date">`. */
   sellerDob: string;
   items: BuyReceiptDraftItem[];
@@ -316,6 +325,9 @@ export type BuyReceiptInput = {
   sellerHair: string | null;
   sellerEyes: string | null;
   sellerEmployer: string | null;
+  sellerApt: string | null;
+  sellerWorkPhone: string | null;
+  sellerMarks: string | null;
   sellerDob: string | null;
   items: BuyReceiptItem[];
   total: number;
@@ -358,6 +370,10 @@ export type BuyReceiptRow = {
   seller_hair?: string | null;
   seller_eyes?: string | null;
   seller_employer?: string | null;
+  /** 2026-12-13 (supabase/buy-receipts-finderpawn-extra-2026-12.sql). Apt prints with the street; work phone and marks ⛔ never printed or emailed. */
+  seller_apt?: string | null;
+  seller_work_phone?: string | null;
+  seller_marks?: string | null;
   /** The owner ticked "Done in FinderPawn" (the Log's "Not in FinderPawn yet" filter reads it). */
   finderpawn_entered_at?: string | null;
   finderpawn_entered_by?: string | null;
@@ -397,6 +413,18 @@ export type BuyReceiptRow = {
   updated_at: string;
 };
 
+/**
+ * The street line as it prints and is emailed: "1450 Pine Ridge Rd, Apt 4B" (Spanish copy: "Apto. 4B").
+ * The Apt box (2026-12-13) is the only one of FinderPawn's three new boxes that prints.
+ */
+export function streetWithApt(street: string | null | undefined, apt: string | null | undefined, language: BuyReceiptLanguage = 'en'): string {
+  const line = (street ?? '').trim();
+  const unit = (apt ?? '').trim();
+  if (!unit) return line;
+  const tagged = /^(?:apt|apto|apartment|suite|ste|unit|#)/i.test(unit) ? unit : `${language === 'es' ? 'Apto.' : 'Apt'} ${unit}`;
+  return line ? `${line}, ${tagged}` : tagged;
+}
+
 /** One select list for the routes, the pages and the station. */
 export const BUY_RECEIPT_COLUMNS =
   'id, seq, receipt_number, status, seller_name, seller_phone, seller_email, seller_street, seller_city, seller_state, '
@@ -407,7 +435,9 @@ export const BUY_RECEIPT_COLUMNS =
   // ⛔ 2026-12-04: these need supabase/buy-receipts-finderpawn-2026-12.sql run BEFORE the deploy.
   + 'seller_last_name, seller_first_name, seller_middle_name, seller_id_number, seller_id_issued_by, seller_country, '
   + 'seller_gender, seller_race, seller_height_in, seller_weight_lb, seller_hair, seller_eyes, seller_employer, '
-  + 'finderpawn_entered_at, finderpawn_entered_by';
+  + 'finderpawn_entered_at, finderpawn_entered_by, '
+  // ⛔ 2026-12-13: these need supabase/buy-receipts-finderpawn-extra-2026-12.sql run BEFORE the deploy.
+  + 'seller_apt, seller_work_phone, seller_marks';
 
 /** "$1,460", "1460.50", " 1,460 " → 1460 / 1460.5; anything else → null. */
 export function parseBuyAmount(raw: unknown): number | null {
@@ -469,6 +499,9 @@ export function blankSellerFields(): Omit<BuyReceiptDraft, 'items' | 'payments' 
     sellerHair: '',
     sellerEyes: '',
     sellerEmployer: '',
+    sellerApt: '',
+    sellerWorkPhone: '',
+    sellerMarks: '',
     sellerDob: '',
   };
 }
@@ -584,6 +617,9 @@ export function draftFromReceipt(row: BuyReceiptRow): BuyReceiptDraft {
     sellerHair: row.seller_hair ?? '',
     sellerEyes: row.seller_eyes ?? '',
     sellerEmployer: row.seller_employer ?? '',
+    sellerApt: row.seller_apt ?? '',
+    sellerWorkPhone: row.seller_work_phone ?? '',
+    sellerMarks: row.seller_marks ?? '',
     sellerDob: row.seller_dob ?? '',
     items,
     payments,
@@ -836,6 +872,9 @@ export function normalizeBuyReceiptInput(
       sellerHair: hairText || null,
       sellerEyes: eyesText || null,
       sellerEmployer: optionalText(source.sellerEmployer, SELLER_EMPLOYER_MAX),
+      sellerApt: optionalText(source.sellerApt, SELLER_APT_MAX),
+      sellerWorkPhone: optionalText(source.sellerWorkPhone, SELLER_WORK_PHONE_MAX),
+      sellerMarks: optionalText(source.sellerMarks, SELLER_MARKS_MAX),
       sellerDob: dobText || null,
       items,
       total,
@@ -872,6 +911,9 @@ export function buyReceiptContentColumns(input: BuyReceiptInput) {
     seller_hair: input.sellerHair,
     seller_eyes: input.sellerEyes,
     seller_employer: input.sellerEmployer,
+    seller_apt: input.sellerApt,
+    seller_work_phone: input.sellerWorkPhone,
+    seller_marks: input.sellerMarks,
     items: input.items,
     total: input.total,
     payments: input.payments,

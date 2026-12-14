@@ -4232,7 +4232,15 @@ export default function AdminShell({ initialProducts, userEmail, spotData, local
   const existingBrandOptions = Array.from(new Set(products.map((product) => product.brand?.trim()).filter(Boolean) as string[])).sort((a, b) => a.localeCompare(b));
 
   return (
-    <div className="flex h-dvh min-h-0 flex-col overflow-hidden" style={{ background: 'var(--color-background)' }}>
+    // Laptop/desktop (owner, 2026-12-13): the page is at least the window's
+    // height, never a hard lock to it. On a short laptop screen the product
+    // table stops shrinking at 8 rows (630px on #admin-product-table-scroll =
+    // 61px header + 8 × 69px rows + the sideways scrollbar, measured 12-13)
+    // and the PAGE scrolls instead. The md:flex-auto / md:basis-0 pairs below
+    // are what make that work: a % flex-basis inside an auto-height column
+    // resolves to the full table, so each level sizes from content and only
+    // the scroll box starts from 0px + its minimum. Phones keep the old lock.
+    <div className="flex h-dvh min-h-0 flex-col overflow-hidden md:h-auto md:min-h-svh md:overflow-visible" style={{ background: 'var(--color-background)' }}>
 
       <AdminHeader
         adminBasePath={adminBasePath}
@@ -4268,7 +4276,7 @@ export default function AdminShell({ initialProducts, userEmail, spotData, local
         )}
       />
 
-      <div className="flex min-h-0 w-full flex-1 flex-col overflow-hidden max-w-[1700px] 2xl:max-w-[2200px] mx-auto px-4 md:px-8 2xl:px-10 py-8">
+      <div className="flex min-h-0 w-full flex-1 flex-col overflow-hidden md:flex-auto max-w-[1700px] 2xl:max-w-[2200px] mx-auto px-4 md:px-8 2xl:px-10 py-8">
 
         {/* Flash message */}
         {msg && (
@@ -4546,7 +4554,7 @@ export default function AdminShell({ initialProducts, userEmail, spotData, local
           data-mobile-product-table={showMobileProductTable ? 'fullscreen' : 'inline'}
           className={showMobileProductTable
             ? 'fixed inset-0 z-[100] flex h-dvh w-screen min-h-0 flex-col overflow-hidden md:!hidden'
-            : 'flex min-h-0 flex-1 flex-col border'}
+            : 'flex min-h-0 flex-1 flex-col border md:flex-auto'}
           style={{
             borderColor: 'var(--color-outline-variant)',
             background: 'var(--color-surface-container-lowest)',
@@ -4669,7 +4677,7 @@ export default function AdminShell({ initialProducts, userEmail, spotData, local
             id="admin-product-table-scroll"
             tabIndex={0}
             aria-label="Scrollable product table"
-            className="min-h-0 flex-1 overflow-auto overscroll-contain"
+            className="min-h-0 flex-1 overflow-auto overscroll-contain md:min-h-[630px] md:basis-0 md:overscroll-auto"
             style={{ WebkitOverflowScrolling: 'touch', touchAction: 'pan-x pan-y' }}
           >
             <table id="admin-product-table-grid" className="w-max min-w-[1680px] 2xl:min-w-[1960px] text-sm">

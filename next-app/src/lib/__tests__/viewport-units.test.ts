@@ -44,6 +44,11 @@ const GLOBALS = join(process.cwd(), 'src', 'app', 'globals.css');
  * internal scrolling, so the page never scrolls, the toolbar never auto-hides,
  * and `dvh` fills the visible area exactly where `svh` would leave dead space.
  *
+ * Since 2026-12-13 the root is that non-scrolling shell on PHONES only: from
+ * `md` up the products page may scroll (the table keeps 8 rows on a short
+ * laptop), so there it is `md:h-auto md:min-h-svh` — svh, per the rule above,
+ * because a scrolling page must not size to dvh.
+ *
  * It is the ONLY exemption. The temporary `ViewportDebugOverlay`, which probed
  * all three units deliberately, was removed 2026-08-18 once the jump was fixed,
  * and its entry went with it.

@@ -20,7 +20,8 @@ const CARD = {
   lastName: 'Lopez',
   firstName: 'Maria',
   middleName: 'T',
-  street: '1250 Pine Ridge Rd Apt 4',
+  street: '1250 Pine Ridge Rd',
+  apt: '4',
   city: 'Naples',
   state: 'FL',
   zip: '34109',
@@ -40,7 +41,8 @@ const READ: IdReadFields = {
   lastName: 'Lopez',
   firstName: 'Maria',
   middleName: 'T',
-  street: '1250 Pine Ridge Rd Apt 4',
+  street: '1250 Pine Ridge Rd',
+  apt: '4',
   city: 'Naples',
   state: 'FL',
   zip: '34109',
@@ -213,6 +215,21 @@ describe('parseIdReadJson', () => {
   });
 });
 
+describe('apartment (2026-12-13)', () => {
+  it('keeps just the unit, whatever word the reply puts before it', () => {
+    for (const [raw, want] of [['4', '4'], ['Apt 4b', '4B'], ['#12', '12'], ['Suite 210', '210'], ['Unit C-3', 'C-3']] as const) {
+      expect(coerceIdRead({ apt: raw }, NOW).apt).toBe(want);
+    }
+    expect(coerceIdRead({ apt: 'the building by the lake' }, NOW).apt).toBeNull();
+    expect(coerceIdRead({}, NOW).apt).toBeNull();
+  });
+
+  it('fills Apt only together with the street it was read with', () => {
+    expect(applyIdReadToDraft({ ...blankBuyReceiptDraft(), sellerStreet: '9 Gulf Shore Blvd' }, READ).sellerApt).toBe('');
+    expect(applyIdReadToDraft({ ...blankBuyReceiptDraft(), sellerApt: '7' }, READ).sellerApt).toBe('7');
+  });
+});
+
 describe('applyIdReadToDraft', () => {
   it('fills every empty seller box on a blank receipt, and never phone or email', () => {
     const blank = blankBuyReceiptDraft();
@@ -221,7 +238,8 @@ describe('applyIdReadToDraft', () => {
       sellerLastName: 'Lopez',
       sellerFirstName: 'Maria',
       sellerMiddleName: 'T',
-      sellerStreet: '1250 Pine Ridge Rd Apt 4',
+      sellerStreet: '1250 Pine Ridge Rd',
+      sellerApt: '4',
       sellerCity: 'Naples',
       sellerState: 'FL',
       sellerZip: '34109',
@@ -239,6 +257,8 @@ describe('applyIdReadToDraft', () => {
       // Never read off a card: the owner fills these.
       sellerRace: '',
       sellerEmployer: '',
+      sellerWorkPhone: '',
+      sellerMarks: '',
     });
     // The owner's part of the receipt is untouched.
     expect(filled.items).toEqual(blank.items);

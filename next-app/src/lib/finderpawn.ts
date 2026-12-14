@@ -194,6 +194,11 @@ export function finderPawnMissing(row: BuyReceiptRow): string[] {
   return missing;
 }
 
+/** Ten digits for FinderPawn's phone boxes (a leading US 1 dropped). */
+function phoneDigits(value: string | null | undefined): string {
+  return (value ?? '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
+}
+
 /** A saved receipt → the ticket the bookmark types in. */
 export function buildFinderPawnTicket(row: BuyReceiptRow): FinderPawnTicket {
   const when = receiptDateTime(row.created_at);
@@ -208,9 +213,13 @@ export function buildFinderPawnTicket(row: BuyReceiptRow): FinderPawnTicket {
     Street: row.seller_street ?? '',
     City: row.seller_city ?? '',
     Zip: row.seller_zip ?? '',
-    HPH: (row.seller_phone ?? '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, ''),
+    // FinderPawn's optional Apt / Work Phone / Marks boxes (2026-12-13). Not in finderPawnMissing: optional there too.
+    Suite: row.seller_apt ?? '',
+    HPH: phoneDigits(row.seller_phone),
+    WorkPhone: phoneDigits(row.seller_work_phone),
     Weight: row.seller_weight_lb != null ? String(row.seller_weight_lb) : '',
     Employer: row.seller_employer ?? '',
+    Marks: row.seller_marks ?? '',
     IDNumber: row.seller_id_number ?? '',
     EmployeeID: FINDERPAWN_EMPLOYEE,
   };

@@ -1,5 +1,12 @@
 # Feature: eBay Sync
 
+> **Best Offer in the bulk review (built 2026-12-13 (31)):** Products → select →
+> Actions → Sync to eBay → "Review and submit one by one" shows each item's
+> **Best Offer** ("Allow offers" + Minimum offer) below Shipping. Edits are saved
+> only on Submit (minimum first, then on/off, through the drawer's own routes,
+> then the sync). Skip and Back change nothing. "Use these offer settings for the
+> next item too" carries the typed values forward. Etsy has no offer setting.
+
 > **Best Offer MINIMUM per item (built 2026-11-01):** under "Allow offers"
 > (only while it is on) the eBay section has a **Minimum offer** box —
 > No minimum / Dollar amount off asking price / Percent off asking price /

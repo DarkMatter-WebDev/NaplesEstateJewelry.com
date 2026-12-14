@@ -18,6 +18,7 @@ import {
   draftSellerName,
   splitSellerName,
   buyReceiptContentColumns,
+  streetWithApt,
   buyReceiptIdPhotoFolder,
   buyReceiptIdPhotoPath,
   buyReceiptTotal,
@@ -211,7 +212,7 @@ describe('normalizeBuyReceiptInput', () => {
         'seller_language', 'seller_name', 'seller_phone', 'seller_state', 'seller_street', 'seller_zip', 'total',
         // FinderPawn (2026-12-04)
         'seller_first_name', 'seller_middle_name', 'seller_last_name', 'seller_id_number', 'seller_id_issued_by', 'seller_country',
-        'seller_gender', 'seller_race', 'seller_height_in', 'seller_weight_lb', 'seller_hair', 'seller_eyes', 'seller_employer',
+        'seller_gender', 'seller_race', 'seller_height_in', 'seller_weight_lb', 'seller_hair', 'seller_eyes', 'seller_employer', 'seller_apt', 'seller_work_phone', 'seller_marks',
       ].sort(),
     );
   });
@@ -253,6 +254,26 @@ describe('the seller section (FinderPawn, 2026-12-04)', () => {
       sellerEyes: 'HAZ',
       sellerEmployer: 'Retired',
     });
+  });
+
+  it('keeps Apt, Work phone and Marks as typed, trimmed and capped; blank is null (2026-12-13)', () => {
+    expect(value(draft({ sellerApt: ' 4B ', sellerWorkPhone: '(239) 555-0199', sellerMarks: '  Tattoo   left forearm ' }))).toMatchObject({
+      sellerApt: '4B',
+      sellerWorkPhone: '(239) 555-0199',
+      sellerMarks: 'Tattoo left forearm',
+    });
+    expect(value(draft({ sellerApt: '', sellerWorkPhone: ' ', sellerMarks: '' }))).toMatchObject({ sellerApt: null, sellerWorkPhone: null, sellerMarks: null });
+    expect((value(draft({ sellerMarks: 'x'.repeat(200) })).sellerMarks ?? '').length).toBe(120);
+    const columns = buyReceiptContentColumns(value(draft({ sellerApt: '4B', sellerWorkPhone: '239', sellerMarks: 'Scar' })));
+    expect(columns).toMatchObject({ seller_apt: '4B', seller_work_phone: '239', seller_marks: 'Scar' });
+  });
+
+  it('prints the Apt on the street line (2026-12-13)', () => {
+    expect(streetWithApt('1450 Pine Ridge Rd', '4B')).toBe('1450 Pine Ridge Rd, Apt 4B');
+    expect(streetWithApt('1450 Pine Ridge Rd', '4B', 'es')).toBe('1450 Pine Ridge Rd, Apto. 4B');
+    expect(streetWithApt('1450 Pine Ridge Rd', 'Suite 210')).toBe('1450 Pine Ridge Rd, Suite 210');
+    expect(streetWithApt('1450 Pine Ridge Rd', null)).toBe('1450 Pine Ridge Rd');
+    expect(streetWithApt(null, ' ')).toBe('');
   });
 
   it('treats four characters or fewer as the last 4 only (every older receipt)', () => {

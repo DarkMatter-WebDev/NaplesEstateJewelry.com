@@ -1,5 +1,6 @@
 # Feature: Buy Receipts (Admin)
 
+> 2026-12-13 (32) — 🪪 **Apt · Work phone · Marks/scars/tattoos** added to the Seller section (FinderPawn's last three customer boxes, all optional). Apt prints with the street; Work phone and Marks are ◇ never printed. Bookmark fields `Suite` / `WorkPhone` / `Marks`. BUILT + STAGED, needs `supabase/buy-receipts-finderpawn-extra-2026-12.sql` run BEFORE the push. See `CHANGELOG.md` 2026-12-13 (32).
 > 2026-12-04 — 🟢 **FinderPawn (sheriff's reporting)** LIVE (SQL run, pushed, deployed; checked read-only in Chrome). Name fix for older receipts staged — see *FinderPawn (sheriff's reporting)*.
 > Status: **DEPLOYED 2026-09-30** (SQL run and pushed by the owner; signed-out
 > checks pass on production). Everything behind the admin login (saving, the webcam,

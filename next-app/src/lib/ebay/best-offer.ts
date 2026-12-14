@@ -375,3 +375,46 @@ export function bestOfferBulkSummary(wanted: boolean, counts: Record<BestOfferBu
 export function ebayChipLabelWithOffer(label: string, state: string | undefined, bestOffer: boolean | undefined): string {
   return state === 'published' && bestOffer === true ? `${label} + Offer` : label;
 }
+
+// ---------------------------------------------------------------------------
+// The "Minimum offer" box's typed state, shared by the eBay drawer section and
+// the bulk "Review before submitting to eBay" window (moved here 2026-12-13).
+// ---------------------------------------------------------------------------
+
+// The "Minimum offer" picker — same wording as the item form's trade-in Override Type.
+export const OFFER_MINIMUM_LABELS: Record<OfferMinimumMode, string> = {
+  off_amount: 'Dollar amount off asking price',
+  off_percent: 'Percent off asking price',
+  fixed: 'Fixed amount ($)',
+};
+
+export type OfferMinimumDraft = { mode: OfferMinimumMode | null } & Record<OfferMinimumMode, string>;
+
+export function offerMinimumDraftFrom(settings: OfferMinimumSettings | undefined): OfferMinimumDraft {
+  const text = (value: number | null | undefined) => (value == null ? '' : String(value));
+  return {
+    mode: settings?.mode ?? null,
+    off_amount: text(settings?.offAmount),
+    off_percent: text(settings?.offPercent),
+    fixed: text(settings?.fixed),
+  };
+}
+
+export function offerMinimumSettingsFromDraft(draft: OfferMinimumDraft): OfferMinimumSettings {
+  const num = (value: string) => {
+    const n = Number(value);
+    return value.trim() !== '' && Number.isFinite(n) && n > 0 ? n : null;
+  };
+  return { mode: draft.mode, offAmount: num(draft.off_amount), offPercent: num(draft.off_percent), fixed: num(draft.fixed) };
+}
+
+/** Did the typed minimum change from what the item has saved? Only the chosen kind's number counts. */
+export function offerMinimumChanged(draft: OfferMinimumDraft, saved: OfferMinimum | undefined): boolean {
+  const typed = offerMinimumSettingsFromDraft(draft);
+  const stored = saved?.settings;
+  if ((typed.mode ?? null) !== (stored?.mode ?? null)) return true;
+  if (typed.mode === 'off_amount') return typed.offAmount !== (stored?.offAmount ?? null);
+  if (typed.mode === 'off_percent') return typed.offPercent !== (stored?.offPercent ?? null);
+  if (typed.mode === 'fixed') return typed.fixed !== (stored?.fixed ?? null);
+  return false;
+}
