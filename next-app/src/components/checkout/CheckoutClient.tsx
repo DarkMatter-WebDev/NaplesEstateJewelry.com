@@ -41,6 +41,7 @@ import {
 import { normalizePhoneNumber } from '@/lib/phone';
 import { composeFullName, formatFullName, parseFullName } from '@/lib/person-name';
 import { AppIcon } from '@/components/AppIcon';
+import PendingReviewNotice from '@/components/checkout/PendingReviewNotice';
 
 const GOLD = '#735c00';
 
@@ -144,6 +145,9 @@ export default function CheckoutClient({ locale, paypalClientId, pickupHoursLine
     shippingMethod: string;
     customer: CustomerInfo;
     gift: OrderGift | null;
+    /** Payment review (2026-12-17): held for the owner, not charged. */
+    pendingReview: boolean;
+    total: number | null;
   } | null>(null);
   // "This is a gift" (2026-10-29): see GiftOptionField / lib/order-gift.ts.
   const [gift, setGift] = useState<GiftFormState>(EMPTY_GIFT_FORM);
@@ -517,6 +521,9 @@ export default function CheckoutClient({ locale, paypalClientId, pickupHoursLine
     const c = createdOrder.customer;
     return (
       <div className="max-w-2xl mx-auto px-6 py-16">
+        {createdOrder.pendingReview ? (
+          <PendingReviewNotice isEs={isEs} orderNumber={createdOrder.orderNumber} email={c.email} amount={createdOrder.total} />
+        ) : (
         <div className="text-center">
           <AppIcon name="check_circle"  style={{ fontSize: '44px', color: GOLD }} />
           <h1 className="text-3xl md:text-4xl font-bold mt-4 mb-4" style={{ fontFamily: 'var(--font-headline)', color: 'var(--color-on-surface)' }}>
@@ -537,6 +544,15 @@ export default function CheckoutClient({ locale, paypalClientId, pickupHoursLine
             </p>
           )}
         </div>
+        )}
+        {createdOrder.pendingReview && createdOrder.gift && (
+          <p
+            className="mx-auto mb-6 max-w-md rounded-[10px] px-3 py-2.5 text-left text-sm leading-relaxed"
+            style={{ border: '1px solid rgba(115, 92, 0, 0.24)', background: '#fbf5e7', color: '#4d4635' }}
+          >
+            {giftReceivedLine(createdOrder.gift, isEs)}
+          </p>
+        )}
 
         <div className="no-print flex flex-wrap justify-center gap-3">
           {/* Plain anchor (not Link) forces a full navigation, so the shop grid is
@@ -1162,10 +1178,10 @@ export default function CheckoutClient({ locale, paypalClientId, pickupHoursLine
                   orderIdRef.current = null;
                   orderPayloadKeyRef.current = null;
                 }}
-                onSuccess={({ orderId, orderNumber }) => {
+                onSuccess={({ orderId, orderNumber, pendingReview }) => {
                   // Snapshot the order for the printable confirmation, THEN clear the
                   // cart (clearing empties `items`, so capture the summary first).
-                  setCreatedOrder({ orderId, orderNumber, items: summaryItems, shippingMethod: effectiveShippingMethod, customer, gift: orderGift });
+                  setCreatedOrder({ orderId, orderNumber, items: summaryItems, shippingMethod: effectiveShippingMethod, customer, gift: orderGift, pendingReview: pendingReview === true, total: displayedTotals.total });
                   clear();
                 }}
               />

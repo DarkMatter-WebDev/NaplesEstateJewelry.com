@@ -26,25 +26,43 @@
 > try-out, the `/gold-services` look and the ads-agent items were closed on the
 > owner's word on 10-07.
 
-## 🔴 2026-12-13 (32) — 🪪 Buy receipts: Apt · Work phone · Marks/scars/tattoos — BUILT + STAGED, **not pushed**; ⛔ **run `supabase/buy-receipts-finderpawn-extra-2026-12.sql` BEFORE the push**; no env vars
+## 🔴 2026-12-17 (1) — 💳 Payment review — ✅ OWNER APPROVED 12-17 (4) ("approved to go live"); STAGED, ⛔ owner PUSHES; refund button fixed + tested
+- [x] Owner approved 12-17 (4).
+- [x] 12-17 (4): `.env.local` back on LIVE PayPal; LIVE webhook 3KC0… now also has PAYMENT.AUTHORIZATION.CREATED + VOIDED (done in Chrome); Authorize already used live by Make an Offer; staging synced.
+- [ ] ⛔ OWNER: push from staging → Netlify deploy. Optional: Cloudflare Turnstile secret → Netlify `TURNSTILE_SECRET_KEY` (bot check stays off until set).
+- [ ] First real online order after deploy: buyer sees "waiting for our review", card shows on the order page, Approve captures. 📅 Check-up 2026-12-22.
+- [x] ✅ FIXED 12-17 (4) (owner ran `paypal-refund-ready-fix-2026-12.sql`; sandbox refund via the button worked: order Refunded, ledger row, PayPal capture REFUNDED). Was: "Refund in PayPal" button refused since 2026-08-13 — the Aug 13 ledger SQL replaced `apply_paypal_refund` with a 9-arg version; the readiness check still asked for the 8-arg one (owner's query: apply_fn = false). ⛔ Owner runs `supabase/paypal-refund-ready-fix-2026-12.sql` (expects `true`), then Claude tests a refund in the sandbox. No code change needed.
+📅 Check-up: 2026-12-20 — has the owner approved? If not, ask once.
+✅ 12-17: step 1 DONE by Claude in Chrome — sandbox "Default Application" keys in `.env.local` (LIVE lines commented `# LIVE …`, restore after the test), token check OK; sandbox buyer = personal account `chris@surette.com` (sandbox). Step 2 SKIPPED for dev (PayPal cannot reach localhost; webhook paths are backstops — test later with a tunnel or after deploy).
+Owner steps (in order):
+1. PayPal Developer → Sandbox → create (or reuse) an app; put its sandbox client id + secret in `next-app/.env.local` with `PAYPAL_ENV=sandbox` (keep the live values aside — Netlify stays live).
+2. Same sandbox app → Webhooks → add `…/api/paypal/webhook` (a tunnel URL for dev) with events PAYMENT.AUTHORIZATION.CREATED, PAYMENT.AUTHORIZATION.VOIDED, PAYMENT.CAPTURE.COMPLETED, .DENIED, .REFUNDED, .REVERSED; put its id in `PAYPAL_WEBHOOK_ID` in `.env.local`.
+3. Run `supabase/payment-review-2026-12.sql` in Supabase (additive; old checkout keeps working because it never sets `authorized`). ⚠️ It also schedules the 15-min sweep against production, which answers 404 harmlessly until the code is deployed.
+4. Optional: Cloudflare Turnstile secret → `TURNSTILE_SECRET_KEY` in `.env.local` (and later Netlify).
+5. Make the hidden $1 test product (or tell Claude to).
+Then Claude runs the 12-point sandbox plan in `features/payment-review.md`, deletes the test orders, reports.
+After the owner approves the sandbox: PayPal LIVE account → confirm **Authorize** is allowed (Account settings → Payments; most business accounts allow it), add the two AUTHORIZATION events to the LIVE webhook, set `TURNSTILE_SECRET_KEY` on Netlify, then staging sync + push.
+📅 Check-up: 2026-12-20 — has the owner done steps 1–3? If yes, run the sandbox plan.
 
-1. ⛔ **Owner: run `supabase/buy-receipts-finderpawn-extra-2026-12.sql`** in the Supabase SQL editor. It is safe to re-run. Its verify queries should return 3 columns, 1 check and 1 trigger. Until it runs, receipt pages on dev 3007 say "could not be loaded" (dev reads the live database), and so would production after a push.
-2. **Owner: push** this together with (31) and (30). It is one push; all three are staged.
+## 🟡 2026-12-13 (32) — 🪪 Buy receipts: Apt · Work phone · Marks/scars/tattoos — ✅ LIVE 12-13 (33): SQL run, pushed, deployed, checked in Chrome; only the first real receipt is left
+
+1. ✅ (12-13 (33), owner) ~~Owner: run `supabase/buy-receipts-finderpawn-extra-2026-12.sql`~~ in the Supabase SQL editor. It is safe to re-run. Its verify queries should return 3 columns, 1 check and 1 trigger. Until it runs, receipt pages on dev 3007 say "could not be loaded" (dev reads the live database), and so would production after a push.
+2. ✅ (12-13 (33)) ~~Owner: push~~ — pushed and deployed with (31) and (30). It is one push; all three are staged.
 3. **First real receipt** after the push: type an Apt, work phone and marks, save, and check that the shop and seller copies show "…, Apt 4B" and nothing else new. Then Copy → Fill FinderPawn and check that FinderPawn's Apt, Work Phone and Marks boxes fill. Don't submit. 📅 Check by **2026-12-20**.
 
-## 🟡 2026-12-13 (31) — 🏷️ Best Offer in the bulk eBay review window — BUILT + STAGED, **not pushed**; no SQL, no env vars (one push with (30))
+## 🟡 2026-12-13 (31) — 🏷️ Best Offer in the bulk eBay review window — ✅ LIVE 12-13 (33) (pushed + deployed with (30) and (32)); first real bulk submit left
 
 Record `CHANGELOG.md` 2026-12-13 (31); rule `DECISIONS.md` top entry.
 
 1. ✅ 2026-12-13 (31): seen on dev in Chrome, read-only, all as listed (`CHANGELOG.md` (31)). Was: **Claude: look on dev in Chrome (read-only, never Submit)**. Products → tick 2 items → Actions → sync to eBay → the Best Offer section is under Shipping with the item's saved choice; ticking shows the minimum box and the Today line; the carry box shows on item 1 and not on the last; Skip changes nothing. Also re-measure (30) with `md:min-h-svh` (1366×583: 8 rows, page scrolls).
-2. ◻ **Owner: push** (with (30)).
+2. ✅ (12-13 (33)) ~~Owner: push~~ — pushed and deployed.
 3. ◻ **First real bulk submit with offers on:** the listing shows Make Offer on eBay, the table chip reads "Live + Offer", and an item with a minimum declines offers under it (eBay → Seller Hub → the listing → Best Offer settings). Decision rule: all right → close; offers missing on eBay → the item's drawer eBay section shows what was saved; report before changing code.
 
-## 🟡 2026-12-13 (30) — 🗂️ Admin → Products table keeps 8 rows on a short laptop screen; page scrolls — BUILT + STAGED, **not pushed**; no SQL, no env vars
+## 🟡 2026-12-13 (30) — 🗂️ Admin → Products table keeps 8 rows on a short laptop screen; page scrolls — ✅ LIVE 12-13 (33) (pushed + deployed); owner's laptop look left
 
 Record `CHANGELOG.md` 2026-12-13 (30); rule `DECISIONS.md` top entry.
 
-1. ◻ **Owner: push** (staging synced).
+1. ✅ (12-13 (33)) ~~Owner: push~~ — pushed and deployed.
 2. ◻ **Owner's look on the LAPTOP after the push** (now `md:min-h-svh`, see (31)): Admin → Products shows 8 rows (scroll the page down a little if the top ones are cut off). The mouse wheel over the table scrolls the table, then the page at its ends. Dragging a row to reorder still auto-scrolls. On the desk monitor nothing should look different. If 8 is too many or too few: change `md:min-h-[630px]` (69px per row).
 
 ## 🟡 2026-12-13 (28) — 📦 Label area folds on shipped orders — ✅ LIVE 12-13 (29), checked in Chrome

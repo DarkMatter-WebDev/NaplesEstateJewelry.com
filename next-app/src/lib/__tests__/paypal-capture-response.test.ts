@@ -84,13 +84,17 @@ describe('PayPal capture declines', () => {
 
   it('the routes and the button handle the decline before the "do not pay again" lock', () => {
     const read = (...p: string[]) => readFileSync(join(process.cwd(), ...p), 'utf8');
+    // Payment review (2026-12-17): the route holds through holdApprovedOrder;
+    // the decline check comes before the "unknown" lock there.
     const route = read('src', 'app', 'api', 'paypal', 'capture-order', 'route.ts');
     expect(route).toContain("code: 'card_declined'");
-    const declineAt = route.indexOf('isPayPalCaptureDecline(issues, recovered.status)');
-    const unknownAt = route.indexOf("error: 'PayPal is still resolving this payment.");
+    expect(route.indexOf("case 'declined':")).toBeLessThan(route.indexOf("case 'unknown':"));
+    const hold = read('src', 'lib', 'payment-review-server.ts');
+    const declineAt = hold.indexOf('isPayPalCaptureDecline(issues, recovered.status)');
+    const unknownAt = hold.indexOf("return { kind: 'unknown'");
     expect(declineAt).toBeGreaterThan(0);
     expect(declineAt).toBeLessThan(unknownAt);
-    expect(route).toContain("console.error('PayPal capture issue:'");
+    expect(hold).toContain("console.error('PayPal authorize issue:'");
 
     const button = read('src', 'components', 'checkout', 'PayPalCheckoutButton.tsx');
     const buttonDecline = button.indexOf("result?.code === 'card_declined'");

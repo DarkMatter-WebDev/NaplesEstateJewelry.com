@@ -7,6 +7,7 @@ import { payPageTotals } from '@/lib/remote-sale';
 import { normalizeUsState } from '@/lib/us-address';
 import { normalizePhoneNumber } from '@/lib/phone';
 import type { RemoteWireBlock } from '@/lib/remote-sale';
+import PendingReviewNotice from '@/components/checkout/PendingReviewNotice';
 
 export type PayInvoiceItem = { id: string; title: string; detail: string; image: string | null; price: number };
 
@@ -65,7 +66,7 @@ export default function PayInvoiceClient({ data, locale, paypalClientId }: { dat
   const payOnline = data.payOnline !== false;
   const wire = data.wire ?? null;
   const [form, setForm] = useState(data.prefill);
-  const [paid, setPaid] = useState<{ orderNumber: string } | null>(null);
+  const [paid, setPaid] = useState<{ orderNumber: string; pendingReview?: boolean } | null>(null);
   const set = (patch: Partial<typeof form>) => setForm((current) => ({ ...current, ...patch }));
 
   const stateCode = data.ships ? normalizeUsState(form.state) : null;
@@ -81,6 +82,14 @@ export default function PayInvoiceClient({ data, locale, paypalClientId }: { dat
     if (!form.city.trim()) missing.push(isEs ? 'ciudad' : 'city');
     if (!stateCode) missing.push(isEs ? 'estado' : 'state');
     if (!/^\d{5}(-\d{4})?$/.test(form.postal_code.trim())) missing.push('ZIP');
+  }
+
+  if (paid?.pendingReview) {
+    return (
+      <div className="max-w-2xl mx-auto px-6 py-16" role="status">
+        <PendingReviewNotice isEs={isEs} orderNumber={paid.orderNumber} email={form.email.trim()} />
+      </div>
+    );
   }
 
   if (paid) {
@@ -212,7 +221,7 @@ export default function PayInvoiceClient({ data, locale, paypalClientId }: { dat
               locale,
             })}
             onOrderId={() => {}}
-            onSuccess={(result) => { setPaid({ orderNumber: result.orderNumber }); window.scrollTo({ top: 0 }); }}
+            onSuccess={(result) => { setPaid({ orderNumber: result.orderNumber, pendingReview: result.pendingReview === true }); window.scrollTo({ top: 0 }); }}
           />
         ) : (
           <p className="text-sm" style={{ color: 'var(--color-error)' }}>{isEs ? 'El pago en línea no está disponible ahora. Llámenos al (239) 404-8505.' : 'Online payment is not available right now. Call (239) 404-8505.'}</p>

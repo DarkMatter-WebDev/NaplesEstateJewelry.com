@@ -99,6 +99,13 @@ export type CreatePayPalOrderInput = {
    */
   intent?: 'CAPTURE' | 'AUTHORIZE';
   /**
+   * Payment review (2026-12-17): ask the card's bank to verify EVERY card-form
+   * payment (3-D Secure `SCA_ALWAYS`). Only for the card boxes — a PayPal /
+   * Venmo / wallet order keeps PayPal's own checks. Omitted = PayPal's default
+   * (SCA_WHEN_REQUIRED), byte-for-byte the old request.
+   */
+  scaAlways?: boolean;
+  /**
    * Only for a retry after a declined payment (2026-10-28): the PayPal order
    * being replaced. Mixed into the PayPal-Request-Id (never the request body) so
    * the retry gets a NEW PayPal order — the same id would hand back the declined
@@ -197,10 +204,14 @@ export function buildPayPalOrderRequest(input: CreatePayPalOrderInput): Record<s
   }
 
   return {
-    // An unchanged 'CAPTURE' keeps every existing checkout request — and so its
-    // payPalCreateRequestId idempotency key — byte-for-byte the same.
+    // Payment review (2026-12-17): every online checkout passes AUTHORIZE (a
+    // hold the owner captures). The default stays CAPTURE so an old caller's
+    // request — and its idempotency key — never changes silently.
     intent: input.intent ?? 'CAPTURE',
     purchase_units: [purchaseUnit],
+    ...(input.scaAlways
+      ? { payment_source: { card: { attributes: { verification: { method: 'SCA_ALWAYS' } } } } }
+      : {}),
     application_context: {
       brand_name: input.brandName ?? 'Naples Estate Jewelry',
       shipping_preference: input.shippingAddress ? 'SET_PROVIDED_ADDRESS' : 'NO_SHIPPING',

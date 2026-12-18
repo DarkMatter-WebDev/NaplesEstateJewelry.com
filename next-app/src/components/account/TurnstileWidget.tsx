@@ -91,10 +91,12 @@ type TurnstileWidgetProps = {
   /** Receives the fresh token, or null when it expires/errors. */
   onToken: (token: string | null) => void;
   isEs: boolean;
+  /** 'interaction-only' (the checkout pay box, 2026-12-17): invisible unless Cloudflare needs the visitor to click. */
+  appearance?: 'always' | 'interaction-only';
 };
 
 const TurnstileWidget = forwardRef<TurnstileHandle, TurnstileWidgetProps>(
-  function TurnstileWidget({ onToken, isEs }, ref) {
+  function TurnstileWidget({ onToken, isEs, appearance = 'always' }, ref) {
     const containerRef = useRef<HTMLDivElement | null>(null);
     const widgetIdRef = useRef<string | null>(null);
     // The latest onToken without re-rendering the widget when the parent re-renders.
@@ -122,6 +124,7 @@ const TurnstileWidget = forwardRef<TurnstileHandle, TurnstileWidgetProps>(
             language: isEs ? 'es' : 'en',
             theme: 'light',
             size: 'flexible',
+            appearance,
             callback: (token: string) => onTokenRef.current(token),
             'expired-callback': () => {
               // Expired tokens (300s) would fail server-side; mint a fresh one.
@@ -144,7 +147,7 @@ const TurnstileWidget = forwardRef<TurnstileHandle, TurnstileWidgetProps>(
           widgetIdRef.current = null;
         }
       };
-    }, [isEs]);
+    }, [isEs, appearance]);
 
     if (!turnstileEnabled) return null;
 

@@ -1334,6 +1334,9 @@ export async function acceptOffer(
   if (!offer.authorization_id) return fail(409, 'This offer has no PayPal hold.');
 
   const product = await loadOfferProduct(service, offer.product_id);
+  if (!product?.purchasable && (await heldProductIds(service, [offer.product_id])).has(offer.product_id)) {
+    return fail(409, 'This piece is held for an order waiting for your payment review. Approve or reject that order first; this offer stays open.');
+  }
   if (!product?.purchasable) {
     const closed = await closeWithRelease(service, offer, 'item_sold');
     if (closed) await sendBuyerEmailForStatus(service, closed, product?.product.title ?? 'your item', product?.product.title_es ?? null);
@@ -1512,6 +1515,19 @@ export async function settleOffersAfterPaidOrder(service: SupabaseClient, orderI
   if (productIds.length > 0) await closeOffersOnUnavailableProducts(service, productIds, offerId);
 }
 
+/**
+ * Pieces HELD for an order waiting for payment review (2026-12-17): they read
+ * Sold, but may come back if the owner rejects the payment. Offers on them stay
+ * open — never closed as "item sold" during the hold.
+ */
+async function heldProductIds(service: SupabaseClient, productIds: string[]): Promise<Set<string>> {
+  const ids = Array.from(new Set(productIds.filter(Boolean)));
+  if (ids.length === 0) return new Set();
+  const { data, error } = await service.from('products').select('id').in('id', ids).not('reserved_order_id', 'is', null);
+  if (error) return new Set(ids); // unreadable: treat as held → close nothing
+  return new Set((data ?? []).map((row) => String(row.id)));
+}
+
 async function closeOffersOnUnavailableProducts(service: SupabaseClient, productIds: string[], exceptOfferId: string | null): Promise<number> {
   const { data, error } = await service
     .from('product_offers')
@@ -1528,12 +1544,14 @@ async function closeOffersOnUnavailableProducts(service: SupabaseClient, product
     console.error('Offer close: product read failed — nothing closed.', loadError);
     return 0;
   }
+  const held = await heldProductIds(service, productIds);
   let closed = 0;
   for (const row of data) {
     const offer = normalizeOfferRow(row as unknown as Record<string, unknown>);
     if (offer.id === exceptOfferId) continue;
     const product = products.get(offer.product_id);
     if (product?.purchasable) continue;
+    if (held.has(offer.product_id)) continue;
     const wasOpen = offer.status === 'open';
     const done = await closeWithRelease(service, offer, 'item_sold', wasOpen ? {} : { notified_status: 'item_sold' });
     if (done && wasOpen) {

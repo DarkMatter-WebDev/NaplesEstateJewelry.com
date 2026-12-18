@@ -35,7 +35,7 @@ export async function POST(req: Request) {
 
   const { data: order, error } = await service
     .from('orders')
-    .select('id, payment_status, paypal_capture_id')
+    .select('id, payment_status, paypal_capture_id, paypal_authorization_id')
     .eq('id', orderId)
     .maybeSingle();
 
@@ -47,7 +47,8 @@ export async function POST(req: Request) {
 
   // Never cancel anything that was paid or has a capture id — that's a real sale
   // (or one under manual review). Leave it exactly as-is.
-  if (order.payment_status === 'paid' || order.paypal_capture_id) {
+  // A HELD order (payment review) is never cancelled from the browser.
+  if (order.payment_status === 'paid' || order.payment_status === 'authorized' || order.paypal_capture_id || order.paypal_authorization_id) {
     return NextResponse.json({ ok: true, alreadyPaid: true });
   }
 
@@ -58,8 +59,9 @@ export async function POST(req: Request) {
     .from('orders')
     .update({ order_status: 'cancelled', fulfillment_status: 'cancelled' })
     .eq('id', orderId)
-    .neq('payment_status', 'paid')
-    .is('paypal_capture_id', null);
+    .not('payment_status', 'in', '(paid,authorized)')
+    .is('paypal_capture_id', null)
+    .is('paypal_authorization_id', null);
 
   return NextResponse.json({ ok: true });
 }

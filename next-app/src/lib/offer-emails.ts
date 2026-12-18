@@ -40,11 +40,11 @@ export type OfferEmailInput = {
 
 export type BuiltEmail = { subject: string; html: string; text: string };
 
-function firstName(name: string): string {
+export function firstName(name: string): string {
   return name.trim().split(/\s+/)[0] || name.trim();
 }
 
-function frame(eyebrow: string, heading: string, bodyHtml: string, isEs: boolean): string {
+export function frame(eyebrow: string, heading: string, bodyHtml: string, isEs: boolean): string {
   const footer = `${escapeHtml(isEs ? '¿Preguntas? Llame o envíe un mensaje de texto al' : 'Questions? Call or text')} ${pinPhoneToOneLine(escapeHtml(BUSINESS_PHONE))}.`;
   return `
     <div style="margin:0;padding:0;background:#f8f6ef;">
@@ -76,7 +76,7 @@ function button(href: string, label: string): string {
   return `<p style="margin:18px 0 0;"><a href="${escapeHtml(href)}" style="display:inline-block;background:#735c00;color:#ffffff;font-size:14px;font-weight:700;text-decoration:none;padding:12px 24px;border-radius:999px;">${escapeHtml(label)}</a></p>`;
 }
 
-function p(text: string): string {
+export function p(text: string): string {
   return `<p style="margin:0 0 12px;">${text}</p>`;
 }
 

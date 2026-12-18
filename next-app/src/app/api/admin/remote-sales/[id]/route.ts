@@ -47,6 +47,7 @@ export async function POST(req: Request, { params }: Props) {
   const found = await findRemoteInvoiceById(service, id);
   if (!found) return NextResponse.json({ error: 'That invoice was not found.' }, { status: 404 });
   if (found.state === 'paid') return NextResponse.json({ error: 'This invoice is already paid.', invoice: cardData(found) }, { status: 409 });
+  if (found.state === 'held') return NextResponse.json({ error: 'The customer paid online — the payment is held for your review on the order page.', invoice: cardData(found) }, { status: 409 });
   if (found.state === 'cancelled') return NextResponse.json({ error: 'This invoice was cancelled.', invoice: cardData(found) }, { status: 409 });
 
   if (action === 'resend' || action === 'deadline') {

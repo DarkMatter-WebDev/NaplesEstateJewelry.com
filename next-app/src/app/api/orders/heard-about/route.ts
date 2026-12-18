@@ -40,7 +40,8 @@ export async function POST(req: Request) {
     .update({ heard_about: answer.heardAbout, heard_about_other: answer.heardAboutOther })
     .eq('id', orderId)
     .eq('order_number', orderNumber)
-    .eq('payment_status', 'paid')
+    // A held order (payment review, 2026-12-17) may answer too.
+    .in('payment_status', ['paid', 'authorized'])
     .is('heard_about', null)
     .select('id');
   if (error) {

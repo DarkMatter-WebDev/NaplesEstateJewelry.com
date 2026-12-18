@@ -330,6 +330,7 @@ export interface LabelOrderRow {
 export function labelBlocker(order: LabelOrderRow, carrier: LabelCarrier = 'USPS'): string | null {
   if (order.deleted_at) return 'This order is in the Recycle Bin.';
   if (order.shipping_method !== 'shipping') return 'Only shipping orders get a label.';
+  if (String(order.payment_status ?? '').toLowerCase() === 'authorized') return 'The payment is held for review — Approve & capture it first.';
   if (String(order.payment_status ?? '').toLowerCase() !== 'paid') return 'The order is not paid yet.';
   if (carrier === 'USPS' && Number(order.subtotal) >= LABEL_MAX_SUBTOTAL) return 'Orders of $5,000 and up travel Registered Mail — buy that label at the counter, or switch to UPS.';
   const address = addressFields(order.shipping_address);

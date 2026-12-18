@@ -225,6 +225,8 @@ const STATUS_ES: Record<string, string> = {
   failed: 'Pago rechazado',
   refunded: 'Reembolsado',
   partially_refunded: 'Reembolso parcial',
+  authorized: 'Autorizado · en revisión',
+  voided: 'Liberado · sin cobro',
   packed: 'Empacado',
   shipped: 'Enviado',
   picked_up: 'Recogido',

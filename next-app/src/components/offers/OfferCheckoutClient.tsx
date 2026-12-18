@@ -27,6 +27,7 @@ import {
 import { isUnitedStatesCountry, normalizeUsState, normalizeUsZip, US_STATES } from '@/lib/us-address';
 import { normalizePhoneNumber } from '@/lib/phone';
 import { composeFullName, formatFullName } from '@/lib/person-name';
+import PendingReviewNotice from '@/components/checkout/PendingReviewNotice';
 
 /**
  * The buyer's side of "Make an Offer" (owner, 2026-10-15, mockup v2), two modes:
@@ -135,6 +136,8 @@ export default function OfferCheckoutClient({
   const [agreed, setAgreed] = useState(false);
   const [held, setHeld] = useState<OfferHeld | null>(null);
   const [paidOrder, setPaidOrder] = useState<string | null>(null);
+  // Payment review (2026-12-17): the Buy-link payment is held for the owner, not charged.
+  const [paidPending, setPaidPending] = useState(false);
 
   // The short success screen replaces a long form while the page is still
   // scrolled to the PayPal button: on a phone the buyer landed on the footer
@@ -231,6 +234,15 @@ export default function OfferCheckoutClient({
           .offer-watch-email { overflow-wrap: anywhere; }
           .offer-watch-spam { margin-top: 0.25rem; font-size: 0.8rem; color: var(--color-on-surface-variant); }
         `}</style>
+      </div>
+    );
+  }
+
+  if (paidOrder && paidPending) {
+    return (
+      <div className="max-w-2xl mx-auto px-6 py-16">
+        <PendingReviewNotice isEs={isEs} orderNumber={paidOrder} />
+        <div className="text-center"><a href={`${prefix}/shop`} className="gold-button">{isEs ? 'Volver a la tienda' : 'Back to Shop'}</a></div>
       </div>
     );
   }
@@ -588,7 +600,7 @@ export default function OfferCheckoutClient({
                     quotedTotal: totals?.total ?? null,
                   })}
                   onOrderId={(id) => { orderIdRef.current = id; }}
-                  onSuccess={({ orderNumber }) => setPaidOrder(orderNumber)}
+                  onSuccess={({ orderNumber, pendingReview }) => { setPaidPending(pendingReview === true); setPaidOrder(orderNumber); }}
                 />
               )}
               {offerFlow && (

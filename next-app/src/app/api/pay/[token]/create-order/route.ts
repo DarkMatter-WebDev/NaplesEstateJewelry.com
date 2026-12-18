@@ -10,6 +10,13 @@ import { loadBullionTaxFree } from '@/lib/bullion-sale-server';
 import { loadOrderTaxExemption } from '@/lib/tax-exempt-server';
 import { findRemoteInvoiceByToken } from '@/lib/remote-sale-server';
 import { isProductPurchasable } from '@/types/product';
+import { exceedsOnlineLimit } from '@/lib/payment-review';
+import {
+  checkoutContextFromRequest,
+  loadPaymentReviewSettings,
+  saveCheckoutContext,
+  verifyCheckoutBotToken,
+} from '@/lib/payment-review-server';
 
 /**
  * POST /api/pay/<token>/create-order — the customer pressed PayPal or Debit or
@@ -48,6 +55,8 @@ export async function POST(req: Request, { params }: Props) {
   if (found.state !== 'open') {
     const message = found.state === 'paid'
       ? (isEs ? 'Esta factura ya está pagada.' : 'This invoice has already been paid.')
+      : found.state === 'held'
+        ? (isEs ? 'Ya recibimos su pago para esta factura; está pendiente de revisión.' : 'We already received your payment for this invoice; it is pending review.')
       : found.state === 'expired'
         ? (isEs ? 'Este enlace de pago venció. Llámenos y se lo enviamos de nuevo.' : 'This payment link has expired. Call us and we will send it again.')
         : (isEs ? 'Esta factura fue cancelada.' : 'This invoice was cancelled.');
@@ -70,6 +79,13 @@ export async function POST(req: Request, { params }: Props) {
         { status: 409 },
       );
     }
+  }
+
+  // Payment review (2026-12-17): same bot check, limit and hold as the web checkout.
+  const reviewSettings = await loadPaymentReviewSettings(service);
+  const botCheck = reviewSettings.botCheck ? await verifyCheckoutBotToken(body?.botToken, ip) : 'off';
+  if (botCheck === 'failed') {
+    return NextResponse.json({ error: 'Bot check failed.', code: 'bot_check_failed' }, { status: 403 });
   }
 
   const address = customer.value.address;
@@ -113,6 +129,9 @@ export async function POST(req: Request, { params }: Props) {
     .is('paypal_capture_id', null)
     .select('id')
     .maybeSingle();
+  if (exceedsOnlineLimit(totals.total, reviewSettings)) {
+    return NextResponse.json({ error: 'Over the online payment limit.', code: 'over_online_limit' }, { status: 409 });
+  }
   if (updateError || !updated) {
     console.error('pay-invoice order update error:', updateError);
     return NextResponse.json({ error: isEs ? 'No se pudo iniciar el pago.' : 'Could not start payment.' }, { status: 500 });
@@ -120,6 +139,7 @@ export async function POST(req: Request, { params }: Props) {
   // The language of the page they pay on is the language of their receipt (2026-11-21).
   await saveOrderLanguage(service, order.id, isEs ? 'es' : 'en');
   await upsertOrderInvoice(service, order.id);
+  await saveCheckoutContext(service, order.id, checkoutContextFromRequest(req, botCheck));
 
   // After a declined payment the retry must get a NEW PayPal order, not the
   // declined one back (lib/paypal.ts requestIdSalt, 2026-10-28).
@@ -157,6 +177,8 @@ export async function POST(req: Request, { params }: Props) {
         }
         : null,
       requestIdSalt,
+      intent: 'AUTHORIZE',
+      scaAlways: reviewSettings.scaAlways && body?.paymentMethod === 'card',
     });
     const { error: linkError } = await service.from('orders').update({ paypal_order_id: paypalOrder.id }).eq('id', order.id);
     if (linkError) throw new Error(`Could not link the PayPal order: ${linkError.message}`);

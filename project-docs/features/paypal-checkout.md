@@ -1,4 +1,6 @@
-﻿# PayPal Checkout
+# PayPal Checkout
+
+> ⚠️ **2026-12-17: Payment review built (not live yet).** Once deployed, `/api/paypal/capture-order` HOLDS (authorizes) instead of capturing, and the owner captures from the order page. See `features/payment-review.md`. The flow below describes the live (capture-on-approve) behaviour until then.
 
 Live PayPal payment processing on the existing `/checkout` page. Replaced the old
 manual "Submit Order" (unpaid contact-to-buy) button. **Status: LIVE in production since 2026-07-09** (`PAYPAL_ENV=live` with the matching live app credentials in Netlify) â€” see the

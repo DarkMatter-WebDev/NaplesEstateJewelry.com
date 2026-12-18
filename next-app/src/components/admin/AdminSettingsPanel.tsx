@@ -7,6 +7,7 @@ import AdminShopVisibilityPanel from './AdminShopVisibilityPanel';
 import AdminStoreHoursPanel from './AdminStoreHoursPanel';
 import AdminHomeBannerPanel from './AdminHomeBannerPanel';
 import AdminWireDetailsPanel from './AdminWireDetailsPanel';
+import AdminPaymentSecurityPanel from './AdminPaymentSecurityPanel';
 import AdminGoogleReviewsPanel from './AdminGoogleReviewsPanel';
 import AdminSpecialPricePanel from './AdminSpecialPricePanel';
 import AdminDeliveryTrackingPanel from './AdminDeliveryTrackingPanel';
@@ -346,6 +347,7 @@ export default function AdminSettingsPanel() {
         <AdminStoreHoursPanel />
         <AdminHomeBannerPanel />
         <AdminWireDetailsPanel />
+        <AdminPaymentSecurityPanel />
         <AdminGoogleReviewsPanel />
         <AdminSpecialPricePanel />
         <AdminDeliveryTrackingPanel />

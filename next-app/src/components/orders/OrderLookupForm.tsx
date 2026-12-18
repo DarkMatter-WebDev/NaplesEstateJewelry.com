@@ -113,7 +113,14 @@ export default function OrderLookupForm({ locale, initialOrderNumber }: { locale
               <p className="text-xs" style={muted}>{formatOrderDate(order.placedAt)}{order.firstName ? ` · ${order.firstName}` : ''}</p>
             </div>
             <div className="text-right text-sm">
-              <div><span style={muted}>{isEs ? 'Pago: ' : 'Payment: '}</span><strong>{orderStatusLabel(order.paymentStatus)}</strong></div>
+              <div><span style={muted}>{isEs ? 'Pago: ' : 'Payment: '}</span><strong>{
+                // Payment review (2026-12-17): a hold is never shown as paid.
+                order.paymentStatus === 'authorized'
+                  ? (isEs ? 'Autorizado — aún sin cobrar, en revisión' : 'Authorized — not charged yet, pending review')
+                  : order.paymentStatus === 'voided'
+                    ? (isEs ? 'Cancelado — no se cobró' : 'Cancelled — not charged')
+                    : orderStatusLabel(order.paymentStatus)
+              }</strong></div>
               <div><span style={muted}>{isEs ? 'Estado: ' : 'Status: '}</span><strong>{orderStatusLabel(order.fulfillmentStatus)}</strong></div>
             </div>
           </div>

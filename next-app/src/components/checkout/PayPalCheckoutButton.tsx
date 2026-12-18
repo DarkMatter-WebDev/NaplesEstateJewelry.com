@@ -6,6 +6,7 @@ import { formatCheckoutCurrency, type OrderQuote } from '@/lib/checkout-pricing'
 import { buildCardBillingAddress, cardFieldsProblem, EMPTY_BILLING_FORM, isPickupMethod, type BillingForm } from '@/lib/card-billing';
 import { AppIcon } from '@/components/AppIcon';
 import CardBillingInputs from '@/components/checkout/CardBillingInputs';
+import TurnstileWidget, { type TurnstileHandle } from '@/components/account/TurnstileWidget';
 import {
   CARD_FIELD_STYLE,
   loadGooglePayJs,
@@ -177,7 +178,8 @@ export default function PayPalCheckoutButton({
   needsInfoConfirmation: boolean;
   getPayload: () => PayPalPayload;
   onOrderId: (orderId: string) => void;
-  onSuccess: (result: { orderId: string; orderNumber: string }) => void;
+  /** `pendingReview` (2026-12-17): the payment is HELD for the owner's review, not charged. */
+  onSuccess: (result: { orderId: string; orderNumber: string; pendingReview?: boolean }) => void;
   /** Called when an error may be caused by an item selling out (create-order
    *  rejection, capture conflict, or a generic PayPal error) so the parent can
    *  re-check live stock and update the summary. */
@@ -246,6 +248,10 @@ export default function PayPalCheckoutButton({
   const googlePayRef = useRef<{ client: GooglePaymentsClient; config: GooglePayConfig; googlepay: PayPalGooglePay } | null>(null);
   // The Google Pay order the sheet approved, finished after the sheet closes.
   const pendingGooglePayRef = useRef<{ orderId: string; needsPayerAction: boolean } | null>(null);
+  // Invisible Cloudflare bot check (payment review, 2026-12-17). Single-use
+  // token: reset after every create-order so the next attempt gets a new one.
+  const botRef = useRef<TurnstileHandle | null>(null);
+  const botTokenRef = useRef<string | null>(null);
   useEffect(() => {
     createOrderUrlRef.current = createOrderUrl;
     cancelOnAbandonRef.current = cancelOnAbandon;
@@ -318,8 +324,13 @@ export default function PayPalCheckoutButton({
         body: JSON.stringify({
           ...getPayloadRef.current(),
           ...(freshPayPalOrderRef.current ? { newPayPalOrder: true } : {}),
+          paymentMethod: method,
+          ...(botTokenRef.current ? { botToken: botTokenRef.current } : {}),
         }),
       });
+      // Tokens are single-use: mint the next one now.
+      botTokenRef.current = null;
+      botRef.current?.reset();
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.paypalOrderId) {
         // Carry the server's machine-readable rejection code (if any) so the
@@ -402,6 +413,22 @@ export default function PayPalCheckoutButton({
           showDeclined();
           return 'declined';
         }
+        if (result?.code === 'item_taken' || result?.code === 'payment_mismatch') {
+          // Held then released at once (another buyer's hold won, or the
+          // amount did not match) — NOT charged. A fresh order is needed.
+          changeStage('idle');
+          handledErrorRef.current = true;
+          freshPayPalOrderRef.current = true;
+          if (result?.code === 'item_taken') onAvailabilityIssueRef.current?.();
+          setMessage(
+            result?.code === 'item_taken'
+              ? checkoutErrorMessageForCode('item_taken', isEsRef.current)
+              : (isEsRef.current
+                ? 'No pudimos completar este pago y la retención se liberó. NO se le ha cobrado. Llámenos al (239) 404-8505.'
+                : 'We could not complete this payment and the hold was released. You have NOT been charged. Please call (239) 404-8505.'),
+          );
+          return 'stopped';
+        }
         if (result?.paymentCaptured || result?.paymentStatusUnknown) {
           const recoveryReason: CaptureRecovery['reason'] = result?.itemConflict
             ? 'conflict'
@@ -446,7 +473,7 @@ export default function PayPalCheckoutButton({
       createdOrderIdRef.current = null;
       clearCaptureRecovery();
       clearUnknownErrorCount(); // fresh slate: their next checkout starts un-escalated
-      onSuccessRef.current({ orderId: result.orderId, orderNumber: result.orderNumber });
+      onSuccessRef.current({ orderId: result.orderId, orderNumber: result.orderNumber, pendingReview: result.pendingReview === true });
       return 'paid';
     } catch (err) {
       changeStage('idle');
@@ -1060,6 +1087,12 @@ export default function PayPalCheckoutButton({
             : 'Complete your payment details in the secure PayPal window. Your payment will not be processed until you review and submit them. To cancel, close the PayPal window using the × in the corner.'}
         </p>
       )}
+      <TurnstileWidget
+        ref={botRef}
+        isEs={isEs}
+        appearance="interaction-only"
+        onToken={(token) => { botTokenRef.current = token; }}
+      />
       {paymentStage === 'processing' && (
         <p className="text-sm" style={{ color: 'var(--color-on-surface-variant)' }}>
           {isEs

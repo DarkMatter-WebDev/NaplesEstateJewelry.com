@@ -25,6 +25,7 @@ vi.mock('@/lib/supabase/service', () => ({
         const chain = {
           eq: (col: string, val: unknown) => { entry.filters.push(`eq:${col}=${String(val)}`); return chain; },
           is: (col: string, val: unknown) => { entry.filters.push(`is:${col}=${String(val)}`); return chain; },
+          in: (col: string, val: unknown[]) => { entry.filters.push(`in:${col}=${val.join(',')}`); return chain; },
           select: async () => updateResult,
         };
         return chain;
@@ -98,7 +99,7 @@ describe('POST /api/orders/heard-about', () => {
       'table:orders',
       `eq:id=${ORDER_ID}`,
       'eq:order_number=NEJ-20261029-K7Q2M',
-      'eq:payment_status=paid',
+      'in:payment_status=paid,authorized',
       'is:heard_about=null',
     ]);
   });
@@ -124,7 +125,7 @@ describe('wiring', () => {
   it('the Order Received screen renders the card with the captured order id', () => {
     const checkout = src('components/checkout/CheckoutClient.tsx');
     expect(checkout).toContain('<HeardAboutCard orderId={createdOrder.orderId} orderNumber={createdOrder.orderNumber} isEs={isEs} />');
-    expect(checkout).toContain('onSuccess={({ orderId, orderNumber }) => {');
+    expect(checkout).toContain('onSuccess={({ orderId, orderNumber, pendingReview }) => {');
   });
 
   it('the admin order page selects both columns and survives a database without them', () => {

@@ -704,8 +704,18 @@ export default function OrdersPanel({
             onChange={(e) => setSearch(e.target.value)}
             className="form-field mb-3 w-full md:mb-0 md:min-w-60 md:flex-1"
           />
+          {/* Payment review (2026-12-17): held payments first, with a count. */}
+          {!isTrash && orders.some((order) => order.payment_status === 'authorized') && (
+            <button
+              type="button"
+              className="gold-button mb-3 text-sm md:mb-0"
+              onClick={() => setPaymentFilter(paymentFilter === 'authorized' ? '' : 'authorized')}
+            >
+              Payment review · {orders.filter((order) => order.payment_status === 'authorized').length}
+            </button>
+          )}
           <div className="grid grid-cols-2 gap-2 md:contents">
-            <Filter label="Payment" value={paymentFilter} setValue={setPaymentFilter} options={['unpaid', 'pending', 'paid', 'failed', 'refunded', 'partially_refunded']} />
+            <Filter label="Payment" value={paymentFilter} setValue={setPaymentFilter} options={['authorized', 'unpaid', 'pending', 'paid', 'voided', 'failed', 'refunded', 'partially_refunded']} />
             <Filter label="Fulfillment" value={fulfillmentFilter} setValue={setFulfillmentFilter} options={['pending', 'packed', 'shipped', 'picked_up', 'cancelled']} />
             <Filter label="Order" value={orderFilter} setValue={setOrderFilter} options={['open', 'completed', 'cancelled', 'refunded']} />
           </div>

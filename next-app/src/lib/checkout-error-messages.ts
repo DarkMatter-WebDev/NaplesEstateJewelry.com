@@ -64,6 +64,25 @@ export function checkoutErrorMessageForCode(
       return isEs
         ? 'Su pago fue rechazado por el banco de la tarjeta o por PayPal. NO se le ha cobrado. Puede intentarlo de nuevo arriba con otra tarjeta o con su cuenta de PayPal, o llámenos al (239) 404-8505 y le ayudamos a completar su compra.'
         : 'Your payment was declined by your card’s bank or by PayPal. You have NOT been charged. You can try again above with a different card or your PayPal account, or call us at (239) 404-8505 and we’ll help you complete your purchase.';
+    // Payment review (owner, 2026-12-17): online card / PayPal orders stop at
+    // the largest online order (Payment security setting, $10,000 to start); above it the buyer pays by bank wire.
+    case 'over_online_limit':
+      return isEs
+        ? 'Este pedido supera nuestro límite para pagos en línea con tarjeta o PayPal, así que se paga por transferencia bancaria. NO se le ha cobrado. Llámenos o envíenos un mensaje de texto al (239) 404-8505 y le enviamos las instrucciones.'
+        : 'This order is above our limit for online card and PayPal payments, so it is paid by bank wire. You have NOT been charged. Call or text (239) 404-8505 and we’ll send you the wire instructions.';
+    // The other buyer's hold took the piece first; this buyer's hold was released.
+    case 'item_taken':
+      return isEs
+        ? 'Lo sentimos, otro cliente acaba de reservar esta pieza. NO se le ha cobrado y la retención en su pago se liberó.'
+        : 'Sorry, another buyer just reserved this piece. You have NOT been charged, and the hold on your payment was released.';
+    case 'bot_check_failed':
+      return isEs
+        ? 'No pudimos verificar este navegador. NO se le ha cobrado. Recargue la página e intente de nuevo, o llámenos al (239) 404-8505.'
+        : 'We couldn’t verify this browser. You have NOT been charged. Reload the page and try again, or call (239) 404-8505.';
+    case 'too_many_attempts':
+      return isEs
+        ? 'Demasiados intentos de pago. NO se le ha cobrado. Espere un momento o llámenos al (239) 404-8505.'
+        : 'Too many payment attempts. You have NOT been charged. Please wait a while or call (239) 404-8505.';
     default:
       return null;
   }

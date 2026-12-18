@@ -124,6 +124,8 @@ export default async function PayInvoicePage({ params }: Props) {
     const state = !found ? 'missing' : soldPiece ? 'sold' : found.state === 'open' ? 'offline' : found.state;
     const title = state === 'paid'
       ? (isEs ? 'Esta factura ya está pagada' : 'This invoice has been paid')
+      : state === 'held'
+        ? (isEs ? 'Recibimos su pago — pendiente de revisión' : 'Payment received — pending review')
       : state === 'sold'
         ? (isEs ? 'Lo sentimos, una pieza se vendió' : 'Sorry, a piece on this invoice has sold')
         : state === 'expired'
@@ -133,6 +135,8 @@ export default async function PayInvoicePage({ params }: Props) {
             : (isEs ? 'Esta factura ya no está disponible' : 'This invoice is no longer available');
     const body = state === 'paid'
       ? (isEs ? 'Su recibo está en su correo electrónico. ¡Gracias!' : 'Your receipt is in your email. Thank you!')
+      : state === 'held'
+        ? (isEs ? 'Su pago está autorizado, aún no cobrado. Le enviaremos un correo cuando lo aprobemos.' : 'Your payment is authorized, not charged yet. We will email you when we approve it.')
       : state === 'expired'
         ? (isEs ? 'No se le ha cobrado nada. Llámenos y se lo enviamos de nuevo.' : 'You have not been charged. Call us and we will send it again.')
         : state === 'offline'

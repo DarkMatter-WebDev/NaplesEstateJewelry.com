@@ -140,7 +140,9 @@ export function loadPayPalSdk(clientId: string, currency: string): Promise<void>
     const params = new URLSearchParams({
       'client-id': clientId,
       currency,
-      intent: 'capture',
+      // Payment review (owner, 2026-12-17): every checkout order is AUTHORIZE —
+      // a hold the owner captures. Must match the server's order intent.
+      intent: 'authorize',
       // card-fields / applepay / googlepay = Advanced Checkout (2026-10-28). Each
       // is only shown when PayPal says this account and this buyer are eligible.
       components: 'buttons,card-fields,applepay,googlepay',

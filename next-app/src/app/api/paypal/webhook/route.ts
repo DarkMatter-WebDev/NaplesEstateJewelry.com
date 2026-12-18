@@ -6,6 +6,7 @@ import { finalizePaidOrder, notifyItemConflict } from '@/lib/order-finalize';
 import { payPalCumulativeRefund, relatedPayPalCaptureId } from '@/lib/paypal-webhook';
 import { scheduleProductStatusHooks } from '@/lib/product-status-hooks';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { holdApprovedOrder, logPaymentEvent, releaseFromPayPal } from '@/lib/payment-review-server';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -148,6 +149,12 @@ export async function POST(req: Request) {
     internalOrderId = data?.id ?? null;
   }
 
+  // Authorization events (payment review): the resource IS the authorization.
+  if (!internalOrderId && eventType.startsWith('PAYMENT.AUTHORIZATION') && typeof resource.id === 'string') {
+    const { data } = await service.from('orders').select('id').eq('paypal_authorization_id', resource.id).maybeSingle();
+    internalOrderId = data?.id ?? null;
+  }
+
   let claim: WebhookClaim;
   try {
     claim = await claimWebhookEvent(service, event, internalOrderId);
@@ -216,7 +223,9 @@ export async function POST(req: Request) {
         const { data: captureOrder, error: captureRecordError } = await service
           .from('orders')
           .update({
-            payment_status: capturedState ? orderRow.payment_status : 'pending',
+            // A HELD order (payment review) must stay 'authorized' so the
+            // capture function takes the held-order path, not the race path.
+            payment_status: capturedState || orderRow.payment_status === 'authorized' ? orderRow.payment_status : 'pending',
             payment_reference: captureId,
             paypal_capture_id: captureId,
             payment_response: event as object,
@@ -258,13 +267,52 @@ export async function POST(req: Request) {
           }
         }
       }
+    } else if (
+      (eventType === 'PAYMENT.AUTHORIZATION.CREATED' || eventType === 'PAYMENT.AUTHORIZATION.VOIDED')
+      && internalOrderId
+    ) {
+      // Payment review (2026-12-17). CREATED = backstop for a hold whose
+      // browser died before /capture-order finished; VOIDED = PayPal released
+      // the hold itself (or confirms our own release — then a no-op).
+      const { data: heldRow, error: heldError } = await service
+        .from('orders')
+        .select('id, order_number, total, payment_status, paypal_order_id, paypal_authorization_id')
+        .eq('id', internalOrderId)
+        .maybeSingle();
+      if (heldError) throw heldError;
+      if (heldRow) {
+        if (eventType === 'PAYMENT.AUTHORIZATION.CREATED') {
+          if (heldRow.payment_status === 'unpaid' && heldRow.paypal_order_id && !heldRow.paypal_authorization_id) {
+            const outcome = await holdApprovedOrder(service, { paypalOrderId: heldRow.paypal_order_id, order: heldRow });
+            if (outcome.kind === 'error' || outcome.kind === 'unknown') throw new Error(`Webhook hold failed: ${outcome.message}`);
+          }
+        } else if (heldRow.payment_status === 'authorized') {
+          const status = String(resource.status ?? '').toUpperCase() === 'EXPIRED' ? 'EXPIRED' : 'VOIDED';
+          await releaseFromPayPal(service, heldRow.id, status);
+        }
+      }
     } else if (eventType === 'PAYMENT.CAPTURE.DENIED' || eventType === 'PAYMENT.CAPTURE.DECLINED') {
-      const { error: deniedError } = await service.rpc('apply_paypal_order_event', {
-        p_order_id: internalOrderId,
-        p_event: 'denied',
-        p_payment_response: event as object,
-      });
-      if (deniedError) throw deniedError;
+      const { data: deniedRow } = internalOrderId
+        ? await service.from('orders').select('payment_status, order_number').eq('id', internalOrderId).maybeSingle()
+        : { data: null };
+      if (deniedRow?.payment_status === 'authorized' && internalOrderId) {
+        // A held order's capture was refused. The hold itself may still be
+        // good — never mark it failed here; tell the owner instead.
+        await logPaymentEvent(service, internalOrderId, 'capture_failed', { id: null, label: 'PayPal webhook' }, { event: eventType });
+        await service.from('admin_notifications').insert({
+          type: 'order',
+          title: `PayPal refused the capture on ${deniedRow.order_number}`,
+          body: 'The payment is still held. Open the order: try Approve & capture again, or Reject & release.',
+          order_id: internalOrderId,
+        });
+      } else {
+        const { error: deniedError } = await service.rpc('apply_paypal_order_event', {
+          p_order_id: internalOrderId,
+          p_event: 'denied',
+          p_payment_response: event as object,
+        });
+        if (deniedError) throw deniedError;
+      }
     } else if (eventType === 'PAYMENT.CAPTURE.REFUNDED') {
       const cumulativeRefund = payPalCumulativeRefund(resource);
       const captureStatus = String(resource.status ?? '').toUpperCase();
@@ -395,7 +443,7 @@ export async function POST(req: Request) {
   // Capture/denial/refund all change product availability — refresh the gallery.
   // { expire: 0 } forces immediate expiration (see capture-order/route.ts for why
   // 'max' stale-while-revalidate semantics leave the sold item visible once more).
-  if (eventType.startsWith('PAYMENT.CAPTURE')) {
+  if (eventType.startsWith('PAYMENT.CAPTURE') || eventType.startsWith('PAYMENT.AUTHORIZATION')) {
     revalidateTag('shop-catalog', { expire: 0 });
   }
 

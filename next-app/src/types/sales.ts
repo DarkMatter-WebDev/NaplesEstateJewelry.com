@@ -4,7 +4,10 @@ export type PaymentStatus =
   | 'paid'
   | 'failed'
   | 'refunded'
-  | 'partially_refunded';
+  | 'partially_refunded'
+  // Payment review (2026-12-17): held for the owner / released without a charge.
+  | 'authorized'
+  | 'voided';
 
 export type FulfillmentStatus =
   | 'pending'
@@ -104,6 +107,9 @@ export function formatOrderDate(value: string | null | undefined): string {
 
 export function orderStatusLabel(value: string | null | undefined): string {
   if (!value) return '-';
+  // Payment review (2026-12-17): never read a hold as "paid".
+  if (value === 'authorized') return 'Held · Review';
+  if (value === 'voided') return 'Released · Not Charged';
   return value.replace(/_/g, ' ').replace(/\b\w/g, (char) => char.toUpperCase());
 }
 

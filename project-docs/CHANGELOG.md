@@ -1,6 +1,39 @@
 
 # Changelog
 
+## 2026-12-17 (4) — 💳 Payment review APPROVED for live + refund button fixed; STAGED, ⛔ owner pushes
+- Owner ran `paypal-refund-ready-fix-2026-12.sql` → `paypal_refund_hardening_ready()` = true; sandbox test: hold → approve → **Refund in PayPal** from the order page → order Refunded, `paypal_refunds` row with request_key (first ever), PayPal capture REFUNDED. Test order, refund row and piece deleted (dry-run first).
+- Owner: "approved to go live". `.env.local` back on LIVE PayPal keys. LIVE webhook (3KC0…) gained PAYMENT.AUTHORIZATION.CREATED + VOIDED (done in Chrome, owner's business dev login).
+- Verified: tsc ✅ · lint ✅ · vitest ✅ · build ✅ (see CURRENT_STATUS). Staging synced.
+**To reverse:** see `features/payment-review.md` → To reverse; webhook events can be unticked in PayPal Developer → Live → NaplesEstateJewelry → Live Webhooks.
+## 2026-12-17 (3) — 🧾 "Refund in PayPal" button: cause found + SQL fix written (old bug since 2026-08-13) — ⛔ SQL not run yet
+**Before:** `paypal_refund_hardening_ready()` checked for the 8-arg `apply_paypal_refund` that `paypal-refund-ledger-2026-08-13.sql` dropped → false → the admin refund button refused every refund (webhook-synced refunds unaffected). **After (once run):** `supabase/paypal-refund-ready-fix-2026-12.sql` checks the 9-arg signature. No app code change.
+**To reverse:** re-run the function from `paypal-checkout-hardening-2026-07.sql` (puts back the 8-arg check, i.e. the button refuses again).
+## 2026-12-17 (2) — 💳 Payment review SANDBOX TEST run — 10 of 12 pass, 2 not runnable here, 1 old refund-button problem found; fixes made; still NOT staged/pushed
+**Before:** built, untested against PayPal. **After:** tested end to end on dev (LIVE DB + PayPal sandbox): hold, approve, reject + flag, expiry, reminder, double-click, race, $10k cap, 3-D Secure all pass (table in `features/payment-review.md`). Fixes: 3DS result read back from the order; Delete Order locked while held; email-history label; "1 point". `.env.local` now on SANDBOX PayPal keys (LIVE lines commented `# LIVE`). Test orders, piece and flags deleted.
+**Verified:** tsc ✅ · lint ✅ (0 errors) · vitest 2903/2903 ✅ · build ✅.
+**To reverse:** the fixes are small edits in `payment-review-server.ts`, `payment-review.ts`, `OrderDetailPanel.tsx`, `PaymentReviewCard.tsx`; `.env.local`: un-comment the `# LIVE` PayPal lines and delete the SANDBOX block.
+
+## 2026-12-17 (1) — 💳 Payment review: every online payment is held until the owner approves — BUILT, NOT staged, NOT pushed, SQL NOT run
+**Before:** `/api/paypal/capture-order` captured (charged) the moment the buyer approved; the piece went Sold + Paid at once; no risk scoring; no review step.
+**After:** PayPal orders are AUTHORIZE-intent; approval becomes a hold (`holdApprovedOrder`), the piece shows Sold and comes off eBay/Etsy, the order shows **Held · Review** with a Payment review card (risk reasons, PayPal checks, hold clock, note, Approve & capture / Reject & release with confirm boxes, payment history). 72 h auto-release via a 15-min pg_cron sweep (reminders 24 h / 48 h). Settings → Payment security. Buyer screens/emails say "authorized — not charged yet". Fulfillment, labels, Mark Paid/Cancel locked while held (UI + DB trigger). Webhook handles AUTHORIZATION.CREATED/VOIDED. Turnstile bot check + per-email rate limit on create-order. $10,000 online cap.
+**Files:** see `features/payment-review.md` → Files. SQL: `supabase/payment-review-2026-12.sql` (additive).
+**Verified:** tsc ✅, lint ✅, vitest 2902/2902 ✅, build ✅. ⛔ Not run against PayPal sandbox yet; not seen in a browser.
+**To reverse:** before deploy — restore the changed files from the owner's repo copy and delete the new ones; after deploy — Settings → Payment security: auto-capture under a high amount, or restore the old capture route + `intent: 'CAPTURE'`. SQL is additive (nothing to undo for old orders).
+
+## 2026-12-13 (33) — ✅ (32) Apt · Work phone · Marks LIVE — owner ran the SQL, pushed and deployed (this also carries (31) and (30)); checked in Chrome
+
+- Checked read-only in the owner's Chrome on production; nothing typed, saved, copied or printed, and the print station was not opened.
+  - **New receipt** form: the Seller rows read Last · First · Middle · DOB · Gender / Phone · Work phone ◇ · Email / Street · Apt · City · State · ZIP · Country ◇ / ID type · ID number · Issued by · Race / Height · Weight · Hair · Eyes / Employer ◇ · Marks / scars / tattoos ◇.
+  - **Log**: loads 98 receipts with no "could not be loaded", which shows the new columns are in `BUY_RECEIPT_COLUMNS` and present in the database.
+  - **BUY-00102** opens. Its FinderPawn card's "Not filled in (optional)" list does not name the three new boxes (correct, they are optional), and the paper shows no Work phone or Marks.
+- Still open: the first real receipt with an Apt, work phone and marks (printed copy plus the bookmark on FinderPawn). 📅 Dec 20, `TASKS.md` (32) item 3.
+- **Session end (docs only):**
+  - `TASKS.md` (31) and (30) are marked pushed.
+  - The FinderPawn memory is updated.
+  - The scratch build copy and helper scripts are deleted. The two mockups stay in the session scratchpad, outside the project.
+  - Verification this session: `npx tsc --noEmit` 0, eslint 0 on the changed files, `npx vitest run` 232 files / 2884 tests pass, scratch `npm run build` exit 0 (624/624 pages), and the live read-only Chrome check above.
+
 ## 2026-12-13 (32) — 🪪 Buy receipts: Apt, Work phone and Marks/scars/tattoos (FinderPawn's last three customer boxes) — BUILT + STAGED, not pushed; ⛔ SQL FIRST (`supabase/buy-receipts-finderpawn-extra-2026-12.sql`); no env vars
 
 - **Owner asked:** "add a few fields to the buy receipts form still: work phone, marks/scars/tattoos, etc. Look at the customer info form on FinderPawn." Claude opened a blank FinderPawn Create Ticket form in the owner's Chrome, read all 43 boxes (nothing typed), and closed the tab. Three customer boxes were missing: **Apt** (`Suite`), **Work Phone** (`WorkPhone`) and **Marks/Scars/Tattoos** (`Marks`). All three are optional on FinderPawn. Mockup 1 was approved with "Yes, build it".

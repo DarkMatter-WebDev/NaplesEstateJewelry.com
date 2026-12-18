@@ -23,6 +23,7 @@ import { heardAboutAdminLabel } from '@/lib/order-heard-about';
 import type { OrderGift } from '@/lib/order-gift';
 import OrderDeliveryTracking from '@/components/admin/OrderDeliveryTracking';
 import OrderLabelPurchase, { type BoughtLabel } from '@/components/admin/OrderLabelPurchase';
+import PaymentReviewCard from '@/components/admin/PaymentReviewCard';
 import type { OrderLabelRow } from '@/lib/order-labels';
 import type { OrderTrackingRow } from '@/lib/shipment-tracking';
 import { DEFAULT_DELIVERY_EMAIL_SETTING, type DeliveryEmailSetting } from '@/lib/order-delivery-emails';
@@ -245,6 +246,11 @@ export default function OrderDetailPanel({
 
   const orderIsPaid = isOrderPaid(order);
   const isPayPalOrder = order.payment_method === 'paypal';
+  // Payment review (2026-12-17): a held payment locks every money / shipping
+  // button here; the review card's Approve / Reject are the only way forward.
+  // The database refuses these writes too (guard_held_order trigger).
+  const paymentHeld = order.payment_status === 'authorized';
+  const paymentReleased = order.payment_status === 'voided';
   const refundedAmount = Number(order.refund_amount ?? 0);
   const remainingRefundAmount = Math.max(Number(order.total) - refundedAmount, 0);
   const invoiceDocLabel = orderIsPaid ? 'Receipt' : 'Invoice';
@@ -879,13 +885,13 @@ export default function OrderDetailPanel({
               <button
                 type="button"
                 onClick={restoreProductsToInventory}
-                disabled={saving === 'restore-inventory' || productIds.length === 0}
+                disabled={saving === 'restore-inventory' || productIds.length === 0 || paymentHeld}
                 className="outline-button text-sm disabled:opacity-50"
               >
                 {saving === 'restore-inventory' ? 'Restoring...' : 'Restore item to inventory'}
               </button>
-              <button type="button" onClick={markPaid} disabled={saving === 'paid' || order.payment_status === 'paid'} className="gold-button text-sm disabled:opacity-50">Mark Paid</button>
-              <button type="button" onClick={markUnpaid} disabled={saving === 'unpaid' || order.payment_status === 'unpaid'} className="outline-button text-sm disabled:opacity-50">Mark Unpaid</button>
+              <button type="button" onClick={markPaid} disabled={saving === 'paid' || order.payment_status === 'paid' || paymentHeld || paymentReleased} title={paymentHeld ? 'Use Approve & capture in Payment review' : undefined} className="gold-button text-sm disabled:opacity-50">Mark Paid</button>
+              <button type="button" onClick={markUnpaid} disabled={saving === 'unpaid' || order.payment_status === 'unpaid' || paymentHeld || paymentReleased} className="outline-button text-sm disabled:opacity-50">Mark Unpaid</button>
               <button
                 type="button"
                 onClick={() => {
@@ -894,7 +900,7 @@ export default function OrderDetailPanel({
                   setShowPartialRefund(false);
                   setMessage(null);
                 }}
-                disabled={saving === 'refunded' || order.payment_status === 'refunded' || remainingRefundAmount <= 0}
+                disabled={saving === 'refunded' || order.payment_status === 'refunded' || remainingRefundAmount <= 0 || paymentHeld || paymentReleased}
                 className="outline-button text-sm disabled:opacity-50"
               >
                 {isPayPalOrder ? 'Refund in PayPal' : 'Mark Refunded'}
@@ -907,7 +913,7 @@ export default function OrderDetailPanel({
                   setPartialRefundAmount('');
                   setMessage(null);
                 }}
-                disabled={saving === 'partial-refund' || remainingRefundAmount <= 0}
+                disabled={saving === 'partial-refund' || remainingRefundAmount <= 0 || paymentHeld || paymentReleased}
                 className="outline-button text-sm disabled:opacity-50"
               >
                 {isPayPalOrder ? 'Partial PayPal Refund' : 'Mark Partially Refunded'}
@@ -926,7 +932,8 @@ export default function OrderDetailPanel({
               <button
                 type="button"
                 onClick={() => { setShowCancelConfirm(true); setShowDeleteConfirm(false); setMessage(null); }}
-                disabled={saving === 'cancelled' || order.order_status === 'cancelled' || order.fulfillment_status === 'cancelled'}
+                disabled={saving === 'cancelled' || order.order_status === 'cancelled' || order.fulfillment_status === 'cancelled' || paymentHeld}
+                title={paymentHeld ? 'Use Reject & release in Payment review' : undefined}
                 className="outline-button text-sm disabled:opacity-50"
               >
                 Cancel Order
@@ -934,7 +941,7 @@ export default function OrderDetailPanel({
               <button
                 type="button"
                 onClick={() => { setShowDeleteConfirm(true); setShowCancelConfirm(false); setMessage(null); }}
-                disabled={saving === 'delete'}
+                disabled={saving === 'delete' || paymentHeld}
                 className="outline-button text-sm disabled:opacity-50"
                 style={{ borderColor: 'var(--color-error)', color: 'var(--color-error)' }}
               >
@@ -1071,6 +1078,7 @@ export default function OrderDetailPanel({
 
         <div className="grid lg:grid-cols-[1fr_22rem] gap-6">
           <div className="flex flex-col gap-6">
+            {isPayPalOrder && <PaymentReviewCard orderId={order.id} onChanged={() => router.refresh()} />}
             <section className="border p-5" style={{ borderColor: BORDER, background: 'white' }}>
               <h2 className="text-xs font-bold uppercase tracking-widest mb-4 flex items-center gap-2" style={{ color: GOLD, fontFamily: 'var(--font-label)' }}>
                 Customer
@@ -1293,7 +1301,12 @@ export default function OrderDetailPanel({
 
             <section className="border p-5" style={{ borderColor: BORDER, background: 'white' }}>
               <h2 className="text-xs font-bold uppercase tracking-widest mb-4" style={{ color: GOLD, fontFamily: 'var(--font-label)' }}>Fulfillment</h2>
-              <div className="flex flex-wrap gap-2">
+              {paymentHeld && (
+                <p className="mb-3 text-sm" style={{ color: '#8a5a00' }}>
+                  🔒 Labels, &quot;Mark shipped&quot; and &quot;Ready for pickup&quot; unlock once the payment is captured (Payment review above).
+                </p>
+              )}
+              <div className="flex flex-wrap gap-2" style={paymentHeld ? { pointerEvents: 'none', opacity: 0.45 } : undefined} aria-disabled={paymentHeld || undefined}>
                 {FULFILLMENT_MARK_STATUSES.includes(order.fulfillment_status) ? (
                   <>
                     <button
@@ -1944,5 +1957,7 @@ function emailTypeLabel(email: { email_type: string; status: string | null }): s
   if (email.email_type === 'fulfillment_update') {
     return email.status ? `Update — ${orderStatusLabel(email.status)}` : 'Fulfillment Update';
   }
+  // Payment review (2026-12-17): status = "pending" / "cancelled".
+  if (email.email_type === 'payment_review') return email.status === 'cancelled' ? 'Payment review — Cancelled' : 'Payment review — Pending';
   return email.email_type;
 }

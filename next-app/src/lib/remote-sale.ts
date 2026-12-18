@@ -346,7 +346,8 @@ export function formatRemoteDue(iso: string | Date, isEs = false): string {
   return `${day}, ${time}`;
 }
 
-export type RemoteInvoiceState = 'open' | 'expired' | 'paid' | 'cancelled';
+// 'held' = the buyer paid online and the payment waits for the owner's review (2026-12-17).
+export type RemoteInvoiceState = 'open' | 'expired' | 'paid' | 'held' | 'cancelled';
 
 /** What the admin's invoice card shows. The pay link is admin-only data. */
 export type RemoteInvoiceCardData = {
@@ -377,6 +378,7 @@ export function remoteInvoiceState(
 ): RemoteInvoiceState {
   const paid = ['paid', 'partially_refunded', 'refunded'].includes(String(order.payment_status ?? '').toLowerCase());
   if (paid) return 'paid';
+  if (String(order.payment_status ?? '').toLowerCase() === 'authorized') return 'held';
   if (row.cancelled_at || String(order.order_status ?? '').toLowerCase() === 'cancelled') return 'cancelled';
   if (new Date(row.expires_at).getTime() <= now.getTime()) return 'expired';
   return 'open';

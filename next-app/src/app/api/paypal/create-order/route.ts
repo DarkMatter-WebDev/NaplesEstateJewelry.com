@@ -40,6 +40,13 @@ import {
   parseCheckoutExemptionInput,
   resolveCheckoutExemption,
 } from '@/lib/tax-exempt-server';
+import { exceedsOnlineLimit } from '@/lib/payment-review';
+import {
+  checkoutContextFromRequest,
+  loadPaymentReviewSettings,
+  saveCheckoutContext,
+  verifyCheckoutBotToken,
+} from '@/lib/payment-review-server';
 
 export const runtime = 'nodejs';
 
@@ -107,6 +114,28 @@ export async function POST(req: Request) {
     );
   }
   const customer = body.customer ?? {};
+
+  // ---- Payment review (2026-12-17): attempt limits + bot check BEFORE any
+  // order row or PayPal order. Per email as well as per IP: card testing
+  // rotates addresses but usually reuses a buyer identity.
+  const emailKey = typeof customer.email === 'string' ? customer.email.trim().toLowerCase() : '';
+  if (emailKey && !(await checkRateLimit(`create-order-email:${emailKey}`, 12, 3600))) {
+    return NextResponse.json({ error: 'Too many payment attempts.', code: 'too_many_attempts' }, { status: 429 });
+  }
+  const reviewSettings = await loadPaymentReviewSettings(createServiceClient());
+  const botCheck = reviewSettings.botCheck ? await verifyCheckoutBotToken(body.botToken, ip) : 'off';
+  // A token Cloudflare REJECTED is refused. A missing one (blocked script,
+  // old tab) is only a risk sign for the owner — never a lost sale.
+  if (botCheck === 'failed') {
+    return NextResponse.json({ error: 'Bot check failed.', code: 'bot_check_failed' }, { status: 403 });
+  }
+  const checkoutContext = checkoutContextFromRequest(req, botCheck);
+  // Card boxes get 3-D Secure "Always" (Payment security setting).
+  const scaAlways = reviewSettings.scaAlways && body.paymentMethod === 'card';
+  const overLimit = (total: number) => exceedsOnlineLimit(total, reviewSettings)
+    ? NextResponse.json({ error: 'Over the online payment limit.', code: 'over_online_limit' }, { status: 409 })
+    : null;
+
   // Only the CODE crosses the wire — never an amount. The resolver below
   // re-reads the code and recomputes the discount from the server's own
   // subtotal, so a forged `discount` field in the body has no effect.
@@ -304,7 +333,7 @@ export async function POST(req: Request) {
     if (error || !order) {
       return NextResponse.json({ error: 'Order not found' }, { status: 404 });
     }
-    if (order.payment_status === 'paid' || order.paypal_capture_id) {
+    if (order.payment_status === 'paid' || order.payment_status === 'authorized' || order.paypal_capture_id) {
       return NextResponse.json({ error: 'This order has already been paid.' }, { status: 409 });
     }
 
@@ -359,6 +388,8 @@ export async function POST(req: Request) {
       // path. `reuseDraft` is non-null here, since sameTotals requires it.
       const drifted = reuseDraft ? priceDriftResponse(reuseDraft) : null;
       if (drifted) return drifted;
+      const tooBig = overLimit(Number(order.total));
+      if (tooBig) return tooBig;
 
       const items = (orderItems ?? []).map((item) => ({
         title_snapshot: item.title_snapshot,
@@ -379,6 +410,9 @@ export async function POST(req: Request) {
           referenceId: order.id,
           shippingAddress: paypalShippingAddress,
           requestIdSalt: newPayPalOrder ? order.paypal_order_id : null,
+          // Payment review: a hold the owner captures, never an instant charge.
+          intent: 'AUTHORIZE',
+          scaAlways,
         });
         // Reset status back to open/pending: the buyer may be resuming an order
         // that onCancel previously soft-cancelled, and it's live again now. A
@@ -405,6 +439,7 @@ export async function POST(req: Request) {
           throw new Error(`Could not associate the PayPal order: ${updateError?.message ?? 'order row was not updated'}`);
         }
         if (reuseDraft) await noteExemption(order.id, reuseDraft);
+        await saveCheckoutContext(service, order.id, checkoutContext);
         await saveOrderGift(service, order.id, gift);
         // Bought on /es → Spanish receipts and emails (2026-11-21).
         await saveOrderLanguage(service, order.id, normalizeOrderLanguage(body.locale));
@@ -441,6 +476,8 @@ export async function POST(req: Request) {
   // below `create_paypal_order`, every price move leaves an abandoned order.
   const drifted = priceDriftResponse(draft);
   if (drifted) return drifted;
+  const tooBig = overLimit(draft.total);
+  if (tooBig) return tooBig;
 
   const { data: { user } } = await supabase.auth.getUser();
   const orderNumber = generateOrderNumber();
@@ -504,6 +541,8 @@ export async function POST(req: Request) {
       items: lineItems(draft.items),
       referenceId: orderId,
       shippingAddress: paypalShippingAddress,
+      intent: 'AUTHORIZE',
+      scaAlways,
     });
 
     const { data: associatedOrder, error: associationError } = await service
@@ -520,6 +559,7 @@ export async function POST(req: Request) {
       await applyOrderExemption(service, orderId, checkoutExemptionSnapshot(exemption, draft.taxExempted));
     }
     await saveOrderGift(service, orderId, gift);
+    await saveCheckoutContext(service, orderId, checkoutContext);
     // Bought on /es → Spanish receipts and emails (2026-11-21). Before the receipt email.
     await saveOrderLanguage(service, orderId, normalizeOrderLanguage(body.locale));
     await upsertOrderInvoice(service, orderId);
