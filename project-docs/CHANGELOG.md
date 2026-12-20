@@ -3,7 +3,15 @@
 
 > Entries from 2026-12-13 on. Older ones are word for word in the monthly files listed at the end.
 
-## 2026-12-20 (8) — 📍 The shop always returns to where you were — STAGED, **not pushed**; no SQL, no env vars
+## 2026-12-20 (9) — 📍 Refreshing the shop keeps your place — STAGED, **not pushed**; no SQL, no env vars
+
+- **Found while checking (8) on live:** refreshing the shop list still lost the spot (2300 → 984 at 1280, → 1600 at 390). (8) wrote the spot to the history entry on `pagehide`, and browsers drop that change during a refresh; the local pass was timing luck.
+- **After:** the refresh spot is kept in the tab's storage and used once, only for a refresh or a return to the same address. Every restore is held for up to 1.5 s while the page settles (the phone layout shrinks about 400px just after loading) and lets go as soon as the visitor scrolls, taps or types.
+- **Verified:** `npx tsc --noEmit` 0 errors · `npm run lint` 0 errors, 4 old `<img>` warnings · `npx vitest run` 238 files / 2960 tests · `npm run build` ✅ 636 pages · production build in headless Chrome: 18 of 18 refreshes exact (1280 and 390, slow network too), 44 returns, none lost.
+- **Not checked:** Safari / a real iPhone; live (needs the push).
+- **To reverse:** restore the previous deploy's files.
+
+## 2026-12-20 (8) — 📍 The shop always returns to where you were — ✅ PUSHED (owner) + checked live 2026-12-20: every way BACK works, refresh did not (fixed in (9)); no SQL, no env vars
 
 - **Owner:** *"anytime they go back where they were scrolling before, it should preserve scroll position."*
 - **Before (measured on live, headless Chrome, 1280 and 390):** Back and "Back to Shop" straight from an item already worked. Lost: item → related item → "Back to Shop" (top of the shop), and refreshing an item then Back (984 instead of 1600, desktop). Refreshing the list itself also landed at 984 (found on the new build).

@@ -8,7 +8,7 @@
 
 | When | What | Where |
 |------|------|-------|
-| Next push (owner) | Shop scroll position fix is STAGED. No SQL, no env vars | block 2026-12-20 (8) |
+| Next push (owner) | Shop refresh keeps your place: STAGED. No SQL, no env vars | block 2026-12-20 (8) |
 | Before using that box (owner) | Accountant: does gold sent to melt count as a trade-in? | block 2026-12-20 (3) |
 | Due 2026-12-20 | First real receipt with Apt / work phone / marks; first reopened sale with ✎ Edit order; first discounted sale | blocks 12-13 (32), 12-11 (7), 12-11 (6) |
 | 2026-12-22 | First real online order under payment review | block 12-17 (1) |
@@ -23,9 +23,9 @@
 | 2027-01-10 | eBay 20% markup: earnings against site price | block 12-10 (1) |
 
 
-## 🔴 2026-12-20 (8) — 📍 Shop scroll position — STAGED, waiting on the owner's push
+## 🔴 2026-12-20 (8), (9) — 📍 Shop scroll position — (8) live, (9) STAGED, waiting on the owner's push
 
-1. ◻ **Owner: push.** No SQL, no env vars.
+1. ✅ (8) pushed; every way back checked live. ◻ **Owner: push (9)**, the refresh fix. Then check a refresh on live.
 2. ◻ **Owner's iPhone, after the push:** scroll the shop, open an item, tap a related item, tap "← Back to Shop"; then the same with a swipe back.
 
 ## 🔴 2026-12-20 (7) — 🕰️ Last known metal price as the backup — ✅ PUSHED + checked live 2026-12-20

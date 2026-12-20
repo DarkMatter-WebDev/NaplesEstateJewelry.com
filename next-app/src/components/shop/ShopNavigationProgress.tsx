@@ -34,6 +34,8 @@ import {
   readHistoryShopReturn,
   readRequestedShopReturn,
   rememberShopReturn,
+  rememberShopUnload,
+  takeShopUnload,
 } from '@/lib/shop-return';
 
 interface ShopNavigationContextValue {
@@ -122,6 +124,8 @@ export function LinkPendingBridge() {
   return null;
 }
 
+const HOLD_SPOT_MS = 1500;
+const USER_MOVES = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
 const ITEM_PATH = /^(?:\/es)?\/shop\/[^/]+$/;
 
 // Keeps a visitor's place in the list (owner, 2026-12-20). Leaving for an item,
@@ -138,32 +142,49 @@ export function ShopScrollRestoration() {
     };
     // Back on a page the browser kept whole: its position is already right.
     const onPageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) clearHistoryShopReturn();
+      if (!event.persisted) return;
+      clearHistoryShopReturn();
+      takeShopUnload();
     };
     document.addEventListener('click', onClick, true);
-    window.addEventListener('pagehide', markHistoryShopReturn); // refresh, or leaving the site
+    window.addEventListener('pagehide', rememberShopUnload); // refresh, or leaving the site
     window.addEventListener('pageshow', onPageShow);
     return () => {
       document.removeEventListener('click', onClick, true);
-      window.removeEventListener('pagehide', markHistoryShopReturn);
+      window.removeEventListener('pagehide', rememberShopUnload);
       window.removeEventListener('pageshow', onPageShow);
     };
   }, []);
 
   useEffect(() => {
-    const scrollY = readRequestedShopReturn() ?? readHistoryShopReturn();
+    const unloadY = takeShopUnload();
+    const scrollY = readRequestedShopReturn() ?? readHistoryShopReturn() ?? unloadY;
     if (scrollY == null) return;
+
+    // The list settles just after it appears (on phones the filter placeholder
+    // collapses by about 400px), so hold the spot briefly, or until the visitor moves.
+    const restore = () => window.scrollTo({ top: scrollY, behavior: 'instant' });
+    const settling = new ResizeObserver(restore);
+    const release = () => {
+      settling.disconnect();
+      window.clearTimeout(releaseTimer);
+      USER_MOVES.forEach((name) => window.removeEventListener(name, release));
+    };
+    const releaseTimer = window.setTimeout(release, HOLD_SPOT_MS);
+    USER_MOVES.forEach((name) => window.addEventListener(name, release, { passive: true }));
 
     let secondFrame: number | undefined;
     const firstFrame = window.requestAnimationFrame(() => {
       secondFrame = window.requestAnimationFrame(() => {
-        window.scrollTo({ top: scrollY, behavior: 'instant' });
+        restore();
+        settling.observe(document.body);
         clearRequestedShopReturn();
         clearHistoryShopReturn();
       });
     });
 
     return () => {
+      release();
       window.cancelAnimationFrame(firstFrame);
       if (secondFrame) window.cancelAnimationFrame(secondFrame);
     };

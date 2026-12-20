@@ -13,7 +13,7 @@
 ## The shop list keeps a visitor's place on every way back (2026-12-20)
 
 - Owner: going back must return to where they were scrolling. The spot is recorded in ONE place, `ShopScrollRestoration`; cards and rows carry no handler of their own.
-- "Back to Shop" uses the tab's last spot (storage); Back, swipe and refresh use the spot on the list's own history entry, so two visits to the list never mix.
+- "Back to Shop" uses the tab's last spot (storage); Back and swipe use the spot on the list's own history entry, so two visits to the list never mix. A refresh uses storage written on `pagehide`: ⛔ never `history.replaceState` there, browsers drop it.
 
 ## Prices update themselves every 5 minutes and only changed digits roll; checkout stays still (2026-12-20)
 

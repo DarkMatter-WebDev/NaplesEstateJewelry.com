@@ -6,7 +6,9 @@ import {
   readHistoryShopReturn,
   readRequestedShopReturn,
   rememberShopReturn,
+  rememberShopUnload,
   requestShopReturn,
+  takeShopUnload,
 } from '@/lib/shop-return';
 
 function installWindow(pathname = '/shop', search = '?page=2', scrollY = 1150) {
@@ -64,5 +66,23 @@ describe('shop return state', () => {
     clearHistoryShopReturn();
     expect(readHistoryShopReturn()).toBeNull();
     expect(window.history.state).toMatchObject({ __NA: true });
+  });
+
+  it('restores a refresh of the same address once, and never a fresh visit', () => {
+    const load = { type: 'reload', name: 'https://shop.test/shop?page=2' };
+    Object.assign(window, { performance: { getEntriesByType: () => [load] } });
+
+    rememberShopUnload();
+    expect(takeShopUnload()).toBe(1150);
+    expect(takeShopUnload()).toBeNull();
+
+    rememberShopUnload();
+    load.type = 'navigate';
+    expect(takeShopUnload()).toBeNull();
+
+    // An item page was refreshed, then the visitor went to the shop.
+    rememberShopUnload();
+    Object.assign(load, { type: 'reload', name: 'https://shop.test/shop/item-46' });
+    expect(takeShopUnload()).toBeNull();
   });
 });
