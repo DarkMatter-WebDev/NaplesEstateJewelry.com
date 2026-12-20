@@ -41,7 +41,7 @@ Admin → **Buy Receipts** has three tabs:
 | Tab | URL | What it is |
 |---|---|---|
 | New receipt | `/admin/buy-receipts` | The form, shaped like the paper |
-| Log | `/admin/buy-receipts/log` | Every saved receipt, newest first; search by number, seller, phone |
+| Log | `/admin/buy-receipts/log` | Every saved receipt, newest first, 25 / 50 / 100 a page with the full count (2026-12-19); search by number, seller, phone looks through all of them. Code: `lib/buy-receipt-log.ts`, `AdminPagination.tsx` |
 | Print station | `/admin/buy-receipts/station` | The page left open on the printer PC |
 
 A saved receipt has its own page, `/admin/buy-receipts/<id>`: print it again,
@@ -58,7 +58,7 @@ The line right under the **Seller** title on New receipt (and on the Trade-in sc
 - **The thumbprint does NOT come along by itself.** The strip says "On file from BUY-00142 — take a fresh one for this receipt, or re-use it." and offers **Re-use last print** beside Wait for a print / Choose a file. A fresh print is the default (Florida's secondhand-dealer rule wants the seller's print on each transaction's record); Re-use copies the last one the same way as the photo, and the strip then says so ("Re-used from BUY-00142…"); Take again replaces it with a fresh print.
 - **On a saved draft** the copies are made at once (the ID photo at the pick, the print when Re-use is pressed), like every other picture on a draft.
 - **If a copy fails** the receipt is still saved and the after-save panel shows the usual "did not upload" card; its retry copies again.
-- **Where the list comes from:** no customers table. `GET /api/admin/customers/search?q=` (admin only) pieces people together from `buy_receipts` (status recorded) and `orders` (paid, not deleted), joined by phone digits, else email, else the full name; the newest record's spelling wins. ⛔ The answer carries names, phones, emails and dates only — never an ID number or a picture; the form then loads the receipt it fills from by id. Code: `lib/customer-lookup.ts` (pure, tested) · `lib/customer-lookup-server.ts` · `lib/customer-fill.ts` (the fill rule, tested) · `components/admin/CustomerPicker.tsx` · `BuyReceiptForm.tsx` (`carried`, `filled`, `attachPictures`) · `POST /api/admin/buy-receipts/[id]/copy-pictures`.
+- **Where the list comes from:** no customers table. `GET /api/admin/customers/search?q=` (admin only) pieces people together from `buy_receipts` (status recorded) and `orders` (paid, not deleted), EVERY match, no row limit (2026-12-19), joined by phone digits, else email, else the full name; the newest record's spelling wins. ⛔ The answer carries names, phones, emails and dates only — never an ID number or a picture; the form then loads the receipt it fills from by id. Code: `lib/customer-lookup.ts` (pure, tested) · `lib/customer-lookup-server.ts` · `lib/customer-fill.ts` (the fill rule, tested) · `components/admin/CustomerPicker.tsx` · `BuyReceiptForm.tsx` (`carried`, `filled`, `attachPictures`) · `POST /api/admin/buy-receipts/[id]/copy-pictures`.
 
 ## FinderPawn (sheriff's reporting) (2026-12-04)
 

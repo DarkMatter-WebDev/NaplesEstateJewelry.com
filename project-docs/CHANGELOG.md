@@ -1,10 +1,77 @@
 
 # Changelog
 
-## 2026-12-17 (4) — 💳 Payment review APPROVED for live + refund button fixed; STAGED, ⛔ owner pushes
+## 2026-12-19 (5) — 🧾 Buy Receipts → Log: pages (25 / 50 / 100), every receipt reachable; "Previous customer" searches everything — BUILT + STAGED, **not pushed**; no SQL, no env vars
+
+- **Owner:** only a certain number of receipts showed. Mockup 1 approved: *"yes, build it, and make sure we remove the 100 limit, so the previous customer picker has access to all receipts, not just latest 100 and admin can get access to all too"*.
+- **Cause:** the Log page asked for `.limit(100)` (`log/page.tsx`), and its search / FinderPawn box had a default limit of 100 (`api/admin/buy-receipts/route.ts`). The count beside the search counted only the rows on screen. The picker had its own limit: the newest 40 matches per table (`customer-lookup-server.ts`).
+- **Before → after:** newest 100 only → all 111 (BUY-00003 to BUY-00115), 25 a page, page bar under the list, true total beside the search. Search and "Not in FinderPawn yet" page through all their matches.
+- **How:** `lib/buy-receipt-log.ts` (new) filters, counts and ranges in the database and selects only the 16 columns a row shows; "Print here" loads the whole receipt when pressed. A page past the end gives the last page. `components/admin/AdminPagination.tsx` (new) is the bar, in the shop bar's style.
+- **Back from a receipt** returns to the same page and search. The choice is kept on the history entry, not in the address, so a seller's name or phone is not left in the browser history.
+- **Picker:** reads every matching receipt and paid order, 1,000 at a time until done. It still lists 8 people, newest visit first; typing more narrows it.
+- **Also:** the receipt number no longer breaks over two lines; on a phone the seller column is wider.
+- **Verified:** `npx tsc --noEmit` 0 errors · `npm run lint` 0 errors (4 old img warnings) · `npx vitest run` 234 files / 2909 tests (new `buy-receipt-log.test.ts`; two source-text tests pointed at the new file) · `npm run build` ✅. Dev in the owner's Chrome, read-only: 111 seen / 111 unique over 5 pages, 100 a page, search for BUY-00003, FinderPawn box (36), Back, and the picker finding BUY-00003's seller. The table fits an iPad's width (956 of 956 px). The page bar alone was drawn at 375 px, no overflow.
+- **Not checked:** "Print here" and Delete (no test prints or deletes on live data), and the whole page on a real phone.
+- **To reverse:** restore the files named above from the previous deploy; nothing in the database changed.
+
+## 2026-12-19 (4) — 🔎 "Website - Lead form submit" reads **Misconfigured**: tracking WORKS, the label is a quiet spell; nothing changed (no code, no Ads setting, no SQL)
+
+- **Google's only stated issue:** "Conversion has not received tag pings in the last 7 days". Last event ping Dec 6, 12:32 AM.
+- **Saved leads match Google's count:** since Nov 19 the site saved 3 leads with an ad click (contact Nov 19 and Nov 22, free evaluation Dec 6 12:32:14 AM ET); Google's Webpages tab (Nov 19 – Dec 18) shows contact 2, free-evaluation 1. After that Dec 6 lead: 4 more saved (1 inquiry, 3 contact messages), none with an ad click ID, so none was expected to ping. Read: dates, item title and click-ID presence only.
+- **Live forms tested (headless Chromium, production, submit answered by the test, Google hits blocked: no lead, email or conversion created):** `/free-evaluation?gclid=test` and `/contact?gclid=test` each loaded the tag once, sent the click ID, and fired the lead label only after the accepted submit; `/contact` without a click ID loaded no tag and fired nothing. Not proven: that Google credits a new one, which needs a real ad click.
+- **Seen in the same test, minor:** the security policy blocks one extra Google image request (`ad.doubleclick.net/ccm/s/collect`). It is not the conversion request, and the 3 real leads were counted anyway.
+
+## 2026-12-19 (3) — ⏸️ Google Ads: NEJ Competitors **PAUSED** + `covenant` negative **REMOVED** from NEJ Sellers (owner: *"yes, if thats what you recommend"*); no code, no SQL, no env vars
+
+- **Why:** about $148 spent with 0 conversions, past the ~$60 pause line; `DECISIONS.md` (2026-10-31) says the two changes go together, otherwise no NEJ ad can show on Covenant searches.
+- **Applied + verified on fresh loads:** Competitors status Enabled → **Paused** (its $5/day budget, ad and 5 keywords are kept). Sellers negatives 118 → **117**; only `covenant` (broad, campaign level) removed. No passkey prompt.
+- **Running budgets now:** Sellers $75 · Coins $15 · Lee $12 = **$102/day**. The table's account total read $102 right after the save and $107 on the next load; it lags.
+- **To reverse (both together):** Sellers → Negative keywords → + → `covenant` (broad, campaign) → Save; then Campaigns → the dot beside NEJ Competitors → Enable.
+- **Check-up ~Sat Jan 2, 2027:** `TASKS.md` top block item 3.
+
+## 2026-12-19 (2) — 💵 Google Ads: Sellers budget $150 → **$75.00/day** (owner: *"Lower it to $75"*); account $182 → $107/day; no code, no SQL, no env vars
+
+- **Why:** the 12-02 (4) short test was never lowered; Dec 3–15 cost $97.05 per conversion vs $31.87 before — numbers in (1) below.
+- **Applied + verified on a fresh load:** Sellers $75 · Coins $15 · Lee $12 · Competitors $5 = $107/day. No passkey prompt. Google's own estimate in the editor: 57 fewer clicks, about $534 less cost (period not shown next to it; the examples below it are per week).
+- **Not changed:** Competitors (pause is still the owner's call).
+- **To reverse:** Campaigns table → Sellers Budget cell → `150.00` → Save.
+- **Check-up ~Sat Jan 2, 2027:** `TASKS.md` top block item 3.
+
+## 2026-12-19 (1) — 📖 Google Ads overdue check-ups RUN (read-only, owner's desk Chrome) — NOTHING changed; Sellers was still on the $150/day test; two owner decisions open
+
+- **Owner:** *"run the ads check ups with chrome"*; the owner signed in again ("Verify it's you"). Desk Chrome `4845baac…`, `ocid=8552080464&authuser=4`. Report date views were changed, no account setting.
+- **Budgets now:** Sellers **$150** · Coins $15 · Lee $12 · Competitors $5 = **$182/day**. The 12-02 (4) "short test" on Sellers was never lowered.
+- **Dec 3–15 vs the Nov 18 – Dec 1 baseline (12-02 (1)):**
+
+| Campaign | Spend | Clicks | Conv. | Cost/conv | CPC | Lost to budget | Baseline |
+|---|---|---|---|---|---|---|---|
+| Sellers | $1,940.48 ($149/day) | 381 | 20 | $97.05 | $5.09 | 6.5% | $605.57 in 14 days, 19 conv, $31.87, CPC $2.73, 19.3% lost |
+| Coins + Bullion | $194.94 ($15/day) | 34 | 4 | $48.73 | $5.73 | 5.3% | $7.96/day, 5 conv, $22.30 |
+| Lee County | $167.15 ($12.86/day) | 42 | 2 | $83.58 | $3.98 | 33.9% | 1 conv, $102.85 |
+| Competitors | $61.29 ($4.71/day) | 12 | 0 | — | $5.11 | 15.4% | $54.82, 0 conv |
+| Account | $2,363.86 | 469 | 26 | $90.93 | $5.04 | 13.2% | $874.74, 303 clicks, 25 conv, $34.99 |
+
+- **Dec 2–18 (whole test so far):** account $2,858.32 / 570 clicks / 39 conv / $73.30. Sellers $2,321.83 / 457 / 31 / $74.91; Lee $211.48 / 54 / 3 / $70.49; Coins $231.78 / 41 / 5 / $46.36; Competitors $93.23 / 18 / 0.
+- **Sellers:** over the > ~$80 line on Dec 3–15 → the rule says lower. About $1,335 more than the baseline bought 1 more conversion; the CPC nearly doubled. Recommended $75 (the 12-02 plan), owner decides. ⛔ Walk-ins are not in these numbers.
+- **Coins:** keep $15. The coins group on `/gold-silver-coins`: 21 clicks / 1 conv (4.8%), under the ~30 clicks needed to judge the page → no switch back. **Bullion & Bars is showing** (276 impr / 13 clicks / 3 conv / $25.43) → the 3 paused bullion keywords stay paused. New coins ad 113 impr / 13 clicks / 0 conv; older ad 103 / 8 / 1 → too thin to pick one. Keywords read (first 25 rows): every enabled one Eligible; the rest of the list was not read.
+- **Coins search terms:** no everyday-coin searches clicked. Off-target: "where to sell copper bullion near me" (1 click, $5.23), "gold buyers in ct" (58 impr, 1 click, $5.94).
+- **Lee:** between the rules (≤ $40 keep; > $100 lower) → hold $12. Terms seller-shaped.
+- **Competitors:** about $148 spent with 0 conv ($54.82 through Dec 1 + $93.23 Dec 2–18) → past the ~$60 line → owner's call to pause. 9 of 12 clicks = "covenant jewelry buyers".
+- **Phone number (call asset):** account total 233 impr; Sellers 114 + Coins 85 = 199, so 34 came from Lee + Competitors (worked out by subtraction) → it shows there. "Phone calls 0" is expected: no forwarding number.
+- **Reworded ads (12-02 check-up):** all 5 copies Eligible and drawing clicks on Dec 3–15 (99 + 36 + 27 + 26 + 8 = 196) → no harm. Read on this window, not the planned Nov 26 – Dec 1 (the picker collapsed to one day).
+- **Spanish keywords (11-27 check-up):** the five added 10-30 have 0–6 clicks each → under the 15-click line, keep. An older one, `"comprador de oro"`, took 17 clicks / $93.51 / 0 conv → watch.
+- **Directions (12-10 check-up):** 64 on Nov 27 – Dec 9 (13 days) vs 45 on Nov 13–26 (14 days) → up, keep. Includes Google's own map directions and the bigger budget.
+- **Flag, not changed:** "Website - Lead form submit" reads **Misconfigured** in Goals, though it recorded 3 on Nov 13–26 and 1 on Dec 2–18. Cause not looked into.
+- **Driving:** date picker on the Campaigns / Ads pages: Start ≈(785,111), End ≈(905,111); on Goals ≈(925,111) / (1042,111). Typing a start later than the old end collapses the range → read the label back each time.
+- **To reverse:** nothing to reverse. No code, no SQL, no env vars.
+
+## 2026-12-17 (4) — 💳 Payment review APPROVED + ✅ LIVE (main@e4c5e2a; first build hit the Google Fonts flake, Retry published it) + refund button fixed
 - Owner ran `paypal-refund-ready-fix-2026-12.sql` → `paypal_refund_hardening_ready()` = true; sandbox test: hold → approve → **Refund in PayPal** from the order page → order Refunded, `paypal_refunds` row with request_key (first ever), PayPal capture REFUNDED. Test order, refund row and piece deleted (dry-run first).
 - Owner: "approved to go live". `.env.local` back on LIVE PayPal keys. LIVE webhook (3KC0…) gained PAYMENT.AUTHORIZATION.CREATED + VOIDED (done in Chrome, owner's business dev login).
 - Verified: tsc ✅ · lint ✅ · vitest ✅ · build ✅ (see CURRENT_STATUS). Staging synced.
+- Live check 12-17 (owner asked): /, /shop, /checkout, /order-lookup, /pay, sitemap 200; sweep (no/bad secret), review + security APIs anon → 401; unsigned webhook → 401; capture with no id → 400; live checkout bundle contains "waiting for our review", over_online_limit, turnstile. Sweep cron verified by owner SQL: all 200s after the deploy.
+- Sign-up CAPTCHA verified 12-17 (no change): Supabase enforces Turnstile — no-token sign-in → captcha_failed; fake token → invalid-input-response (secret valid). Cloudflare's "siteverify isn't being called" banner = stale.
+- Bot check ON 12-17: owner added `TURNSTILE_SECRET_KEY` (Netlify) + redeploy; live admin API turnstileServerKey=true. To reverse: delete the variable + redeploy (check goes back to 'off', no risk points).
 **To reverse:** see `features/payment-review.md` → To reverse; webhook events can be unticked in PayPal Developer → Live → NaplesEstateJewelry → Live Webhooks.
 ## 2026-12-17 (3) — 🧾 "Refund in PayPal" button: cause found + SQL fix written (old bug since 2026-08-13) — ⛔ SQL not run yet
 **Before:** `paypal_refund_hardening_ready()` checked for the 8-arg `apply_paypal_refund` that `paypal-refund-ledger-2026-08-13.sql` dropped → false → the admin refund button refused every refund (webhook-synced refunds unaffected). **After (once run):** `supabase/paypal-refund-ready-fix-2026-12.sql` checks the 9-arg signature. No app code change.

@@ -209,8 +209,8 @@ describe('which receipts go to FinderPawn (owner: from Dec 5, 2026 on)', () => {
   });
 
   it('is applied by the Log filter and the receipt page', () => {
-    const route = readFileSync(join(process.cwd(), 'src', 'app', 'api', 'admin', 'buy-receipts', 'route.ts'), 'utf8');
-    expect(route).toContain(".gte('created_at', FINDERPAWN_START_ISO)");
+    const log = readFileSync(join(process.cwd(), 'src', 'lib', 'buy-receipt-log.ts'), 'utf8');
+    expect(log).toContain(".gte('created_at', FINDERPAWN_START_ISO)");
     const detail = readFileSync(join(process.cwd(), 'src', 'components', 'admin', 'buy-receipts', 'BuyReceiptDetail.tsx'), 'utf8');
     expect(detail).toContain('!isVoid && finderPawnApplies(receipt) && <FinderPawnCard');
   });

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { BUY_RECEIPT_COLUMNS, type BuyReceiptRow } from '@/lib/buy-receipts';
+import { BUY_RECEIPT_LOG_FIRST_VIEW, loadBuyReceiptLogPage } from '@/lib/buy-receipt-log';
 import BuyReceiptsShell, { requireBuyReceiptsAdmin } from '@/components/admin/buy-receipts/BuyReceiptsShell';
 import BuyReceiptLog from '@/components/admin/buy-receipts/BuyReceiptLog';
 
@@ -9,14 +9,17 @@ interface Props {
   params: Promise<{ locale: string }>;
 }
 
-/** Admin → Buy Receipts → Log: every saved receipt, newest first. */
+/** Admin → Buy Receipts → Log: every saved receipt, newest first, a page at a time. */
 export default async function AdminBuyReceiptsLogPage({ params }: Props) {
   const { locale } = await params;
   const { supabase, user, adminBasePath } = await requireBuyReceiptsAdmin(locale);
 
-  const [{ count: unreadMessagesCount }, { data: rows, error }] = await Promise.all([
+  const [{ count: unreadMessagesCount }, firstPage] = await Promise.all([
     supabase.from('admin_notifications').select('id', { count: 'exact', head: true }).eq('is_read', false),
-    supabase.from('buy_receipts').select(BUY_RECEIPT_COLUMNS).order('seq', { ascending: false }).limit(100),
+    loadBuyReceiptLogPage(supabase, BUY_RECEIPT_LOG_FIRST_VIEW).catch((caught: unknown) => {
+      console.error('[buy-receipts] log failed', caught instanceof Error ? caught.message : caught);
+      return null;
+    }),
   ]);
 
   return (
@@ -28,12 +31,12 @@ export default async function AdminBuyReceiptsLogPage({ params }: Props) {
       title="Buy Receipts"
       intro="Every saved receipt. Open one to print it again, edit it, duplicate it or void it."
     >
-      {error ? (
+      {!firstPage ? (
         <p role="alert" className="border px-4 py-3 text-sm" style={{ borderColor: 'var(--color-error)', color: 'var(--color-error)' }}>
           The receipts could not be loaded. If this is the first use, the database step for Buy Receipts may not have been run yet.
         </p>
       ) : (
-        <BuyReceiptLog adminBasePath={adminBasePath} initialRows={(rows ?? []) as unknown as BuyReceiptRow[]} />
+        <BuyReceiptLog adminBasePath={adminBasePath} initialPage={firstPage} />
       )}
     </BuyReceiptsShell>
   );

@@ -203,6 +203,16 @@ taken out.)
    `BASE=https://naplesestatejewelry.com` (it answers the lead POSTs itself,
    so no lead is created).
 
+### "Misconfigured" on the lead-form action (2026-12-19)
+
+Google shows it after 7 days without a lead-form event, which is normal for a
+form that gets about 3 ad leads a month. Before touching anything, compare
+saved leads since the last ping (`inquiries` with `gclid` / `gbraid` /
+`wbraid`; `admin_notifications` type `message` with "Source: Google ad" in the
+body) with Goals → the action → Webpages. Equal = quiet spell. A saved ad lead
+missing from Google after ~24 h = a real fault. Evidence: `CHANGELOG.md`
+2026-12-19 (4).
+
 ## Code map
 
 - `next-app/src/lib/ads-tracking.ts` — IDs, labels, click-ID validation,

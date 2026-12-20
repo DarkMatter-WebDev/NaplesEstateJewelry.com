@@ -11,12 +11,13 @@ import {
   normalizeBuyReceiptInput,
   type BuyReceiptRow,
 } from '@/lib/buy-receipts';
-import { FINDERPAWN_START_ISO } from '@/lib/finderpawn';
+import { loadBuyReceiptLogPage, parseBuyReceiptLogQuery } from '@/lib/buy-receipt-log';
 
 /**
  * Admin → Buy Receipts. POST saves a new receipt (and, with `emailCopy: true`
  * and a seller email, emails the seller their copy; with `mailingList: true`,
- * adds that email to the mailing list); GET lists / searches the log.
+ * adds that email to the mailing list); GET gives one page of the log
+ * (search, filter and paging: lib/buy-receipt-log.ts).
  * POST with `asDraft: true` saves a DRAFT instead (2026-10-09, see below).
  *
  * Runs on requireAdmin()'s request-scoped client (the `authenticated` role), so
@@ -26,9 +27,6 @@ import { FINDERPAWN_START_ISO } from '@/lib/finderpawn';
  * lib/buy-receipt-mailing-list.ts and never touches `buy_receipts`.)
  */
 export const runtime = 'nodejs';
-
-const LIST_DEFAULT = 100;
-const LIST_MAX = 500;
 
 export async function POST(req: Request) {
   const admin = await requireAdmin();
@@ -119,24 +117,10 @@ export async function GET(req: Request) {
   const admin = await requireAdmin();
   if (admin.error) return admin.error;
 
-  const url = new URL(req.url);
-  // PostgREST's or() is a comma/paren grammar: strip what would break out of it.
-  const q = (url.searchParams.get('q') ?? '').replace(/[,()%*\\"']/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
-  const requested = Number(url.searchParams.get('limit') ?? LIST_DEFAULT);
-  const limit = Number.isInteger(requested) ? Math.min(Math.max(requested, 1), LIST_MAX) : LIST_DEFAULT;
-
-  let query = admin.supabase.from('buy_receipts').select(BUY_RECEIPT_COLUMNS).order('seq', { ascending: false }).limit(limit);
-  if (q) query = query.or(`receipt_number.ilike.%${q}%,seller_name.ilike.%${q}%,seller_phone.ilike.%${q}%`);
-  // The Log's "Not in FinderPawn yet" box (2026-12-04): recorded receipts from Dec 5, 2026 on (owner: nothing
-  // older is entered) that nobody has marked "Done in FinderPawn".
-  if (url.searchParams.get('finderpawn') === 'pending') {
-    query = query.eq('status', 'recorded').is('finderpawn_entered_at', null).gte('created_at', FINDERPAWN_START_ISO);
-  }
-
-  const { data, error } = await query;
-  if (error) {
-    console.error('[buy-receipts] list failed', error.message);
+  try {
+    return NextResponse.json(await loadBuyReceiptLogPage(admin.supabase, parseBuyReceiptLogQuery(new URL(req.url).searchParams)));
+  } catch (caught) {
+    console.error('[buy-receipts] list failed', caught instanceof Error ? caught.message : caught);
     return NextResponse.json({ error: 'Could not load the receipts.' }, { status: 500 });
   }
-  return NextResponse.json({ receipts: (data ?? []) as unknown as BuyReceiptRow[] });
 }

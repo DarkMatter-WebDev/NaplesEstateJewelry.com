@@ -31,8 +31,26 @@ import { certificateIsUsable, certificateSummary, hasCopyOnFile, type Certificat
 
 const RECEIPT_COLUMNS = 'id, receipt_number, seller_name, seller_first_name, seller_last_name, seller_phone, seller_email, seller_id_photo_path, seller_thumbprint_path, created_at';
 const ORDER_COLUMNS = 'id, order_number, customer_name, customer_email, customer_phone, payment_method, created_at';
-/** Per table, before the merge: a common surname can have many rows. */
-const ROWS_PER_TABLE = 40;
+/** Read this many at a time. Not a limit: `allRows` keeps reading until it has every match. */
+const CHUNK = 1000;
+
+type RowsResult = { data: unknown[] | null; count: number | null; error: { message: string } | null };
+
+/**
+ * EVERY row a search matches (owner, 2026-12-19: the picker must reach all
+ * receipts; it used to see only the newest 40 per table). Reads on from what
+ * came back, so a lower row cap on the Supabase side cannot cut it short.
+ */
+async function allRows<T>(read: (from: number, to: number) => PromiseLike<RowsResult>): Promise<{ rows: T[]; error: string | null }> {
+  const rows: T[] = [];
+  for (;;) {
+    const { data, count, error } = await read(rows.length, rows.length + CHUNK - 1);
+    if (error) return { rows, error: error.message };
+    const got = (data ?? []) as T[];
+    rows.push(...got);
+    if (got.length === 0 || rows.length >= (count ?? 0)) return { rows, error: null };
+  }
+}
 
 /** PostgREST's or() is a comma/paren grammar: strip what would break out of it. */
 function safeLike(term: string): string {
@@ -52,29 +70,28 @@ export async function searchPreviousCustomers({ admin, service }: LookupClients,
   if (q.length < CUSTOMER_LOOKUP_MIN_CHARS) return [];
   const { words, digits } = lookupTerms(q);
 
-  let receipts = admin.from('buy_receipts').select(RECEIPT_COLUMNS).eq('status', 'recorded').order('created_at', { ascending: false }).limit(ROWS_PER_TABLE);
-  let orders = service.from('orders').select(ORDER_COLUMNS).eq('payment_status', 'paid').is('deleted_at', null).order('created_at', { ascending: false }).limit(ROWS_PER_TABLE);
+  const phone = digits ? digitsPattern(digits) : null;
+  // Every word must appear in the name (first or last, in any order): one ilike per word on the full name.
+  const names = words.map(safeLike).filter(Boolean).map((word) => `%${word}%`);
 
-  if (digits) {
-    const pattern = digitsPattern(digits);
-    receipts = receipts.ilike('seller_phone', pattern);
-    orders = orders.ilike('customer_phone', pattern);
-  } else {
-    // Every word must appear in the name (first or last, in any order): one ilike per word on the full name.
-    for (const word of words.map(safeLike).filter(Boolean)) {
-      receipts = receipts.ilike('seller_name', `%${word}%`);
-      orders = orders.ilike('customer_name', `%${word}%`);
-    }
-  }
+  const [receipts, orders] = await Promise.all([
+    allRows<LookupReceipt>((from, to) => {
+      let query = admin.from('buy_receipts').select(RECEIPT_COLUMNS, { count: 'exact' }).eq('status', 'recorded');
+      if (phone) query = query.ilike('seller_phone', phone);
+      else for (const name of names) query = query.ilike('seller_name', name);
+      return query.order('created_at', { ascending: false }).order('id').range(from, to);
+    }),
+    allRows<LookupOrder>((from, to) => {
+      let query = service.from('orders').select(ORDER_COLUMNS, { count: 'exact' }).eq('payment_status', 'paid').is('deleted_at', null);
+      if (phone) query = query.ilike('customer_phone', phone);
+      else for (const name of names) query = query.ilike('customer_name', name);
+      return query.order('created_at', { ascending: false }).order('id').range(from, to);
+    }),
+  ]);
+  if (receipts.error) console.error('[customer-lookup] receipts failed', receipts.error);
+  if (orders.error) console.error('[customer-lookup] orders failed', orders.error);
 
-  const [receiptResult, orderResult] = await Promise.all([receipts, orders]);
-  if (receiptResult.error) console.error('[customer-lookup] receipts failed', receiptResult.error.message);
-  if (orderResult.error) console.error('[customer-lookup] orders failed', orderResult.error.message);
-
-  const people = mergePeople(
-    (receiptResult.data ?? []) as unknown as LookupReceipt[],
-    (orderResult.data ?? []) as unknown as LookupOrder[],
-  );
+  const people = mergePeople(receipts.rows, orders.rows);
   return filterPeople(people, q).slice(0, CUSTOMER_LOOKUP_MAX_RESULTS);
 }
 

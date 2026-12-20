@@ -1019,7 +1019,7 @@ export function pendingReceiptIds(rows: Pick<BuyReceiptRow, 'id' | 'print_reques
  * Fresh copies of some listed receipts folded into the list, order kept. Returns
  * the SAME array when nothing changed, so a poll that finds no news re-renders nothing.
  */
-export function mergeFreshReceipts(current: BuyReceiptRow[], fresh: BuyReceiptRow[]): BuyReceiptRow[] {
+export function mergeFreshReceipts<T extends Pick<BuyReceiptRow, 'id' | 'updated_at'>>(current: T[], fresh: T[]): T[] {
   const byId = new Map(fresh.map((row) => [row.id, row]));
   let changed = false;
   const next = current.map((row) => {

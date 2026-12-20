@@ -3,9 +3,19 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import AdminModal from '@/components/admin/AdminModal';
+import AdminPagination from '@/components/admin/AdminPagination';
 import { AppIcon } from '@/components/AppIcon';
 import { createClient } from '@/lib/supabase/client';
 import { draftContinuePath, isDraftReceipt } from '@/lib/buy-receipt-drafts';
+import {
+  BUY_RECEIPT_LOG_COLUMNS,
+  BUY_RECEIPT_LOG_FIRST_VIEW,
+  BUY_RECEIPT_LOG_PER_PAGE_OPTIONS,
+  buyReceiptLogQuery,
+  type BuyReceiptLogPage,
+  type BuyReceiptLogRow,
+  type BuyReceiptLogView,
+} from '@/lib/buy-receipt-log';
 import {
   BUY_RECEIPT_COLUMNS,
   BUY_RECEIPT_PRINT_SETS,
@@ -24,8 +34,9 @@ import { useReceiptPrinter } from './BuyReceiptPrintHost';
 import { deleteReceipt, markPrinted, printableIdPhoto, printableThumbprint, requestPrint, type PrintableIdPhoto } from './buy-receipt-client';
 
 /**
- * Admin → Buy Receipts → Log: every saved receipt, newest first. Search by
- * number, seller or phone. A row opens the receipt (print options, edit, void,
+ * Admin → Buy Receipts → Log: every saved receipt, newest first, 25 / 50 /
+ * 100 to a page (owner, 2026-12-19). Search by number, seller or phone looks
+ * through all of them, not just the page. A row opens the receipt (print options, edit, void,
  * duplicate). "Send to printer" and "Print here" (owner, 2026-09-30) are quick
  * enough to keep on the row; both use the default set — a shop copy and a seller's copy,
  * the shop copy WITH the ID photo when the receipt has one (owner, 2026-10-06).
@@ -47,6 +58,7 @@ import { deleteReceipt, markPrinted, printableIdPhoto, printableThumbprint, requ
  */
 
 const SEARCH_DELAY_MS = 300;
+const HISTORY_KEY = 'buyReceiptLogView';
 const WATCH_EVERY_MS = 3_000;
 const WATCH_SLOW_EVERY_MS = 15_000;
 const WATCH_FAST_FOR_MS = 2 * 60_000;
@@ -73,48 +85,77 @@ function Tag({ children, tone }: { children: React.ReactNode; tone: 'gold' | 're
   );
 }
 
-export default function BuyReceiptLog({ adminBasePath, initialRows }: { adminBasePath: string; initialRows: BuyReceiptRow[] }) {
-  const [rows, setRows] = useState(initialRows);
-  const [query, setQuery] = useState('');
+export default function BuyReceiptLog({ adminBasePath, initialPage }: { adminBasePath: string; initialPage: BuyReceiptLogPage }) {
+  const [rows, setRows] = useState(initialPage.receipts);
+  /** Where the rows on screen sit: the full count, and the page the server gave. */
+  const [paging, setPaging] = useState({ total: initialPage.total, page: initialPage.page, perPage: initialPage.perPage });
+  /** What was asked for. A new object always loads again, even with the same values. */
+  const [view, setView] = useState<BuyReceiptLogView>(BUY_RECEIPT_LOG_FIRST_VIEW);
   /** "Not in FinderPawn yet" (2026-12-04): recorded receipts from Dec 5, 2026 on not marked "Done in FinderPawn". */
-  const [notEntered, setNotEntered] = useState(false);
+  const { q: query, notEntered } = view;
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sendingId, setSendingId] = useState<string | null>(null);
   const [printingId, setPrintingId] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState<BuyReceiptRow | null>(null);
+  const [deleting, setDeleting] = useState<BuyReceiptLogRow | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const printer = useReceiptPrinter();
-  const firstRun = useRef(true);
+  const loadedQuery = useRef('');
+  const topRef = useRef<HTMLDivElement>(null);
+
+  /** Show something else. The choice is kept on this history entry, so Back from a receipt returns to it. */
+  function show(next: Partial<BuyReceiptLogView>) {
+    const updated = { ...view, ...next };
+    setView(updated);
+    // Not in the address: a search can be a seller's name or phone.
+    window.history.replaceState({ ...window.history.state, [HISTORY_KEY]: updated }, '');
+  }
+
+  function showPage(page: number) {
+    show({ page });
+    topRef.current?.scrollIntoView({ block: 'start' });
+  }
 
   useEffect(() => {
-    // The server already rendered the unfiltered list.
-    if (firstRun.current) {
-      firstRun.current = false;
-      return;
-    }
+    const saved = (window.history.state as Record<string, unknown> | null)?.[HISTORY_KEY] as BuyReceiptLogView | undefined;
+    if (!saved) return;
+    const timer = window.setTimeout(() => setView(saved), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    // The server already rendered the first page.
+    if (view === BUY_RECEIPT_LOG_FIRST_VIEW) return;
     const controller = new AbortController();
+    // Typing waits for a pause; a page, a tick or a size loads at once.
+    const delay = loadedQuery.current === view.q ? 0 : SEARCH_DELAY_MS;
     const timer = window.setTimeout(async () => {
       setLoading(true);
       setError(null);
       try {
-        const res = await fetch(`/api/admin/buy-receipts?q=${encodeURIComponent(query.trim())}${notEntered ? '&finderpawn=pending' : ''}`, { signal: controller.signal });
-        const data = (await res.json().catch(() => ({}))) as { receipts?: BuyReceiptRow[]; error?: string };
-        if (!res.ok || !data.receipts) setError(data.error ?? 'Could not load the receipts.');
-        else setRows(data.receipts);
+        const res = await fetch(`/api/admin/buy-receipts?${buyReceiptLogQuery(view)}`, { signal: controller.signal, cache: 'no-store' });
+        const data = (await res.json().catch(() => ({}))) as Partial<BuyReceiptLogPage> & { error?: string };
+        if (controller.signal.aborted) return;
+        if (!res.ok || !data.receipts) {
+          setError(data.error ?? 'Could not load the receipts.');
+          return;
+        }
+        loadedQuery.current = view.q;
+        setRows(data.receipts);
+        setPaging({ total: data.total ?? data.receipts.length, page: data.page ?? 1, perPage: data.perPage ?? view.perPage });
       } catch (caught) {
         if (!(caught instanceof DOMException && caught.name === 'AbortError')) setError('Could not reach the server.');
       } finally {
         if (!controller.signal.aborted) setLoading(false);
       }
-    }, SEARCH_DELAY_MS);
+    }, delay);
     return () => {
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [query, notEntered]);
+  }, [view]);
 
   // Watch the rows that are waiting for the desktop. Keyed by WHICH rows are
   // waiting, so a row that prints (or a new send) restarts or ends the watch.
@@ -134,9 +175,9 @@ export default function BuyReceiptLog({ adminBasePath, initialRows }: { adminBas
       try {
         // Hydrate the session first, or the read goes out as anon and RLS returns nothing.
         await supabase.auth.getSession();
-        const { data } = await supabase.from('buy_receipts').select(BUY_RECEIPT_COLUMNS).in('id', ids);
+        const { data } = await supabase.from('buy_receipts').select(BUY_RECEIPT_LOG_COLUMNS).in('id', ids);
         if (cancelled || !data) return;
-        const fresh = data as unknown as BuyReceiptRow[];
+        const fresh = data as unknown as BuyReceiptLogRow[];
         setRows((current) => mergeFreshReceipts(current, fresh));
       } catch {
         // A missed read is retried on the next tick.
@@ -171,7 +212,7 @@ export default function BuyReceiptLog({ adminBasePath, initialRows }: { adminBas
     };
   }, [pendingKey]);
 
-  async function send(row: BuyReceiptRow) {
+  async function send(row: BuyReceiptLogRow) {
     if (sendingId) return;
     setSendingId(row.id);
     setError(null);
@@ -185,13 +226,22 @@ export default function BuyReceiptLog({ adminBasePath, initialRows }: { adminBas
     setRows((current) => current.map((item) => (item.id === row.id ? result.receipt : item)));
   }
 
-  async function printHere(row: BuyReceiptRow) {
+  async function printHere(listed: BuyReceiptLogRow) {
     if (sendingId || printingId) return;
-    setPrintingId(row.id);
+    setPrintingId(listed.id);
     setError(null);
     let idPhoto: PrintableIdPhoto | null = null;
     let thumbprint: PrintableIdPhoto | null = null;
     try {
+      // The list holds only what it shows; the paper needs the whole receipt.
+      const supabase = createClient();
+      await supabase.auth.getSession();
+      const { data } = await supabase.from('buy_receipts').select(BUY_RECEIPT_COLUMNS).eq('id', listed.id).maybeSingle();
+      if (!data) {
+        setError(`${listed.receipt_number}: the receipt could not be loaded, so nothing was printed.`);
+        return;
+      }
+      const row = data as unknown as BuyReceiptRow;
       // The default set: with the ID photo when the receipt has one.
       const set = BUY_RECEIPT_PRINT_SETS[defaultPrintSet(Boolean(row.seller_id_photo_path))];
       if (set.withId > 0) {
@@ -224,7 +274,7 @@ export default function BuyReceiptLog({ adminBasePath, initialRows }: { adminBas
     }
   }
 
-  function askDelete(row: BuyReceiptRow) {
+  function askDelete(row: BuyReceiptLogRow) {
     setDeleteError(null);
     setNotice(null);
     setDeleting(row);
@@ -247,14 +297,17 @@ export default function BuyReceiptLog({ adminBasePath, initialRows }: { adminBas
       return;
     }
     setRows((current) => current.filter((item) => item.id !== deleting.id));
+    setPaging((current) => ({ ...current, total: Math.max(0, current.total - 1) }));
     setNotice(`${deleting.receipt_number} was deleted.`);
     setDeleting(null);
+    // Bring the next receipt up into the gap.
+    setView((current) => ({ ...current }));
   }
 
   const busy = sendingId !== null || printingId !== null;
 
   return (
-    <div>
+    <div ref={topRef} style={{ scrollMarginTop: 96 }}>
       {printer.host}
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <input
@@ -264,14 +317,14 @@ export default function BuyReceiptLog({ adminBasePath, initialRows }: { adminBas
           value={query}
           placeholder="Search by number, seller or phone"
           aria-label="Search receipts"
-          onChange={(event) => setQuery(event.target.value)}
+          onChange={(event) => show({ q: event.target.value, page: 1 })}
         />
         <label className="flex cursor-pointer items-center gap-2 text-sm" title="Receipts from Dec 5, 2026 on not yet marked Done in FinderPawn">
-          <input type="checkbox" className="h-4 w-4" style={{ accentColor: 'var(--color-primary)' }} checked={notEntered} onChange={(event) => setNotEntered(event.target.checked)} />
+          <input type="checkbox" className="h-4 w-4" style={{ accentColor: 'var(--color-primary)' }} checked={notEntered} onChange={(event) => show({ notEntered: event.target.checked, page: 1 })} />
           <span>Not in FinderPawn yet</span>
         </label>
         <span className="text-sm" style={hintStyle}>
-          {loading ? 'Searching…' : `${rows.length} ${rows.length === 1 ? 'receipt' : 'receipts'}`}
+          {loading ? 'Loading…' : `${paging.total} ${paging.total === 1 ? 'receipt' : 'receipts'}`}
         </span>
       </div>
 
@@ -313,6 +366,11 @@ export default function BuyReceiptLog({ adminBasePath, initialRows }: { adminBas
               .brl-table th, .brl-table td { padding-left: 0.75rem; padding-right: 0.75rem; }
               .brl-table .brl-actions .outline-button { padding-left: 0.85rem; padding-right: 0.85rem; }
             }
+            /* A phone slides the table sideways anyway, so names and headings keep to one line. */
+            @media (max-width: 760px) {
+              .brl-table th { white-space: nowrap; }
+              .brl-table .brl-seller { min-width: 250px; }
+            }
           `}</style>
           <table className="brl-table w-full text-sm" style={{ borderCollapse: 'collapse', minWidth: 760 }}>
             <thead>
@@ -335,7 +393,7 @@ export default function BuyReceiptLog({ adminBasePath, initialRows }: { adminBas
                 const pending = isPrintPending(row);
                 return (
                   <tr key={row.id} className="border-t align-top" style={{ borderColor: 'var(--color-outline-variant)', color: isVoid ? 'var(--color-on-surface-variant)' : undefined }}>
-                    <td className="px-4 py-3 font-semibold">
+                    <td className="px-4 py-3 font-semibold whitespace-nowrap">
                       <Link href={openHref} style={{ color: isVoid ? 'inherit' : 'var(--color-primary)', textDecoration: isVoid ? 'line-through' : 'none' }}>
                         {row.receipt_number}
                       </Link>
@@ -344,7 +402,7 @@ export default function BuyReceiptLog({ adminBasePath, initialRows }: { adminBas
                       {formatReceiptDate(row.created_at)}
                       <span className="block text-xs" style={hintStyle}>{formatReceiptTime(row.created_at)}</span>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="brl-seller px-4 py-3">
                       {row.seller_name}
                       <span className="block text-xs" style={hintStyle}>
                         {isDraft ? (
@@ -414,6 +472,19 @@ export default function BuyReceiptLog({ adminBasePath, initialRows }: { adminBas
             </tbody>
           </table>
         </div>
+      )}
+      {rows.length > 0 && (
+        <AdminPagination
+          page={paging.page}
+          perPage={paging.perPage}
+          total={paging.total}
+          shown={rows.length}
+          options={BUY_RECEIPT_LOG_PER_PAGE_OPTIONS}
+          noun="Receipts"
+          busy={loading}
+          onPage={showPage}
+          onPerPage={(perPage) => show({ perPage, page: 1 })}
+        />
       )}
 
       {deleting && (

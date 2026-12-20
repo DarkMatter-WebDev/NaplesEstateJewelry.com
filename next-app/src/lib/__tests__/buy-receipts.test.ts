@@ -522,7 +522,7 @@ describe('print-station helpers', () => {
     expect(receiptPrintLabel(merged[0])).toBe('Printed ×2');
 
     const source = readFileSync(join(process.cwd(), 'src', 'components', 'admin', 'buy-receipts', 'BuyReceiptLog.tsx'), 'utf8');
-    expect(source).toContain("select(BUY_RECEIPT_COLUMNS).in('id', ids)");
+    expect(source).toContain("select(BUY_RECEIPT_LOG_COLUMNS).in('id', ids)");
     expect(source).toContain("document.addEventListener('visibilitychange', onReturn)");
     // Straight from Supabase under the admin session — never a new polling route.
     expect(source).toContain('await supabase.auth.getSession()');
