@@ -126,7 +126,7 @@ export type TradeSideContext = {
  */
 export type BuyReceiptTradeMode = {
   /** The sale's total, or null while it is not priced yet. */
-  saleTotal: number | null;
+  saleTotal: (tradeValue: number) => number | null;
   /** The sale half of the request body, or why it cannot be saved yet. `tradeValue`: the receipt's total. */
   salePart: (tradeValue: number) => { value: Record<string, unknown> } | { error: string };
   /** The right-hand column (a component defined once by the screen, so it is never remounted while typing). */
@@ -239,7 +239,8 @@ export default function BuyReceiptForm({
   const hasPhoto = linked ? Boolean(linked.seller_id_photo_path) : photo !== null || carriedToCopy.idPhoto;
   // A trade: what the gold is worth against what they buy (null until the purchase is priced).
   const tradeValue = draftTotal(draft);
-  const tradeSplit = trade && trade.saleTotal != null && tradeValue > 0 ? tradeInBalance(tradeValue, trade.saleTotal) : null;
+  const tradeSaleTotal = trade ? trade.saleTotal(tradeValue) : null;
+  const tradeSplit = tradeSaleTotal != null && tradeValue > 0 ? tradeInBalance(tradeValue, tradeSaleTotal) : null;
   // Nobody picked (or the pick needs a photo that is gone): the default — with the ID photo as soon as there is one.
   const setKey = chosenSet && printSetAllowed(chosenSet, hasPhoto) ? chosenSet : defaultPrintSet(hasPhoto);
 

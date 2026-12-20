@@ -43,6 +43,7 @@ import {
   paymentMethodLabel,
   readSalePaymentParts,
   readSaleTradeIn,
+  tradeNoTaxAmount,
   SALE_PAYMENTS_MAX,
   SALE_TRADE_CREDIT,
   salePaymentPartLabel,
@@ -233,7 +234,13 @@ export function editTotals(state: OrderEditState, taxExempt: boolean): EditTotal
     shippingFee: state.shippingFee,
     chargesTax: state.chargesTax && taxApplies(state).applies,
     taxExempt,
+    tradeValue: state.tradeValue,
   });
+}
+
+/** The gold-covered dollars left out of the tax for the ticked items, after the discount — what the order stores. */
+export function editTradeNoTax(state: Pick<OrderEditState, 'items' | 'orderDiscount' | 'tradeValue'>): number {
+  return taxFreeParts(state).trade;
 }
 
 /** Why the tax line reads what it does — shown under "FL sales tax" in the window. */
@@ -244,9 +251,11 @@ export function taxReason(state: OrderEditState, totals: EditTotals, taxExempt: 
   if (!state.chargesTax) return 'none: turned off for this order';
   const live = state.items.filter((item) => !item.removed);
   const bullion = live.some((item) => item.bullion);
+  const trade = editTradeNoTax(state) > 0;
+  if (totals.tax <= 0 && trade) return bullion ? 'none: bullion and trade-in, no sales tax' : 'none: trade-in, no sales tax';
   if (totals.tax <= 0) return bullion ? 'none: bullion, no sales tax' : 'none: nothing taxable';
   const where = state.shippingMethod === 'shipping' ? (rule.stateCode ? `ships to ${rule.stateCode}` : 'no ship-to state yet') : state.shippingMethod === 'local_delivery' ? 'local delivery' : 'pickup';
-  return `6%${totals.shippingFee > 0 ? ' on items + shipping' : ''}${bullion ? ', bullion left out' : ''} · ${where}`;
+  return `6%${totals.shippingFee > 0 ? ' on items + shipping' : ''}${bullion ? ', bullion left out' : ''}${trade ? ', trade-in left out' : ''} · ${where}`;
 }
 
 /**
@@ -280,6 +289,8 @@ export type EditItem = {
   discount: number;
   /** "Bullion — no sales tax": this line is left out of the Florida tax (editable since 2026-11-26). */
   bullion: boolean;
+  /** "Trade-in — no sales tax" (2026-12-20): untaxed up to the gold's value. Trade-in sales only. */
+  tradeNoTax?: boolean;
   removed: boolean;
   /** Listing number shown under a listed piece. */
   inventoryNumber?: string | null;
@@ -304,6 +315,20 @@ function lineDiscount(item: Pick<EditItem, 'price' | 'quantity' | 'discount'>): 
 
 export type EditTotals = { subtotal: number; discount: number; shippingFee: number; tax: number; total: number; taxNotCharged: number };
 
+/** The items' money before tax, and the two untaxed parts of it: bullion first, then the gold-covered trade-in items. */
+function taxFreeParts(input: { items: EditItem[]; orderDiscount: number; tradeValue?: number }): { subtotal: number; discount: number; base: number; bullion: number; trade: number } {
+  const live = input.items.filter((item) => !item.removed);
+  const net = (items: EditItem[]) => round2(items.reduce((sum, item) => sum + lineSubtotal(item) - lineDiscount(item), 0));
+  const subtotal = round2(live.reduce((sum, item) => sum + lineSubtotal(item), 0));
+  const lineDiscounts = round2(live.reduce((sum, item) => sum + lineDiscount(item), 0));
+  const discount = round2(Math.min(subtotal, lineDiscounts + Math.max(0, Number(input.orderDiscount) || 0)));
+  const base = round2(subtotal - discount);
+  const bullion = Math.min(net(live.filter((item) => item.bullion)), base);
+  const ticked = net(live.filter((item) => item.tradeNoTax && !item.bullion));
+  const trade = Math.min(tradeNoTaxAmount(ticked, input.tradeValue ?? 0), round2(base - bullion));
+  return { subtotal, discount, base, bullion, trade };
+}
+
 /**
  * The order's numbers after an edit — the same arithmetic the order already
  * uses: subtotal before discounts; discount = line discounts + order discount;
@@ -317,14 +342,11 @@ export function computeEditTotals(input: {
   shippingFee: number;
   chargesTax: boolean;
   taxExempt: boolean;
+  /** A Trade-in sale: what the gold is worth, the most its ticked items can be untaxed. */
+  tradeValue?: number;
 }): EditTotals {
-  const live = input.items.filter((item) => !item.removed);
-  const subtotal = round2(live.reduce((sum, item) => sum + lineSubtotal(item), 0));
-  const lineDiscounts = round2(live.reduce((sum, item) => sum + lineDiscount(item), 0));
-  const discount = round2(Math.min(subtotal, lineDiscounts + Math.max(0, Number(input.orderDiscount) || 0)));
-  const base = round2(subtotal - discount);
-  const bullion = round2(live.filter((item) => item.bullion).reduce((sum, item) => sum + lineSubtotal(item) - lineDiscount(item), 0));
-  const taxFree = Math.min(bullion, base);
+  const { subtotal, discount, base, bullion, trade } = taxFreeParts(input);
+  const taxFree = round2(bullion + trade);
   const shippingFee = round2(Math.max(0, Number(input.shippingFee) || 0));
   const charged = inStoreTotals(base, { shippingFee, chargesTax: input.chargesTax && !input.taxExempt, taxFree });
   const asIfCharged = input.taxExempt ? inStoreTotals(base, { shippingFee, chargesTax: true, taxFree }).tax : 0;
@@ -359,6 +381,8 @@ export type OrderEditState = {
   wire: WireReceipt | null;
   /** Money given back (0 = none). */
   refundAmount: number;
+  /** A Trade-in sale: the gold's value on its buy receipt (2026-12-20); absent on every other order. */
+  tradeValue?: number;
 };
 
 export type OrderRowForEdit = OrderForEdit & {
@@ -405,6 +429,7 @@ export function editStateFromOrder(order: OrderRowForEdit, gift: { recipientName
 }
 
 function baseStateFromOrder(order: OrderRowForEdit, gift: { recipientName: string | null; message: string | null } | null): OrderEditState {
+  const trade = readSaleTradeIn(order.trade_in);
   const items: EditItem[] = (order.order_items ?? []).map((item) => ({
     id: item.id,
     productId: item.product_id,
@@ -413,6 +438,7 @@ function baseStateFromOrder(order: OrderRowForEdit, gift: { recipientName: strin
     quantity: Math.max(1, Math.floor(Number(item.quantity ?? 1) || 1)),
     discount: round2(Number(item.discount ?? 0) || 0),
     bullion: Boolean(item.tax_free_bullion),
+    ...(trade?.no_tax_items?.includes(item.id) ? { tradeNoTax: true } : {}),
     removed: false,
     inventoryNumber: item.inventory_number ?? null,
     details: {
@@ -424,6 +450,7 @@ function baseStateFromOrder(order: OrderRowForEdit, gift: { recipientName: strin
   }));
   const lineDiscounts = round2(items.reduce((sum, item) => sum + lineDiscount(item), 0));
   return {
+    ...(trade ? { tradeValue: trade.value } : {}),
     customerName: order.customer_name ?? '',
     customerEmail: order.customer_email ?? '',
     customerPhone: order.customer_phone ?? '',
@@ -512,6 +539,7 @@ export function describeChanges(before: OrderEditState, after: OrderEditState, e
     if (was.quantity !== item.quantity) changes.push({ label: `Qty · ${item.title.trim()}`, before: String(was.quantity), after: String(item.quantity) });
     if (round2(was.discount) !== round2(item.discount)) changes.push({ label: `Line discount · ${item.title.trim()}`, before: money(was.discount), after: money(item.discount) });
     if (was.bullion !== item.bullion) changes.push({ label: `Bullion, no sales tax · ${item.title.trim()}`, before: was.bullion ? 'Yes' : 'No', after: item.bullion ? 'Yes' : 'No' });
+    if (Boolean(was.tradeNoTax) !== Boolean(item.tradeNoTax)) changes.push({ label: `Trade-in, no sales tax · ${item.title.trim()}`, before: was.tradeNoTax ? 'Yes' : 'No', after: item.tradeNoTax ? 'Yes' : 'No' });
     // An unlisted piece's description (only when the form sent it; listed pieces keep the listing's).
     if (item.details !== undefined && !item.productId) {
       if (detailsText(was.details) !== detailsText(item.details)) changes.push({ label: `Details · ${item.title.trim()}`, before: detailsText(was.details), after: detailsText(item.details) });
@@ -552,6 +580,8 @@ export function moneyChanged(before: OrderEditState, after: OrderEditState): boo
   if (round2(before.shippingFee) !== round2(after.shippingFee)) return true;
   if (round2(before.orderDiscount) !== round2(after.orderDiscount)) return true;
   if (before.chargesTax !== after.chargesTax) return true;
+  // The gold's value moves the tax on the items ticked "Trade-in — no sales tax".
+  if (editTradeNoTax(before) !== editTradeNoTax(after)) return true;
   if (taxApplies(before).applies !== taxApplies(after).applies) return true;
   const beforeById = new Map(before.items.filter((item) => item.id).map((item) => [item.id as string, item]));
   for (const item of after.items) {
@@ -561,7 +591,7 @@ export function moneyChanged(before: OrderEditState, after: OrderEditState): boo
       continue;
     }
     if (item.removed) return true;
-    if (round2(was.price) !== round2(item.price) || was.quantity !== item.quantity || round2(was.discount) !== round2(item.discount) || was.bullion !== item.bullion) return true;
+    if (round2(was.price) !== round2(item.price) || was.quantity !== item.quantity || round2(was.discount) !== round2(item.discount) || was.bullion !== item.bullion || Boolean(was.tradeNoTax) !== Boolean(item.tradeNoTax)) return true;
   }
   return false;
 }
@@ -635,6 +665,7 @@ export function readEditBody(body: unknown): { state: Omit<OrderEditState, 'isGi
       quantity: Math.floor(quantity ?? 1),
       discount: round2(discount ?? 0),
       bullion: r.bullion === true,
+      ...(r.tradeNoTax === true && r.bullion !== true ? { tradeNoTax: true } : {}),
       removed,
     };
     // The reopened forms send an unlisted piece's details; the small window sends none (left as saved).

@@ -52,7 +52,7 @@ export function saleItemsFromEdit(items: EditItem[], products: InStoreProduct[])
     const base = newSaleItem();
     if (item.productId) {
       const selected = products.find((product) => product.id === item.productId) ?? productFromLine(item);
-      return { ...base, lineId: item.id, mode: 'listed', selected, price: String(item.price), photoUrl: item.details?.photoUrl ?? null, bullion: item.bullion };
+      return { ...base, lineId: item.id, mode: 'listed', selected, price: String(item.price), photoUrl: item.details?.photoUrl ?? null, bullion: item.bullion, tradeNoTax: item.tradeNoTax };
     }
     return {
       ...base,
@@ -65,6 +65,7 @@ export function saleItemsFromEdit(items: EditItem[], products: InStoreProduct[])
       price: String(item.price),
       photoUrl: item.details?.photoUrl ?? null,
       bullion: item.bullion,
+      tradeNoTax: item.tradeNoTax,
     };
   });
 }
@@ -91,6 +92,7 @@ export function editItemsPayload(before: EditItem[], drafts: SaleItemDraft[]): E
       quantity: sameLine ? was.quantity : 1,
       discount: sameLine ? was.discount : 0,
       bullion: draft.bullion,
+      ...(draft.tradeNoTax && !draft.bullion ? { tradeNoTax: true } : {}),
       removed: false,
       inventoryNumber: listed && draft.selected?.inventory_number != null ? String(draft.selected.inventory_number) : null,
     };

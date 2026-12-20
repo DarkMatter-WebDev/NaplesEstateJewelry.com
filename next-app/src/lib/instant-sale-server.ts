@@ -118,6 +118,27 @@ export async function markBullionLines(service: SupabaseClient, orderId: string,
   }
 }
 
+/**
+ * The `order_items` ids of the ticked lines (`payloads[i]` is ticked when
+ * `ticked[i]`), for `payment_response.trade.no_tax_items` ("Trade-in — no sales
+ * tax", 2026-12-20). A failed read is logged and gives none: the untaxed amount
+ * and the order's note still say it.
+ */
+export async function saleLineIds(service: SupabaseClient, orderId: string, payloads: SaleItemPayload[], ticked: boolean[]): Promise<string[]> {
+  const { data, error } = await service.from('order_items').select('id, product_id, title_snapshot, price_snapshot').eq('order_id', orderId);
+  if (error) console.error('sale line ids error:', orderId, error);
+  const rows = [...((data ?? []) as Array<{ id: string; product_id: string | null; title_snapshot: string; price_snapshot: number }>)];
+  const ids: string[] = [];
+  payloads.forEach((line, index) => {
+    if (!ticked[index]) return;
+    const found = rows.findIndex((row) => (line.product_id
+      ? row.product_id === line.product_id
+      : row.product_id === null && row.title_snapshot === line.title_snapshot && Number(row.price_snapshot) === Number(line.price_snapshot)));
+    if (found >= 0) ids.push(rows.splice(found, 1)[0].id);
+  });
+  return ids;
+}
+
 /** "Bullion, no FL tax: 1 oz Gold Maple Leaf $4,150.00" — for the order's internal note; null when none. */
 export function bullionInternalNote(payloads: SaleItemPayload[]): string | null {
   const lines = payloads

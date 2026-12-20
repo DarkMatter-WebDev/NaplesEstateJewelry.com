@@ -1,8 +1,7 @@
+import { lastKnownSpot, liveSpot, sellableSpot, shownSpot } from '@/lib/spot-figures';
 import { getProductSoldPriceLock, isProductSold, type Product, type SpotData } from '@/types/product';
 
 const GRAMS_PER_TROY_OZ = 31.1034768;
-const FALLBACK_GOLD_SPOT = 5500;
-const FALLBACK_SILVER_SPOT = 33;
 
 // Purity (karat or fineness) → decimal gold fraction
 export function purityToFraction(purity: number): number {
@@ -71,14 +70,18 @@ export function calcSpotPriceValue(product: Product, spotData: SpotData | null):
   return meltValue * pricing_multiplier;
 }
 
+export function productSpotMetal(product: Pick<Product, 'category'>): 'gold' | 'silver' {
+  return product.category === 'Silver' ? 'silver' : 'gold';
+}
+
 export function calcSpotMeltValue(product: Product, spotData: SpotData | null): number | null {
   const weightGrams = product.gram_weight ?? product.weight_grams;
   const { purity } = product;
   if (!weightGrams || !purity) return null;
 
-  const spotPerOz = product.category === 'Silver'
-    ? (spotData?.silverPerTroyOz ?? FALLBACK_SILVER_SPOT)
-    : (spotData?.goldPerTroyOz ?? FALLBACK_GOLD_SPOT);
+  // Live, else the last known quote; with neither there is no value to state.
+  const spotPerOz = shownSpot(spotData, productSpotMetal(product));
+  if (spotPerOz == null) return null;
   const spotPerGram = spotPerOz / GRAMS_PER_TROY_OZ;
   return weightGrams * purityToFraction(purity) * spotPerGram;
 }
@@ -151,7 +154,56 @@ export function getStorefrontDisplayPrice(
   if (hideSoldItemPrices && isProductSold(product.status)) {
     return locale === 'es' ? 'Vendido' : 'Sold';
   }
+  // Neither a live quote nor a saved one: there is no price to show.
+  if (isItemPriceUnavailable(product, spotData)) {
+    return locale === 'es' ? 'Llame para precio' : 'Call for price';
+  }
   return getDisplayPrice(product, spotData);
+}
+
+/** The columns the price helpers read: all a live price in the browser needs. */
+export type PricedProduct = Pick<
+  Product,
+  'status' | 'sold_price' | 'category' | 'price_mode' | 'pricing_multiplier' | 'manual_price_label' | 'purity' | 'weight_grams' | 'gram_weight'
+>;
+
+export function pricedFields(p: PricedProduct): PricedProduct {
+  return {
+    status: p.status,
+    sold_price: p.sold_price,
+    category: p.category,
+    price_mode: p.price_mode,
+    pricing_multiplier: p.pricing_multiplier,
+    manual_price_label: p.manual_price_label,
+    purity: p.purity,
+    weight_grams: p.weight_grams,
+    gram_weight: p.gram_weight,
+  };
+}
+
+/** True when there is no quote at all for this item's metal, live or last known. */
+export function isSpotPriceUnavailable(product: Pick<Product, 'category'>, spotData: SpotData | null): boolean {
+  return shownSpot(spotData, productSpotMetal(product)) == null;
+}
+
+/** True when this item's metal has no quote recent enough to charge on (LAST_KNOWN_SELL_LIMIT_MS). */
+export function isSpotPriceTooOldToSell(product: Pick<Product, 'category'>, spotData: SpotData | null): boolean {
+  return sellableSpot(spotData, productSpotMetal(product)) == null;
+}
+
+/** True when the feed itself gave no quote: nothing may be published or recorded from it. */
+export function isLiveSpotMissing(product: Pick<Product, 'category'>, spotData: SpotData | null): boolean {
+  return liveSpot(spotData, productSpotMetal(product)) == null;
+}
+
+/** True when this item's own price needs that quote: spot-linked and not already sold. */
+export function isItemPriceUnavailable(
+  product: Pick<Product, 'category' | 'price_mode' | 'status' | 'sold_price'>,
+  spotData: SpotData | null,
+): boolean {
+  return product.price_mode === 'spot-multiplier'
+    && getProductSoldPriceLock(product) == null
+    && isSpotPriceUnavailable(product, spotData);
 }
 
 export function getPriceContext(product: Product, spotData: SpotData | null, locale = 'en'): string {
@@ -165,8 +217,8 @@ export function getPriceContext(product: Product, spotData: SpotData | null, loc
   const metal = isSilver
     ? (locale === 'es' ? 'plata' : 'silver')
     : (locale === 'es' ? 'oro' : 'gold');
-  const source = spotData.source === 'fallback'
-    ? (locale === 'es' ? 'precio de respaldo' : 'fallback price')
+  const source = lastKnownSpot(spotData, productSpotMetal(product))
+    ? (locale === 'es' ? 'último precio conocido' : 'last known spot price')
     : (locale === 'es' ? 'precio spot en vivo' : 'live spot price');
   return locale === 'es' ? `Basado en spot de ${metal} (${source})` : `Based on ${metal} spot (${source})`;
 }

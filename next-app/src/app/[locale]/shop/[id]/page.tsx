@@ -25,13 +25,12 @@ import {
   productSupportsLinkType,
   productWidthDisplay,
   shouldShowSpotPrice,
-  resolveAdvertisedTradeInPrice,
   type Product,
 } from '@/types/product';
 import { fetchSpotData } from '@/lib/spot-price';
 import { fetchShopVisibilitySettings, fetchSpecialPriceDefault } from '@/lib/shop-settings';
 import { jsonLdHtml } from '@/lib/json-ld';
-import { calcSpotMeltValue, formatUsdPrice, getProductPriceValue, getStorefrontDisplayPrice } from '@/lib/pricing';
+import { calcSpotMeltValue, getProductPriceValue, getStorefrontDisplayPrice, isSpotPriceTooOldToSell, isSpotPriceUnavailable, pricedFields } from '@/lib/pricing';
 import { productOfferLd } from '@/lib/product-ld';
 import SiteHeader from '@/components/layout/SiteHeader';
 import { BreadcrumbTrailFromLd } from '@/components/BreadcrumbTrail';
@@ -43,6 +42,7 @@ import type { WishlistItem } from '@/context/WishlistContext';
 import CartButton from '@/components/shop/CartButton';
 import type { CartItem } from '@/context/CartContext';
 import { productCartItem } from '@/lib/product-cart-item';
+import { LiveItemPrice, LiveMeltPrice, LiveTradeInPrice } from '@/components/shop/LivePrices';
 import PriceUpdateTicker from '@/components/shop/PriceUpdateTicker';
 import { ProductPolicyAccordions, ProductTrustBadges } from '@/components/shop/ProductTrustSections';
 import { hoursLine } from '@/lib/business-location';
@@ -451,7 +451,6 @@ export default async function ProductDetailPage({ params, searchParams }: Props)
   const itemDateLabel = formatProductItemYear(p.item_year);
 
   const meltValue = productWeight && p.purity ? calcSpotMeltValue(p, spotData) : null;
-  const scrapValue = meltValue == null ? null : formatUsdPrice(meltValue);
   // Admin-controlled per item: some pieces aren't 100% precious metal, so a
   // melt value computed off the full item weight would overstate scrap value.
   const showSpotPrice = shouldShowSpotPrice(p);
@@ -463,22 +462,22 @@ export default async function ProductDetailPage({ params, searchParams }: Props)
   // value. The scrap-value box above stays tied to the real computed value
   // either way. The asking price is THE chargeable price (getProductPriceValue).
   const siteTradeInDefault = await fetchSpecialPriceDefault(publicSettingsClient);
-  const specialTradeInPrice = resolveAdvertisedTradeInPrice(
-    p,
-    meltValue,
-    siteTradeInDefault,
-    getProductPriceValue(p, spotData),
-  );
-  const tradeInValue = specialTradeInPrice != null ? formatUsdPrice(specialTradeInPrice) : scrapValue;
-  const spotPerOz = p.category === 'Silver'
-    ? spotData?.silverPerTroyOz
-    : spotData?.goldPerTroyOz;
-  const spotValueLabel = spotPerOz == null ? null : new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(spotPerOz);
+  const tradeInOverride = {
+    special_price_override_enabled: p.special_price_override_enabled,
+    special_price_override_amount: p.special_price_override_amount,
+    special_price_override_mode: p.special_price_override_mode,
+    special_price_override_percent: p.special_price_override_percent,
+    special_price_override_discount_percent: p.special_price_override_discount_percent,
+    special_price_override_discount_amount: p.special_price_override_discount_amount,
+  };
+  const tradeInPrice = meltValue != null && !isSpotPriceUnavailable(p, spotData) ? (
+    <LiveTradeInPrice
+      product={pricedFields(p)}
+      override={tradeInOverride}
+      siteDefault={siteTradeInDefault}
+      initialSpot={spotData}
+    />
+  ) : null;
   const nextSpotUpdateAt = spotData ? spotData.fetchedAt + SPOT_PRICE_UPDATE_INTERVAL_MS : null;
 
   // Auto-compile specs from structured fields
@@ -582,7 +581,8 @@ export default async function ProductDetailPage({ params, searchParams }: Props)
   // visible page still says "Sold". No numeric price at all → no Product
   // schema (see lib/product-ld.ts).
   const offerLd = productOfferLd({
-    priceValue: getProductPriceValue(p, spotData),
+    // Null when the price rests on a quote too old to sell at: no schema beats a wrong price.
+    priceValue: p.price_mode === 'spot-multiplier' && !isSold && isSpotPriceTooOldToSell(p, spotData) ? null : getProductPriceValue(p, spotData),
     url: canonicalProductUrl,
     isPurchasable,
     priceValidUntil,
@@ -784,7 +784,12 @@ export default async function ProductDetailPage({ params, searchParams }: Props)
                   className="text-2xl md:text-3xl font-bold"
                   style={{ color: 'var(--color-primary)', fontFamily: 'var(--font-headline)' }}
                 >
-                  {price}
+                  <LiveItemPrice
+                    product={pricedFields(p)}
+                    initialSpot={spotData}
+                    hideSoldItemPrices={visibility.hideSoldItemPrices}
+                    locale={locale}
+                  />
                 </p>
                 {isPurchasable ? (
                   <p
@@ -895,7 +900,7 @@ export default async function ProductDetailPage({ params, searchParams }: Props)
                     <span>✓ {isEs ? 'Autenticidad garantizada' : 'Authenticity guaranteed'}</span>
                   </p>
                 )}
-                {scrapValue && !showSpotPrice && (
+                {meltValue != null && !showSpotPrice && (
                   <p
                     className="mt-3 text-[0.72rem] leading-snug"
                     style={{ color: 'var(--color-on-surface-variant)' }}
@@ -905,7 +910,7 @@ export default async function ProductDetailPage({ params, searchParams }: Props)
                       : "*This piece isn't 100% gold or silver, so spot pricing doesn't apply directly to this item."}
                   </p>
                 )}
-                {scrapValue && showSpotPrice && (
+                {meltValue != null && showSpotPrice && (
                   <div
                     className="mt-3 border p-1.5"
                     style={{
@@ -936,15 +941,18 @@ export default async function ProductDetailPage({ params, searchParams }: Props)
                           className="product-value-tile-value mt-1 block font-extrabold"
                           style={{ color: '#735c00', fontFamily: 'var(--font-label)' }}
                         >
-                          {scrapValue}
+                          <LiveMeltPrice product={pricedFields(p)} initialSpot={spotData} />
                         </span>
                       </div>
-                      {spotValueLabel && (
+                      {spotData && (
                         <SpotRefreshPill
                           isEs={isEs}
                           label={isEs ? 'Basado en spot' : 'Based on spot'}
                           ariaLabel={isEs ? 'Precio spot en vivo por onza troy' : 'Live spot price per troy ounce'}
-                          display={`${spotValueLabel}/oz`}
+                          metal={p.category === 'Silver' ? 'silver' : 'gold'}
+                          initialSpot={spotData}
+                          showCents
+                          suffix="/oz"
                           // Same fluid clamps as `.product-value-tile*`, inline
                           // because the pill takes style props rather than a
                           // className. Keep the two in step.
@@ -986,7 +994,8 @@ export default async function ProductDetailPage({ params, searchParams }: Props)
                     {nextSpotUpdateAt && (
                       <PriceUpdateTicker
                         nextUpdateAt={nextSpotUpdateAt}
-                        lastUpdatedAt={spotData?.fetchedAt ?? null}
+                        initialSpot={spotData}
+                        metal={p.category === 'Silver' ? 'silver' : 'gold'}
                         locale={locale}
                         onDark={isDarkPage}
                       />
@@ -996,7 +1005,8 @@ export default async function ProductDetailPage({ params, searchParams }: Props)
               </div>
 
               {/* Store credit line */}
-              {tradeInValue && showSpotPrice && isPurchasable && (
+              {/* Hidden while the feed is down: the figure would rest on the backup number. */}
+              {tradeInPrice && showSpotPrice && isPurchasable && (
                 <div
                   style={{
                     display: 'flex',
@@ -1015,9 +1025,9 @@ export default async function ProductDetailPage({ params, searchParams }: Props)
                         disabled site-wide for hydration safety, so tappable
                         numbers must be real anchors. */}
                     {isEs ? (
-                      <>¿Tienes oro o plata? Aplícalo a esta pieza y paga desde <strong style={{ color: '#735c00' }}>{tradeInValue}</strong> — llama al <a href="tel:2394048505" className="hover-link" style={{ color: '#735c00', fontWeight: 700, whiteSpace: 'nowrap' }}>(239) 404-8505</a>. <Link href={isEs ? '/es/trade-in' : '/trade-in'} className="hover-link" style={{ color: '#735c00', fontWeight: 700, textDecoration: 'underline', textUnderlineOffset: '2px' }}>Cómo funciona</Link></>
+                      <>¿Tienes oro o plata? Aplícalo a esta pieza y paga desde <strong style={{ color: '#735c00' }}>{tradeInPrice}</strong> — llama al <a href="tel:2394048505" className="hover-link" style={{ color: '#735c00', fontWeight: 700, whiteSpace: 'nowrap' }}>(239) 404-8505</a>. <Link href={isEs ? '/es/trade-in' : '/trade-in'} className="hover-link" style={{ color: '#735c00', fontWeight: 700, textDecoration: 'underline', textUnderlineOffset: '2px' }}>Cómo funciona</Link></>
                     ) : (
-                      <>Own gold or silver? Put it toward this piece and pay as little as <strong style={{ color: '#735c00' }}>{tradeInValue}</strong> — call <a href="tel:2394048505" className="hover-link" style={{ color: '#735c00', fontWeight: 700, whiteSpace: 'nowrap' }}>(239) 404-8505</a>. <Link href={isEs ? '/es/trade-in' : '/trade-in'} className="hover-link" style={{ color: '#735c00', fontWeight: 700, textDecoration: 'underline', textUnderlineOffset: '2px' }}>How it works</Link></>
+                      <>Own gold or silver? Put it toward this piece and pay as little as <strong style={{ color: '#735c00' }}>{tradeInPrice}</strong> — call <a href="tel:2394048505" className="hover-link" style={{ color: '#735c00', fontWeight: 700, whiteSpace: 'nowrap' }}>(239) 404-8505</a>. <Link href={isEs ? '/es/trade-in' : '/trade-in'} className="hover-link" style={{ color: '#735c00', fontWeight: 700, textDecoration: 'underline', textUnderlineOffset: '2px' }}>How it works</Link></>
                     )}
                   </p>
                 </div>

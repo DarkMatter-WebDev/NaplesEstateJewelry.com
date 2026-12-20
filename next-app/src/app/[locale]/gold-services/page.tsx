@@ -11,6 +11,8 @@ import TradingViewMini from '@/components/trading/TradingViewMini';
 import GoldMarksTeaser from '@/components/gold/GoldMarksTeaser';
 import FaqSection, { type Faq } from '@/components/FaqSection';
 import { fetchSpotData } from '@/lib/spot-price';
+import { LiveSpotAsOf, LiveSpotFigure } from '@/components/shop/LivePrices';
+import { shownSpot } from '@/lib/spot-figures';
 import { AppIcon } from '@/components/AppIcon';
 import ClayMark from '@/components/ClayMark';
 import { phoneHoursLabel } from '@/lib/business-location';
@@ -109,7 +111,6 @@ export default async function GoldServicesPage({ params }: Props) {
   const isEs = locale === 'es';
   const p = (path: string) => (isEs ? `/es${path}` : path);
   const spot = await fetchSpotData();
-  const goldSpot = spot.goldPerTroyOz ? Math.round(spot.goldPerTroyOz).toLocaleString('en-US') : null;
 
   // One crumbs array feeds both the JSON-LD and the visible trail.
   const crumbs = [{ name: isEs ? 'Vender Oro' : 'Sell Gold', path: '/gold-services' }];
@@ -207,10 +208,10 @@ export default async function GoldServicesPage({ params }: Props) {
                 <div className="overflow-hidden rounded-2xl border border-[#d0c5af] bg-white shadow-[0_18px_54px_rgba(38,28,6,0.07)]">
                   <div className="px-5 pt-4 pb-2 flex items-center justify-between">
                     <h3 className="font-[family-name:var(--font-headline)] text-xl font-bold text-[#735c00]">Gold</h3>
-                    {goldSpot ? (
+                    {shownSpot(spot, 'gold') != null ? (
                       <span className="text-sm font-bold text-[#1a1c1c]">
-                        ${goldSpot}
-                        <span className="text-xs font-normal text-[#4d4635] uppercase tracking-wider"> /oz</span>
+                        <LiveSpotFigure metal="gold" initialSpot={spot} digits={0} />
+                        <span className="text-xs font-normal text-[#4d4635] uppercase tracking-wider"> /oz<LiveSpotAsOf metal="gold" initialSpot={spot} isEs={isEs} /></span>
                       </span>
                     ) : (
                       <span className="text-xs text-[#4d4635] uppercase tracking-wider">Spot</span>

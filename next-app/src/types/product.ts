@@ -249,10 +249,14 @@ export function hasAnyProductImagePadding(
 }
 
 export interface SpotData {
-  goldPerTroyOz: number;
+  /** Live quotes only; null when the feed did not answer. */
+  goldPerTroyOz: number | null;
   silverPerTroyOz: number | null;
   fetchedAt: number;
+  /** 'fallback' = no live gold quote. */
   source: 'api' | 'fallback';
+  /** The last real quote we saved, only for a metal the feed did not answer for. `at` = when it was quoted. */
+  lastKnown?: Partial<Record<'gold' | 'silver' | 'platinum' | 'palladium', { price: number; at: number }>>;
 }
 
 // The year the physical jewelry item was made (e.g. 1930), not the date the

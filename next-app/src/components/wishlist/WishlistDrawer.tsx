@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useWishlist, type WishlistItem } from '@/context/WishlistContext';
 import type { CartItem } from '@/context/CartContext';
 import CartButton from '@/components/shop/CartButton';
 import { getProductSoldPriceLock, isProductSold, productImagePaddingBackground, type Product, type SpotData } from '@/types/product';
+import RollingPrice from '@/components/shop/RollingPrice';
+import { useLiveSpot } from '@/lib/live-spot';
 import { calcSpotPriceValue, formatUsdPrice } from '@/lib/pricing';
 import { normalizeLegacyLocalImageUrl } from '@/lib/image-url';
 import { useHideSoldItemPrices } from '@/hooks/useHideSoldItemPrices';
@@ -21,20 +22,9 @@ export default function WishlistDrawer({ locale }: { locale: string }) {
   const prefix = isEs ? '/es' : '';
   const hideSoldItemPrices = useHideSoldItemPrices(drawerOpen);
 
-  // Live spot data for computing saved-item prices. Fetched lazily the first time
-  // the drawer opens with at least one spot-linked item, so the saved list shows
-  // a real price instead of just a "Live gold price" label.
-  const [spot, setSpot] = useState<SpotData | null>(null);
-  useEffect(() => {
-    if (!drawerOpen || spot) return;
-    if (!items.some((item) => item.price_mode === 'spot-multiplier')) return;
-    let cancelled = false;
-    fetch('/api/metal-prices')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => { if (!cancelled && data) setSpot(data as SpotData); })
-      .catch(() => {});
-    return () => { cancelled = true; };
-  }, [drawerOpen, spot, items]);
+  // Saved prices follow the live spot while the drawer is open, and only when
+  // something in it is spot-linked.
+  const spot = useLiveSpot(null, drawerOpen && items.some((item) => item.price_mode === 'spot-multiplier'));
 
   return (
     <>
@@ -170,7 +160,7 @@ function DrawerItem({
   // purity is stored as karat (<=24); silver as fineness (>24), matching the rest
   // of the app. Falls back to the "live price" label until spot loads or if the
   // item is missing weight/purity.
-  const spotPrice = item.price_mode === 'spot-multiplier'
+  const spotPrice = spot && item.price_mode === 'spot-multiplier'
     ? calcSpotPriceValue(
         {
           price_mode: item.price_mode,
@@ -259,7 +249,7 @@ function DrawerItem({
           className="text-[0.6rem] font-bold uppercase tracking-wide"
           style={{ color: GOLD, fontFamily: 'var(--font-label)' }}
         >
-          {priceLabel}
+          <RollingPrice text={priceLabel} />
         </p>
       </div>
 

@@ -5,6 +5,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AppliedDiscount, DiscountValidationResult } from '@/lib/discount-codes';
 import type { Product } from '@/types/product';
 import { isProductPurchasable, normalizeProductQuantity } from '@/types/product';
+import { isSpotPriceTooOldToSell } from '@/lib/pricing';
 import { fetchSpotData } from '@/lib/spot-price';
 import { getProductImages, getProductMetal, getProductWeight, getSnapshotPrice } from '@/lib/sales';
 import { getCheckoutShippingFee, isCheckoutShippingMethod } from '@/lib/checkout-shipping';
@@ -360,27 +361,26 @@ export async function buildOrderDraft(
     };
   }
 
-  // If the live metal feed is down, fetchSpotData() returns a hardcoded fallback
-  // spot (spot-price.ts). That is fine for *display*, but must never set the
-  // chargeable price of a spot-linked item — the fallback can diverge sharply from
-  // the real market and would let a buyer lock in an off-market price during an
-  // outage. Manual fixed-price items are unaffected because their chargeable
-  // amount comes from the saved Price Label.
-  if (spotData.source === 'fallback') {
-    // An agreed (offer) price does not come from the feed, so an outage does
-    // not stop it.
-    const spotLinked = typedProducts.filter(
-      (product) => product.price_mode !== 'manual' && product.id !== override?.productId,
-    );
-    if (spotLinked.length > 0) {
-      return {
-        error: `Live metal pricing is temporarily unavailable, so these items can't be purchased online right now: ${spotLinked
-          .map((product) => product.title)
-          .join(', ')}. Please call (239) 404-8505 to complete your purchase.`,
-        status: 503,
-        code: 'spot_unavailable',
-      };
-    }
+  // With the live feed down, spotData carries the last known price. It may set a
+  // chargeable price only while recent (LAST_KNOWN_SELL_LIMIT_MS): an old one can
+  // be far off the market. Checked per metal, because the feed can answer for
+  // gold and not silver. Manual fixed-price items never depend on it.
+  //
+  // An agreed (offer) price does not come from the feed, so an outage does
+  // not stop it.
+  const unpriceable = typedProducts.filter(
+    (product) => product.price_mode !== 'manual'
+      && product.id !== override?.productId
+      && isSpotPriceTooOldToSell(product, spotData),
+  );
+  if (unpriceable.length > 0) {
+    return {
+      error: `Live metal pricing is temporarily unavailable, so these items can't be purchased online right now: ${unpriceable
+        .map((product) => product.title)
+        .join(', ')}. Please call (239) 404-8505 to complete your purchase.`,
+      status: 503,
+      code: 'spot_unavailable',
+    };
   }
 
   const items: CheckoutOrderItem[] = typedProducts.map((product) => ({

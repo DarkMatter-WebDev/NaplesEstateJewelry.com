@@ -1,7 +1,8 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { createPublicClient } from '@/lib/supabase/public';
-import { getStorefrontDisplayPrice } from '@/lib/pricing';
+import { LiveItemPrice } from '@/components/shop/LivePrices';
+import { pricedFields } from '@/lib/pricing';
 import { normalizeLegacyLocalImageUrl } from '@/lib/image-url';
 import { pickPrimaryImage } from '../../../carousel/lib/carouselConfig';
 import {
@@ -140,7 +141,6 @@ export default async function RelatedProductsStrip({ current, spotData, locale }
             const frameBackground = productImagePaddingBackground(
               productImagePaddingForImage(item.image_padding, item.image_padding_by_image, image, 0),
             );
-            const price = getStorefrontDisplayPrice(item, spotData, false, locale);
             // Same at-a-glance specs the shop cards carry, through the same
             // shared formatters, so a piece reads identically wherever it
             // appears. Purity and weight are always shown (weight prints an
@@ -210,7 +210,7 @@ export default async function RelatedProductsStrip({ current, spotData, locale }
                     below it whole — it can never split across two lines. */}
                 <span className="related-product-meta">
                   <span className="text-xs font-bold" style={{ color: 'var(--color-primary)', fontFamily: 'var(--font-label)' }}>
-                    {price}
+                    <LiveItemPrice product={pricedFields(item)} initialSpot={spotData} locale={locale} />
                   </span>
                   <span className="related-product-chips">
                     {chips.map((chip) => (

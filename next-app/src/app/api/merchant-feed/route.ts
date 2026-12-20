@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { fetchSpotData } from '@/lib/spot-price';
-import { getProductPriceValue } from '@/lib/pricing';
+import { getProductPriceValue, isLiveSpotMissing } from '@/lib/pricing';
 import type { Product } from '@/types/product';
 import {
   feedImagePath,
@@ -106,8 +106,8 @@ export async function GET(request: Request): Promise<Response> {
 
   // Fail closed on stale spot exactly like eBay/Etsy price pushes do — but
   // only when a spot-priced product would actually be affected.
-  const needsSpot = products.some((p) => p.price_mode === 'spot-multiplier');
-  if (needsSpot && spotData.source !== 'api') {
+  const missingSpot = products.some((p) => p.price_mode === 'spot-multiplier' && isLiveSpotMissing(p as unknown as Product, spotData));
+  if (missingSpot) {
     return new Response('live spot pricing unavailable', { status: 503 });
   }
 

@@ -420,7 +420,7 @@ the 114 repointed shop PNG originals were removed, leaving no PNG files under
 Metal pricing is server-side:
 
 - `next-app/src/lib/spot-price.ts` fetches gold/silver spot data from
-  `api.gold-api.com` with a fallback.
+  `api.gold-api.com`; if it fails, the last saved quote (`spot_last_known`).
 - `next-app/src/app/api/metal-prices/route.ts` exposes the app API.
 - `next-app/src/lib/pricing.ts` computes display pricing.
 

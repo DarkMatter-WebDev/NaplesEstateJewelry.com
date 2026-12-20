@@ -98,7 +98,7 @@ export async function PUT(req: Request, { params }: Params) {
     },
     email,
     'edit',
-    { tradeEditable: true, tradeHead },
+    { tradeEditable: true, tradeHead, tradeValue: trade.receipt.total },
   );
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
   const warnings = [...result.warnings];
@@ -123,6 +123,10 @@ export async function PUT(req: Request, { params }: Params) {
     const snapshot: SaleTradeIn = { buy_receipt_id: receipt.id, receipt_number: receipt.receipt_number, description: trade.tradeDescription, value: trade.receipt.total };
     const { data: current } = await service.from('orders').select('payment_response').eq('id', orderId).maybeSingle();
     const response = current && typeof current.payment_response === 'object' && current.payment_response ? (current.payment_response as Record<string, unknown>) : {};
+    // "Trade-in — no sales tax" (2026-12-20): the edit engine has just written the ticked lines; keep them.
+    const marks = readSaleTradeIn(response.trade);
+    if (marks?.no_tax_items) snapshot.no_tax_items = marks.no_tax_items;
+    if (marks?.no_tax_amount) snapshot.no_tax_amount = marks.no_tax_amount;
     const { error: snapshotError } = await service.from('orders').update({ payment_response: { ...response, trade: snapshot } }).eq('id', orderId);
     if (snapshotError) warnings.push('The sale’s trade-in line could not be refreshed; the receipt may still show the old gold amount.');
   }

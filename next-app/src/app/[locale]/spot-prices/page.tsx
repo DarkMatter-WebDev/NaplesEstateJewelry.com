@@ -3,7 +3,9 @@ import Link from 'next/link';
 import { pageMetadata } from '@/lib/seo';
 import { jsonLdHtml } from '@/lib/json-ld';
 import { phoneHoursLabel } from '@/lib/business-location';
-import { fetchMetalSpotPrices, GRAMS_PER_TROY_OZ, GRAMS_PER_PENNYWEIGHT } from '@/lib/spot-price';
+import { shownSpot } from '@/lib/spot-figures';
+import { LiveSpotFigure, LiveSpotUpdatedLine } from '@/components/shop/LivePrices';
+import { fetchMetalSpotPrices, toLiveSpot, GRAMS_PER_TROY_OZ, GRAMS_PER_PENNYWEIGHT } from '@/lib/spot-price';
 import SiteHeader from '@/components/layout/SiteHeader';
 import { BreadcrumbTrailFromLd } from '@/components/BreadcrumbTrail';
 import SiteFooter from '@/components/layout/SiteFooter';
@@ -69,33 +71,12 @@ const SILVER_STANDARDS = [
   { en: 'Fine silver · 999', es: 'Plata fina · 999', fine: 0.999 },
 ];
 
-const usd = (n: number, digits = 2) =>
-  '$' + n.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
-
-function formatUpdated(iso: string | null, isEs: boolean): string | null {
-  if (!iso) return null;
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return null;
-  return new Intl.DateTimeFormat(isEs ? 'es-US' : 'en-US', {
-    timeZone: 'America/New_York',
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    timeZoneName: 'short',
-  }).format(d);
-}
-
 export default async function SpotPricesPage({ params }: Props) {
   const { locale } = await params;
   const isEs = locale === 'es';
   const p = (path: string) => (isEs ? `/es${path}` : path);
   const spot = await fetchMetalSpotPrices();
-  const live = spot.source === 'api';
-  const updated = live ? formatUpdated(spot.updatedAt, isEs) : null;
-  const goldPerGram = spot.gold != null ? spot.gold / GRAMS_PER_TROY_OZ : null;
-  const silverPerGram = spot.silver != null ? spot.silver / GRAMS_PER_TROY_OZ : null;
+  const initialSpot = toLiveSpot(spot);
 
   const breadcrumbLd = {
     '@context': 'https://schema.org',
@@ -136,14 +117,13 @@ export default async function SpotPricesPage({ params }: Props) {
 
             <dl className="mx-auto mb-3 grid max-w-4xl grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
               {METALS.map((m) => {
-                const value = spot[m.key];
                 return (
                   <div key={m.key} className="rounded-2xl border border-[#735c00]/45 bg-[#242626] px-4 py-4 text-left">
                     <dt className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#d7d0c3]" style={{ fontFamily: 'var(--font-label)' }}>
                       {isEs ? m.es : m.en}
                     </dt>
                     <dd className="mt-1 text-2xl text-[#e9c349] md:text-3xl" style={{ fontFamily: 'var(--font-headline)' }}>
-                      {live && value != null ? usd(value) : '—'}
+                      <LiveSpotFigure metal={m.key} initialSpot={initialSpot} />
                     </dd>
                     <dd className="text-[11px] text-[#9a917c]">{isEs ? 'por onza troy · USD' : 'per troy oz · USD'}</dd>
                   </div>
@@ -151,13 +131,7 @@ export default async function SpotPricesPage({ params }: Props) {
               })}
             </dl>
             <p className="mb-8 text-xs text-[#9a917c]">
-              {live
-                ? (isEs
-                    ? <>{updated ? `Actualizado ${updated} · ` : ''}se actualiza cada 5 minutos · fuente: gold-api.com</>
-                    : <>{updated ? `Updated ${updated} · ` : ''}refreshes every 5 minutes · source: gold-api.com</>)
-                : (isEs
-                    ? 'El feed de precios no está disponible en este momento — los gráficos de abajo siguen en vivo desde TradingView.'
-                    : 'The price feed is temporarily unavailable — the charts below are still live from TradingView.')}
+              <LiveSpotUpdatedLine initialSpot={initialSpot} isEs={isEs} />
             </p>
 
             <div className="flex flex-wrap justify-center gap-3">
@@ -254,7 +228,7 @@ export default async function SpotPricesPage({ params }: Props) {
                 : 'Jewelry is weighed in grams, but spot is quoted per troy ounce (31.1 g). These are the pure-metal values inside each karat or standard at the prices above — the floor an honest offer is built on. They change with the market and are recalculated every five minutes.'}
             </p>
 
-            {live && goldPerGram != null && silverPerGram != null ? (
+            {shownSpot(initialSpot, 'gold') != null && shownSpot(initialSpot, 'silver') != null ? (
               <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
                 <div className="overflow-x-auto rounded-2xl border border-[#d0c5af] bg-white shadow-[0_10px_28px_rgba(38,28,6,0.04)]">
                   <table className="w-full border-collapse text-sm">
@@ -271,8 +245,8 @@ export default async function SpotPricesPage({ params }: Props) {
                         <tr key={k.mark} className="border-t border-[#ece7db]">
                           <td className="px-4 py-3 font-bold text-[#1a1c1c]">{k.mark}</td>
                           <td className="px-4 py-3 text-[#4d4635]">{(k.fine * 100).toFixed(1)}% {isEs ? 'oro' : 'gold'}</td>
-                          <td className="px-4 py-3 text-right tabular-nums text-[#1a1c1c]">{usd(goldPerGram * k.fine)}</td>
-                          <td className="px-4 py-3 text-right tabular-nums text-[#1a1c1c]">{usd(goldPerGram * k.fine * GRAMS_PER_PENNYWEIGHT)}</td>
+                          <td className="px-4 py-3 text-right tabular-nums text-[#1a1c1c]"><LiveSpotFigure metal="gold" initialSpot={initialSpot} factor={k.fine / GRAMS_PER_TROY_OZ} /></td>
+                          <td className="px-4 py-3 text-right tabular-nums text-[#1a1c1c]"><LiveSpotFigure metal="gold" initialSpot={initialSpot} factor={(k.fine / GRAMS_PER_TROY_OZ) * GRAMS_PER_PENNYWEIGHT} /></td>
                         </tr>
                       ))}
                     </tbody>
@@ -293,8 +267,8 @@ export default async function SpotPricesPage({ params }: Props) {
                         <tr key={s.en} className="border-t border-[#ece7db]">
                           <td className="px-4 py-3 font-bold text-[#1a1c1c]">{isEs ? s.es : s.en}</td>
                           <td className="px-4 py-3 text-[#4d4635]">{(s.fine * 100).toFixed(1)}% {isEs ? 'plata' : 'silver'}</td>
-                          <td className="px-4 py-3 text-right tabular-nums text-[#1a1c1c]">{usd(silverPerGram * s.fine)}</td>
-                          <td className="px-4 py-3 text-right tabular-nums text-[#1a1c1c]">{usd(spot.silver! * s.fine)}</td>
+                          <td className="px-4 py-3 text-right tabular-nums text-[#1a1c1c]"><LiveSpotFigure metal="silver" initialSpot={initialSpot} factor={s.fine / GRAMS_PER_TROY_OZ} /></td>
+                          <td className="px-4 py-3 text-right tabular-nums text-[#1a1c1c]"><LiveSpotFigure metal="silver" initialSpot={initialSpot} factor={s.fine} /></td>
                         </tr>
                       ))}
                     </tbody>

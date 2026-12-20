@@ -35,7 +35,7 @@ import {
   type Product,
   type SpotData,
 } from '@/types/product';
-import { calcSpotMeltValue } from '@/lib/pricing';
+import { calcSpotMeltValue, isSpotPriceTooOldToSell } from '@/lib/pricing';
 import { linkDeadline, linkHoursOrDefault, linkHoursProblem, parseLinkHours } from '@/lib/link-hours';
 import { normalizePersonName } from '@/lib/person-name';
 import { normalizePhoneNumber } from '@/lib/phone';
@@ -338,7 +338,7 @@ export async function loadOfferProducts(
   ]);
   if (error) throw error;
   for (const raw of (data ?? []) as unknown as Product[]) {
-    const spotDown = spotData.source === 'fallback' && raw.price_mode !== 'manual';
+    const spotDown = raw.price_mode !== 'manual' && isSpotPriceTooOldToSell(raw, spotData);
     const price = spotDown ? 0 : round2(getSnapshotPrice(raw, spotData));
     result.set(raw.id, {
       product: raw,

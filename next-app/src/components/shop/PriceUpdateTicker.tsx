@@ -1,12 +1,16 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { useLiveSpot, useNextSpotCheckAt } from '@/lib/live-spot';
+import { formatLastKnownTime, lastKnownSpot, liveSpot, type SpotMetal } from '@/lib/spot-figures';
+import type { SpotData } from '@/types/product';
 
 interface Props {
+  /** When the page's price was due when it was built; live-spot takes over once open. */
   nextUpdateAt: number;
-  /** When the spot quote powering this page was fetched (spotData.fetchedAt).
-   *  Renders a "Last updated <time>" prefix when provided. */
-  lastUpdatedAt?: number | null;
+  /** The spot quote this page was built with; gives the "Last updated <time>" prefix. */
+  initialSpot: SpotData;
+  metal: SpotMetal;
   locale: string;
   /** Render light text/border for placement on a dark (black) block. */
   onDark?: boolean;
@@ -29,7 +33,13 @@ export function formatUpdateTime(nextUpdateAt: number, locale: string): string {
   }).format(new Date(nextUpdateAt));
 }
 
-export default function PriceUpdateTicker({ nextUpdateAt, lastUpdatedAt = null, locale, onDark = false }: Props) {
+export default function PriceUpdateTicker({ nextUpdateAt: builtNextUpdateAt, initialSpot, metal, locale, onDark = false }: Props) {
+  const nextUpdateAt = useNextSpotCheckAt() ?? builtNextUpdateAt;
+  const spot = useLiveSpot(initialSpot);
+  // A last known price carries its own time; no quote at all → no claim.
+  const saved = lastKnownSpot(spot, metal);
+  const lastUpdatedAt = saved ? saved.at : liveSpot(spot, metal) != null ? spot!.fetchedAt : null;
+  const isSaved = saved != null;
   const [now, setNow] = useState<number | null>(null);
   const isEs = locale === 'es';
 
@@ -46,14 +56,17 @@ export default function PriceUpdateTicker({ nextUpdateAt, lastUpdatedAt = null, 
     () => formatUpdateTime(nextUpdateAt, locale),
     [locale, nextUpdateAt],
   );
+  // Dropped beside a saved price's date: the line would not fit a 320px phone.
+  const nextClock = isSaved ? '' : ` · ${updateTime}`;
   // "Last updated <time> · " prefix (owner request 2026-07-31): shows when the
   // current quote landed, ahead of the countdown to the next one. Same pinned
   // business time zone as the next-update time, so the pair can never disagree.
   const lastUpdatedPrefix = useMemo(() => {
     if (lastUpdatedAt == null) return '';
-    const time = formatUpdateTime(lastUpdatedAt, locale);
+    // The date only when the price is a saved one: it may be from another day.
+    const time = isSaved ? formatLastKnownTime(lastUpdatedAt, isEs) : formatUpdateTime(lastUpdatedAt, locale);
     return isEs ? `Actualizado ${time} · ` : `Last updated ${time} · `;
-  }, [isEs, lastUpdatedAt, locale]);
+  }, [isEs, isSaved, lastUpdatedAt, locale]);
 
   return (
     <p
@@ -78,8 +91,8 @@ export default function PriceUpdateTicker({ nextUpdateAt, lastUpdatedAt = null, 
       {now == null
         ? (isEs ? `${lastUpdatedPrefix}Próxima actualización · ${updateTime}` : `${lastUpdatedPrefix}Next update · ${updateTime}`)
         : isEs
-          ? `${lastUpdatedPrefix}Actualiza en ${formatRemaining(nextUpdateAt - now)} · ${updateTime}`
-          : `${lastUpdatedPrefix}Updates in ${formatRemaining(nextUpdateAt - now)} · ${updateTime}`}
+          ? `${lastUpdatedPrefix}Actualiza en ${formatRemaining(nextUpdateAt - now)}${nextClock}`
+          : `${lastUpdatedPrefix}Updates in ${formatRemaining(nextUpdateAt - now)}${nextClock}`}
     </p>
   );
 }

@@ -14,7 +14,7 @@ import {
 } from '@/lib/business-location';
 import { describeOrderShippingService } from '@/lib/checkout-shipping';
 import { chrisSignatureHtml, chrisSignatureText } from '@/lib/email-signature';
-import { BULLION_LAW_LINE, BULLION_LINE_LABEL, CUSTOMER_LABEL_TEXT, IN_STORE_PAYMENT_LABELS, bullionTaxLabel, formatSalePayments, orderBullionTaxFree,readSalePaymentParts, readSaleTradeIn, salePaymentPartLabel, tradeInReceiptLine, type SalePaymentMethod } from '@/lib/in-store-sale';
+import { BULLION_LAW_LINE, BULLION_LINE_LABEL, CUSTOMER_LABEL_TEXT, IN_STORE_PAYMENT_LABELS, formatSalePayments, orderBullionTaxFree, orderTradeNoTax, readSalePaymentParts, readSaleTradeIn, saleTaxLabel, salePaymentPartLabel, tradeInReceiptLine, type SalePaymentMethod } from '@/lib/in-store-sale';
 import { readWireReceipt, wirePaidNote, type RemoteWireBlock } from '@/lib/remote-sale';
 import { paperDateLine } from '@/lib/order-receipt-paper';
 import { type TaxExemptSnapshot } from '@/lib/tax-exempt';
@@ -219,6 +219,8 @@ export function buildInvoiceEmailContent(
       ? `Receipt for order ${order.order_number} from Naples Estate Jewelry`
       : `Invoice ${invoiceNumber} from Naples Estate Jewelry`;
   const customerName = order.customer_name || 'there';
+  // Items ticked "Trade-in — no sales tax" (2026-12-20).
+  const tradeNoTax = opts?.taxExempt ? null : orderTradeNoTax(order);
   const items = order.order_items.map((item) => {
     const qty = orderItemQuantity(item);
     const lineSubtotal = lineSubtotalOf(item);
@@ -232,6 +234,7 @@ export function buildInvoiceEmailContent(
       item.purity_snapshot ? (es ? `pureza ${formatPublicPurity(item.purity_snapshot)}` : `${formatPublicPurity(item.purity_snapshot)} purity`) : null,
       item.gram_weight_snapshot ? `${item.gram_weight_snapshot}g` : null,
       item.tax_free_bullion ? BULLION_LINE_LABEL[language] : null,
+      item.id && tradeNoTax?.ids.has(item.id) ? tradeNoTax.lineLabel[language] : null,
     ].filter(Boolean).join(' - ');
 
     return {
@@ -251,9 +254,8 @@ export function buildInvoiceEmailContent(
     subtotal: formatCurrency(order.subtotal),
     discount: order.discount > 0 ? `-${formatCurrency(order.discount)}` : null,
     tax: formatCurrency(order.tax),
-    taxLabel: !opts?.taxExempt && bullionTaxFree > 0
-      ? bullionTaxLabel(order, bullionTaxFree, es ? 'Impuesto' : 'Tax', language)
-      : es ? (opts?.taxExempt ? 'Impuesto · exento' : 'Impuesto') : (opts?.taxExempt ? 'Tax · exempt' : 'Tax'),
+    taxLabel: (opts?.taxExempt ? null : saleTaxLabel(order, bullionTaxFree, tradeNoTax?.amount ?? 0, es ? 'Impuesto' : 'Tax', language))
+      ?? (es ? (opts?.taxExempt ? 'Impuesto · exento' : 'Impuesto') : (opts?.taxExempt ? 'Tax · exempt' : 'Tax')),
     exemptLine: opts?.taxExempt ? exemptReceiptLineIn(opts.taxExempt, language) : null,
     bullionLine: bullionTaxFree > 0 ? BULLION_LAW_LINE[language] : null,
     shipping: formatCurrency(order.shipping_fee),

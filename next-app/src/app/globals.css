@@ -3684,3 +3684,40 @@ main a.underline {
     color: var(--color-on-surface);
   }
 }
+
+/* Prices whose changed digits roll into place (RollingPrice.tsx). The final
+   digit stays in the flow and sets the size and baseline; the moving strip is
+   laid over it, so nothing around the price shifts. */
+.rolling-price {
+  white-space: nowrap;
+}
+.rolling-price-cell {
+  position: relative;
+  display: inline-block;
+}
+.rolling-price-final {
+  opacity: 0;
+}
+.rolling-price-window {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.rolling-price-strip {
+  display: block;
+  height: 100%;
+  transform: translateY(var(--roll-from));
+  animation: rolling-price 900ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.rolling-price-strip > span {
+  display: block;
+  height: 100%;
+}
+@keyframes rolling-price {
+  from { transform: translateY(var(--roll-from)); }
+  to { transform: translateY(var(--roll-to)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rolling-price-final { opacity: 1; }
+  .rolling-price-window { display: none; }
+}

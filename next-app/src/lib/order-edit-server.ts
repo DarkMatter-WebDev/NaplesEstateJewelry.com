@@ -18,6 +18,7 @@ import {
   SPLIT_PAYMENTS_COLUMN,
   TRADE_IN_COLUMN,
   withBullionFlags,
+  readSaleTradeIn,
   type SalePaidBy,
 } from '@/lib/in-store-sale';
 import { formatLinkHours, legacyRemoteLinkDays } from '@/lib/link-hours';
@@ -34,6 +35,7 @@ import {
   editRefusal,
   editStateFromOrder,
   editTotals,
+  editTradeNoTax,
   isPaidStatus,
   keepFixedMoney,
   moneyChanged,
@@ -154,6 +156,8 @@ export type OrderEditResult =
 export type OrderEditOptions = {
   /** The Trade-in screen's own save: the trade-credit part is re-figured with the buy receipt, not kept. */
   tradeEditable?: boolean;
+  /** The Trade-in screen's own save: the gold's new value (the most its ticked items can be untaxed). */
+  tradeValue?: number;
   /** The Trade-in screen's own save: the automatic note's leading segments, written anew. */
   tradeHead?: string[];
 };
@@ -190,8 +194,11 @@ export async function applyOrderEdit(
   const beforeById = new Map(before.items.map((item) => [item.id as string, item]));
   after.items = after.items.map((item) => {
     const was = item.id ? beforeById.get(item.id) : undefined;
-    return was ? { ...item, productId: was.productId, inventoryNumber: was.inventoryNumber } : item;
+    const kept = was ? { ...item, productId: was.productId, inventoryNumber: was.inventoryNumber } : item;
+    // "Trade-in — no sales tax" (2026-12-20) is the Trade-in screen's; any other save leaves it as saved.
+    return options.tradeEditable ? kept : { ...kept, tradeNoTax: was?.tradeNoTax && !kept.bullion ? true : undefined };
   });
+  if (before.tradeValue !== undefined) after.tradeValue = options.tradeValue ?? before.tradeValue;
   // Lines left out of the request stay as they are.
   for (const was of before.items) {
     if (!after.items.some((item) => item.id === was.id)) after.items.push({ ...was });
@@ -282,6 +289,8 @@ export async function applyOrderEdit(
   // ---- 1. Items --------------------------------------------------------------
   const addedProductIds: string[] = [];
   const removedProductIds: string[] = [];
+  /** The live lines ticked "Trade-in — no sales tax", new ones included. */
+  const tradeNoTaxIds = after.items.flatMap((item) => (item.id && item.tradeNoTax && !item.removed ? [item.id] : []));
   for (const item of after.items) {
     const was = item.id ? beforeById.get(item.id) : undefined;
     if (was && item.removed) {
@@ -347,8 +356,9 @@ export async function applyOrderEdit(
       };
       addedProductIds.push(p.id);
     }
-    const { error } = await service.from('order_items').insert(insert);
+    const { data: added, error } = await service.from('order_items').insert(insert).select('id').single();
     if (error) return { ok: false, status: 500, error: `Could not add "${item.title}": ${error.message}` };
+    if (item.tradeNoTax && added) tradeNoTaxIds.push((added as { id: string }).id);
   }
 
   // ---- 2. The order row --------------------------------------------------------
@@ -395,6 +405,16 @@ export async function applyOrderEdit(
     update.payment_reference = after.wire && paidBy === 'wire' ? wireReceiptReference(after.wire, prefixLabel) : salePaymentReference(prefixLabel, paidBy, parts);
     update.payment_response = response;
   }
+  // "Trade-in — no sales tax" (2026-12-20): the ticked lines and the gold-covered dollars, on the trade snapshot.
+  const savedTrade = readSaleTradeIn(order.trade_in);
+  const tradeNoTax = savedTrade ? editTradeNoTax(after) : 0;
+  if (savedTrade && (tradeNoTax > 0 || savedTrade.no_tax_amount || savedTrade.no_tax_items)) {
+    const response = (update.payment_response ?? order.payment_response ?? {}) as Record<string, unknown>;
+    const trade: Record<string, unknown> = { ...(response.trade as Record<string, unknown>) };
+    delete trade.no_tax_items;
+    delete trade.no_tax_amount;
+    update.payment_response = { ...response, trade: tradeNoTax > 0 ? { ...trade, no_tax_items: tradeNoTaxIds, no_tax_amount: tradeNoTax } : trade };
+  }
   // The automatic note rewritten to match (the free note last, the exemption segment kept).
   if (extras) {
     const live = after.items.filter((item) => !item.removed);
@@ -407,6 +427,7 @@ export async function applyOrderEdit(
       exemptNote: certificate ? `Tax-exempt · ${exemptShortTag({ certType: certificate.cert_type, certNumber: certificate.cert_number })}` : null,
       discount: { amount: after.orderDiscount, percent: extras.discountPercent },
       bullion: live.filter((item) => item.bullion).map((item) => ({ title: item.title, price: item.price })),
+      tradeNoTax: { titles: live.filter((item) => item.tradeNoTax).map((item) => item.title), amount: tradeNoTax },
       note: extras.note,
     });
   }

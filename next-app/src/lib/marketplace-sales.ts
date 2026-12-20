@@ -21,7 +21,7 @@
  *   SITE's own price at that moment is recorded beside it
  *   (`marketplaceSaleSitePrice` → `site_price` / `products.sold_site_price`).
  */
-import { getProductPriceValue } from '@/lib/pricing';
+import { getProductPriceValue, isLiveSpotMissing } from '@/lib/pricing';
 import { getProductSoldPriceLock, type Product, type SpotData } from '@/types/product';
 
 export type SaleChannel = 'etsy' | 'ebay';
@@ -40,7 +40,7 @@ export function marketplaceSaleSitePrice(
   spotData: SpotData | null,
 ): number | null {
   if (getProductSoldPriceLock(product) != null) return null;
-  if (product.price_mode === 'spot-multiplier' && (!spotData || spotData.source !== 'api')) return null;
+  if (product.price_mode === 'spot-multiplier' && isLiveSpotMissing(product, spotData)) return null;
   const price = getProductPriceValue(product as Product, spotData);
   return price != null && Number.isFinite(price) && price > 0 ? price : null;
 }

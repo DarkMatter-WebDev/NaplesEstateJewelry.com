@@ -21,12 +21,14 @@ import {
   createOrderErrorStatus,
   markBullionLines,
   recordOfflinePayment,
+  saleLineIds,
 } from '@/lib/instant-sale-server';
 import {
   SALE_TRADE_CREDIT,
   inStorePaymentMethodValue,
   saleDiscountNote,
   salePaymentReference,
+  tradeNoTaxNote,
   type SalePaidBy,
   type SalePaymentPart,
   type SaleTradeIn,
@@ -119,6 +121,7 @@ export async function POST(req: Request) {
     `recorded by ${email ?? 'admin'}`,
     saleDiscountNote({ amount: sale.discount, percent: sale.discountPercent }),
     bullionInternalNote(lines.payloads),
+    tradeNoTaxNote(lines.payloads.filter((_, index) => sale.items[index].tradeNoTax).map((line) => String(line.title_snapshot ?? '')), sale.tradeNoTax),
     sale.note,
   ].filter(Boolean).join(' | ');
 
@@ -156,6 +159,11 @@ export async function POST(req: Request) {
 
   // Before the payment step emails the receipt, so it says which lines were bullion.
   await markBullionLines(service, orderId, lines.payloads);
+  // …and which were "Trade-in — no sales tax" (2026-12-20), kept on the trade snapshot: no column, no SQL.
+  if (sale.tradeNoTax > 0) {
+    tradeIn.no_tax_items = await saleLineIds(service, orderId, lines.payloads, sale.items.map((item) => item.tradeNoTax === true));
+    tradeIn.no_tax_amount = sale.tradeNoTax;
+  }
 
   // The buy receipt's "Seller's copy" switch sets both receipts (2026-11-21):
   // a Spanish seller's copy means a Spanish sale receipt too.

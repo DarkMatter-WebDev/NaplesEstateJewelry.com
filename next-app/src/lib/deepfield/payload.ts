@@ -3,6 +3,7 @@ import {
   calcSpotMeltValue,
   getProductPriceValue,
   parseManualPriceLabelValue,
+  isLiveSpotMissing,
 } from '@/lib/pricing';
 import { getProductSoldPriceLock, normalizeProductStatus } from '@/types/product';
 
@@ -138,7 +139,7 @@ export function resolveDeepFieldPrice(
     };
   }
 
-  if (!spotData || spotData.source !== 'api') {
+  if (isLiveSpotMissing(product, spotData)) {
     return {
       nej_price_usd: null,
       nej_price_source: null,
@@ -168,7 +169,7 @@ export function resolveDeepFieldPrice(
 }
 
 export function toSpotSnapshot(spotData: SpotData | null): DeepFieldSpotSnapshot | null {
-  if (!spotData || spotData.source !== 'api') return null;
+  if (!spotData || spotData.source !== 'api' || spotData.goldPerTroyOz == null) return null;
   return {
     goldPerTroyOz: spotData.goldPerTroyOz,
     silverPerTroyOz: spotData.silverPerTroyOz,

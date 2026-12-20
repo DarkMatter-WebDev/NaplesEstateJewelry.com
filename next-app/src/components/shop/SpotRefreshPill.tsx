@@ -1,12 +1,19 @@
 'use client';
 
-import { useEffect, useRef, useState, useTransition, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
-import { useRouter } from 'next/navigation';
+import RollingPrice from '@/components/shop/RollingPrice';
+import { checkSpot, currentSpot, useLiveSpot } from '@/lib/live-spot';
+import { formatLastKnownTime, formatSpotFigure, lastKnownSpot, shownSpot, type SpotMetal } from '@/lib/spot-figures';
+import type { SpotData } from '@/types/product';
 
 interface Props {
-  /** Formatted price text (already localized/formatted by the call site). */
-  display: string;
+  metal: SpotMetal;
+  /** The quote the page was built with; the pill keeps it current. */
+  initialSpot: SpotData | null;
+  /** Cents always (product page), instead of only under $100 (shop badges). */
+  showCents?: boolean;
+  suffix?: string;
   label: string;
   ariaLabel: string;
   isEs: boolean;
@@ -27,9 +34,9 @@ function formatRefreshTime(ms: number, isEs: boolean): string {
 }
 
 /**
- * Live-spot pill that refreshes the page's server-rendered pricing on click
- * (router.refresh() — so product cards and the pill always agree, instead of
- * only the pill updating) and confirms with a short timestamped note.
+ * Live-spot pill. Clicking it asks for the current spot (lib/live-spot.ts), which
+ * every price on the page reads, so cards and pill always agree; a short
+ * timestamped note then says what happened.
  *
  * The root element stays a styled DIV on purpose: the shop layouts target the
  * pills with `.shop-search-spot-row > div:nth-child(...)` (grid reordering,
@@ -41,7 +48,10 @@ function formatRefreshTime(ms: number, isEs: boolean): string {
  * that would otherwise paint sibling pills and neighboring sections over it.
  */
 export default function SpotRefreshPill({
-  display,
+  metal,
+  initialSpot,
+  showCents = false,
+  suffix = '',
   label,
   ariaLabel,
   isEs,
@@ -49,38 +59,41 @@ export default function SpotRefreshPill({
   labelStyle,
   priceStyle,
 }: Props) {
-  const router = useRouter();
   const rootRef = useRef<HTMLDivElement>(null);
-  const [isPending, startTransition] = useTransition();
-  const [showNote, setShowNote] = useState(false);
-  const [notePos, setNotePos] = useState<{ left: number; top: number } | null>(null);
-  const [refreshedAt, setRefreshedAt] = useState('');
-  const awaitingRefresh = useRef(false);
+  const [isPending, setIsPending] = useState(false);
+  const [note, setNote] = useState<{ text: string; left: number; top: number } | null>(null);
+  const spot = useLiveSpot(initialSpot);
+  const value = shownSpot(spot, metal);
+  const savedNoteFor = (from: typeof spot) => {
+    const saved = lastKnownSpot(from, metal);
+    return saved && `${isEs ? 'Último precio conocido' : 'Last known price'} · ${formatLastKnownTime(saved.at, isEs)}`;
+  };
+  const display = value == null ? '--' : formatSpotFigure(value, showCents || value < 100 ? 2 : 0) + suffix;
 
-  const handleClick = () => {
-    setShowNote(false);
-    awaitingRefresh.current = true;
-    startTransition(() => router.refresh());
+  const handleClick = async () => {
+    if (isPending) return;
+    setNote(null);
+    setIsPending(true);
+    const ok = await checkSpot(true);
+    setIsPending(false);
+    const rect = rootRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const time = formatRefreshTime(Date.now(), isEs);
+    setNote({
+      // Read after the check, so the tap that brings the live price back says so.
+      text: savedNoteFor(currentSpot(initialSpot)) ?? (ok
+        ? (isEs ? `Precio al día · ${time}` : `Price is current · ${time}`)
+        : (isEs ? 'No se pudo actualizar' : 'Could not refresh')),
+      left: rect.left + rect.width / 2,
+      top: rect.top - 6,
+    });
   };
 
-  // Show the note when the refresh transition lands, then auto-hide. Deferred
-  // callbacks (PriceUpdateTicker's pattern) keep react-hooks/set-state-in-effect
-  // satisfied.
   useEffect(() => {
-    if (isPending || !awaitingRefresh.current) return;
-    awaitingRefresh.current = false;
-    const show = window.setTimeout(() => {
-      const rect = rootRef.current?.getBoundingClientRect();
-      if (rect) setNotePos({ left: rect.left + rect.width / 2, top: rect.top - 6 });
-      setRefreshedAt(formatRefreshTime(Date.now(), isEs));
-      setShowNote(true);
-    }, 0);
-    const hide = window.setTimeout(() => setShowNote(false), 2200);
-    return () => {
-      window.clearTimeout(show);
-      window.clearTimeout(hide);
-    };
-  }, [isEs, isPending]);
+    if (!note) return;
+    const hide = window.setTimeout(() => setNote(null), 2200);
+    return () => window.clearTimeout(hide);
+  }, [note]);
 
   return (
     <div
@@ -89,22 +102,22 @@ export default function SpotRefreshPill({
       style={{ position: 'relative', ...containerStyle, opacity: isPending ? 0.6 : undefined }}
     >
       <span style={labelStyle}>{label}</span>
-      <span style={priceStyle}>{display}</span>
+      <span style={priceStyle}><RollingPrice text={display} /></span>
       <button
         type="button"
         onClick={handleClick}
         aria-label={`${ariaLabel} — ${isEs ? 'toque para actualizar' : 'tap to refresh'}`}
         aria-busy={isPending}
-        title={isEs ? 'Actualizar precio en vivo' : 'Refresh live price'}
+        title={savedNoteFor(spot) ?? (isEs ? 'Actualizar precio en vivo' : 'Refresh live price')}
         className="spot-refresh-hit"
       />
-      {showNote && notePos && typeof document !== 'undefined' && createPortal(
+      {note && createPortal(
         <span
           role="status"
           className="spot-refresh-note"
-          style={{ left: notePos.left, top: notePos.top }}
+          style={{ left: note.left, top: note.top }}
         >
-          {isEs ? `Precio actualizado · ${refreshedAt}` : `Price refreshed · ${refreshedAt}`}
+          {note.text}
         </span>,
         document.body,
       )}

@@ -20,6 +20,8 @@ import {
   type Product,
   type SpotData,
 } from '@/types/product';
+import RollingPrice from '@/components/shop/RollingPrice';
+import { useLiveSpot } from '@/lib/live-spot';
 import { getStorefrontDisplayPrice } from '@/lib/pricing';
 import { formatLengthChip, formatPurity, formatWeight, getPurityChipStyle } from '@/lib/product-spec-chips';
 import WishlistButton from '@/components/shop/WishlistButton';
@@ -41,7 +43,7 @@ interface Props {
 export default function ProductListRow({ product, spotData, locale, hideSoldItemPrices = false, prioritizeImage = false }: Props) {
   const isEs = locale === 'es';
   const title = isEs && product.title_es ? product.title_es : product.title;
-  const price = getStorefrontDisplayPrice(product, spotData, hideSoldItemPrices, locale);
+  const price = getStorefrontDisplayPrice(product, useLiveSpot(spotData), hideSoldItemPrices, locale);
   const metalLabel = productMetalVariantLabel(product.metal_variant, product.category, locale);
   const purityLabel = formatPurity(product, isEs);
   const purityChipStyle = getPurityChipStyle(product);
@@ -204,7 +206,7 @@ export default function ProductListRow({ product, spotData, locale, hideSoldItem
       <div className="shop-list-aside">
         <div className="shop-list-price">
           <span className="shop-list-price-label">{isSoldPriceHidden ? (isEs ? 'Estado' : 'Status') : (isEs ? 'Tu precio' : 'Your price')}</span>
-          <span className="shop-list-price-value">{price}</span>
+          <span className="shop-list-price-value"><RollingPrice text={price} /></span>
         </div>
         <div className="shop-list-actions">
           <WishlistButton item={wishlistItem} variant="icon" locale={locale} />

@@ -891,9 +891,8 @@ export async function renderShopPage({
                 isEs={isEs}
                 label={isEs ? 'Plata / oz' : 'Silver / oz'}
                 ariaLabel={isEs ? 'Precio de plata en vivo por onza troy' : 'Live silver price per troy ounce'}
-                display={spotData.silverPerTroyOz
-                  ? new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: spotData.silverPerTroyOz >= 100 ? 0 : 2 }).format(spotData.silverPerTroyOz)
-                  : '--'}
+                metal="silver"
+                initialSpot={spotData}
                 containerStyle={{
                   padding: '0.42rem 0.7rem',
                   textAlign: 'center',
@@ -910,9 +909,8 @@ export async function renderShopPage({
                 isEs={isEs}
                 label={isEs ? 'Oro / oz' : 'Gold / oz'}
                 ariaLabel={isEs ? 'Precio de oro en vivo por onza troy' : 'Live gold price per troy ounce'}
-                display={spotData.goldPerTroyOz
-                  ? new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: spotData.goldPerTroyOz >= 100 ? 0 : 2 }).format(spotData.goldPerTroyOz)
-                  : '--'}
+                metal="gold"
+                initialSpot={spotData}
                 containerStyle={{
                   padding: '0.42rem 0.7rem',
                   textAlign: 'center',

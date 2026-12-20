@@ -6,7 +6,7 @@ import { requireAdmin } from '@/lib/admin-auth';
 import { scheduleProductStatusHooks } from '@/lib/product-status-hooks';
 import { normalizeProductStatus, type Product, type ProductStatus } from '@/types/product';
 import { fetchSpotData } from '@/lib/spot-price';
-import { getProductPriceValue } from '@/lib/pricing';
+import { getProductPriceValue, isLiveSpotMissing } from '@/lib/pricing';
 import {
   ADMIN_PRODUCT_SUMMARY_COLUMNS_WITHOUT_SOLD_PRICE,
   toAdminProductSummary,
@@ -53,7 +53,7 @@ export async function adminUpdateProductsStatus(
         suppliedSoldPrice == null
         && existingSoldPrice == null
         && product.price_mode === 'spot-multiplier'
-        && spotData.source === 'fallback'
+        && isLiveSpotMissing(product, spotData)
       ) {
         return { error: `Live metal pricing is unavailable, so ${product.title} cannot be marked Sold with a reliable locked price.` };
       }

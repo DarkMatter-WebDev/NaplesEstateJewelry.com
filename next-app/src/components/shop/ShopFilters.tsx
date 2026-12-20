@@ -383,15 +383,6 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
     outline: 'none',
   };
 
-  const formatSpot = (value: number | null | undefined) => {
-    if (!value) return '--';
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD',
-      maximumFractionDigits: value >= 100 ? 0 : 2,
-    }).format(value);
-  };
-
   const priceBadgeBaseStyle: CSSProperties = {
     minWidth: '8.75rem',
     padding: '0.42rem 0.7rem',
@@ -538,7 +529,8 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
             isEs={isEs}
             label={isEs ? 'Plata / oz' : 'Silver / oz'}
             ariaLabel={isEs ? 'Precio de plata en vivo por onza troy' : 'Live silver price per troy ounce'}
-            display={formatSpot(spotData?.silverPerTroyOz)}
+            metal="silver"
+            initialSpot={spotData}
             containerStyle={silverBadgeStyle}
             labelStyle={silverLabelStyle}
             priceStyle={silverPriceStyle}
@@ -570,7 +562,8 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
             isEs={isEs}
             label={isEs ? 'Oro / oz' : 'Gold / oz'}
             ariaLabel={isEs ? 'Precio de oro en vivo por onza troy' : 'Live gold price per troy ounce'}
-            display={formatSpot(spotData?.goldPerTroyOz)}
+            metal="gold"
+            initialSpot={spotData}
             containerStyle={goldBadgeStyle}
             labelStyle={goldLabelStyle}
             priceStyle={goldPriceStyle}

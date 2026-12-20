@@ -53,7 +53,8 @@ import {
   type ProductStatus,
   type SpotData,
 } from '@/types/product';
-import { calcSpotMeltValue, formatUsdPrice, getDisplayPrice, getProductPriceValue, getSpotMeltDisplayPrice, normalizeManualPriceLabel } from '@/lib/pricing';
+import { calcSpotMeltValue, formatUsdPrice, getDisplayPrice, getProductPriceValue, getSpotMeltDisplayPrice, isLiveSpotMissing, normalizeManualPriceLabel } from '@/lib/pricing';
+import { formatSpotFigure, lastKnownSpot, shownSpot } from '@/lib/spot-figures';
 import ComboboxInput from './ComboboxInput';
 import AdminHeader from './AdminHeader';
 import EtsyProductPanel from './EtsyProductPanel';
@@ -3431,7 +3432,7 @@ export default function AdminShell({ initialProducts, userEmail, spotData, local
       resolvedStatus === 'sold'
       && effectivePriceMode === 'spot-multiplier'
       && editing.sold_price == null
-      && (!spotData || spotData.source === 'fallback')
+      && isLiveSpotMissing(editing as Product, spotData)
     ) {
       setFormErrors(['Live metal pricing is unavailable, so this item cannot be saved as Sold with a reliable locked price.']);
       setSaving(false);
@@ -4253,15 +4254,15 @@ export default function AdminShell({ initialProducts, userEmail, spotData, local
             <span className="text-xs hidden md:flex items-center gap-2 flex-shrink-0"
               style={{ fontFamily: 'var(--font-label)' }}>
               <span className="font-bold" style={{ color: 'var(--color-primary)' }}>
-                Au ${spotData.goldPerTroyOz.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
+                Au {shownSpot(spotData, 'gold') == null ? '—' : formatSpotFigure(shownSpot(spotData, 'gold')!, 0)}
               </span>
-              {spotData.silverPerTroyOz && (
+              {shownSpot(spotData, 'silver') != null && (
                 <span className="font-bold" style={{ color: 'var(--color-on-surface-variant)' }}>
-                  Ag ${spotData.silverPerTroyOz.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  Ag {formatSpotFigure(shownSpot(spotData, 'silver')!, 2)}
                 </span>
               )}
               <span className="text-[0.58rem] font-normal" style={{ color: 'var(--color-on-surface-variant)' }}>
-                /oz {spotData.source === 'fallback' ? '(ref)' : '(live)'}
+                /oz {lastKnownSpot(spotData, 'gold') || lastKnownSpot(spotData, 'silver') ? '(last known)' : spotData.source === 'api' ? '(live)' : '(no price)'}
               </span>
             </span>
           )}

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import RollingPrice from '@/components/shop/RollingPrice';
 import { useRouter } from 'next/navigation';
 import { startRouteProgress } from '@/components/layout/RouteProgressBar';
 import { useCart, type CartItem } from '@/context/CartContext';
@@ -323,7 +324,7 @@ function CartView({
         <div className="flex flex-col gap-1 text-xs" style={{ fontFamily: 'var(--font-label)', color: 'var(--color-on-surface-variant)' }}>
           <div className="flex justify-between">
             <span>Subtotal</span>
-            <span>{subtotal > 0 ? formatCheckoutCurrency(subtotal) : '-'}{hasUnknown ? '*' : ''}</span>
+            <span><RollingPrice text={subtotal > 0 ? formatCheckoutCurrency(subtotal) : '-'} />{hasUnknown ? '*' : ''}</span>
           </div>
           <div className="flex justify-between gap-3">
             <span>{isEs ? 'Envío' : 'Shipping'}</span>
@@ -331,14 +332,14 @@ function CartView({
           </div>
           <div className="flex justify-between">
             <span>{isEs ? `Impuesto FL (${FL_TAX_RATE_LABEL})` : `FL Sales Tax (${FL_TAX_RATE_LABEL})`}</span>
-            <span>{subtotal > 0 ? formatCheckoutCurrency(tax) : '-'}</span>
+            <span><RollingPrice text={subtotal > 0 ? formatCheckoutCurrency(tax) : '-'} /></span>
           </div>
           <div
             className="flex justify-between pt-1 mt-1 font-bold text-sm"
             style={{ borderTop: `1px solid ${BORDER}`, color: 'var(--color-on-surface)' }}
           >
             <span>{isEs ? 'Total estimado' : 'Est. Total'}</span>
-            <span style={{ color: GOLD }}>{subtotal > 0 ? formatCheckoutCurrency(total) : '-'}</span>
+            <span style={{ color: GOLD }}><RollingPrice text={subtotal > 0 ? formatCheckoutCurrency(total) : '-'} /></span>
           </div>
           {hasUnknown && (
             <p className="text-[0.6rem] mt-1" style={{ color: 'var(--color-on-surface-variant)' }}>
@@ -413,7 +414,7 @@ function CartItemRow({ item, isEs, prefix, hideSoldItemPrices, onRemove, onSetQu
           {title}
         </Link>
         <p className="text-xs font-bold uppercase tracking-wide" style={{ color: GOLD, fontFamily: 'var(--font-label)' }}>
-          {hidePrice ? (isEs ? 'Vendido' : 'Sold') : unitPriceLabel}
+          <RollingPrice text={hidePrice ? (isEs ? 'Vendido' : 'Sold') : unitPriceLabel} />
         </p>
         {itemDate && (
           <p className="text-[0.64rem] font-bold uppercase tracking-wide" style={{ color: 'var(--color-on-surface-variant)', fontFamily: 'var(--font-label)' }}>
@@ -435,7 +436,7 @@ function CartItemRow({ item, isEs, prefix, hideSoldItemPrices, onRemove, onSetQu
             <QuantityStepper value={qty} max={stockCap} onChange={onSetQuantity} isEs={isEs} />
             {lineTotal !== null && (
               <span className="text-[0.7rem] font-bold" style={{ color: GOLD, fontFamily: 'var(--font-label)' }}>
-                = {formatCheckoutCurrency(lineTotal)}
+                = <RollingPrice text={formatCheckoutCurrency(lineTotal)} />
               </span>
             )}
             <span className="w-full text-[0.6rem] font-bold uppercase tracking-wide" style={{ color: 'var(--color-on-surface-variant)', fontFamily: 'var(--font-label)' }}>

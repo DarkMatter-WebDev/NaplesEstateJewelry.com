@@ -1,7 +1,7 @@
 # Feature: Live Metal Pricing
 
 > Current pricing flow for gold/silver spot-backed products. Last updated:
-> **2026-07-06**.
+> **2026-12-20**.
 
 ## Summary
 
@@ -18,21 +18,29 @@ Current surfaces:
 ## Key Files
 
 - `next-app/src/lib/spot-price.ts` - fetches/caches spot data from
-  `api.gold-api.com`; defines its own `FALLBACK_GOLD_SPOT` used only if the
-  upstream API call fails.
+  `api.gold-api.com`; a metal it cannot answer for comes back null, with the
+  last known quote beside it in `lastKnown`.
 - `next-app/src/app/api/metal-prices/route.ts` - Next route handler exposing
   spot data to the app.
 - `next-app/src/lib/pricing.ts` - product melt value and display price
-  helpers; defines a separate `FALLBACK_GOLD_SPOT` of its own (different
-  value, different purpose — a display-time fallback for price computation,
-  not the spot-fetch fallback above). Don't assume the two constants are the
-  same value or kept in sync.
+  helpers. No built-in metal prices (both `FALLBACK_*` numbers were deleted
+  2026-12-20).
 - `next-app/src/types/product.ts` - product pricing fields and status helpers.
 - `next-app/src/app/[locale]/shop/page.tsx` - server-side spot fetch for shop
   listing pricing.
 - `next-app/src/app/[locale]/shop/[id]/page.tsx` - product detail price context.
 - `next-app/src/components/shop/PriceUpdateTicker.tsx` - visible refresh timing
   where used.
+
+## Live updates and rolling digits (2026-12-20)
+
+- `lib/live-spot.ts` - one store per open page. `useLiveSpot(initial)` returns the newer of the page's built-in quote and the last `/api/metal-prices` answer. Checks every 5 minutes while a price is on screen, at once if the page arrived old or without a quote, and on return to the tab. A failed check keeps the last price and retries in a minute. When the feed's quote is over 6 minutes old it asks once more after 4 seconds, because the server cache hands out the old quote first.
+- `components/shop/LivePrices.tsx` - live figures for server-rendered pages (item, melt, trade-in, spot, updated line).
+- `components/shop/RollingPrice.tsx` + `lib/rolling-digits.ts` - only changed digits roll; plain text at rest. The timing is in both the component and `globals.css` (`.rolling-price-strip`).
+- `lib/spot-figures.ts` - `liveSpot()` (feed only), `shownSpot()` (live, else last known), `sellableSpot()` (last known only up to 2 hours). No built-in numbers exist.
+- `lib/spot-last-known-server.ts` + `supabase/spot-last-known-2026-12.sql` - save the live quotes (price check + 30-minute eBay job). `lib/spot-price.ts` reads them only for a metal the feed did not answer for, into `SpotData.lastKnown`.
+- ⛔ Checkout does not use any of this.
+- Guard: `lib/__tests__/live-rolling-prices.test.ts`.
 
 ## Data Shape
 
@@ -114,7 +122,7 @@ they show.
 
 ## Source And Fallback
 
-`spot-price.ts` currently uses `api.gold-api.com` and keeps a fallback so the
+`spot-price.ts` uses `api.gold-api.com`, with the last known quote (2026-12-20) as its fallback so the
 shop remains usable if the provider is unavailable. If traffic grows or the
 public endpoint becomes unreliable, add a keyed provider behind the same helper
 instead of calling a provider directly from the browser.

@@ -21,6 +21,7 @@ import {
   IN_STORE_SHIPPING_LABELS,
   inStoreTableShippingFee,
   saleDiscountNote,
+  tradeNoTaxNote,
   type InStoreShippingChoice,
 } from '@/lib/in-store-sale';
 import { parseLinkHours } from '@/lib/link-hours';
@@ -188,7 +189,7 @@ export function readSaleEditExtras(body: unknown): { value: SaleEditExtras | nul
 export const SALE_NOTE_SEPARATOR = ' | ';
 
 /** Segments the sale routes write themselves — never the owner's words. */
-const AUTOMATIC_SEGMENT = /^(In-store sale · |Remote sale · |Trade-in sale · |Paid to the seller: |recorded by |sent by |Ship · |Tax-exempt · |Discount \$|Discount \d|Bullion, no FL tax: )/;
+const AUTOMATIC_SEGMENT = /^(In-store sale · |Remote sale · |Trade-in sale · |Paid to the seller: |recorded by |sent by |Ship · |Tax-exempt · |Discount \$|Discount \d|Bullion, no FL tax: |Trade-in, no FL tax on \$)/;
 
 export function splitSaleNote(notes: string | null | undefined): string[] {
   return String(notes ?? '').split(SALE_NOTE_SEPARATOR).map((part) => part.trim()).filter(Boolean);
@@ -227,6 +228,8 @@ export type SaleNoteParts = {
   discount: { amount: number; percent: number | null };
   /** The bullion lines left out of the tax. */
   bullion: readonly { title: string; price: number }[];
+  /** The items ticked "Trade-in — no sales tax" and the dollars left out (2026-12-20). */
+  tradeNoTax?: { titles: readonly string[]; amount: number };
   /** The owner's free note. */
   note: string;
 };
@@ -243,7 +246,7 @@ export function rewriteSaleNote(existing: string | null | undefined, parts: Sale
   const head = parts.head ?? saved.filter((part) => /^(In-store sale · |Remote sale · |Trade-in sale · |Paid to the seller: |recorded by |sent by )/.test(part));
   const delivery = parts.deliveryNote === undefined ? saleDeliverySegment(existing) : parts.deliveryNote;
   const exempt = saleExemptSegment(existing) ?? parts.exemptNote ?? null;
-  const out = [...head, delivery, exempt, saleDiscountNote(parts.discount), saleBullionNote(parts.bullion), parts.note.trim() || null].filter((part): part is string => Boolean(part));
+  const out = [...head, delivery, exempt, saleDiscountNote(parts.discount), saleBullionNote(parts.bullion), parts.tradeNoTax ? tradeNoTaxNote(parts.tradeNoTax.titles, parts.tradeNoTax.amount) : null, parts.note.trim() || null].filter((part): part is string => Boolean(part));
   return out.length > 0 ? out.join(SALE_NOTE_SEPARATOR) : null;
 }
 

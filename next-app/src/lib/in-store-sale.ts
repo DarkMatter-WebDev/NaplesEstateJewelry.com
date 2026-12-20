@@ -266,7 +266,19 @@ export function paidByLines(order: { payment_method?: string | null; split_payme
  * so its receipt can say it. Select it with `TRADE_IN_COLUMN` (never the whole
  * response, like `SPLIT_PAYMENTS_COLUMN`).
  */
-export type SaleTradeIn = { buy_receipt_id: string; receipt_number: string; description: string; value: number };
+export type SaleTradeIn = {
+  buy_receipt_id: string;
+  receipt_number: string;
+  description: string;
+  value: number;
+  /**
+   * "Trade-in — no sales tax" (owner, mockup 1 approved 2026-12-20): the
+   * `order_items` ids ticked, and the dollars the gold covered, left out of the
+   * 6%. Absent when no item was ticked.
+   */
+  no_tax_items?: string[];
+  no_tax_amount?: number;
+};
 export const TRADE_IN_COLUMN = 'trade_in:payment_response->trade';
 
 export function readSaleTradeIn(value: unknown): SaleTradeIn | null {
@@ -276,7 +288,74 @@ export function readSaleTradeIn(value: unknown): SaleTradeIn | null {
   const id = typeof source.buy_receipt_id === 'string' ? source.buy_receipt_id : '';
   const amount = Number(source.value);
   if (!receiptNumber || !id || !Number.isFinite(amount)) return null;
-  return { buy_receipt_id: id, receipt_number: receiptNumber, description: String(source.description ?? ''), value: round2(amount) };
+  const noTaxAmount = Number(source.no_tax_amount);
+  const noTaxItems = Array.isArray(source.no_tax_items) ? source.no_tax_items.filter((line): line is string => typeof line === 'string') : [];
+  return {
+    buy_receipt_id: id,
+    receipt_number: receiptNumber,
+    description: String(source.description ?? ''),
+    value: round2(amount),
+    ...(noTaxItems.length > 0 ? { no_tax_items: noTaxItems } : {}),
+    ...(Number.isFinite(noTaxAmount) && noTaxAmount > 0 ? { no_tax_amount: round2(noTaxAmount) } : {}),
+  };
+}
+
+// ---- "Trade-in — no sales tax" (owner, mockup 1 approved 2026-12-20) --------
+// An item taken in exchange for the customer's gold. Florida taxes the price
+// LESS the trade-in credit (s. 212.09, F.S.; Rule 12A-1.074), so a ticked item
+// is untaxed up to what the gold is worth and taxed on the rest. Trade-in sales
+// only: gold bought first and an item sold separately is not a trade-in.
+
+/** The untaxed part of the ticked items: never more than the gold. */
+export function tradeNoTaxAmount(tickedSubtotal: number, tradeValue: number): number {
+  return round2(Math.max(0, Math.min(tickedSubtotal, tradeValue)));
+}
+
+/** The order-note segment: "Trade-in, no FL tax on $600.00: 14K rope chain"; null when none. */
+export function tradeNoTaxNote(titles: readonly string[], amount: number): string | null {
+  return titles.length > 0 && amount > 0 ? `Trade-in, no FL tax on ${money(amount)}: ${titles.join('; ')}` : null;
+}
+
+/** What a saved order's receipts and page say about its ticked items; null when it has none. */
+export function orderTradeNoTax(order: {
+  tax: number;
+  trade_in?: unknown;
+  order_items?: ReadonlyArray<{ id?: string; price_snapshot: number; quantity?: number | null; discount?: number | null }>;
+}): { amount: number; ids: ReadonlySet<string>; partial: boolean; lineLabel: { en: string; es: string } } | null {
+  const trade = readSaleTradeIn(order.trade_in);
+  if (!trade?.no_tax_amount) return null;
+  const ids = new Set(trade.no_tax_items ?? []);
+  const ticked = round2((order.order_items ?? []).reduce((sum, item) => {
+    if (!item.id || !ids.has(item.id)) return sum;
+    const line = Number(item.price_snapshot) * Math.max(1, Math.floor(Number(item.quantity ?? 1)) || 1);
+    return sum + line - Math.min(Math.max(0, Number(item.discount ?? 0)), line);
+  }, 0));
+  const partial = Number(order.tax) > 0 && trade.no_tax_amount < ticked;
+  return {
+    amount: trade.no_tax_amount,
+    ids,
+    partial,
+    lineLabel: partial
+      ? { en: 'Trade-in — tax only on the rest', es: 'Intercambio — impuesto solo sobre el resto' }
+      : { en: 'Trade-in — not taxed', es: 'Intercambio — sin impuesto' },
+  };
+}
+
+/** The receipt's tax label for an order with bullion and / or ticked trade-in items; null when it has neither. */
+export function saleTaxLabel(
+  order: { subtotal: number; discount?: number | null; tax: number },
+  bullion: number,
+  trade: number,
+  prefix: string,
+  language: 'en' | 'es' = 'en',
+): string | null {
+  if (!(bullion > 0) && !(trade > 0)) return null;
+  if (!(trade > 0)) return bullionTaxLabel(order, bullion, prefix, language);
+  if (Number(order.tax) > 0) return bullionTaxLabel(order, round2(bullion + trade), prefix, language);
+  const why = language === 'es'
+    ? (bullion > 0 ? 'ninguno — lingotes, intercambio' : 'ninguno — intercambio')
+    : (bullion > 0 ? 'none — bullion, trade-in' : 'none — trade-in');
+  return `${prefix} · ${why}`;
 }
 
 /** "Your trade-in: 14K yellow gold scrap · 18.2 g (receipt BUY-00142, $900.00)." — on the paper and the emailed receipt. */
@@ -299,8 +378,10 @@ export const SALE_ITEMS_MAX = 20;
  * `photoUrl`: a photo taken for THIS sale. Null = the listing's own photo (listed) or none (unlisted).
  * `bullion` (owner, 2026-11-24): "Bullion — no sales tax" was ticked, so this
  * item is left out of the Florida tax (see `inStoreTotals`). Absent = false.
+ * `tradeNoTax` (owner, 2026-12-20): "Trade-in — no sales tax". Set ONLY by
+ * `normalizeTradeInSaleInput`; the In-store and Remote forms never accept it.
  */
-export type InStoreListedItem = { kind: 'listed'; productId: string; price: number; photoUrl: string | null; bullion?: boolean };
+export type InStoreListedItem = { kind: 'listed'; productId: string; price: number; photoUrl: string | null; bullion?: boolean; tradeNoTax?: boolean };
 export type InStoreUnlistedItem = {
   kind: 'unlisted';
   title: string;
@@ -310,6 +391,7 @@ export type InStoreUnlistedItem = {
   purity: string | null;
   photoUrl: string | null;
   bullion?: boolean;
+  tradeNoTax?: boolean;
 };
 export type InStoreItem = InStoreListedItem | InStoreUnlistedItem;
 

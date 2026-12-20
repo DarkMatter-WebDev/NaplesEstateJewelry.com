@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { reconcileEbayStatusDrift } from '@/lib/ebay/sync';
 import { sweepEbaySales } from '@/lib/marketplace-sales-sweep';
+import { rememberSpotPrices } from '@/lib/spot-last-known-server';
+import { fetchMetalSpotPrices } from '@/lib/spot-price';
 
 /**
  * Scheduled status-drift reconcile — the safety net under the auto-delist hook.
@@ -49,6 +51,8 @@ export async function POST(req: Request) {
     // Sales first — a product sold on eBay is already 'sold' when the drift
     // pass looks at its listing; the sweep never throws (it logs and returns).
     const sales = await sweepEbaySales();
+    // Keeps the backup metal price fresh even with no visitors (2026-12-20). Never throws.
+    await rememberSpotPrices(await fetchMetalSpotPrices({ fresh: true }));
     const reconcile = await reconcileEbayStatusDrift();
     return NextResponse.json({ ...reconcile, sales });
   } catch (err) {

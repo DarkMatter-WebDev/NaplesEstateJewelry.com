@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { formatProductItemYear, inferProductJewelryType, isProductPurchasable, isProductSold, normalizeProductQuantity, normalizeProductStatus, productImagePaddingBackground, productImagePaddingForImage, productLengthSizeDisplay, productMetalVariantLabel, productStatusLabel, productSupportsLinkType, productWidthDisplay, type Product, type SpotData } from '@/types/product';
+import RollingPrice from '@/components/shop/RollingPrice';
+import { useLiveSpot } from '@/lib/live-spot';
 import { getStorefrontDisplayPrice } from '@/lib/pricing';
 import { formatLengthChip, formatPurity, formatWeight, getPurityChipStyle } from '@/lib/product-spec-chips';
 import WishlistButton from '@/components/shop/WishlistButton';
@@ -59,7 +61,7 @@ export default function ProductCard({
   const [isTouchCarousel, setIsTouchCarousel] = useState(false);
   const isEs = locale === 'es';
   const title = isEs && product.title_es ? product.title_es : product.title;
-  const price = getStorefrontDisplayPrice(product, spotData, hideSoldItemPrices, locale);
+  const price = getStorefrontDisplayPrice(product, useLiveSpot(spotData), hideSoldItemPrices, locale);
   const metalLabel = productMetalVariantLabel(product.metal_variant, product.category, locale);
   const purityLabel = formatPurity(product, isEs);
   const purityChipStyle = getPurityChipStyle(product);
@@ -577,7 +579,7 @@ export default function ProductCard({
             className="modern-price-value text-base font-extrabold uppercase tracking-wide"
             style={{ color: 'var(--color-primary)' }}
           >
-            {price}
+            <RollingPrice text={price} />
           </span>
           {widthLabel && (
             <span

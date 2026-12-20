@@ -208,6 +208,12 @@ or **Trade-in sale →** at the end of the Buy Receipts tabs.
    **Save & print both** (buy receipt print set first, then the sale's
    one-page receipt) · **Save & send both to desktop printer**.
 
+**"Trade-in — no sales tax" (2026-12-20):** a box on each item card, under the
+Bullion box, on this screen only. Ticked: no tax on the part the gold covers, 6%
+on the rest ("The gold covers $1,000.00. Tax on the other $460.00."). Starts
+unticked; the two boxes clear each other; ✎ Edit order keeps it as saved. Rules:
+`DECISIONS.md` 2026-12-20.
+
 **What each paper says:** buy receipt — *Trade-in credit toward purchase
 NEJ-…* (+ the payout line); sale receipt — *In store · Trade-in credit ·
 BUY-00142 $900.00*, *Card · Zettle $1,750.00*, and *Your trade-in: … (receipt

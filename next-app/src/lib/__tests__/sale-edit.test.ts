@@ -178,7 +178,7 @@ describe('wiring', () => {
     expect(tradeForm).toContain('/api/admin/trade-in-sales/${edit.source.orderId}');
     expect(tradeForm).toContain("method: 'PUT'");
     const tradeRoute = src('app/api/admin/trade-in-sales/[orderId]/route.ts');
-    expect(tradeRoute).toContain('{ tradeEditable: true, tradeHead }');
+    expect(tradeRoute).toContain('{ tradeEditable: true, tradeHead, tradeValue: trade.receipt.total }');
     expect(tradeRoute).toContain('buyReceiptContentColumns(trade.receipt)');
     // The old "void it and record the trade again" refusal points at the Trade-in screen now.
     const receiptRoute = src('app/api/admin/buy-receipts/[id]/route.ts');

@@ -12,8 +12,9 @@
 // words. Owner decisions on the mockup ("Yes, build it", 2026-11-21):
 // - pickup only (no shipping, no Remote version);
 // - Florida tax on the FULL price, as every pickup today — the trade does not
-//   come off first until the owner's accountant says otherwise (one place:
-//   `tradeInSaleTotals`);
+//   come off first until the owner's accountant says otherwise — EXCEPT an item
+//   ticked "Trade-in — no sales tax" (owner, 2026-12-20), untaxed up to what
+//   the gold is worth (`tradeNoTaxAmount`);
 // - gold worth MORE than the purchase: the sale is paid wholly by the trade
 //   and the rest is paid to the seller on the buy receipt;
 // - no drafts in the first version.
@@ -34,6 +35,7 @@ import {
   normalizeSalePayments,
   saleSubtotal,
   saleTaxFreeSubtotal,
+  tradeNoTaxAmount,
   type InStoreItem,
   type SalePaymentPart,
 } from '@/lib/in-store-sale';
@@ -48,12 +50,11 @@ export function tradeInBalance(tradeValue: number, saleTotal: number): TradeInBa
 }
 
 /**
- * The sale's totals. Tax is 6% on the full price (owner pick 3, 2026-11-21):
- * if the accountant confirms that Florida taxes only the difference on a
- * trade-in, this is the one place that changes.
+ * The sale's totals. Tax is 6% on the full price (owner pick 3, 2026-11-21),
+ * less `taxFree`: the bullion items, and the gold-covered part of the items
+ * ticked "Trade-in — no sales tax" (2026-12-20).
  */
 export function tradeInSaleTotals(subtotal: number, taxFree = 0, discount = 0) {
-  // `taxFree` (2026-11-24): the bullion items on the sale, never taxed.
   // `discount` (2026-12-11): dollars off the items before tax — it shrinks the sale,
   // so the customer pays less on top of the credit (or the payout to them grows).
   return inStoreTotals(subtotal, { chargesTax: true, taxFree, discount });
@@ -78,8 +79,10 @@ export type TradeInSaleInput = {
     shippingFee: number;
     tax: number;
     total: number;
-    /** The bullion part of the subtotal, left out of the tax (2026-11-24). */
+    /** The part of the subtotal left out of the tax: bullion (2026-11-24) + `tradeNoTax`. */
     taxFree: number;
+    /** The gold-covered dollars of the items ticked "Trade-in — no sales tax" (2026-12-20). */
+    tradeNoTax: number;
     taxable: number;
     /** "Discount" (2026-12-11): dollars off the items before tax, and the percent it was typed as (or null). */
     discount: number;
@@ -157,10 +160,19 @@ export function normalizeTradeInSaleInput(body: unknown, now: Date = new Date())
 
   const items = normalizeSaleItems(saleSource);
   if ('error' in items) return { error: `What they're buying: ${items.error.charAt(0).toLowerCase()}${items.error.slice(1)}` };
+  // "Trade-in — no sales tax" (2026-12-20) is read HERE only, so the In-store and
+  // Remote routes can never be sent it. Bullion wins when both are ticked.
+  const rawItems = Array.isArray(saleSource.items) ? saleSource.items : [saleSource.item];
+  items.value.forEach((item, index) => {
+    if (!item.bullion && (rawItems[index] as { tradeNoTax?: unknown } | null)?.tradeNoTax === true) item.tradeNoTax = true;
+  });
   const subtotal = saleSubtotal(items.value);
   const discount = resolveSaleDiscount(saleSource.discount, subtotal);
   if ('error' in discount) return discount;
-  const totals = tradeInSaleTotals(subtotal, saleTaxFreeSubtotal(items.value), discount.value.amount);
+  const bullion = saleTaxFreeSubtotal(items.value);
+  const ticked = round2(items.value.reduce((sum, item) => sum + (item.tradeNoTax ? item.price : 0), 0));
+  const totals = tradeInSaleTotals(subtotal, round2(bullion + tradeNoTaxAmount(ticked, gold.value.total)), discount.value.amount);
+  const tradeNoTax = round2(totals.taxFree - Math.min(bullion, totals.taxFree));
   const balance = tradeInBalance(gold.value.total, totals.total);
 
   const payments = receiptPayments(receiptSource.payments, balance);
@@ -189,6 +201,7 @@ export function normalizeTradeInSaleInput(body: unknown, now: Date = new Date())
         collect,
         note: noteText ? noteText.slice(0, IN_STORE_NOTE_MAX) : null,
         ...totals,
+        tradeNoTax,
         discountPercent: discount.value.percent,
       },
       balance,

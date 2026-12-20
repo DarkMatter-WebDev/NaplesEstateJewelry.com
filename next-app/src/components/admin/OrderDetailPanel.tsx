@@ -13,7 +13,7 @@ import { buildInvoiceEmailContent, invoiceNumberForOrder, isOrderPaid, withInvoi
 import { buildFulfillmentUpdateEmailContent } from '@/lib/order-fulfillment-email';
 import { normalizeLegacyLocalImageUrl } from '@/lib/image-url';
 import { formatUsdPrice } from '@/lib/pricing';
-import { bullionTaxLabel, orderBullionTaxFree, paymentMethodLabel, readSaleTradeIn } from '@/lib/in-store-sale';
+import { orderBullionTaxFree, orderTradeNoTax, paymentMethodLabel, readSaleTradeIn, saleTaxLabel } from '@/lib/in-store-sale';
 import { describeShippingService } from '@/lib/shipping-service';
 import { adminUpdateProductsStatus } from '@/app/actions/admin-products';
 import { AppIcon } from '@/components/AppIcon';
@@ -219,6 +219,8 @@ export default function OrderDetailPanel({
   // A Trade-in sale (2026-11-21): the buy receipt its credit came from. Moving the sale to the
   // Recycle Bin ASKS whether that receipt is voided too (owner pick 5) — unticked unless ticked.
   const tradeIn = readSaleTradeIn(order.trade_in);
+  // Its items ticked "Trade-in — no sales tax" (2026-12-20).
+  const tradeNoTax = orderTradeNoTax(order);
   const [voidTradeReceipt, setVoidTradeReceipt] = useState(false);
   const [showFullRefundConfirm, setShowFullRefundConfirm] = useState(false);
   const [showPartialRefund, setShowPartialRefund] = useState(false);
@@ -1240,6 +1242,11 @@ export default function OrderDetailPanel({
                               Bullion · no tax
                             </span>
                           )}
+                          {tradeNoTax?.ids.has(item.id) && (
+                            <span className="ml-2 whitespace-nowrap rounded-full px-2 py-0.5 text-[0.6rem] font-bold uppercase tracking-[0.12em]" style={{ color: '#16653c', background: '#e3f1e8' }}>
+                              {tradeNoTax.partial ? 'Trade-in · part taxed' : 'Trade-in · no tax'}
+                            </span>
+                          )}
                           {!order.deleted_at && (
                             <FixItemName
                               order={editableOrder}
@@ -1562,9 +1569,7 @@ export default function OrderDetailPanel({
               <MoneyRow
                 label={taxExemption
                   ? 'Tax · exempt'
-                  : orderBullionTaxFree(order.order_items ?? []) > 0
-                    ? bullionTaxLabel(order, orderBullionTaxFree(order.order_items ?? []), 'Tax')
-                    : 'Tax'}
+                  : saleTaxLabel(order, orderBullionTaxFree(order.order_items ?? []), tradeNoTax?.amount ?? 0, 'Tax') ?? 'Tax'}
                 value={order.tax}
               />
               <MoneyRow label="Shipping" value={order.shipping_fee} />
