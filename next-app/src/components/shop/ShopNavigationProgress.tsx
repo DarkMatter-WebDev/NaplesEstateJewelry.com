@@ -27,7 +27,14 @@ import {
 import { useRouter } from 'next/navigation';
 import { useLinkStatus } from 'next/link';
 import { startRouteProgress } from '@/components/layout/RouteProgressBar';
-import { clearRequestedShopReturn, readRequestedShopReturn } from '@/lib/shop-return';
+import {
+  clearHistoryShopReturn,
+  clearRequestedShopReturn,
+  markHistoryShopReturn,
+  readHistoryShopReturn,
+  readRequestedShopReturn,
+  rememberShopReturn,
+} from '@/lib/shop-return';
 
 interface ShopNavigationContextValue {
   isPending: boolean;
@@ -115,18 +122,44 @@ export function LinkPendingBridge() {
   return null;
 }
 
-// Product-detail navigation records the exact shop URL and scroll offset before
-// leaving the catalog. Restore it only after an explicit Back to Shop action.
+const ITEM_PATH = /^(?:\/es)?\/shop\/[^/]+$/;
+
+// Keeps a visitor's place in the list (owner, 2026-12-20). Leaving for an item,
+// from a card or from the Saved/Cart panels, records the spot; coming back by the
+// Back to Shop link, the Back button, a swipe or a refresh restores it.
 export function ShopScrollRestoration() {
   useEffect(() => {
-    const scrollY = readRequestedShopReturn();
+    // Capture phase: the spot is read before any link or panel reacts.
+    const onClick = (event: MouseEvent) => {
+      const link = (event.target as Element | null)?.closest?.('a');
+      if (!link || link.origin !== window.location.origin) return;
+      markHistoryShopReturn();
+      if (ITEM_PATH.test(link.pathname)) rememberShopReturn();
+    };
+    // Back on a page the browser kept whole: its position is already right.
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) clearHistoryShopReturn();
+    };
+    document.addEventListener('click', onClick, true);
+    window.addEventListener('pagehide', markHistoryShopReturn); // refresh, or leaving the site
+    window.addEventListener('pageshow', onPageShow);
+    return () => {
+      document.removeEventListener('click', onClick, true);
+      window.removeEventListener('pagehide', markHistoryShopReturn);
+      window.removeEventListener('pageshow', onPageShow);
+    };
+  }, []);
+
+  useEffect(() => {
+    const scrollY = readRequestedShopReturn() ?? readHistoryShopReturn();
     if (scrollY == null) return;
 
     let secondFrame: number | undefined;
     const firstFrame = window.requestAnimationFrame(() => {
       secondFrame = window.requestAnimationFrame(() => {
-        window.scrollTo(0, scrollY);
+        window.scrollTo({ top: scrollY, behavior: 'instant' });
         clearRequestedShopReturn();
+        clearHistoryShopReturn();
       });
     });
 

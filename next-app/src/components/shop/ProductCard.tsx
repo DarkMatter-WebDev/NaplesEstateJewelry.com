@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { formatProductItemYear, inferProductJewelryType, isProductPurchasable, isProductSold, normalizeProductQuantity, normalizeProductStatus, productImagePaddingBackground, productImagePaddingForImage, productLengthSizeDisplay, productMetalVariantLabel, productStatusLabel, productSupportsLinkType, productWidthDisplay, type Product, type SpotData } from '@/types/product';
@@ -17,7 +17,6 @@ import { getMountedProductImageIndexes } from '@/lib/shop-card-images';
 import { getShopCardDots } from '@/lib/shop-card-dots';
 import { claimShopCardPhotoFocus, subscribeShopCardPhotoFocus } from '@/lib/shop-card-photo-focus';
 import { attachPhotoSwipe } from '@/lib/photo-swipe';
-import { rememberShopReturn } from '@/lib/shop-return';
 import { AppIcon } from '@/components/AppIcon';
 
 /**
@@ -102,9 +101,6 @@ export default function ProductCard({
     () => getMountedProductImageIndexes(images.length, safeActiveImageIndex, hasCarouselInteraction),
     [hasCarouselInteraction, images.length, safeActiveImageIndex],
   );
-  const rememberReturnPosition = useCallback(() => {
-    rememberShopReturn(product.id);
-  }, [product.id]);
 
   const cartItem: CartItem = {
     id: product.id,
@@ -272,9 +268,7 @@ export default function ProductCard({
     if (suppressNextClick.current) {
       suppressNextClick.current = false;
       event.preventDefault();
-      return;
     }
-    rememberReturnPosition();
   };
 
   const imageDots = isModern ? getShopCardDots(images.length, safeActiveImageIndex) : [];
@@ -517,7 +511,7 @@ export default function ProductCard({
           {metalLabel}
         </span>
 
-        <Link href={href} prefetch={false} className="group/title" onClick={rememberReturnPosition}>
+        <Link href={href} prefetch={false} className="group/title">
           <h3
             className="hover-underline-grow font-bold text-[0.98rem] leading-snug mt-0.5 line-clamp-3"
             style={{

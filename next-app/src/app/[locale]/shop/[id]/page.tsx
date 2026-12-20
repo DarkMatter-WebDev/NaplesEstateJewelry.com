@@ -633,7 +633,6 @@ export default async function ProductDetailPage({ params, searchParams }: Props)
           <BreadcrumbTrailFromLd ld={breadcrumbLd} tone={isDarkPage ? 'dark' : 'light'} className="mb-3" />
           <ProductBackLink
             href={backHref}
-            productId={p.id}
             shopHref={shopHref}
             className="hover-underline-grow inline-flex items-center gap-1 text-xs font-bold uppercase tracking-widest"
             style={{ color: 'var(--color-primary)', fontFamily: 'var(--font-label)' }}

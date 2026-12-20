@@ -1,13 +1,14 @@
 # Current Status
 
-> Short snapshot for session startup. Last reconciled **2026-12-20 (7)**.
+> Short snapshot for session startup. Last reconciled **2026-12-20 (8)**.
 > Open work: `TASKS.md`. History: `CHANGELOG.md`. Rules: `DECISIONS.md`.
 > The old long version is [`archive/CURRENT_STATUS-to-2026-12-20.md`](archive/CURRENT_STATUS-to-2026-12-20.md).
 > Replace the "Start Here" block each session; do not stack them.
 
 ## Start Here
 
-- **Staged, not pushed:** "Trade-in — no sales tax" box on the Trade-in sale (`CHANGELOG.md` 2026-12-20 (3)), self-updating prices that roll into place ((5)), checkout / Make an Offer refusing silver when its price is missing ((6)), and the last known metal price as the backup when the feed is down ((7)). The owner is holding the push to add other updates first, so everything goes live as one push. All SQL is run; no env vars.
+- **Staged, not pushed:** the shop returns to where you were after Back, "Back to Shop" or a refresh (`CHANGELOG.md` 2026-12-20 (8)). No SQL, no env vars.
+- **Pushed 2026-12-20:** trade-in tax box ((3)), rolling self-updating prices ((5)), silver guard ((6)), last known metal price ((7)). (5) and (7) were checked live.
 - **Waiting on the owner:** the accountant's answer on gold sent to melt, before the box is used (`TASKS.md` 2026-12-20 (3)).
 - **Next dated check-ups:** Dec 22 (first payment-review order), Dec 26 (Buy Receipts printing and phone; text-a-photo band). Full list at the top of `TASKS.md`.
 - **Docs were trimmed on 2026-12-20:** old entries are in `archive/`, word for word.

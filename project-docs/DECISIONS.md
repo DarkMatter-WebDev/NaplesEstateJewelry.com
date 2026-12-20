@@ -10,6 +10,11 @@
 > [`archive/DECISIONS-before-2026-11.md`](archive/DECISIONS-before-2026-11.md) and **still apply**: before changing an
 > area, find its title in the index at the end and read that entry.
 
+## The shop list keeps a visitor's place on every way back (2026-12-20)
+
+- Owner: going back must return to where they were scrolling. The spot is recorded in ONE place, `ShopScrollRestoration`; cards and rows carry no handler of their own.
+- "Back to Shop" uses the tab's last spot (storage); Back, swipe and refresh use the spot on the list's own history entry, so two visits to the list never mix.
+
 ## Prices update themselves every 5 minutes and only changed digits roll; checkout stays still (2026-12-20)
 
 - **Decision (owner, mockup → "Build style A"):** every storefront price that follows the market reads one shared spot (`lib/live-spot.ts`) and shows through `RollingPrice`.

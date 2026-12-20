@@ -3,7 +3,17 @@
 
 > Entries from 2026-12-13 on. Older ones are word for word in the monthly files listed at the end.
 
-## 2026-12-20 (7) — 🕰️ Price feed down → the last known gold/silver price, site-wide — STAGED, **not pushed**; ✅ SQL run by the owner 2026-12-20 (`supabase/spot-last-known-2026-12.sql`)
+## 2026-12-20 (8) — 📍 The shop always returns to where you were — STAGED, **not pushed**; no SQL, no env vars
+
+- **Owner:** *"anytime they go back where they were scrolling before, it should preserve scroll position."*
+- **Before (measured on live, headless Chrome, 1280 and 390):** Back and "Back to Shop" straight from an item already worked. Lost: item → related item → "Back to Shop" (top of the shop), and refreshing an item then Back (984 instead of 1600, desktop). Refreshing the list itself also landed at 984 (found on the new build).
+- **After:** "Back to Shop" on any item uses the last spot in the list, with its page and filters, however many items were opened since; "Back to Orders" / "Back to Admin" are untouched. Back, swipe and refresh read the spot from the list's own browser-history entry. Items opened from the Saved or Cart panels count too.
+- **How:** `lib/shop-return.ts`; one click listener in `ShopScrollRestoration` (`ShopNavigationProgress.tsx`) replaces the handlers in `ProductCard` and `ProductListRow`.
+- **Verified:** `npx tsc --noEmit` 0 errors · `npm run lint` 0 errors, 4 old `<img>` warnings · `npx vitest run` 238 files / 2959 tests · `npm run build` ✅ 636 pages · production build in headless Chrome: 41 returns, none lost (pages, filters, list view, Spanish, slow network, refresh, related items, Saved panel, homepage).
+- **Not checked:** Safari / a real iPhone; the two-items-in-a-row case at desktop width (passed at phone width).
+- **To reverse:** restore the previous deploy's files.
+
+## 2026-12-20 (7) — 🕰️ Price feed down → the last known gold/silver price, site-wide — ✅ PUSHED (owner) + checked live 2026-12-20; ✅ SQL run by the owner 2026-12-20 (`supabase/spot-last-known-2026-12.sql`)
 
 - **Owner:** *"Instead of falling back to a set $3,300 and $33, can we fall back to the last known gold or silver price site-wide?"*
 - **Before → after:** the built-in $3,300 / $5,500 gold and $33 silver numbers are deleted from the code. When the feed cannot answer for a metal, the site uses the last real quote it saved, and says when it was real: "as of Dec 20, 11:17 AM" (Gold and Silver pages), the Spot Prices line, the tap note on the shop's spot pills, "Last updated" on a product page. Each metal fails alone.
@@ -13,10 +23,11 @@
 - **Until the SQL runs:** nothing breaks; with the feed down, pages show a dash / "Call for price" and checkout refuses spot-priced items. Each price check logs "Last known spot price not saved".
 - **Verified:** `npx tsc --noEmit` 0 errors · `npm run lint` 0 errors, 4 old `<img>` warnings · `npx vitest run` 238 files / 2958 tests (new `spot-last-known.test.ts`) · `npm run build` ✅ 636 pages. Dev server with the feed cut off and stand-in saved prices, headless Chrome at 375 and 1280: shop, Gold, Silver (EN + ES), Spot Prices (EN + ES), product page; feed fully down, silver only down, and nothing saved. No sideways scroll; product page also at 320.
 - **Not checked:** a real outage on live; the 30-minute job's save (needs the push); a real checkout during an outage; the admin screens.
+- **Live check of (5) and (7), 2026-12-20 17:06–17:12 UTC:** 11 pages 200, no $3,300, product feed 200; with simulated prices the digits rolled on 7 page/size pairs with 0 page errors; a product page left open checked at 5:00 by itself and restarted its countdown; with the dev server off, the live site saved newer quotes. Market closed (Sunday), so no real move was seen.
 - **After the SQL (2026-12-20):** the check read true | true | false; a price check on dev saved all four metals (gold 3657.75, silver 42.9065, quoted 16:53 UTC); a public caller is refused the save (401, permission denied).
 - **To reverse:** restore the previous deploy's files; the table can stay.
 
-## 2026-12-20 (6) — 🛡️ Checkout and Make an Offer refuse silver when only silver's price is missing — STAGED, **not pushed**; no SQL, no env vars
+## 2026-12-20 (6) — 🛡️ Checkout and Make an Offer refuse silver when only silver's price is missing — ✅ PUSHED (owner) 2026-12-20; no SQL, no env vars
 
 - **Owner:** *"Fix it"* (the gap found in (5)).
 - **Before → after:** if the feed answered for gold but not silver, spot-linked silver was priced on a built-in $33/oz. Now checkout refuses those pieces by name and gives the phone number, as it already did when the whole feed was down. Make an Offer treats the piece as having no price for now. Gold, fixed-price silver and already agreed offer prices still sell.
@@ -26,7 +37,7 @@
 - **Same gap, not changed:** the Google/Meta product feed, the Deep Field sync and the recorded site price of an eBay/Etsy sale (`TASKS.md` (5) item 3). eBay and Etsy price updates already check per metal.
 - **To reverse:** restore the previous deploy's files.
 
-## 2026-12-20 (5) — 🎰 Prices update by themselves and roll into place — BUILT + STAGED, **not pushed**; no SQL, no env vars
+## 2026-12-20 (5) — 🎰 Prices update by themselves and roll into place — BUILT + ✅ PUSHED (owner) + checked live 2026-12-20; no SQL, no env vars
 
 - **Owner:** asked for a number odometer anywhere a number updates; mockup with two styles → *"Build style A"* (only changed digits roll).
 - **Before → after:** prices changed only on a page refresh, and the product page countdown did nothing at 0:00. Now open pages ask for the current spot every 5 minutes (and on return to the tab), and changed digits roll for about a second.
@@ -47,7 +58,7 @@
 - **Still staged, not pushed:** (3), the "Trade-in — no sales tax" box. The owner is adding other updates before one push.
 - **To reverse:** copy the two full files back from `archive/`, and paste the archived entries back into CHANGELOG and DECISIONS.
 
-## 2026-12-20 (3) — ⚖️ Trade-in sale: "Trade-in — no sales tax" box per item — BUILT + STAGED, **not pushed**; no SQL, no env vars
+## 2026-12-20 (3) — ⚖️ Trade-in sale: "Trade-in — no sales tax" box per item — BUILT + ✅ PUSHED (owner) 2026-12-20; no SQL, no env vars
 
 - **Owner:** *"allow admin to remove tax on an item that is going towards a customer's payout"*. Mockup 1 → *"Yes, build it"*.
 - **Before → after:** every non-bullion item on a Trade-in sale was taxed 6% on its full price. Now a ticked item is untaxed up to what the gold is worth and taxed on the rest. Gold $1,500 / item $600: tax $36 → **$0**, payout $864 → **$900**. Gold $1,000 / item $1,460: tax $87.60 → **$27.60**, customer pays $547.60 → **$487.60**. Starts unticked; unticked items work as before.

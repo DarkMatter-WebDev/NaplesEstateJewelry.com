@@ -9,7 +9,6 @@ interface Props {
   children: ReactNode;
   className?: string;
   href: string;
-  productId: string;
   shopHref: string;
   style?: CSSProperties;
 }
@@ -18,7 +17,6 @@ export default function ProductBackLink({
   children,
   className,
   href,
-  productId,
   shopHref,
   style,
 }: Props) {
@@ -36,7 +34,8 @@ export default function ProductBackLink({
       return;
     }
 
-    const returnHref = requestShopReturn(productId, shopHref);
+    // "Back to Orders" / "Back to Admin" go where they say.
+    const returnHref = href.split('?')[0] === shopHref ? requestShopReturn(shopHref) : null;
     if (!returnHref) return;
 
     event.preventDefault();

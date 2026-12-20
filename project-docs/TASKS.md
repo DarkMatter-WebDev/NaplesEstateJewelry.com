@@ -8,7 +8,7 @@
 
 | When | What | Where |
 |------|------|-------|
-| Next push (owner) | One push carries the "Trade-in — no sales tax" box, the self-updating rolling prices, the missing-silver fix and the last known price backup; the owner is adding other updates first. SQL already run; no env vars | blocks 2026-12-20 (3), (5), (7) |
+| Next push (owner) | Shop scroll position fix is STAGED. No SQL, no env vars | block 2026-12-20 (8) |
 | Before using that box (owner) | Accountant: does gold sent to melt count as a trade-in? | block 2026-12-20 (3) |
 | Due 2026-12-20 | First real receipt with Apt / work phone / marks; first reopened sale with ✎ Edit order; first discounted sale | blocks 12-13 (32), 12-11 (7), 12-11 (6) |
 | 2026-12-22 | First real online order under payment review | block 12-17 (1) |
@@ -23,22 +23,27 @@
 | 2027-01-10 | eBay 20% markup: earnings against site price | block 12-10 (1) |
 
 
-## 🔴 2026-12-20 (7) — 🕰️ Last known metal price as the backup — SQL run ✅, STAGED, waiting on the owner's push
+## 🔴 2026-12-20 (8) — 📍 Shop scroll position — STAGED, waiting on the owner's push
+
+1. ◻ **Owner: push.** No SQL, no env vars.
+2. ◻ **Owner's iPhone, after the push:** scroll the shop, open an item, tap a related item, tap "← Back to Shop"; then the same with a swipe back.
+
+## 🔴 2026-12-20 (7) — 🕰️ Last known metal price as the backup — ✅ PUSHED + checked live 2026-12-20
 
 1. ✅ **Owner ran `supabase/spot-last-known-2026-12.sql`** 2026-12-20 (true | true | false); all four metals saved from dev.
-2. ◻ **Owner: push** (same push as (3), (5), (6)).
+2. ✅ **Owner: push** (same push as (3), (5), (6)).
 3. ◻ **After the push:** in `select * from spot_last_known;`, `quoted_at` stays within about 30 minutes of now. 📅 Check-up 2026-12-27.
 4. ◻ **Owner may change the 2-hour selling limit** (`LAST_KNOWN_SELL_LIMIT_MS` in `lib/spot-figures.ts`).
 
-## 🔴 2026-12-20 (5) — 🎰 Self-updating prices that roll — STAGED, waiting on the owner's push
+## 🔴 2026-12-20 (5) — 🎰 Self-updating prices that roll — ✅ PUSHED (owner) 2026-12-20
 
-1. ◻ **Owner: push** (one push with (3)). No SQL, no env vars.
+1. ✅ **Owner: push** (one push with (3)). No SQL, no env vars.
 2. ◻ **Owner's phone, weekday market hours:** leave a product page open past 0:00. The countdown restarts and, if gold moved, the changed digits roll. A computer with "reduce motion" on changes the number without rolling. 📅 Check-up 2026-12-27.
 3. ✅ **Missing silver quote, other places:** fixed in (7) with the per-metal check.
 
-## 🔴 2026-12-20 (3) — ⚖️ "Trade-in — no sales tax" box on the Trade-in sale — STAGED, waiting on the owner's push
+## 🔴 2026-12-20 (3) — ⚖️ "Trade-in — no sales tax" box on the Trade-in sale — ✅ PUSHED (owner) 2026-12-20
 
-1. ◻ **Owner: push.** No SQL, no env vars.
+1. ✅ **Owner: push.** No SQL, no env vars.
 2. ◻ **Owner → accountant, before using the box:** "When I take a customer's gold toward a piece on the same receipt, do I tax only the difference, even if I send that gold to melt?" The law (s. 212.09, F.S.; Rule 12A-1.074) takes the trade-in off the taxed price, but the rule speaks of an item "accepted and intended for resale" and does not mention scrap or melt.
 3. ◻ **First real ticked trade:** check the tax line on both papers, the order page tag, and one ✎ Edit order. 📅 Check-up 2027-01-03.
 
@@ -134,7 +139,7 @@ Record `CHANGELOG.md` 2026-12-12 (3); runbooks `features/buy-receipts.md` → "P
 
 Record `CHANGELOG.md` 2026-12-12 (1); runbooks `features/lead-capture.md` → "Have a photo? Text it anytime." and `features/google-ads-conversion-tracking.md` → Text tap; rule `DECISIONS.md` top entry. Owner approved mockup 1 as drawn with the recommended answers.
 
-1. ◻ **Owner: push — DEFERRED on purpose.** Owner 2026-12-12 (2): "before i push, i want to do more changes in new session" — staging holds the band (synced; no SQL, no env vars; the new `qrcode` dependency installs itself on Netlify); the push happens after the next session's changes, as one push.
+1. ✅ **Owner: push — DEFERRED on purpose.** Owner 2026-12-12 (2): "before i push, i want to do more changes in new session" — staging holds the band (synced; no SQL, no env vars; the new `qrcode` dependency installs itself on Netlify); the push happens after the next session's changes, as one push.
 2. ◻ **After the push (Claude, read-only, in Chrome + curl):** `/free-evaluation` and `/es/free-evaluation` show the band under the hero (phone width: the gold Text a Photo button + number; desktop: the QR card + number); `/gold-services`, `/bullion`, `/sell/naples` carry it too; the "Come to Us" lede reads "No appointment or forms needed". **Owner, on the phone:** tap Text a Photo → Messages opens to (239) 404-8505 with "Hi, I have something I'd like to sell. Sending photos:" typed; point the camera at the QR on a computer screen → the same. ⛔ Do not send the test text from a stranger's phone during ad hours — an ad-click visit would count it.
 3. ◻ **Google Ads — create the "Text tap" action (Claude, in the owner's Chrome — ASK which; account work is done on the SECOND PC's Chrome, the desk Chrome has an ad blocker):** Goals → Conversions → Summary → + New conversion action → Website → enter the domain → add a conversion action manually: category **Contact**, name **Text tap**, value none, count **Every**, click-through window 30 days, attribution data-driven (or last click, as the call tap has) → **Primary** → Done → open it → Tag setup → "Use Google tag manager / Install manually" → copy the `send_to` label after `AW-18463845461/`. Then paste it into `TEXT_TAP_LABEL` (`next-app/src/lib/ads-tracking.ts`), change `textTap: ''` to the full `AW-…/label` in `ads-tracking.test.ts`, tsc + the ads tests, stage, owner pushes. Until then the code fires nothing for a Text tap (by design — an empty label is skipped).
 4. ◻ **Check-up ~2026-12-26 (Claude asks; read-only):** (a) owner's word — are texts with photos coming in, and does "depending on the hour" set the right expectation? (b) Google Ads → Conversions: does "Text tap" show counts beside Phone call tap (needs item 3 done ≥ a week before)? **Decision rule:** texts arriving and taps counting → close this block. Zero Text-tap conversions after a week with normal call taps → open a lander in the IN-APP pane with `?gclid=TEST…`, tap Text, and look for the `googleadservices.com/pagead/conversion/18463845461/` request with the new label (the 10-27 proof method); a missing request = the label in code, a present request = Google's side. Texts arriving without photos most of the time → change the button to "Text a Photo" + a one-line hint "attach the picture before you send" (mockup first).

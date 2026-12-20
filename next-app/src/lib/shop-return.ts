@@ -1,8 +1,9 @@
 const SHOP_RETURN_STORAGE_KEY = 'nej:shop-return';
+/** Key on the shop page's own browser-history entry. */
+const HISTORY_SCROLL_KEY = 'nejShopScrollY';
 
 interface ShopReturnState {
   href: string;
-  productId: string;
   restoreRequested: boolean;
   scrollY: number;
 }
@@ -15,7 +16,6 @@ function readState(): ShopReturnState | null {
     if (
       !parsed
       || typeof parsed.href !== 'string'
-      || typeof parsed.productId !== 'string'
       || typeof parsed.restoreRequested !== 'boolean'
       || typeof parsed.scrollY !== 'number'
       || !Number.isFinite(parsed.scrollY)
@@ -38,22 +38,44 @@ function writeState(state: ShopReturnState) {
   }
 }
 
-export function rememberShopReturn(productId: string) {
+/** For the Back button and a refresh: the spot, on the list's own history entry. */
+export function markHistoryShopReturn() {
+  // Spreading Next's own state keeps the entry its router's.
+  window.history.replaceState({ ...window.history.state, [HISTORY_SCROLL_KEY]: Math.max(0, window.scrollY) }, '');
+}
+
+/** For the "Back to Shop" link, which makes a NEW history entry: the spot, in the tab's storage. */
+export function rememberShopReturn() {
   if (typeof window === 'undefined') return;
 
   writeState({
     href: window.location.pathname + window.location.search,
-    productId,
     restoreRequested: false,
     scrollY: Math.max(0, window.scrollY),
   });
 }
 
-export function requestShopReturn(productId: string, shopHref: string): string | null {
+/**
+ * The position saved on the history entry just returned to. The browser restores
+ * most returns itself, but falls short when the list has to be fetched again
+ * (after refreshing a page): the placeholder is shorter than the list.
+ */
+export function readHistoryShopReturn(): number | null {
+  const scrollY: unknown = window.history.state?.[HISTORY_SCROLL_KEY];
+  return typeof scrollY === 'number' && Number.isFinite(scrollY) ? Math.max(0, scrollY) : null;
+}
+
+/** Used once, so a later visit to this entry does not jump back to an old spot. */
+export function clearHistoryShopReturn() {
+  if (readHistoryShopReturn() == null) return;
+  window.history.replaceState({ ...window.history.state, [HISTORY_SCROLL_KEY]: undefined }, '');
+}
+
+/** Any item's Back to Shop uses the last spot in the list, however many items were opened since. */
+export function requestShopReturn(shopHref: string): string | null {
   const state = readState();
   if (
     !state
-    || state.productId !== productId
     || (state.href !== shopHref && !state.href.startsWith(shopHref + '?'))
   ) {
     return null;
@@ -80,9 +102,5 @@ export function clearRequestedShopReturn() {
   const currentHref = window.location.pathname + window.location.search;
   if (state.href !== currentHref) return;
 
-  try {
-    window.sessionStorage.removeItem(SHOP_RETURN_STORAGE_KEY);
-  } catch {
-    // The scroll restoration has already been authorized by the stored state.
-  }
+  writeState({ ...state, restoreRequested: false });
 }

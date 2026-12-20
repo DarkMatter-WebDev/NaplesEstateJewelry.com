@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  clearHistoryShopReturn,
   clearRequestedShopReturn,
+  markHistoryShopReturn,
+  readHistoryShopReturn,
   readRequestedShopReturn,
   rememberShopReturn,
   requestShopReturn,
@@ -8,7 +11,12 @@ import {
 
 function installWindow(pathname = '/shop', search = '?page=2', scrollY = 1150) {
   const values = new Map<string, string>();
+  const history = {
+    state: { __NA: true } as Record<string, unknown>,
+    replaceState(state: Record<string, unknown>) { history.state = state; },
+  };
   vi.stubGlobal('window', {
+    history,
     location: { pathname, search },
     scrollY,
     sessionStorage: {
@@ -29,19 +37,32 @@ describe('shop return state', () => {
   });
 
   it('restores the exact filtered or paginated shop URL and scroll offset', () => {
-    rememberShopReturn('item-46');
+    rememberShopReturn();
 
-    expect(requestShopReturn('item-46', '/shop')).toBe('/shop?page=2');
+    expect(requestShopReturn('/shop')).toBe('/shop?page=2');
     expect(readRequestedShopReturn()).toBe(1150);
 
     clearRequestedShopReturn();
     expect(readRequestedShopReturn()).toBeNull();
   });
 
-  it('does not use a stale return state for another product or shop path', () => {
-    rememberShopReturn('item-46');
+  it('still knows the spot after one return, and never crosses languages', () => {
+    rememberShopReturn();
+    requestShopReturn('/shop');
+    clearRequestedShopReturn();
 
-    expect(requestShopReturn('other-item', '/shop')).toBeNull();
-    expect(requestShopReturn('item-46', '/es/shop')).toBeNull();
+    expect(requestShopReturn('/shop')).toBe('/shop?page=2');
+    expect(requestShopReturn('/es/shop')).toBeNull();
+  });
+
+  it('marks the history entry for the Back button, once, and keeps the router state', () => {
+    expect(readHistoryShopReturn()).toBeNull();
+    markHistoryShopReturn();
+    expect(readHistoryShopReturn()).toBe(1150);
+    expect(window.history.state).toMatchObject({ __NA: true });
+
+    clearHistoryShopReturn();
+    expect(readHistoryShopReturn()).toBeNull();
+    expect(window.history.state).toMatchObject({ __NA: true });
   });
 });
