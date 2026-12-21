@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import ProductCard from '@/components/shop/ProductCard';
 import ProductListRow from '@/components/shop/ProductListRow';
 import type { Product, SpotData } from '@/types/product';
 import { onLayoutAffectingResize } from '@/lib/viewport-resize';
+import { playShopReflow } from '@/lib/shop-reflow';
 
 interface Props {
   products: Product[];
@@ -30,6 +31,15 @@ function getShopGridColumnCount() {
 
 export default function ShopProductGrid({ products, spotData, locale, hideSoldItemPrices = false, variant = 'classic', view = 'gallery' }: Props) {
   const [columnCount, setColumnCount] = useState(3);
+  const containerRef = useRef<HTMLDivElement>(null);
+  // Filter reflow (owner, 2026-12-21, "Build C (1.0 s)"): the container lists
+  // its product ids in order; after a filter/sort brings a new list, cards
+  // that stay glide to their new places (lib/shop-reflow.ts). Runs before
+  // paint, so the old positions never flash.
+  const reflowIds = products.map((product) => product.id).join('|');
+  useLayoutEffect(() => {
+    if (containerRef.current) playShopReflow(containerRef.current, view);
+  }, [reflowIds, view]);
 
   useEffect(() => {
     const updateColumnCount = () => {
@@ -46,7 +56,7 @@ export default function ShopProductGrid({ products, spotData, locale, hideSoldIt
 
   if (view === 'list') {
     return (
-      <div className="shop-product-list">
+      <div ref={containerRef} className="shop-product-list" data-shop-reflow="list" data-reflow-ids={reflowIds}>
         {products.map((product, index) => (
           <ProductListRow
             key={product.id}
@@ -291,7 +301,7 @@ export default function ShopProductGrid({ products, spotData, locale, hideSoldIt
   }
 
   return (
-    <div className="shop-product-grid grid gap-2 sm:gap-5">
+    <div ref={containerRef} className="shop-product-grid grid gap-2 sm:gap-5" data-shop-reflow="gallery" data-reflow-ids={reflowIds}>
       {products.map((product, index) => (
         <ProductCard
           key={product.id}

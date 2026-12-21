@@ -126,7 +126,7 @@ const nextConfig: NextConfig = {
         headers: [
           {
             key: 'Cache-Control',
-            value: 'public, s-maxage=30',
+            value: 'public, s-maxage=10',
           },
         ],
       },

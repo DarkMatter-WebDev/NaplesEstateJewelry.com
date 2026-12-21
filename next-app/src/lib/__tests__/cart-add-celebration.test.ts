@@ -50,8 +50,16 @@ describe('Cart button colours (owner, 2026-12-20: green Add, gold In the cart, c
     expect(button).not.toContain("'linear-gradient(135deg, #d9ad2f, #b98c09)' : 'rgba(255, 252, 246, 0.92)'");
   });
 
-  it('uses dark words on the gold (white is only 3.2:1)', () => {
-    expect(css).toMatch(/\.cart-in-gold \{[^}]*color: #1a1c1c !important;/);
-    expect(css).toMatch(/\.cart-add-green \{[^}]*background: #0f5f46 !important;/);
+  // Owner, 2026-12-21 (soft cart buttons mockup 1, "Build S2"): outline +
+  // light fill + dark words instead of solid green / solid gold.
+  it('uses the soft S2 pair: coloured outline, light fill, dark words', () => {
+    expect(css).toMatch(/\.cart-add-green \{[^}]*background: #e3f2ea !important;[^}]*border: 1\.5px solid #0f5f46 !important;[^}]*color: #0b4f3b !important;/);
+    expect(css).toMatch(/\.cart-in-gold \{[^}]*background: #f8ecc4 !important;[^}]*border: 1\.5px solid #b5890c !important;[^}]*color: #4d3d00 !important;/);
+    expect(css).toMatch(/\.detail-cart-button \{[^}]*background: #e3f2ea;[^}]*color: #0b4f3b;/);
+    // hover = one step deeper fill, never back to the solid colours
+    expect(css).toMatch(/\.cart-add-green:hover \{[^}]*background: #cfe8da !important;/);
+    expect(css).toMatch(/\.cart-in-gold:hover \{[^}]*background: #f2df9f !important;/);
+    expect(css).not.toContain('background: #0f5f46 !important;');
+    expect(css).not.toContain('linear-gradient(135deg, #e2bd48, #c99a17) !important');
   });
 });

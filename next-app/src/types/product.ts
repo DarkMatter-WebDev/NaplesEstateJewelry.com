@@ -255,6 +255,8 @@ export interface SpotData {
   fetchedAt: number;
   /** 'fallback' = no live gold quote. */
   source: 'api' | 'fallback';
+  /** ISO time of the feed's own gold quote (lets an open page tell an old quote from a new one). */
+  quotedAt?: string | null;
   /** The last real quote we saved, only for a metal the feed did not answer for. `at` = when it was quoted. */
   lastKnown?: Partial<Record<'gold' | 'silver' | 'platinum' | 'palladium', { price: number; at: number }>>;
 }

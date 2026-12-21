@@ -79,7 +79,7 @@ const METAL_NAMES = {
   es: { gold: 'oro', silver: 'plata', platinum: 'platino', palladium: 'paladio' },
 };
 
-/** The "Updated … · refreshes every 5 minutes" line on /spot-prices. */
+/** The "Updated 10:56:04 AM EST · source: gold-api.com" line on /spot-prices (the countdown above it shows the cycle). */
 export function LiveSpotUpdatedLine({ initialSpot, isEs }: { initialSpot: LiveSpot; isEs: boolean }) {
   const spot = useLiveSpot(initialSpot) as LiveSpot;
   // Any metal standing on a saved price is named with its time (the oldest one, when several).
@@ -109,22 +109,25 @@ export function LiveSpotUpdatedLine({ initialSpot, isEs }: { initialSpot: LiveSp
     // Node and the browser may space the time differently; the words are the same.
     <span suppressHydrationWarning>
       {isEs
-        ? `${updated ? `Actualizado ${updated} · ` : ''}se actualiza cada 5 minutos · fuente: gold-api.com`
-        : `${updated ? `Updated ${updated} · ` : ''}refreshes every 5 minutes · source: gold-api.com`}
+        ? `${updated ? `Actualizado ${updated} · ` : ''}fuente: gold-api.com`
+        : `${updated ? `Updated ${updated} · ` : ''}source: gold-api.com`}
     </span>
   );
 }
 
-function formatQuoteTime(iso: string | null | undefined, isEs: boolean): string | null {
+/** Seconds shown (2026-12-21: the price moves every 30 s); the date only when the quote is from another day. */
+export function formatQuoteTime(iso: string | null | undefined, isEs: boolean, now = Date.now()): string | null {
   const at = iso ? new Date(iso) : null;
   if (!at || Number.isNaN(at.getTime())) return null;
-  return new Intl.DateTimeFormat(isEs ? 'es-US' : 'en-US', {
+  const locale = isEs ? 'es-US' : 'en-US';
+  const day = (d: Date) => new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', dateStyle: 'short' }).format(d);
+  const today = day(at) === day(new Date(now));
+  return new Intl.DateTimeFormat(locale, {
     timeZone: 'America/New_York',
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
+    ...(today ? {} : { month: 'short', day: 'numeric', year: 'numeric' }),
     hour: 'numeric',
     minute: '2-digit',
+    second: '2-digit',
     timeZoneName: 'short',
   }).format(at);
 }

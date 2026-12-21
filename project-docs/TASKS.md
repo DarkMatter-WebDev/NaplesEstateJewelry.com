@@ -4,25 +4,38 @@
 > [`archive/TASKS-to-2026-12-20.md`](archive/TASKS-to-2026-12-20.md). History is in `CHANGELOG.md`.
 > Remove a block when it is done; do not let finished blocks pile up here.
 
+## 💡 Next ideas (owner) — not started; do these in a later session, mockup first
+
+Owner asked 2026-12-20 (after the (10)–(20) push) to note these for a later session. Same steps as always: mockup with real tokens → owner says yes → build → checks → real click → docs → staging.
+
+1. ~~🔀 Filter reflow on the shop gallery~~ → built 2026-12-21 (4) (option C, 1.0 s glide), staged.
+2. ~~✨ Pulse visible on the homepage Buy / Sell buttons~~ → built 2026-12-21 (5) (P1: starts on the press, nothing waits), staged. Old note: **✨ Pulse visible on the homepage Buy / Sell buttons.** Visit Us and Join the List show the pulse-to-confirm because they stay on the page; Buy and Sell go to the next page at once, so the pulse is never seen. Idea: hold the page change ~200 ms so the spring + ring shows, then go. Decide in the mockup whether the short wait is worth it; if not, leave Buy/Sell going straight to the next page (owner is fine either way). Never delay Call buttons. Pulse code: one shared listener (memory "Pulse to confirm").
+
 ## 📅 Coming up
 
 | When | What | Where |
 |------|------|-------|
-| Next push (owner) | 🔓 Buy receipt opens as the full form, locked (no SQL) | block 2026-12-20 (10) |
-| Next push (owner) | 🛒 Cart drawer Shipping drop-down + tax on shipping (no SQL) | block 2026-12-20 (11) |
-| Next push (owner) | 🪄 Header menus grow out of their button (no SQL) | block 2026-12-20 (12) |
-| Next push (owner) | 👀 Recently Viewed row + bigger centred price on product pages (no SQL) | block 2026-12-20 (13) |
-| Next push (owner) | ✨ Pulse to confirm on button clicks (no SQL) | block 2026-12-20 (14) |
-| Next push (owner) | 🖼️ Thumbnail strip settles on whole thumbnails after a hand-scroll (no SQL) | block 2026-12-20 (15) |
-| Next push (owner) | ❤️ Wishlist heart pop + red saved heart (no SQL) | block 2026-12-20 (16) |
-| Next push (owner) | 🛒 Add to Cart backflip + header cart flip + badge pop (no SQL) | block 2026-12-20 (17) |
+| ✅ Pushed 12-20 (live) | 🔓 Buy receipt opens as the full form, locked (no SQL) | block 2026-12-20 (10) |
+| ✅ Pushed 12-20 (live) | 🛒 Cart drawer Shipping drop-down + tax on shipping (no SQL) | block 2026-12-20 (11) |
+| ✅ Pushed 12-20 (live) | 🪄 Header menus grow out of their button (no SQL) | block 2026-12-20 (12) |
+| ✅ Pushed 12-20 (live) | 👀 Recently Viewed row + bigger centred price on product pages (no SQL) | block 2026-12-20 (13) |
+| ✅ Pushed 12-20 (live) | ✨ Pulse to confirm on button clicks (no SQL) | block 2026-12-20 (14) |
+| ✅ Pushed 12-20 (live) | 🖼️ Thumbnail strip settles on whole thumbnails after a hand-scroll (no SQL) | block 2026-12-20 (15) |
+| ✅ Pushed 12-20 (live) | ❤️ Wishlist heart pop + red saved heart (no SQL) | block 2026-12-20 (16) |
+| 🟡 Next push | ❤️ Header heart red + pop on a save (no SQL) | block 2026-12-21 (2) |
+| 🟡 Next push | 🎨 Soft cart buttons S2: outline + light fill (no SQL) | block 2026-12-21 (3) |
+| 🟡 Next push | 🔀 Shop filter reflow: cards glide 1.0 s (no SQL) | block 2026-12-21 (4) |
+| 🟡 Next push | ✨ Homepage Buy / Sell pulse starts on the press (no SQL) | block 2026-12-21 (5) |
+| ✅ Pushed 12-20 (live) | 🛒 Add to Cart backflip + header cart flip + badge pop (no SQL) | block 2026-12-20 (17) |
 | ⚠️ Owner (before or after the push) | 🏠 Key CREATED 12-20 (shop account info@naplesestatejewelry.com → project `naples-estate-jewelry-website`, key "Website address suggestions (server)", Places API (New) only; the stray onboarding project "My First Project" with its unrestricted key was shut down 12-20, auto-deleted ~2027-01-19). Owner added it to Netlify 12-20 ✅ — takes effect on the next push; after the push type an address at checkout to confirm real suggestions | block 2026-12-20 (19) |
+| ⏳ Owner: push | ⏱️ Live-price countdown: /spot-prices 30 s in step with the feed, product pages 1 min, bars fill (no SQL) | block 2026-12-21 (1) |
+| 📅 2026-12-28 | ⏱️ Countdown live look on iPhone + laptop; gold-api.com still answering, Netlify function usage normal | block 2026-12-21 (1) |
 | 📅 2026-12-29 | 🍎 Apple Branded Mail (22): Apple Business → Brands → **Branded Mail** status should read Approved/Active (was In Review 12-20); brand logo + cover photo approved (Brand Profiles). Then send a site email to an **iPhone (English) Apple Mail** inbox and look for the octopus. Also look at the Apple Maps place card: octopus logo + cover photo showing the whole storefront. Rejected → read Apple's email (CHANGELOG 2026-12-20 (22)) | (22) |
 | 📅 2026-12-23 | 🐙 Gmail sender picture (21): send any site email (e.g. a test order receipt or an Instant Sale receipt) to a **personal Gmail** address and look at the sender icon — octopus = done; still initials after 3 days → consider BIMI (CHANGELOG 2026-12-20 (21)) | (21) |
 | 📅 2027-03-15 | Google Cloud free trial (started 2026-12-20, 90 days) ends ~2027-03-20 → click **Activate full account** in console.cloud.google.com (shop account) or address suggestions quietly switch off (checkout still works) | (19) |
-| Next push (owner) | 🏠 Address suggestions on every address form — offer, My Account, Pay invoice, admin orders / Edit order / Instant Sale, buy receipt (no SQL) | CHANGELOG 2026-12-20 (20) |
-| Next push (owner) | 🏠 Address suggestions at checkout (no SQL; key in Netlify ✅) | block 2026-12-20 (19) |
-| Next push (owner) | 🎨 Cart buttons: green Add, gold "in the cart" — cards, product page, list view, round button (no SQL) | block 2026-12-20 (18) |
+| ✅ Pushed 12-20 (live) | 🏠 Address suggestions on every address form — offer, My Account, Pay invoice, admin orders / Edit order / Instant Sale, buy receipt (no SQL) | CHANGELOG 2026-12-20 (20) |
+| ✅ Pushed 12-20 (live) | 🏠 Address suggestions at checkout (no SQL; key in Netlify ✅) | block 2026-12-20 (19) |
+| ✅ Pushed 12-20 (live) | 🎨 Cart buttons: green Add, gold "in the cart" — cards, product page, list view, round button (no SQL) | block 2026-12-20 (18) |
 | Before using that box (owner) | Accountant: does gold sent to melt count as a trade-in? | block 2026-12-20 (3) |
 | Due 2026-12-20 | First real receipt with Apt / work phone / marks; first reopened sale with ✎ Edit order; first discounted sale | blocks 12-13 (32), 12-11 (7), 12-11 (6) |
 | 2026-12-22 | First real online order under payment review | block 12-17 (1) |
@@ -33,10 +46,13 @@
 | 2026-12-27 | Buy receipt opens as the full form, locked: first look on the laptop/iPad | block 2026-12-20 (10) |
 | 2026-12-27 | Cart drawer drop-down on the owner's iPhone; any order since with a drawer-picked method | block 2026-12-20 (11) |
 | 2026-12-27 | Menus grow from their button: look on the owner's iPhone and laptop | block 2026-12-20 (12) |
+| 2026-12-28 | Header heart (laptop, not the desk PC): save a piece from a shop card and from a product page's Save button — the header heart turns red and pops, the gold number pops; removing a piece = no pop; on the iPhone the Saved Items count in the menu is red | block 2026-12-21 (2) |
 | 2026-12-27 | Heart pop: on the owner's iPhone, tap a shop-card heart and the product Save button — red + pop, unsave = outline; desk Chrome (reduce motion) = red only | block 2026-12-20 (16) |
 | 2026-12-27 | Add to Cart celebration: on the owner's iPhone and laptop, add a piece from a shop card and from a product page — the button's cart backflips, then the header cart flips and the number pops; desk Chrome (reduce motion) = number changes, nothing moves | block 2026-12-20 (17) |
 | 2026-12-27 | Address suggestions: once the key is in, type an address at checkout on the owner's iPhone and laptop — list, pick, boxes fill; Google Cloud → Billing still $0? | block 2026-12-20 (19) |
-| 2026-12-27 | Cart button colours: on the owner's iPhone and laptop, a shop card and a product page — Add is green, in the cart is gold with dark words; easy to read in daylight? | block 2026-12-20 (18) |
+| 2026-12-28 | Soft cart buttons (S2): on the owner's iPhone and laptop, a shop card and a product page — Add = green outline + mint fill, in the cart = gold outline + light gold fill, dark words; easy to tell apart and read in daylight? | block 2026-12-21 (3) |
+| 2026-12-28 | Buy / Sell pulse: on the owner's iPhone, tap Buy and Sell on the homepage — the spring + gold ring shows before the next page, and the page opens as fast as before | block 2026-12-21 (5) |
+| 2026-12-28 | Filter reflow: on the owner's iPhone and laptop, pick a category, a metal and a sort on /shop (gallery and list view) — cards glide smoothly, nothing flickers or sticks half-faded, the footer does not jump; desk Chrome (reduce motion) = instant | block 2026-12-21 (4) |
 | 2026-12-27 | Thumbnail strip: swipe it on the owner's laptop trackpad and iPhone — always comes to rest with every frame whole | block 2026-12-20 (15) |
 | 2026-12-27 | Pulse to confirm: tap Add to Cart / Call Now on the owner's iPhone and laptop (desk Chrome shows the glow only); any button where the ring looks cut off | block 2026-12-20 (14) |
 | 2026-12-27 | Recently Viewed: on the owner's iPhone after viewing 2–3 pieces; a sold piece has dropped out; prices centred | block 2026-12-20 (13) |
@@ -46,6 +62,45 @@
 | ~2027-01-05 | Google Ads seasonal step-down: ask the owner (budgets were already cut to $102/day on 12-19) | archive L260 |
 | 2027-01-10 | eBay 20% markup: earnings against site price | block 12-10 (1) |
 
+
+## 🟡 2026-12-21 (5) — ✨ Homepage Buy / Sell pulse starts on the press (P1) — STAGED, not pushed; no SQL, no env vars
+
+Record `CHANGELOG.md` 2026-12-21 (5); rule `DECISIONS.md` "Pulse to confirm" (Buy / Sell line).
+
+1. ◻ **Owner: push.** No SQL, no env vars. Goes up together with 2026-12-21 (1)–(4).
+2. ◻ 📅 2026-12-28 check-up (table above): a real tap on the iPhone.
+
+## 🟡 2026-12-21 (4) — 🔀 Shop filter reflow (option C: 1.0 s glide) — STAGED, not pushed; no SQL, no env vars
+
+Record `CHANGELOG.md` 2026-12-21 (4); rule `DECISIONS.md` "Shop filter reflow".
+
+1. ◻ **Owner: push.** No SQL, no env vars. Goes up together with 2026-12-21 (1)–(3).
+2. ◻ 📅 2026-12-28 check-up (table above): iPhone + laptop look; Safari never checked here.
+
+## 🟡 2026-12-21 (3) — 🎨 Soft cart buttons (S2: coloured outline + light fill, dark words) — STAGED, not pushed; no SQL, no env vars
+
+Record `CHANGELOG.md` 2026-12-21 (3); rule `DECISIONS.md` "Cart button colours" (updated). Replaces the solid pair of 2026-12-20 (18).
+
+1. ◻ **Owner: push.** No SQL, no env vars. Goes up together with 2026-12-21 (1) and (2).
+2. ◻ **First look after the push (iPhone + laptop):** shop cards — Add = green outline, mint fill, dark green words; tap it → Remove = gold outline, light gold fill, dark words; product page — Add to Cart / In Cart the same, In Cart beside Saved looks like a pair; list view and the small round phone button match. Easy to read in daylight? 📅 Check-up 2026-12-28.
+3. ◻ Not checked by Claude: Safari; a Check Availability piece's product-page button by eye (same CSS class as Add to Cart there, now soft green too).
+
+## 🟡 2026-12-21 (2) — ❤️ Header heart turns red + pops on a save (option A + picks) — STAGED, not pushed; no SQL, no env vars
+
+Record `CHANGELOG.md` 2026-12-21 (2); rule `DECISIONS.md` "Wishlist heart pop" (updated).
+
+1. ◻ **Owner: push.** No SQL, no env vars. Goes up together with 2026-12-21 (1).
+2. ◻ **First look after the push (laptop — the header heart shows at 1280 px and wider; the desk PC's Chrome has reduce motion on, so there it only turns red):** on the shop, tap a card heart → a beat later the header heart pops red and its gold number pops; tap a product page's Save → same; remove a piece → no pop; iPhone: open the menu → the Saved Items count is red. 📅 Check-up 2026-12-28.
+3. ◻ Not checked by Claude: Safari; the laptop by eye (checked in the dev browser at 1440 px and 375 px).
+
+## 🟡 2026-12-21 (1) — ⏱️ Live-price countdown (/spot-prices every 30 s, product pages every minute) — STAGED, not pushed; no SQL, no env vars
+
+Record `CHANGELOG.md` 2026-12-21 (1); rule `DECISIONS.md` top entry.
+
+1. ◻ **Owner: push.** No SQL, no env vars.
+2. ◻ **First look after the push (owner's iPhone + laptop, not the desk PC — its Chrome has reduce motion on, so the bar is hidden there by design):** open naplesestatejewelry.com/spot-prices on a weekday — the pill counts 0:30 → 0:00, the gold bar under the cards fills, and at 0:00 the changed digits roll and "Updated … AM EST" moves on by 30 s. Then a gold product page: "Updates in 0:59" counts down with a thin bar under it; at 0:00 Based on Spot changes. 📅 Check-up 2026-12-28.
+3. ◻ **Check-up 2026-12-28 (Claude, read-only):** gold-api.com still answering (no ban / 429): `/spot-prices` "Updated" time within a minute of now on a weekday; Netlify function usage for `/api/metal-prices` not jumped out of line (Netlify → Usage). If it has, raise `LIVE_READ_REUSE_MS` / `s-maxage` before anything else.
+4. ◻ Not checked by Claude: Safari / iPhone; weekend behaviour (feed frozen → each page asks once on open, then every cycle); a real CDN on Netlify (the `?at=` bucket and `s-maxage=10`).
 
 ## 🟡 2026-12-20 (19) — 🏠 Address suggestions while typing (Google) — STAGED, not pushed; ⚠️ needs the owner's Google key
 

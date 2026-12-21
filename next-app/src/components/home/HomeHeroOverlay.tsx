@@ -356,7 +356,9 @@ export default function HomeHeroOverlay({ locale, dark }: Props) {
                 {label}
               </a>
             ) : (
-              <Link key={label} href={href} className={className} style={style}>
+              // data-pulse-early: the pulse starts on the press, because this
+              // link leaves the page at once (lib/button-pulse.ts, 2026-12-21).
+              <Link key={label} href={href} className={className} style={style} data-pulse-early="">
                 {label}
               </Link>
             );

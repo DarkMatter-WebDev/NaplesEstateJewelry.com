@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildRoll } from '@/lib/rolling-digits';
-import { firstCheckAt, newerSpot, SPOT_CHECK_INTERVAL_MS } from '@/lib/live-spot';
+import { FEED_LAG_MS, FEED_STEP_MS, firstCheckAt, newerSpot, nextCheckTime, SPOT_CHECK_INTERVAL_MS, SPOT_PAGE_CHECK_INTERVAL_MS } from '@/lib/live-spot';
+import { cycleProgress, formatRemaining } from '@/components/shop/SpotCountdown';
+import { formatQuoteTime } from '@/components/shop/LivePrices';
 import { shownSpot } from '@/lib/spot-figures';
 import { getStorefrontDisplayPrice, isItemPriceUnavailable, pricedFields } from '@/lib/pricing';
 import type { Product, SpotData } from '@/types/product';
@@ -45,13 +47,57 @@ describe('which spot a page shows', () => {
     expect(newerSpot({ ...fallback, fetchedAt: 9000 }, live)).toBe(live);
     expect(newerSpot(null, live)).toBe(live);
   });
-  it('checks an old or failed page at once, a fresh one at five minutes', () => {
+  it('checks an old or failed page at once, a fresh one after one cycle', () => {
     const now = 10_000_000;
     expect(firstCheckAt(now - 60_000, true, now)).toBe(now - 60_000 + SPOT_CHECK_INTERVAL_MS);
     expect(firstCheckAt(now - 3_600_000, true, now)).toBe(now);
     expect(firstCheckAt(now, false, now)).toBe(now);
     // A visitor whose clock is slow must not wait longer than one interval.
     expect(firstCheckAt(now + 3_600_000, true, now)).toBe(now + SPOT_CHECK_INTERVAL_MS);
+  });
+  it('asks at once when the page is new but its quote is old (2026-12-21 stuck hero)', () => {
+    const now = 10_000_000;
+    expect(firstCheckAt(now, true, now, SPOT_PAGE_CHECK_INTERVAL_MS, now - 12 * 3_600_000)).toBe(now);
+  });
+});
+
+describe('the countdown cycle (2026-12-21)', () => {
+  it('is one minute by default and 30 seconds on /spot-prices, the feed\'s own step', () => {
+    expect(SPOT_CHECK_INTERVAL_MS).toBe(60_000);
+    expect(SPOT_PAGE_CHECK_INTERVAL_MS).toBe(30_000);
+    expect(FEED_STEP_MS).toBe(30_000);
+  });
+  it('lands each check just after the feed\'s next quote', () => {
+    const tick = 1_000_000_000;
+    // Checked 3.2 s after a quote: next /spot-prices check 30 s on, the product page's 60 s on.
+    expect(nextCheckTime(tick + 3_200, 30_000, tick)).toBe(tick + FEED_STEP_MS + FEED_LAG_MS);
+    expect(nextCheckTime(tick + 3_200, 60_000, tick)).toBe(tick + 2 * FEED_STEP_MS + FEED_LAG_MS);
+    // A page opened mid-step waits for the next quote, never less than half a cycle.
+    expect(nextCheckTime(tick + 20_000, 30_000, tick)).toBe(tick + 2 * FEED_STEP_MS + FEED_LAG_MS);
+    expect(nextCheckTime(tick + 10_000, 30_000, tick)).toBe(tick + FEED_STEP_MS + FEED_LAG_MS);
+  });
+  it('falls back to a plain cycle when the quote time is unknown, old or ahead of the clock', () => {
+    const now = 1_000_000_000;
+    expect(nextCheckTime(now, 30_000, null)).toBe(now + 30_000);
+    expect(nextCheckTime(now, 30_000, now - 3_600_000)).toBe(now + 30_000);
+    expect(nextCheckTime(now, 30_000, now + 5_000)).toBe(now + 30_000);
+  });
+  it('fills the bar from empty to full across the cycle, whatever its length', () => {
+    expect(cycleProgress(100, 100, 40_100)).toBe(0);
+    expect(cycleProgress(20_100, 100, 40_100)).toBe(0.5);
+    expect(cycleProgress(99_999, 100, 40_100)).toBe(1);
+    expect(cycleProgress(0, 100, 40_100)).toBe(0);
+  });
+  it('counts down in minutes and seconds', () => {
+    expect(formatRemaining(29_200)).toBe('0:30');
+    expect(formatRemaining(1)).toBe('0:01');
+    expect(formatRemaining(-5)).toBe('0:00');
+    expect(formatRemaining(60_000)).toBe('1:00');
+  });
+  it('shows the quote time to the second, with the date only on another day', () => {
+    const at = '2026-12-21T15:56:04Z';
+    expect(formatQuoteTime(at, false, Date.parse('2026-12-21T16:00:00Z'))).toMatch(/^10:56:04\sAM EST$/);
+    expect(formatQuoteTime(at, false, Date.parse('2026-12-22T16:00:00Z'))).toMatch(/^Dec 21, 2026, 10:56:04\sAM EST$/);
   });
 });
 
@@ -104,7 +150,7 @@ describe('the shared spot store', () => {
     return { gold: () => read()?.goldPerTroyOz, stop: () => stop(), store };
   }
 
-  it('checks at five minutes, then every five minutes, and stops when nothing shows a price', async () => {
+  it('checks after one cycle, then every cycle, and stops when nothing shows a price', async () => {
     const fetchMock = vi.fn(async () => quote(3700));
     vi.stubGlobal('fetch', fetchMock);
     const page = await mount();
@@ -127,7 +173,19 @@ describe('the shared spot store', () => {
     expect(page.gold()).toBe(3600);
     await vi.advanceTimersByTimeAsync(4000);
     expect(page.gold()).toBe(3700);
-    expect(fetchMock).toHaveBeenLastCalledWith('/api/metal-prices?again=1', expect.anything());
+    expect(fetchMock).toHaveBeenLastCalledWith(expect.stringMatching(/^\/api\/metal-prices\?at=\d+&again=1$/), expect.anything());
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('/spot-prices brings the next check forward to its 30-second cycle', async () => {
+    const fetchMock = vi.fn(async () => quote(3700));
+    vi.stubGlobal('fetch', fetchMock);
+    const page = await mount();
+    page.store.useSpotCheckInterval(SPOT_PAGE_CHECK_INTERVAL_MS);
+    await vi.advanceTimersByTimeAsync(SPOT_PAGE_CHECK_INTERVAL_MS);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    // Fresh quote → the next one lands just after the feed's next quote, 33 s on.
+    await vi.advanceTimersByTimeAsync(FEED_STEP_MS + FEED_LAG_MS);
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
@@ -177,5 +235,19 @@ describe('where it is allowed', () => {
   });
   it('respects reduced motion', () => {
     expect(read('app/globals.css')).toMatch(/prefers-reduced-motion: reduce\) \{\s*\.rolling-price-final \{ opacity: 1; \}/);
+    expect(read('app/globals.css')).toMatch(/prefers-reduced-motion: reduce\) \{\s*\.spot-live-dot \{ animation: none; \}\s*\.spot-countdown-bar \{ display: none !important; \}/);
+  });
+  it('wires the countdown: hero on /spot-prices, a filling bar on the product line (2026-12-21)', () => {
+    expect(read('app/[locale]/spot-prices/page.tsx')).toContain('<SpotHeroCountdown isEs={isEs} />');
+    const ticker = read('components/shop/PriceUpdateTicker.tsx');
+    expect(ticker).toContain('<SpotCountdownBar');
+    expect(ticker).toContain('useSpotCountdown()');
+  });
+  it('reads the feed fresh for open pages, and lets the CDN keep an answer only 10 s', () => {
+    const route = read('app/api/metal-prices/route.ts');
+    expect(route).toContain('fetchSpotData({ live: true })');
+    expect(route).toContain('fetchMetalSpotPrices({ live: true })');
+    expect(route).toContain("'public, s-maxage=10'");
+    expect(readFileSync(join(process.cwd(), 'next.config.ts'), 'utf8')).toContain("value: 'public, s-maxage=10'");
   });
 });

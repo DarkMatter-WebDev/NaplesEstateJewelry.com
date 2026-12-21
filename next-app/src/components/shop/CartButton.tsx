@@ -236,7 +236,7 @@ export default function CartButton({ item, variant = 'card', locale = 'en', incl
         type="button"
         onClick={handleClick}
         disabled={!canPurchase && !inCart}
-        // Colours (owner, 2026-12-20): green Add, solid gold In the cart, the
+        // Colours (owner, 2026-12-20; softened 2026-12-21 to outline + light fill): green Add, gold In the cart, the
         // same pair as the product page (globals.css `.cart-add-green` /
         // `.cart-in-gold`). Unavailable keeps the plain cream look.
         className={`outline-button shop-card-cart-button text-xs flex w-full min-h-9 items-center justify-center gap-1 whitespace-nowrap${inCart ? ' cart-in-gold' : canPurchase ? ' cart-add-green' : ''}`}

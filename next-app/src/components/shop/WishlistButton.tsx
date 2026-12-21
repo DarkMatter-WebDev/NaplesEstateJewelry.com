@@ -16,10 +16,11 @@ interface Props {
  * shopper's own save pops it (styles: `.wishlist-heart` in globals.css). `pop`
  * counts saves made here; it is 0 on load, so hearts that were already saved
  * never animate, and it is also the span's key, so every new save replays it.
- * Unsaving shows the outline again with no pop.
+ * Unsaving shows the outline again with no pop. A save also calls
+ * celebrateSave(), which pops the header heart (SiteHeader) a beat later.
  */
 export default function WishlistButton({ item, variant = 'icon', locale = 'en' }: Props) {
-  const { isIn, toggle } = useWishlist();
+  const { isIn, toggle, celebrateSave } = useWishlist();
   const [pop, setPop] = useState(0);
   const saved = isIn(item.id);
   const isEs = locale === 'es';
@@ -27,7 +28,10 @@ export default function WishlistButton({ item, variant = 'icon', locale = 'en' }
   function handleClick(e: React.MouseEvent) {
     e.preventDefault();
     e.stopPropagation();
-    if (!saved) setPop((n) => n + 1);
+    if (!saved) {
+      setPop((n) => n + 1);
+      celebrateSave();
+    }
     toggle(item);
   }
 

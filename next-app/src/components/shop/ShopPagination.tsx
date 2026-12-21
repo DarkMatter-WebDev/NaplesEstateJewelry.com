@@ -78,7 +78,7 @@ export default function ShopPagination({
     if (pendingHref === renderedHref) return;
 
     event.preventDefault();
-    push(pendingHref, { scroll: false });
+    push(pendingHref, { scroll: false, reflow: false });
   }
 
   function updatePerPage(value: string) {
@@ -92,7 +92,7 @@ export default function ShopPagination({
     params.delete('page');
     const qs = params.toString();
     scrollToResultsTop();
-    push(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    push(qs ? `${pathname}?${qs}` : pathname, { scroll: false, reflow: false });
   }
 
   const paginationItems = getShopPaginationItems(currentPage, totalPages);

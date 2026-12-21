@@ -29,6 +29,14 @@ interface WishlistContextValue {
   remove: (id: string) => void;
   drawerOpen: boolean;
   openDrawer: () => void;
+  // Header heart pop (owner, 2026-12-21, header heart mockup 1, option A):
+  // a shopper's own save (WishlistButton) calls celebrateSave(); the header
+  // heart is keyed to `saveCelebration.id` and pops once. Null until the first
+  // save of the visit, so nothing animates on page load, and removals never
+  // count. `from` = how many were saved before, fixed at the save, so a later
+  // removal cannot swap the number's animation and replay it.
+  saveCelebration: { id: number; from: number } | null;
+  celebrateSave: () => void;
   closeDrawer: () => void;
 }
 
@@ -59,6 +67,7 @@ export function WishlistProvider({
   const [items, setItems] = useState<WishlistItem[]>([]);
   const [hydrated, setHydrated] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [saveCelebration, setSaveCelebration] = useState<{ id: number; from: number } | null>(null);
   const productIdsKey = items.map((item) => item.id).sort().join('|');
 
   // Hydrate from localStorage once on mount
@@ -131,6 +140,12 @@ export function WishlistProvider({
     setItems((prev) => prev.filter((i) => i.id !== id));
   }, []);
 
+  // Called in the same click as toggle(): `items` here is still the pre-save list.
+  const celebrateSave = useCallback(() => {
+    const from = items.length;
+    setSaveCelebration((prev) => ({ id: (prev?.id ?? 0) + 1, from }));
+  }, [items]);
+
   const openDrawer = useCallback(() => setDrawerOpen(true), []);
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
 
@@ -145,6 +160,8 @@ export function WishlistProvider({
         drawerOpen,
         openDrawer,
         closeDrawer,
+        saveCelebration,
+        celebrateSave,
       }}
     >
       {children}

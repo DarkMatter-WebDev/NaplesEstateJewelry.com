@@ -745,45 +745,52 @@ button:focus-visible > .hover-underline-grow,
   box-shadow: 0 0 0 4px rgba(115, 92, 0, 0.35);
 }
 
+/* Cart button colours. 2026-12-20 (18): green Add, solid gold "in the cart".
+   2026-12-21 (3), owner (soft cart buttons mockup 1, "Build S2"; the solid
+   pair was "too strong"): a coloured OUTLINE with a light fill and dark words
+   — green = add, gold = in your cart (it matches the product page's Saved
+   button). Words 8:1+ on the fill, 7:1+ on hover. Hover = fill one step
+   deeper + the usual lift. `.detail-cart-button` = every product-page cart
+   button (Add to Cart, Check Availability, Unavailable); `.cart-add-green` /
+   `.cart-in-gold` = CartButton's card, list and round variants (+ detail In
+   Cart). `!important` because the shop card's own sheet (ProductCard
+   `.modern-product-card .shop-card-cart-button`) paints a cream fill, an
+   !important gold border and a gold hover. */
 .detail-cart-button {
-  background: #0f5f46;
-  color: #ffffff;
-  border: 1px solid #0b4f3b;
-  box-shadow: 0 10px 22px rgba(15, 95, 70, 0.18);
+  background: #e3f2ea;
+  color: #0b4f3b;
+  border: 1.5px solid #0f5f46;
+  box-shadow: 0 4px 10px rgba(15, 95, 70, 0.08);
 }
 .detail-cart-button:hover {
-  background: #0b4f3b;
-  border-color: #083d2f;
+  background: #cfe8da;
+  border-color: #0f5f46;
+  box-shadow: 0 8px 18px rgba(15, 95, 70, 0.14);
+  filter: none;
 }
-
-/* Cart button colours (owner, 2026-12-20, cart colours mockup 1: "C3 + P3,
-   the card's after gold like P3 — they should match"). Before = green (the
-   product page's Add to Cart green), in the cart = solid gold with dark words
-   (6.6:1; white on this gold is only 3.2:1). Used by CartButton's card and
-   detail variants. `!important` because the shop card's own sheet
-   (ProductCard `.modern-product-card .shop-card-cart-button`) paints the
-   cream fill, an !important gold border and a gold hover. */
 .cart-add-green {
-  background: #0f5f46 !important;
-  border-color: #0b4f3b !important;
-  color: #ffffff !important;
-  box-shadow: 0 8px 18px rgba(15, 95, 70, 0.18);
+  background: #e3f2ea !important;
+  border: 1.5px solid #0f5f46 !important;
+  color: #0b4f3b !important;
+  box-shadow: 0 4px 10px rgba(15, 95, 70, 0.08);
 }
 .cart-add-green:hover {
-  background: #0b4f3b !important;
-  border-color: #083d2f !important;
-  color: #ffffff !important;
+  background: #cfe8da !important;
+  border-color: #0f5f46 !important;
+  color: #0b4f3b !important;
+  filter: none;
 }
 .cart-in-gold {
-  background: linear-gradient(135deg, #e2bd48, #c99a17) !important;
-  border: 1px solid #b5890c !important;
-  color: #1a1c1c !important;
-  box-shadow: 0 8px 18px rgba(181, 137, 12, 0.2);
+  background: #f8ecc4 !important;
+  border: 1.5px solid #b5890c !important;
+  color: #4d3d00 !important;
+  box-shadow: 0 4px 10px rgba(181, 137, 12, 0.1);
 }
 .cart-in-gold:hover {
-  background: linear-gradient(135deg, #e2bd48, #c99a17) !important;
-  color: #1a1c1c !important;
-  filter: brightness(1.05);
+  background: #f2df9f !important;
+  border-color: #b5890c !important;
+  color: #4d3d00 !important;
+  filter: none;
 }
 
 .outline-button {
@@ -1737,6 +1744,11 @@ button:not(:disabled):not(.gold-button):not(.outline-button):active {
 :is(.gold-button, .outline-button, .dark-button, .nav-cta, .hero-cta, .home-subscriber-join, .mobile-contact-bar a)[data-pulse]:active {
   animation: none;
 }
+/* Homepage Buy / Sell (2026-12-21, "Build P1"): their pulse starts on the
+   press itself, so the spring must keep playing while the finger is down. */
+:is(.gold-button, .outline-button, .dark-button, .nav-cta, .hero-cta, .home-subscriber-join, .mobile-contact-bar a)[data-pulse][data-pulse-early]:active {
+  animation: button-pulse-pop 420ms cubic-bezier(0.3, 1.6, 0.5, 1) backwards;
+}
 :is(.gold-button, .outline-button, .dark-button, .nav-cta, .hero-cta, .home-subscriber-join, .mobile-contact-bar a)[data-pulse]::after {
   content: '';
   position: absolute;
@@ -1746,7 +1758,8 @@ button:not(:disabled):not(.gold-button):not(.outline-button):active {
   animation: button-pulse-ring 550ms ease-out both;
 }
 @media (prefers-reduced-motion: reduce) {
-  :is(.gold-button, .outline-button, .dark-button, .nav-cta, .hero-cta, .home-subscriber-join, .mobile-contact-bar a)[data-pulse] {
+  :is(.gold-button, .outline-button, .dark-button, .nav-cta, .hero-cta, .home-subscriber-join, .mobile-contact-bar a)[data-pulse],
+  :is(.gold-button, .outline-button, .dark-button, .nav-cta, .hero-cta, .home-subscriber-join, .mobile-contact-bar a)[data-pulse][data-pulse-early]:active {
     animation: none;
   }
   :is(.gold-button, .outline-button, .dark-button, .nav-cta, .hero-cta, .home-subscriber-join, .mobile-contact-bar a)[data-pulse]::after {
@@ -1822,6 +1835,33 @@ button:not(:disabled):not(.gold-button):not(.outline-button):active {
   [aria-pressed="true"] > .wishlist-heart[data-pop] > svg,
   [aria-pressed="true"] > .wishlist-heart[data-pop]::before,
   [aria-pressed="true"] > .wishlist-heart[data-pop]::after {
+    animation: none;
+  }
+}
+/* Header heart (owner, 2026-12-21, header heart mockup 1, option A): the same
+   pop on the header's Saved items heart, ~0.3 s after the card heart, and the
+   gold number pops like the cart's. SiteHeader sets data-pop only after a
+   shopper's own save (WishlistContext saveCelebration), never on page load. */
+.wishlist-heart--header[data-pop] > svg {
+  animation: wishlist-heart-pop 450ms cubic-bezier(0.3, 0.7, 0.4, 1) 280ms both;
+}
+.wishlist-heart--header[data-pop]::before {
+  animation: wishlist-heart-ring 420ms ease-out 280ms both;
+}
+.wishlist-heart--header[data-pop]::after {
+  animation: wishlist-heart-dots 520ms ease-out 280ms both;
+}
+.site-header-count-badge[data-heart-pop] {
+  animation: cart-badge-pop 360ms linear 320ms backwards;
+}
+.site-header-count-badge[data-heart-pop][data-from-zero] {
+  animation-name: cart-badge-pop-in;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wishlist-heart--header[data-pop] > svg,
+  .wishlist-heart--header[data-pop]::before,
+  .wishlist-heart--header[data-pop]::after,
+  .site-header-count-badge[data-heart-pop] {
     animation: none;
   }
 }
@@ -4166,4 +4206,26 @@ main a.underline {
 @media (prefers-reduced-motion: reduce) {
   .rolling-price-final { opacity: 1; }
   .rolling-price-window { display: none; }
+}
+
+/* Live-price countdown (owner, 2026-12-21, mockup 2): /spot-prices hero pill +
+   bar, product page "Updates in" bar (components/shop/SpotCountdown.tsx). The
+   bar FILLS toward the next update. Reduce motion: the seconds still count; the
+   bar and the dot's ping are not shown/run. */
+.spot-live-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: #3ccf7a;
+  animation: spot-live-ping 1.6s ease-out infinite;
+}
+@keyframes spot-live-ping {
+  0% { box-shadow: 0 0 0 0 rgba(60, 207, 122, 0.55); }
+  100% { box-shadow: 0 0 0 7px rgba(60, 207, 122, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spot-live-dot { animation: none; }
+  .spot-countdown-bar { display: none !important; }
 }

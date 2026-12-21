@@ -5,6 +5,7 @@ import { jsonLdHtml } from '@/lib/json-ld';
 import { phoneHoursLabel } from '@/lib/business-location';
 import { shownSpot } from '@/lib/spot-figures';
 import { LiveSpotFigure, LiveSpotUpdatedLine } from '@/components/shop/LivePrices';
+import { SpotHeroCountdown } from '@/components/shop/SpotCountdown';
 import { fetchMetalSpotPrices, toLiveSpot, GRAMS_PER_TROY_OZ, GRAMS_PER_PENNYWEIGHT } from '@/lib/spot-price';
 import SiteHeader from '@/components/layout/SiteHeader';
 import { BreadcrumbTrailFromLd } from '@/components/BreadcrumbTrail';
@@ -115,7 +116,7 @@ export default async function SpotPricesPage({ params }: Props) {
                 : 'The same spot prices we reference at the counter, updated through the day. Spot is the market baseline — an offer is built from it after weight and purity are verified in front of you.'}
             </p>
 
-            <dl className="mx-auto mb-3 grid max-w-4xl grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
+            <dl className="mx-auto mb-4 grid max-w-4xl grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
               {METALS.map((m) => {
                 return (
                   <div key={m.key} className="rounded-2xl border border-[#735c00]/45 bg-[#242626] px-4 py-4 text-left">
@@ -130,6 +131,10 @@ export default async function SpotPricesPage({ params }: Props) {
                 );
               })}
             </dl>
+            {/* Countdown to the next price (owner, 2026-12-21, mockup 2 option A): the
+                bar fills up, every 30 s in step with the feed; at 0:00 the changed
+                digits roll. */}
+            <SpotHeroCountdown isEs={isEs} />
             <p className="mb-8 text-xs text-[#9a917c]">
               <LiveSpotUpdatedLine initialSpot={initialSpot} isEs={isEs} />
             </p>

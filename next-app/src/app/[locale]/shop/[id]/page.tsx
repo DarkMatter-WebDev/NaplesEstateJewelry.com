@@ -320,7 +320,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-const SPOT_PRICE_UPDATE_INTERVAL_MS = 5 * 60 * 1000;
 
 const SILVER_PURITY_LABELS: Record<number, string> = {
   999: '99.9%', 950: '95%', 925: '92.5%', 900: '90%', 850: '85%', 800: '80%',
@@ -479,7 +478,6 @@ export default async function ProductDetailPage({ params, searchParams }: Props)
       initialSpot={spotData}
     />
   ) : null;
-  const nextSpotUpdateAt = spotData ? spotData.fetchedAt + SPOT_PRICE_UPDATE_INTERVAL_MS : null;
 
   // Auto-compile specs from structured fields
   const jewelryType = inferProductJewelryType(p);
@@ -991,9 +989,8 @@ export default async function ProductDetailPage({ params, searchParams }: Props)
                         />
                       )}
                     </div>
-                    {nextSpotUpdateAt && (
+                    {spotData && (
                       <PriceUpdateTicker
-                        nextUpdateAt={nextSpotUpdateAt}
                         initialSpot={spotData}
                         metal={p.category === 'Silver' ? 'silver' : 'gold'}
                         locale={locale}

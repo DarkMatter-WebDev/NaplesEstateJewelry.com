@@ -27,6 +27,7 @@ import {
 import { useRouter } from 'next/navigation';
 import { useLinkStatus } from 'next/link';
 import { startRouteProgress } from '@/components/layout/RouteProgressBar';
+import { snapshotShopGrid } from '@/lib/shop-reflow';
 import {
   clearHistoryShopReturn,
   clearRequestedShopReturn,
@@ -41,7 +42,7 @@ import {
 interface ShopNavigationContextValue {
   isPending: boolean;
   getSearchParams: (fallback: string) => URLSearchParams;
-  push: (href: string, options?: { scroll?: boolean }) => void;
+  push: (href: string, options?: { scroll?: boolean; reflow?: boolean }) => void;
   reportLinkPending: (pending: boolean) => void;
 }
 
@@ -63,18 +64,23 @@ export function ShopNavigationProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const push = useCallback(
-    (href: string, options?: { scroll?: boolean }) => {
+    (href: string, options?: { scroll?: boolean; reflow?: boolean }) => {
       const currentHref = typeof window === 'undefined'
         ? null
         : `${window.location.pathname}${window.location.search}`;
       pendingHrefRef.current = href === currentHref ? null : href;
+      // Filter reflow (owner, 2026-12-21): note where every card is now, so the
+      // grid can glide them to their new places once the new list arrives.
+      // Paging passes reflow: false (it jumps to the top of the results).
+      if (href !== currentHref && options?.reflow !== false) snapshotShopGrid(href);
       // Every shop control reaches the router through here, and none of them is
       // an anchor the global click listener could see — so this is the one place
       // the top progress bar can learn that a filter/sort/view/pagination
       // navigation just started. It no-ops when href is where we already are.
       startRouteProgress(href);
+      const routerOptions = options?.scroll === undefined ? undefined : { scroll: options.scroll };
       startTransition(() => {
-        router.push(href, options);
+        router.push(href, routerOptions);
       });
     },
     [router, startTransition],

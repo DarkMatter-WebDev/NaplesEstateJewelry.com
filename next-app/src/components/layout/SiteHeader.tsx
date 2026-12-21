@@ -11,6 +11,8 @@ import { AppIcon } from '@/components/AppIcon';
 import { CONTACT_PHONE_DISPLAY, TEL_HREF, directionsHref, smsHref } from '@/lib/contact-links';
 
 const GOLD = '#735c00';
+// Saved-heart red, the same as `.wishlist-heart` in globals.css.
+const WISHLIST_RED = '#d4344a';
 const SECONDARY = '#5e5e5d';
 
 const navLinkBase =
@@ -485,7 +487,7 @@ export default function SiteHeader() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [sellOpen, setSellOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
-  const { count: wishlistCount, openDrawer: openWishlist } = useWishlist();
+  const { count: wishlistCount, openDrawer: openWishlist, saveCelebration } = useWishlist();
   const { count: cartCount, openDrawer: openCart, clear: clearCart, recentlyAdded, dismissAdded, celebration } = useCart();
   const badgeLabel = (n: number) => (n > 9 ? '9+' : String(n));
   // Add to Cart celebration (cart mockup 1, A + C): the badge keeps the old
@@ -759,25 +761,39 @@ export default function SiteHeader() {
             <AppIcon name="call"  style={{ fontSize: 'var(--site-header-action-icon-size, 20px)', lineHeight: 1 }} />
           </a>
 
-          {/* Wishlist heart — desktop only */}
+          {/* Wishlist heart — desktop only. Owner, 2026-12-21 (header heart
+              mockup 1, option A): red while anything is saved (number stays
+              gold, like the cart's); a shopper's own save pops it a beat after
+              the card's heart. Keyed to saveCelebration, so it pops once per
+              save and never on page load or on a removal. */}
           <button
             type="button"
             onClick={openWishlist}
             className="site-header-icon-button relative hidden xl:flex items-center justify-center w-8 h-8 transition-colors"
-            style={{ color: wishlistCount > 0 ? GOLD : '#5e5e5d' }}
+            style={{ color: wishlistCount > 0 ? WISHLIST_RED : '#5e5e5d' }}
             aria-label="Saved items"
           >
-            <AppIcon name="favorite"
-              fill={wishlistCount > 0 ? 'currentColor' : 'none'}
-              style={{
-                fontSize: 'var(--site-header-action-icon-size, 20px)',
-                lineHeight: 1,
-              }}
-             />
+            <span
+              key={`heart-${saveCelebration?.id ?? 0}`}
+              className="wishlist-heart wishlist-heart--header"
+              data-pop={saveCelebration && wishlistCount > 0 ? '' : undefined}
+              aria-hidden="true"
+            >
+              <AppIcon name="favorite"
+                fill={wishlistCount > 0 ? 'currentColor' : 'none'}
+                style={{
+                  fontSize: 'var(--site-header-action-icon-size, 20px)',
+                  lineHeight: 1,
+                }}
+               />
+            </span>
             {wishlistCount > 0 && (
               <span
+                key={`heart-badge-${saveCelebration?.id ?? 0}`}
                 className="site-header-count-badge absolute -top-1 -right-1 w-4 h-4 flex items-center justify-center text-[0.5rem] font-bold rounded-full"
                 style={{ background: GOLD, color: '#fff', fontFamily: 'var(--font-label)' }}
+                data-heart-pop={saveCelebration ? '' : undefined}
+                data-from-zero={saveCelebration?.from === 0 ? '' : undefined}
               >
                 {wishlistCount > 9 ? '9+' : wishlistCount}
               </span>
@@ -982,7 +998,7 @@ export default function SiteHeader() {
                 {wishlistCount > 0 && (
                   <span
                     className="text-[0.5rem] font-bold px-1.5 py-0.5 rounded-full"
-                    style={{ background: GOLD, color: '#fff' }}
+                    style={{ background: WISHLIST_RED, color: '#fff' }}
                   >
                     {wishlistCount}
                   </span>

@@ -25,6 +25,38 @@ export function pulseTarget(target: EventTarget | null): HTMLElement | null {
   return el;
 }
 
+// Homepage Buy / Sell (owner, 2026-12-21, Buy/Sell pulse mockup 1 → "Build
+// P1"): those links leave the page at once, so a pulse started on the click was
+// never seen. A button marked `data-pulse-early` starts its pulse when the
+// finger touches down / the mouse button goes down instead; nothing waits. The
+// click that follows does not restart it. ⛔ Never delay a navigation for the
+// pulse, and never mark a Call button (it needs no help: it stays on the page).
+export const PULSE_EARLY_ATTR = 'data-pulse-early';
+/** A click this soon after an early pulse belongs to the same press. */
+export const PULSE_EARLY_CLICK_MS = 1000;
+
+/** The marked button a press should pulse right away, or null. */
+export function earlyPulseTarget(target: EventTarget | null, button = 0): HTMLElement | null {
+  if (button !== 0) return null;
+  const el = pulseTarget(target);
+  return el && el.hasAttribute(PULSE_EARLY_ATTR) ? el : null;
+}
+
+const earlyAt = new WeakMap<HTMLElement, number>();
+
+/** Starts the pulse on the press and remembers when. */
+export function playEarlyPulse(el: HTMLElement, now = Date.now()): void {
+  earlyAt.set(el, now);
+  playPulse(el);
+}
+
+/** True when the click is the end of a press that already pulsed (no restart). */
+export function clickAlreadyPulsed(el: HTMLElement, now = Date.now()): boolean {
+  const at = earlyAt.get(el);
+  earlyAt.delete(el);
+  return at !== undefined && now - at < PULSE_EARLY_CLICK_MS;
+}
+
 const timers = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
 
 /** Plays the pulse once on `el`, restarting it if it is already playing. */

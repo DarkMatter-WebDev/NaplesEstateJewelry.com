@@ -6,6 +6,22 @@ import type { SpotData } from '@/types/product';
 // but a slow/cold upstream must never hold the whole page render hostage.
 const SPOT_FETCH_TIMEOUT_MS = 1500;
 const FEED_CACHE_SECONDS = 300;
+/**
+ * /api/metal-prices only (2026-12-21): open pages count down to the feed's next
+ * quote (gold-api.com moves every 30 s, measured 12-21), so that route reads the
+ * feed fresh, at most once per 5 s per server — no stale-while-revalidate answer.
+ * gold-api.com allows 6 requests a second. Pages keep the 5-minute cached read.
+ */
+const LIVE_READ_REUSE_MS = 5 * 1000;
+const liveReads = new Map<SpotMetal, { at: number; quote: Promise<FeedQuote | null> }>();
+
+function readFeedLive(metal: SpotMetal): Promise<FeedQuote | null> {
+  const recent = liveReads.get(metal);
+  if (recent && Date.now() - recent.at < LIVE_READ_REUSE_MS) return recent.quote;
+  const quote = readFeed(metal, true);
+  liveReads.set(metal, { at: Date.now(), quote });
+  return quote;
+}
 
 export const GRAMS_PER_TROY_OZ = 31.1034768;
 export const GRAMS_PER_PENNYWEIGHT = 1.55517384;
@@ -105,9 +121,11 @@ export function toLiveSpot(spot: MetalSpotPrices): LiveSpot {
 }
 
 /** All four metals for /spot-prices and the live price check. Null = the feed did not answer. */
-export async function fetchMetalSpotPrices({ fresh = false } = {}): Promise<MetalSpotPrices> {
+/** `live`: the open pages' price check (/api/metal-prices) — fresh, briefly shared. */
+export async function fetchMetalSpotPrices({ fresh = false, live = false } = {}): Promise<MetalSpotPrices> {
+  const read = (metal: SpotMetal) => (live ? readFeedLive(metal) : readFeed(metal, fresh));
   const [gold, silver, platinum, palladium] = await Promise.all([
-    readFeed('gold', fresh), readFeed('silver', fresh), readFeed('platinum', fresh), readFeed('palladium', fresh),
+    read('gold'), read('silver'), read('platinum'), read('palladium'),
   ]);
   const quotes = { gold, silver, platinum, palladium };
   const lastKnown = await lastKnownFor(quotes);
@@ -134,12 +152,14 @@ export async function fetchMetalSpotPrices({ fresh = false } = {}): Promise<Meta
  * that must only use live prices (eBay, Etsy, the feeds) cannot pick it up by
  * accident.
  */
-export async function fetchSpotData(): Promise<SpotData> {
-  const [gold, silver] = await Promise.all([readFeed('gold'), readFeed('silver')]);
+export async function fetchSpotData({ live = false } = {}): Promise<SpotData> {
+  const read = (metal: SpotMetal) => (live ? readFeedLive(metal) : readFeed(metal));
+  const [gold, silver] = await Promise.all([read('gold'), read('silver')]);
   const lastKnown = await lastKnownFor({ gold, silver });
   return {
     goldPerTroyOz: gold?.price ?? null,
     silverPerTroyOz: silver?.price ?? null,
+    quotedAt: gold?.quotedAt ?? null,
     fetchedAt: Date.now(),
     source: gold ? 'api' : 'fallback',
     ...(lastKnown ? { lastKnown } : {}),
