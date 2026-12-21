@@ -1,5 +1,6 @@
 # Feature: Buy Receipts (Admin)
 
+> 2026-12-20 (10) — 🔓 **A receipt opened from the Log shows the full form, locked** (every box, the ◇ ones too); **Edit** unlocks it; **Printed copy** shows the paper. STAGED, not pushed; no SQL. See *A saved receipt's page* below and `CHANGELOG.md` 2026-12-20 (10).
 > 2026-12-13 (32) — 🪪 **Apt · Work phone · Marks/scars/tattoos** added to the Seller section (FinderPawn's last three customer boxes, all optional). Apt prints with the street; Work phone and Marks are ◇ never printed. Bookmark fields `Suite` / `WorkPhone` / `Marks`. ✅ LIVE 2026-12-13 (33): SQL run, pushed, deployed, checked read-only in Chrome. See `CHANGELOG.md` 2026-12-13 (32).
 > 2026-12-04 — 🟢 **FinderPawn (sheriff's reporting)** LIVE (SQL run, pushed, deployed; checked read-only in Chrome). Name fix for older receipts staged — see *FinderPawn (sheriff's reporting)*.
 > Status: **DEPLOYED 2026-09-30** (SQL run and pushed by the owner; signed-out
@@ -46,6 +47,14 @@ Admin → **Buy Receipts** has three tabs:
 
 A saved receipt has its own page, `/admin/buy-receipts/<id>`: print it again,
 edit it, duplicate it, void it, add or replace the ID photo.
+
+## A saved receipt's page (2026-12-20 (10))
+
+- **Opens as the form, locked** (owner: *"when they open it, we should see everything like we do when we are originally filling it out"*). Every box the New receipt form has, filled in from the saved row — name in three boxes, full ID number, Issued by, Country, Gender, Race, Height, Weight, Hair, Eyes, Employer, Work phone, Marks, item type/metal/karat/weight — none editable. The ID photo and thumbprint show (tap to enlarge) without their buttons. A grey box is still empty, as on the form.
+- **Edit** unlocks the same boxes (unchanged since 2026-12-04) plus the photo/thumbprint buttons, "+ Add item" and the payment "+". A Trade-in receipt's Edit still reopens both halves on the Trade-in screen; its locked view shows the "Trade-in credit toward this sale" line.
+- **Printed copy** (top bar and bottom row) shows the shop copy exactly as it prints; **Back to the full form** returns.
+- **Void** receipts open locked, with no Edit.
+- **How:** `BuyReceiptSheet` `mode="edit"` with `locked` (the boxes sit in a disabled `<fieldset class="brs-view-set">`; CSS in `buy-receipt-sheet-css.ts` keeps their colours, Safari included); `IdPhotoField` / `ThumbprintField` `viewOnly`; `BuyReceiptDetail.tsx` reads the row through `draftFromReceipt`, the same loader Edit uses. Test: `src/lib/__tests__/buy-receipt-open-view.test.ts`.
 
 ## Previous customer (2026-12-12)
 

@@ -28,6 +28,8 @@ import { isUnitedStatesCountry, normalizeUsState, normalizeUsZip, US_STATES } fr
 import { normalizePhoneNumber } from '@/lib/phone';
 import { composeFullName, formatFullName } from '@/lib/person-name';
 import PendingReviewNotice from '@/components/checkout/PendingReviewNotice';
+import AddressAutocompleteInput, { AutofilledBox, AutofilledNote } from '@/components/checkout/AddressAutocompleteInput';
+import type { AddressPick } from '@/lib/address-autocomplete';
 
 /**
  * The buyer's side of "Make an Offer" (owner, 2026-10-15, mockup v2), two modes:
@@ -133,6 +135,8 @@ export default function OfferCheckoutClient({
     postal_code: prefill?.postal_code ?? '',
     country: 'United States',
   });
+  // Address suggestions (2026-12-20 (20)): the pick that filled the boxes, for the gold tint.
+  const [addressPick, setAddressPick] = useState<AddressPick | null>(null);
   const [agreed, setAgreed] = useState(false);
   const [held, setHeld] = useState<OfferHeld | null>(null);
   const [paidOrder, setPaidOrder] = useState<string | null>(null);
@@ -458,28 +462,61 @@ export default function OfferCheckoutClient({
                 <div className="offer-address">
                   <div>
                     <label className="form-label" htmlFor="offer-address1">{isEs ? 'Dirección' : 'Street Address'} *</label>
-                    <input id="offer-address1" className="form-field" autoComplete="address-line1" value={customer.address_line1} onChange={setField('address_line1')} />
+                    <AutofilledBox on={!!addressPick && customer.address_line1 === addressPick.line1}>
+                      <AddressAutocompleteInput
+                        id="offer-address1"
+                        required
+                        autoComplete="address-line1"
+                        isEs={isEs}
+                        value={customer.address_line1}
+                        onChange={(line1) => setCustomer((c) => ({ ...c, address_line1: line1 }))}
+                        onPick={(a) => {
+                          setAddressPick(a);
+                          setCustomer((c) => ({
+                            ...c,
+                            address_line1: a.line1,
+                            address_line2: a.line2 || c.address_line2,
+                            city: a.city || c.city,
+                            state: a.state || c.state,
+                            postal_code: a.zip || c.postal_code,
+                          }));
+                        }}
+                        focusAfterPickId="offer-address2"
+                      />
+                    </AutofilledBox>
                   </div>
                   <div>
                     <label className="form-label" htmlFor="offer-address2">{isEs ? 'Apartamento, suite, etc. (opcional)' : 'Apartment, suite, etc. (optional)'}</label>
-                    <input id="offer-address2" className="form-field" autoComplete="address-line2" value={customer.address_line2} onChange={setField('address_line2')} />
+                    <input
+                      id="offer-address2"
+                      className="form-field"
+                      autoComplete="address-line2"
+                      placeholder={addressPick ? (isEs ? 'Apto., suite o unidad — si la hay' : 'Apt, suite or unit — if there is one') : undefined}
+                      value={customer.address_line2}
+                      onChange={setField('address_line2')}
+                    />
                   </div>
                   <div className="responsive-form-grid">
                     <div>
                       <label className="form-label" htmlFor="offer-city">{isEs ? 'Ciudad' : 'City'} *</label>
-                      <input id="offer-city" className="form-field" autoComplete="address-level2" value={customer.city} onChange={setField('city')} />
+                      <AutofilledBox on={!!addressPick?.city && customer.city === addressPick.city}>
+                        <input id="offer-city" className="form-field" autoComplete="address-level2" value={customer.city} onChange={setField('city')} />
+                      </AutofilledBox>
                     </div>
                     <div>
                       <label className="form-label" htmlFor="offer-state">{isEs ? 'Estado' : 'State'} *</label>
-                      <select id="offer-state" className="form-field" autoComplete="address-level1" value={customer.state} onChange={setField('state')}>
-                        <option value="">{isEs ? 'Seleccione un estado' : 'Select a state'}</option>
-                        {US_STATES.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
-                      </select>
+                      <AutofilledBox select on={!!addressPick?.state && customer.state === addressPick.state}>
+                        <select id="offer-state" className="form-field" autoComplete="address-level1" value={customer.state} onChange={setField('state')}>
+                          <option value="">{isEs ? 'Seleccione un estado' : 'Select a state'}</option>
+                          {US_STATES.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+                        </select>
+                      </AutofilledBox>
                     </div>
                   </div>
                   <div className="responsive-form-grid">
                     <div>
                       <label className="form-label" htmlFor="offer-zip">{isEs ? 'Código postal' : 'ZIP Code'} *</label>
+                      <AutofilledBox on={!!addressPick?.zip && customer.postal_code === addressPick.zip}>
                       <input
                         id="offer-zip"
                         className="form-field"
@@ -490,12 +527,17 @@ export default function OfferCheckoutClient({
                         value={customer.postal_code}
                         onChange={(event) => setCustomer((current) => ({ ...current, postal_code: normalizeUsZip(event.target.value) ?? event.target.value }))}
                       />
+                      </AutofilledBox>
                     </div>
                     <div>
                       <label className="form-label" htmlFor="offer-country">{isEs ? 'País' : 'Country'}</label>
                       <input id="offer-country" readOnly className="form-field" value="United States" />
                     </div>
                   </div>
+                  <AutofilledNote
+                    isEs={isEs}
+                    show={!!addressPick && customer.address_line1 === addressPick.line1 && customer.city === addressPick.city}
+                  />
                 </div>
               )}
               <FormPrivacyNotice locale={locale} />

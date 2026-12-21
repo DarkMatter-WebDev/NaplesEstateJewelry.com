@@ -48,6 +48,7 @@ import { ProductPolicyAccordions, ProductTrustBadges } from '@/components/shop/P
 import { hoursLine } from '@/lib/business-location';
 import { getStoreHours } from '@/lib/store-hours';
 import RelatedProductsStrip from '@/components/shop/RelatedProductsStrip';
+import RecentlyViewedStrip from '@/components/shop/RecentlyViewedStrip';
 import SpotRefreshPill from '@/components/shop/SpotRefreshPill';
 import TestimonialsSection from '@/components/home/TestimonialsSection';
 import { createServiceClient } from '@/lib/supabase/service';
@@ -1116,6 +1117,10 @@ export default async function ProductDetailPage({ params, searchParams }: Props)
             <ProductTrustBadges isEs={isEs} pickupHoursLine={pickupHoursLine} />
           </div>
         </div>
+
+        {/* "Recently Viewed" — this browser's other viewed pieces, still for sale;
+            nothing at all until they have looked at another piece (2026-12-20). */}
+        <RecentlyViewedStrip currentId={String(p.id)} spotData={spotData} locale={locale} />
 
         {/* "You might also like" — same-category available pieces (2026-08-04) */}
         <RelatedProductsStrip current={p} spotData={spotData} locale={locale} />

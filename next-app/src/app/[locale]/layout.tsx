@@ -13,6 +13,7 @@ import CustomerReveal from '@/components/layout/CustomerReveal';
 import SocialBackgroundPublishProvider from '@/components/admin/SocialBackgroundPublishProvider';
 import RouteProgressBar from '@/components/layout/RouteProgressBar';
 import ViewportHeightToken from '@/components/layout/ViewportHeightToken';
+import ButtonPulse from '@/components/layout/ButtonPulse';
 import ScriptTagWarningGuard from '@/components/shop/ScriptTagWarningGuard';
 import { jsonLdHtml } from '@/lib/json-ld';
 import { BUSINESS_ENTITY_ID } from '@/lib/site-ld';
@@ -281,6 +282,8 @@ export default async function LocaleLayout({ children, params }: Props) {
               `useSearchParams`, so it cannot deopt the 454 prerendered pages the
               way the bar above could. */}
           <ViewportHeightToken />
+          {/* Gold / outlined buttons pulse when clicked (2026-12-20). Renders nothing. */}
+          <ButtonPulse />
           {/* Google Ads conversion measurement. Renders nothing, and loads
               Google's script ONLY for a visit that came from an ad click —
               everyone else gets the site exactly as before

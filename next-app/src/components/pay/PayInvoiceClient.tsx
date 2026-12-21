@@ -8,6 +8,8 @@ import { normalizeUsState } from '@/lib/us-address';
 import { normalizePhoneNumber } from '@/lib/phone';
 import type { RemoteWireBlock } from '@/lib/remote-sale';
 import PendingReviewNotice from '@/components/checkout/PendingReviewNotice';
+import AddressAutocompleteInput, { AutofilledBox, AutofilledNote } from '@/components/checkout/AddressAutocompleteInput';
+import type { AddressPick } from '@/lib/address-autocomplete';
 
 export type PayInvoiceItem = { id: string; title: string; detail: string; image: string | null; price: number };
 
@@ -68,6 +70,8 @@ export default function PayInvoiceClient({ data, locale, paypalClientId }: { dat
   const [form, setForm] = useState(data.prefill);
   const [paid, setPaid] = useState<{ orderNumber: string; pendingReview?: boolean } | null>(null);
   const set = (patch: Partial<typeof form>) => setForm((current) => ({ ...current, ...patch }));
+  // Address suggestions (2026-12-20 (20)): the pick that filled the boxes, for the gold tint.
+  const [addressPick, setAddressPick] = useState<AddressPick | null>(null);
 
   const stateCode = data.ships ? normalizeUsState(form.state) : null;
   const totals = payPageTotals({ subtotal: data.subtotal, discount: data.discount ?? 0, shipping_fee: data.shippingFee, shipping_method: data.ships ? 'shipping' : 'pickup', tax_exempt: Boolean(data.taxExempt) }, stateCode, data.taxFree ?? 0);
@@ -162,14 +166,33 @@ export default function PayInvoiceClient({ data, locale, paypalClientId }: { dat
         {data.ships && (
           <div className="grid gap-3 sm:grid-cols-2">
             <span className={label} style={{ ...labelStyle, gridColumn: '1 / -1', margin: '0.4rem 0 0' }}>{isEs ? 'Enviar a' : 'Ship to'}</span>
-            <label className="block sm:col-span-2"><span className={label} style={labelStyle}>{isEs ? 'Dirección' : 'Street'}</span><input className="form-field" value={form.address_line1} onChange={(e) => set({ address_line1: e.target.value })} autoComplete="address-line1" /></label>
-            <label className="block sm:col-span-2"><span className={label} style={labelStyle}>{isEs ? 'Apto / suite (opcional)' : 'Apt / suite (optional)'}</span><input className="form-field" value={form.address_line2} onChange={(e) => set({ address_line2: e.target.value })} autoComplete="address-line2" /></label>
-            <label className="block"><span className={label} style={labelStyle}>{isEs ? 'Ciudad' : 'City'}</span><input className="form-field" value={form.city} onChange={(e) => set({ city: e.target.value })} autoComplete="address-level2" /></label>
+            <label className="block sm:col-span-2"><span className={label} style={labelStyle}>{isEs ? 'Dirección' : 'Street'}</span><AutofilledBox on={!!addressPick && form.address_line1 === addressPick.line1}><AddressAutocompleteInput
+              id="pay-address1"
+              autoComplete="address-line1"
+              isEs={isEs}
+              value={form.address_line1}
+              onChange={(line1) => set({ address_line1: line1 })}
+              onPick={(a) => {
+                setAddressPick(a);
+                setForm((c) => ({
+                  ...c,
+                  address_line1: a.line1,
+                  address_line2: a.line2 || c.address_line2,
+                  city: a.city || c.city,
+                  state: a.state || c.state,
+                  postal_code: a.zip || c.postal_code,
+                }));
+              }}
+              focusAfterPickId="pay-address2"
+            /></AutofilledBox></label>
+            <label className="block sm:col-span-2"><span className={label} style={labelStyle}>{isEs ? 'Apto / suite (opcional)' : 'Apt / suite (optional)'}</span><input id="pay-address2" className="form-field" value={form.address_line2} onChange={(e) => set({ address_line2: e.target.value })} autoComplete="address-line2" /></label>
+            <label className="block"><span className={label} style={labelStyle}>{isEs ? 'Ciudad' : 'City'}</span><AutofilledBox on={!!addressPick?.city && form.city === addressPick.city}><input className="form-field" value={form.city} onChange={(e) => set({ city: e.target.value })} autoComplete="address-level2" /></AutofilledBox></label>
             <div className="grid gap-3 grid-cols-[1fr_1.3fr]">
-              <label className="block"><span className={label} style={labelStyle}>{isEs ? 'Estado' : 'State'}</span><input className="form-field" value={form.state} onChange={(e) => set({ state: e.target.value })} placeholder="FL" autoComplete="address-level1" autoCapitalize="characters" /></label>
-              <label className="block"><span className={label} style={labelStyle}>ZIP</span><input className="form-field" inputMode="numeric" value={form.postal_code} onChange={(e) => set({ postal_code: e.target.value })} autoComplete="postal-code" /></label>
+              <label className="block"><span className={label} style={labelStyle}>{isEs ? 'Estado' : 'State'}</span><AutofilledBox on={!!addressPick?.state && form.state === addressPick.state}><input className="form-field" value={form.state} onChange={(e) => set({ state: e.target.value })} placeholder="FL" autoComplete="address-level1" autoCapitalize="characters" /></AutofilledBox></label>
+              <label className="block"><span className={label} style={labelStyle}>ZIP</span><AutofilledBox on={!!addressPick?.zip && form.postal_code === addressPick.zip}><input className="form-field" inputMode="numeric" value={form.postal_code} onChange={(e) => set({ postal_code: e.target.value })} autoComplete="postal-code" /></AutofilledBox></label>
             </div>
             <span className="text-xs sm:col-span-2" style={hintStyle}>{isEs ? 'Solo direcciones de EE. UU.' : 'U.S. addresses only.'}</span>
+            <div className="sm:col-span-2"><AutofilledNote isEs={isEs} show={!!addressPick && form.address_line1 === addressPick.line1 && form.city === addressPick.city} /></div>
           </div>
         )}
       </section>

@@ -14,12 +14,19 @@ import StockAlertBanner from '@/components/cart/StockAlertBanner';
 import type { StockAlert } from '@/context/CartContext';
 import { normalizeLegacyLocalImageUrl } from '@/lib/image-url';
 import {
-  calculateFlSalesTax,
   FL_TAX_RATE_LABEL,
   formatCheckoutCurrency,
   round2,
   type OrderQuote,
 } from '@/lib/checkout-pricing';
+import { ADDRESS } from '@/lib/business-location';
+import {
+  cartShippingEstimate,
+  cartShippingLabel,
+  cartShippingNote,
+  cartShippingPrice,
+  useShippingChoice,
+} from '@/lib/cart-shipping-estimate';
 import { parseManualPriceLabelValue } from '@/lib/pricing';
 import { createClient } from '@/lib/supabase/client';
 import { useHideSoldItemPrices } from '@/hooks/useHideSoldItemPrices';
@@ -282,6 +289,9 @@ function CartView({
   /** Live server prices; falls back to the cart's stored labels when absent. */
   quote: OrderQuote | null;
 }) {
+  // The shipping drop-down (owner, 2026-12-20, mockup 3): the same choice checkout opens with.
+  const [shippingChoice, setShippingChoice] = useShippingChoice();
+
   if (items.length === 0) {
     return (
       <div className="flex flex-col items-center gap-3 text-center mt-16 px-6">
@@ -308,8 +318,9 @@ function CartView({
   const knownLineTotals = lineTotals.filter((p): p is number => p !== null);
   const hasUnknown = knownLineTotals.length < lineTotals.length;
   const subtotal = round2(knownLineTotals.reduce((a, b) => a + b, 0));
-  const tax = calculateFlSalesTax(subtotal);
-  const total = round2(subtotal + tax);
+  // What checkout charges a Florida buyer: the shipping tier for this value, and 6% on items + shipping.
+  const estimate = cartShippingEstimate(subtotal, shippingChoice);
+  const priced = subtotal > 0;
 
   return (
       <div className="flex min-h-0 flex-col">
@@ -326,21 +337,56 @@ function CartView({
             <span>Subtotal</span>
             <span><RollingPrice text={subtotal > 0 ? formatCheckoutCurrency(subtotal) : '-'} />{hasUnknown ? '*' : ''}</span>
           </div>
-          <div className="flex justify-between gap-3">
-            <span>{isEs ? 'Envío' : 'Shipping'}</span>
-            <span className="text-right">{isEs ? 'Calculado al finalizar la compra' : 'Calculated at checkout'}</span>
-          </div>
+          {priced ? (
+            <>
+              <label className="flex items-center justify-between gap-3">
+                <span>{isEs ? 'Envío' : 'Shipping'}</span>
+                <select
+                  className="cart-shipping-select"
+                  value={estimate.method}
+                  aria-label={isEs ? 'Método de envío' : 'Shipping method'}
+                  onChange={(event) => setShippingChoice(event.target.value)}
+                >
+                  {estimate.options.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {cartShippingLabel(option.value, isEs)} · {cartShippingPrice(option.fee, isEs)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p className="cart-shipping-note cart-shipping-note--right">{cartShippingNote(estimate.method, subtotal, isEs, ADDRESS.street)}</p>
+            </>
+          ) : (
+            <div className="flex justify-between gap-3">
+              <span>{isEs ? 'Envío' : 'Shipping'}</span>
+              <span className="text-right">{isEs ? 'Calculado al finalizar la compra' : 'Calculated at checkout'}</span>
+            </div>
+          )}
           <div className="flex justify-between">
             <span>{isEs ? `Impuesto FL (${FL_TAX_RATE_LABEL})` : `FL Sales Tax (${FL_TAX_RATE_LABEL})`}</span>
-            <span><RollingPrice text={subtotal > 0 ? formatCheckoutCurrency(tax) : '-'} /></span>
+            <span><RollingPrice text={priced ? formatCheckoutCurrency(estimate.tax) : '-'} /></span>
           </div>
+          {priced && estimate.method !== 'local-pickup' && (
+            <p className="cart-shipping-note">{isEs ? 'Solo para direcciones de Florida y recogida.' : 'Florida addresses and pickup only.'}</p>
+          )}
           <div
             className="flex justify-between pt-1 mt-1 font-bold text-sm"
             style={{ borderTop: `1px solid ${BORDER}`, color: 'var(--color-on-surface)' }}
           >
             <span>{isEs ? 'Total estimado' : 'Est. Total'}</span>
-            <span style={{ color: GOLD }}><RollingPrice text={subtotal > 0 ? formatCheckoutCurrency(total) : '-'} /></span>
+            <span style={{ color: GOLD }}><RollingPrice text={priced ? formatCheckoutCurrency(estimate.total) : '-'} /></span>
           </div>
+          {priced && estimate.outsideFloridaTotal !== null && (
+            <p className="cart-shipping-out">
+              {isEs ? '¿Envío fuera de Florida? Sin impuesto: ' : 'Shipping outside Florida? No sales tax: '}
+              <strong><RollingPrice text={formatCheckoutCurrency(estimate.outsideFloridaTotal)} /></strong>
+            </p>
+          )}
+          {priced && (
+            <p className="cart-shipping-out">
+              {isEs ? 'Tu elección ya queda marcada al pagar; puedes cambiarla allí.' : 'Your choice is already picked at checkout; you can still change it there.'}
+            </p>
+          )}
           {hasUnknown && (
             <p className="text-[0.6rem] mt-1" style={{ color: 'var(--color-on-surface-variant)' }}>
               * {isEs ? 'Algunos artículos requieren confirmación de precio.' : 'Some items require price confirmation.'}

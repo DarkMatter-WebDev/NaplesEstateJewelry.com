@@ -95,6 +95,10 @@ EASYPOST_USPS_CARRIER_ACCOUNT_ID=
 # Business Portal (My Apps). Unset = no fallback (EasyPost only).
 USPS_CLIENT_ID=
 USPS_CLIENT_SECRET=
+# Address suggestions while typing at checkout (2026-12-20): a Google Cloud API
+# key restricted to "Places API (New)". SERVER-ONLY (never NEXT_PUBLIC). Unset =
+# the address boxes are plain boxes. Setup clicks: project-docs/TASKS.md (19).
+GOOGLE_PLACES_API_KEY=
 ```
 
 Only `NEXT_PUBLIC_*` values are exposed to browser code. Never use a Supabase

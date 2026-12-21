@@ -59,6 +59,7 @@ import {
 import type { SellerFillKey } from '@/lib/customer-fill';
 import { formatCurrency } from '@/types/sales';
 import { BUY_RECEIPT_SHEET_CSS } from './buy-receipt-sheet-css';
+import AddressAutocompleteInput from '@/components/checkout/AddressAutocompleteInput';
 
 /**
  * THE buy-receipt paper (owner mockups 2026-09-29/30).
@@ -117,6 +118,11 @@ type EditProps = {
    * pay the seller the rest (`payout`), and are hidden when nothing is left.
    */
   trade?: { credit: number | null; payout: number | null };
+  /**
+   * A saved receipt opened from the Log (owner, 2026-12-20, mockup 1 "Build it"): the same form, every
+   * box filled in, none of them editable (a disabled fieldset) and no add/remove buttons. Edit unlocks it.
+   */
+  locked?: boolean;
 };
 
 type PrintProps = {
@@ -331,6 +337,7 @@ function EditSheet({
   mailingList = false,
   onMailingListChange,
   trade,
+  locked = false,
 }: EditProps) {
   /** The cell's classes, plus `is-filled` when a "Previous customer" pick filled that box. */
   const fc = (classes: string, key: SellerFillKey) => (filled?.has(key) ? `${classes} is-filled` : classes);
@@ -339,6 +346,8 @@ function EditSheet({
   const emailId = useId();
 
   const set = (patch: Partial<BuyReceiptDraft>) => onChange({ ...draft, ...patch });
+  /** Locked: the boxes inside are shown as filled in, and none can be changed. */
+  const lockSet = (node: ReactNode) => (locked ? <fieldset disabled className="brs-view-set">{node}</fieldset> : node);
 
   const setItem = (index: number, patch: Partial<BuyReceiptDraftItem>) =>
     set({ items: draft.items.map((item, i) => (i === index ? { ...item, ...patch } : item)) });
@@ -374,6 +383,7 @@ function EditSheet({
       {idPhotoSlot}
       {thumbprintSlot}
 
+      {lockSet(<>
       <h2 className="sheet-section-title brs-items-title">Items purchased by {BUSINESS_NAME}</h2>
       {/* One compact row per item (mockup 2): the details go to FinderPawn; the shop copy prints them
           under the description, the seller's copy prints the description only. */}
@@ -423,15 +433,17 @@ function EditSheet({
                 <input className="sheet-input brs-right" value={item.amount} inputMode="decimal" placeholder="0.00" aria-label={`Row ${index + 1} amount`} onChange={(e) => setItem(index, { amount: e.target.value })} />
               </td>
               <td className="brs-tools">
-                <button type="button" className="brs-icon-button is-quiet" aria-label={`Remove row ${index + 1}`} onClick={() => removeItem(index)}>
-                  ×
-                </button>
+                {!locked && (
+                  <button type="button" className="brs-icon-button is-quiet" aria-label={`Remove row ${index + 1}`} onClick={() => removeItem(index)}>
+                    ×
+                  </button>
+                )}
               </td>
             </tr>
           ))}
         </tbody>
       </table>
-      {draft.items.length < BUY_RECEIPT_MAX_ITEMS && (
+      {!locked && draft.items.length < BUY_RECEIPT_MAX_ITEMS && (
         <button type="button" className="brs-link-button" onClick={addItem}>
           + Add item
         </button>
@@ -494,7 +506,9 @@ function EditSheet({
             ) : (
               <span />
             )}
-            {index === 0 ? (
+            {locked ? (
+              <span />
+            ) : index === 0 ? (
               <button type="button" className="brs-icon-button" aria-label="Add another payment method" title="Add another payment method" disabled={draft.payments.length >= maxRows} onClick={addPayment}>
                 +
               </button>
@@ -526,6 +540,7 @@ function EditSheet({
         <AutoGrowTextarea value={draft.notes} maxLength={BUY_RECEIPT_NOTES_MAX} ariaLabel="Notes" onChange={(notes) => set({ notes })} />
         <span className="brs-label">Notes (optional)</span>
       </div>
+      </>)}
 
       <p className="brs-attest">{BUY_RECEIPT_ATTESTATION}</p>
       {/* Español picked (2026-11-19): the seller reads the statement they sign, on the copy the shop keeps. */}
@@ -549,6 +564,7 @@ function EditSheet({
       {/* Mockup 2 (owner, 2026-12-04): EVERY seller detail in this one section, nothing asked twice. The
           ◇ boxes are kept internally for the sheriff's FinderPawn ticket and never printed; a grey one is
           still empty — a reminder only, nothing here is required. */}
+      {lockSet(
       <div className="brs-grid brs-seller">
         <label className={fc('brs-c3 brs-f-last', 'sellerLastName')}>
           <input className="sheet-input" value={draft.sellerLastName} autoComplete="off" onChange={(e) => set({ sellerLastName: e.target.value })} />
@@ -618,11 +634,28 @@ function EditSheet({
         </div>
 
         <label className={fc('brs-c4 brs-f-street', 'sellerStreet')}>
-          <input className="sheet-input" value={draft.sellerStreet} autoComplete="off" onChange={(e) => set({ sellerStreet: e.target.value })} />
+          {/* Address suggestions (2026-12-20 (20)). No hint text: the sheet prints. */}
+          <AddressAutocompleteInput
+            id="brs-seller-street"
+            className="sheet-input"
+            autoComplete="off"
+            isEs={false}
+            placeholder=""
+            value={draft.sellerStreet}
+            onChange={(sellerStreet) => set({ sellerStreet })}
+            onPick={(a) => set({
+              sellerStreet: a.line1,
+              ...(a.line2 ? { sellerApt: a.line2.slice(0, SELLER_APT_MAX) } : {}),
+              ...(a.city ? { sellerCity: a.city } : {}),
+              ...(a.state ? { sellerState: a.state } : {}),
+              ...(a.zip ? { sellerZip: a.zip } : {}),
+            })}
+            focusAfterPickId="brs-seller-apt"
+          />
           <span className="brs-label">Street</span>
         </label>
         <label className={fc('brs-c1 brs-f-apt', 'sellerApt')}>
-          <input className="sheet-input" value={draft.sellerApt} maxLength={SELLER_APT_MAX} autoComplete="off" onChange={(e) => set({ sellerApt: e.target.value })} />
+          <input id="brs-seller-apt" className="sheet-input" value={draft.sellerApt} maxLength={SELLER_APT_MAX} autoComplete="off" onChange={(e) => set({ sellerApt: e.target.value })} />
           <span className="brs-label">Apt</span>
         </label>
         <label className={fc('brs-c2 brs-f-city', 'sellerCity')}>
@@ -699,7 +732,8 @@ function EditSheet({
           <input className="sheet-input" value={draft.sellerMarks} maxLength={SELLER_MARKS_MAX} autoComplete="off" onChange={(e) => set({ sellerMarks: e.target.value })} />
           <span className="brs-label">Marks / scars / tattoos<span className="brs-hint"> · e.g. tattoo left forearm · leave blank if none</span><Mark kind="internal" /></span>
         </label>
-      </div>
+      </div>,
+      )}
       {ownerPart}
     </div>
   );

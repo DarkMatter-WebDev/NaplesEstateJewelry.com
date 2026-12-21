@@ -8,6 +8,7 @@ import { buildProductMediaItems, type PublicProductVideo } from '@/lib/product-v
 import {
   buildCircularThumbnailItems,
   getThumbnailLoopDirection,
+  getSettledThumbnailScrollLeft,
   getWholeThumbnailScrollLeft,
   getWholeThumbnailTrackLayout,
   type ThumbnailCopy,
@@ -179,6 +180,50 @@ function fitWholeThumbnailCards(track: HTMLDivElement, inlinePadding: number) {
   track.dataset.thumbnailFit = 'true';
 }
 
+/** How long the strip must be still before a hand-scroll counts as finished. */
+const HAND_SCROLL_SETTLE_DELAY_MS = 140;
+/** The glide to the nearest whole thumbnail. */
+const HAND_SCROLL_SETTLE_MS = 200;
+
+/**
+ * After a hand-scroll (trackpad, Shift + wheel, finger drag) the strip comes to
+ * rest on the nearest whole thumbnail, so no frame is left cut at either end.
+ * Owner, 2026-12-20 (thumbnail mockup 1): a 2px nudge had left the last frame
+ * without its right border. Reduced motion = instant.
+ */
+function settleThumbnailTrack(track: HTMLDivElement, inlinePadding: number) {
+  const trackLeft = track.getBoundingClientRect().left;
+  const offsets = Array.from(track.querySelectorAll<HTMLElement>('[data-thumbnail-copy]'))
+    .map((card) => card.getBoundingClientRect().left - trackLeft);
+  const startLeft = track.scrollLeft;
+  const left = getSettledThumbnailScrollLeft(
+    startLeft,
+    offsets,
+    inlinePadding,
+    Math.max(0, track.scrollWidth - track.clientWidth),
+  );
+  if (left === null) return;
+  cancelThumbnailTrackAnimation(track);
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    track.scrollLeft = left;
+    return;
+  }
+  const distance = left - startLeft;
+  const startedAt = window.performance.now();
+  const animate = (now: number) => {
+    const progress = Math.min(1, (now - startedAt) / HAND_SCROLL_SETTLE_MS);
+    const eased = 1 - Math.pow(1 - progress, 3);
+    track.scrollLeft = startLeft + distance * eased;
+    if (progress < 1) {
+      thumbnailAnimationFrames.set(track, window.requestAnimationFrame(animate));
+    } else {
+      track.scrollLeft = left;
+      thumbnailAnimationFrames.delete(track);
+    }
+  };
+  thumbnailAnimationFrames.set(track, window.requestAnimationFrame(animate));
+}
+
 function useCircularThumbnailTrack(
   itemCount: number,
   activeIndex: number,
@@ -262,6 +307,60 @@ function useCircularThumbnailTrack(
     observer.observe(track.parentElement ?? track);
     return () => observer.disconnect();
   }, [activeIndex, enabled, inlinePadding, itemCount]);
+
+  // Hand-scroll → settle on a whole thumbnail. Only a wheel/trackpad or a touch
+  // marks a scroll as the shopper's own; the arrows, thumbnail clicks, the fit
+  // and the wrap-around move the strip in code and already land on whole cards.
+  // It waits until the strip has been still for a moment and no finger is
+  // down, so it never fights a swipe or a phone's momentum glide.
+  useEffect(() => {
+    const track = trackRef.current;
+    if (!enabled || !track || itemCount < 2) return;
+
+    let handScroll = false;
+    let touching = false;
+    let timer = 0;
+    const schedule = () => {
+      if (timer) window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        timer = 0;
+        if (!handScroll || touching) return;
+        if (settleLoopRef.current || thumbnailAnimationFrames.has(track)) return;
+        handScroll = false;
+        settleThumbnailTrack(track, inlinePadding);
+      }, HAND_SCROLL_SETTLE_DELAY_MS);
+    };
+    const onWheel = () => {
+      handScroll = true;
+      schedule();
+    };
+    const onTouchStart = () => {
+      handScroll = true;
+      touching = true;
+      if (thumbnailAnimationFrames.has(track)) cancelThumbnailTrackAnimation(track);
+    };
+    const onTouchEnd = () => {
+      touching = false;
+      schedule();
+    };
+    const onScroll = () => {
+      if (handScroll && !thumbnailAnimationFrames.has(track)) schedule();
+    };
+
+    track.addEventListener('wheel', onWheel, { passive: true });
+    track.addEventListener('touchstart', onTouchStart, { passive: true });
+    track.addEventListener('touchend', onTouchEnd, { passive: true });
+    track.addEventListener('touchcancel', onTouchEnd, { passive: true });
+    track.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      if (timer) window.clearTimeout(timer);
+      track.removeEventListener('wheel', onWheel);
+      track.removeEventListener('touchstart', onTouchStart);
+      track.removeEventListener('touchend', onTouchEnd);
+      track.removeEventListener('touchcancel', onTouchEnd);
+      track.removeEventListener('scroll', onScroll);
+    };
+  }, [enabled, inlinePadding, itemCount]);
 
   return { trackRef, prepareNavigation };
 }

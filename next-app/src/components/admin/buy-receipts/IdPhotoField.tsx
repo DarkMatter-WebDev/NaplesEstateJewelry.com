@@ -28,6 +28,7 @@ export default function IdPhotoField({
   autoFill,
   carried,
   words,
+  viewOnly = false,
 }: {
   /** What to show: an object URL for a photo not uploaded yet, or a signed link. */
   previewUrl: string | null;
@@ -46,6 +47,11 @@ export default function IdPhotoField({
   carried?: { from: string; checked: boolean; onChange: (checked: boolean) => void };
   /** Other wording for another use of the strip — the pickup log (2026-11-21). Defaults: the buy receipt's. */
   words?: { name?: string; hint?: string; fill?: string };
+  /**
+   * A saved receipt opened from the Log (owner, 2026-12-20): the photo shows (tap to enlarge), with no
+   * Retake / Choose / Remove — those come with Edit.
+   */
+  viewOnly?: boolean;
 }) {
   const name = words?.name ?? 'Seller ID photo';
   const hint = words?.hint ?? "Kept with this receipt. Not printed on the seller's copy.";
@@ -101,7 +107,7 @@ export default function IdPhotoField({
                 : has ? `${name} attached` : `${name} (optional)`}
         </div>
         <div className="text-[11.5px]" style={{ color: note && !note.ok ? '#a32d2d' : '#746b5b' }}>
-          {note?.text ?? (usingCarried ? 'A copy goes with this receipt when you save. Glance at it: if the license has been renewed, take a new one.' : hint)}
+          {note?.text ?? (viewOnly && !has ? 'None on this receipt. Press Edit to add one.' : usingCarried ? 'A copy goes with this receipt when you save. Glance at it: if the license has been renewed, take a new one.' : hint)}
         </div>
       </div>
       {carried && (
@@ -127,16 +133,20 @@ export default function IdPhotoField({
           {words?.fill ?? 'Fill form from ID'}
         </label>
       )}
-      <button type="button" className={buttonClass} style={buttonStyle} disabled={working} onClick={() => setCapturing(true)}>
-        {has ? 'Retake' : 'Use webcam'}
-      </button>
-      <button type="button" className={buttonClass} style={buttonStyle} disabled={working} onClick={() => fileRef.current?.click()}>
-        Choose a photo
-      </button>
-      {has && (
-        <button type="button" className="brs-strip-remove text-xs underline" style={{ color: '#746b5b' }} disabled={working} onClick={onRemove}>
-          Remove
-        </button>
+      {!viewOnly && (
+        <>
+          <button type="button" className={buttonClass} style={buttonStyle} disabled={working} onClick={() => setCapturing(true)}>
+            {has ? 'Retake' : 'Use webcam'}
+          </button>
+          <button type="button" className={buttonClass} style={buttonStyle} disabled={working} onClick={() => fileRef.current?.click()}>
+            Choose a photo
+          </button>
+          {has && (
+            <button type="button" className="brs-strip-remove text-xs underline" style={{ color: '#746b5b' }} disabled={working} onClick={onRemove}>
+              Remove
+            </button>
+          )}
+        </>
       )}
       <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={onFile} />
 

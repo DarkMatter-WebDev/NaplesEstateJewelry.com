@@ -75,6 +75,14 @@ interface CartContextValue {
   closeDrawer: () => void;
   recentlyAdded: string | null;
   notifyAdded: (title: string) => void;
+  // Add to Cart celebration (owner, 2026-12-20, cart mockup 1, option A + C):
+  // a shopper's own Add to Cart tap calls celebrateAdd() right after add(), and
+  // the header cart flips once per new `id`. `from` is the count shown BEFORE
+  // the add, so the badge can keep the old number until the flip lands.
+  // Programmatic adds (the Meta checkout hand-off) never call it, so they stay
+  // quiet. Null until the first celebration, so nothing animates on page load.
+  celebration: { id: number; from: number } | null;
+  celebrateAdd: () => void;
   dismissAdded: () => void;
   // Live-stock checking: re-reads each cart item's current status/quantity from
   // the DB, updates the stored items, and records any that went out of stock or
@@ -131,6 +139,7 @@ export function CartProvider({
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [recentlyAdded, setRecentlyAdded] = useState<string | null>(null);
   const [stockAlerts, setStockAlerts] = useState<StockAlert[]>([]);
+  const [celebration, setCelebration] = useState<{ id: number; from: number } | null>(null);
   const addedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Latest items snapshot for no-argument refreshAvailability() callers (the cart
@@ -236,6 +245,12 @@ export function CartProvider({
 
   const dismissStockAlerts = useCallback(() => setStockAlerts([]), []);
 
+  // Called in the same click as add(): `items` here is still the pre-add list.
+  const celebrateAdd = useCallback(() => {
+    const from = items.reduce((sum, i) => sum + (i.purchaseQuantity ?? 1), 0);
+    setCelebration((prev) => ({ id: (prev?.id ?? 0) + 1, from }));
+  }, [items]);
+
   // Re-check live availability for every cart item. Updates each item's stored
   // status/stockQuantity (and re-clamps its requested quantity) and records a
   // StockAlert for anything that just went out of stock or dropped below what the
@@ -316,7 +331,7 @@ export function CartProvider({
   const visibleStockAlerts = stockAlerts.filter((alert) => items.some((item) => item.id === alert.id));
 
   return (
-    <CartContext.Provider value={{ items, hydrated, count: items.reduce((sum, i) => sum + (i.purchaseQuantity ?? 1), 0), isIn, add, setQuantity, remove, clear, drawerOpen, openDrawer, closeDrawer, recentlyAdded, notifyAdded, dismissAdded, stockAlerts: visibleStockAlerts, refreshAvailability, dismissStockAlerts }}>
+    <CartContext.Provider value={{ items, hydrated, count: items.reduce((sum, i) => sum + (i.purchaseQuantity ?? 1), 0), isIn, add, setQuantity, remove, clear, drawerOpen, openDrawer, closeDrawer, recentlyAdded, notifyAdded, dismissAdded, celebration, celebrateAdd, stockAlerts: visibleStockAlerts, refreshAvailability, dismissStockAlerts }}>
       {children}
       <CartDrawer locale={locale} />
     </CartContext.Provider>

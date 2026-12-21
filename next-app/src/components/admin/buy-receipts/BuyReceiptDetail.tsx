@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { formatCurrency } from '@/types/sales';
 import AdminModal from '@/components/admin/AdminModal';
@@ -42,7 +42,14 @@ import {
  *
  * Owner ruling 2026-09-30: a saved receipt can be edited. A VOID one cannot
  * (the database refuses it too); duplicate it to record the corrected purchase.
+ *
+ * Owner, 2026-12-20 (mockup 1, "Build it"): opened from the Log, a receipt shows
+ * as the SAME form it was filled in on — every box, the ◇ ones too (height,
+ * weight, hair, eyes…) — locked. Edit unlocks those boxes. The printed paper is
+ * one tap away behind "Printed copy". A void receipt opens locked, with no Edit.
  */
+
+const noChange = () => undefined;
 
 const hintStyle = { color: 'var(--color-on-surface-variant)' } as const;
 const cardStyle = { borderColor: 'var(--color-outline-variant)' } as const;
@@ -76,6 +83,8 @@ export default function BuyReceiptDetail({
   const [voidNote, setVoidNote] = useState<string | null>(null);
   const [emailing, setEmailing] = useState(false);
   const [emailNote, setEmailNote] = useState<{ text: string; ok: boolean } | null>(null);
+  /** "Printed copy": the paper as it prints, instead of the locked form. */
+  const [showPaper, setShowPaper] = useState(false);
 
   const idPhotoUrl = useIdPhotoUrl(receipt.seller_id_photo_path);
   // Same private bucket, same ten-minute signed link.
@@ -83,6 +92,10 @@ export default function BuyReceiptDetail({
   const isVoid = receipt.status === 'void';
   const trade = buyReceiptTrade(receipt);
   const editing = draft !== null;
+  /** What the locked form shows: the saved receipt, read back exactly as Edit would load it. */
+  const viewDraft = useMemo(() => draftFromReceipt(receipt), [receipt]);
+  // A Trade-in receipt's first "Paid by" line is the credit toward its sale; the rest was paid out.
+  const viewTrade = trade ? { credit: trade.amount, payout: Math.round((Number(receipt.total) - trade.amount) * 100) / 100 } : undefined;
 
   async function saveEdit() {
     if (!draft || saving) return;
@@ -101,6 +114,7 @@ export default function BuyReceiptDetail({
     }
     setReceipt(result.receipt);
     setDraft(null);
+    setShowPaper(false);
     // The items may have changed: its queued thank-you's AI opening is written again (2026-11-25).
     // Through the follow-ups route — the buy-receipt routes never use the service role. Best effort.
     void fetch('/api/admin/follow-ups/openings', {
@@ -216,8 +230,75 @@ export default function BuyReceiptDetail({
     />
   );
 
+  // On the locked form: the photo and the print show (tap to enlarge); their buttons come with Edit.
+  const photoView = (
+    <IdPhotoField
+      viewOnly
+      previewUrl={idPhotoUrl}
+      note={receipt.seller_id_photo_path && !idPhotoUrl ? { text: 'Loading the photo…', ok: true } : null}
+      onPick={noChange}
+      onRemove={noChange}
+    />
+  );
+  const thumbprintView = (
+    <ThumbprintField
+      viewOnly
+      previewUrl={thumbprintUrl}
+      note={receipt.seller_thumbprint_path && !thumbprintUrl ? { text: 'Loading the thumbprint…', ok: true } : null}
+      onPick={noChange}
+      onRemove={noChange}
+    />
+  );
+
+  const startEdit = () => {
+    setDraft(draftFromReceipt(receipt));
+    setError(null);
+    setShowPaper(false);
+  };
+  /** A Trade-in receipt is tied to its sale by amount: its Edit reopens BOTH halves on the Trade-in screen (2026-12-11), never this one alone. */
+  const editButton = (gold: boolean) =>
+    isVoid ? null : trade ? (
+      trade.orderId ? <Link href={`${adminBasePath}/instant-sale/trade?edit=${trade.orderId}`} className={`${gold ? 'gold-button' : 'outline-button'} text-xs`}>Edit</Link> : null
+    ) : (
+      <button type="button" className={`${gold ? 'gold-button' : 'outline-button'} text-xs`} onClick={startEdit}>
+        Edit
+      </button>
+    );
+  const paperToggle = (
+    <button type="button" className="outline-button text-xs" onClick={() => setShowPaper(!showPaper)}>
+      {showPaper ? 'Back to the full form' : 'Printed copy'}
+    </button>
+  );
+  const barStyle = { width: 'min(8.5in, 100%)' } as const;
+
   return (
     <div>
+      {editing ? (
+        <div className="mx-auto mb-3 flex flex-wrap items-center justify-between gap-2 border px-4 py-2.5 text-sm" style={{ ...barStyle, borderColor: '#e9d7a0', background: '#fbf5dd' }}>
+          <span><strong>Editing {receipt.receipt_number}</strong> — every box can be changed.</span>
+          <span className="flex flex-wrap gap-2">
+            <button type="button" className="outline-button text-xs" disabled={saving} onClick={() => { setDraft(null); setError(null); }}>Cancel</button>
+            <button type="button" className="gold-button text-xs" disabled={saving} onClick={() => void saveEdit()}>{saving ? 'Saving…' : 'Save changes'}</button>
+          </span>
+        </div>
+      ) : (
+        <div className="mx-auto mb-3 flex flex-wrap items-center justify-between gap-2 border bg-white px-4 py-2.5 text-sm" style={{ ...barStyle, ...cardStyle }}>
+          <span>
+            {showPaper ? (
+              <>The shop copy of <strong>{receipt.receipt_number}</strong>, as it prints.</>
+            ) : isVoid ? (
+              <><strong>{receipt.receipt_number}</strong> · <span style={{ color: 'var(--color-error)' }}>Void</span> — every box as it was filled in. A void receipt cannot be changed.</>
+            ) : (
+              <><strong>{receipt.receipt_number}</strong> · Every box as it was filled in. Press Edit to change anything.</>
+            )}
+          </span>
+          <span className="flex flex-wrap gap-2">
+            {paperToggle}
+            {editButton(true)}
+          </span>
+        </div>
+      )}
+
       {editing && draft ? (
         <BuyReceiptSheet
           mode="edit"
@@ -228,9 +309,21 @@ export default function BuyReceiptDetail({
           idPhotoSlot={photoField}
           thumbprintSlot={thumbprintField}
         />
-      ) : (
+      ) : showPaper ? (
         // The shop copy as it is kept on file: with the thumbprint, when there is one.
         <BuyReceiptSheet mode="print" receipt={receipt} thumbprintUrl={thumbprintUrl} />
+      ) : (
+        <BuyReceiptSheet
+          mode="edit"
+          locked
+          draft={viewDraft}
+          onChange={noChange}
+          receiptNumber={receipt.receipt_number}
+          dateIso={receipt.created_at}
+          idPhotoSlot={photoView}
+          thumbprintSlot={thumbprintView}
+          trade={viewTrade}
+        />
       )}
 
       <div className="mx-auto mt-4 grid gap-3" style={{ width: 'min(8.5in, 100%)' }}>
@@ -255,10 +348,8 @@ export default function BuyReceiptDetail({
           </div>
         ) : (
           <>
-            {/* The two strips live on the paper while editing; here they sit under it. */}
-            {photoField}
-            {thumbprintField}
-            {isVoid && receipt.seller_id_photo_path && idPhotoUrl && (
+            {/* The photo and print strips are on the form (locked or not); the paper shows the print, and a void one's photo here. */}
+            {showPaper && isVoid && receipt.seller_id_photo_path && idPhotoUrl && (
               <div className="border bg-white p-3 text-sm" style={cardStyle}>
                 <span style={hintStyle}>Seller ID photo on file</span>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -290,17 +381,11 @@ export default function BuyReceiptDetail({
                   {emailing ? 'Sending…' : receipt.emailed_at ? 'Email again' : 'Email to seller'}
                 </button>
               )}
+              {paperToggle}
               <Link href={`${adminBasePath}/buy-receipts?from=${receipt.id}`} className="outline-button text-xs">Duplicate</Link>
               {!isVoid && (
                 <>
-                  {/* A Trade-in receipt is tied to its sale by amount: its Edit reopens BOTH halves on the Trade-in screen (2026-12-11), never this one alone. */}
-                  {trade ? (
-                    trade.orderId && <Link href={`${adminBasePath}/instant-sale/trade?edit=${trade.orderId}`} className="outline-button text-xs">Edit</Link>
-                  ) : (
-                    <button type="button" className="outline-button text-xs" onClick={() => { setDraft(draftFromReceipt(receipt)); setError(null); }}>
-                      Edit
-                    </button>
-                  )}
+                  {editButton(true)}
                   <button type="button" className="outline-button text-xs" style={{ color: 'var(--color-error)', borderColor: 'var(--color-error)' }} onClick={() => setVoiding(true)}>
                     Void
                   </button>

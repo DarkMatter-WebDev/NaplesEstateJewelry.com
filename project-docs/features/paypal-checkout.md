@@ -7,6 +7,10 @@ manual "Submit Order" (unpaid contact-to-buy) button. **Status: LIVE in producti
 go-live checklist below (completed; retained as a re-verification runbook) and
 the remaining owner-run live recovery/refund/race test matrix in `TASKS.md`.
 
+## Cart drawer estimate (2026-12-20 (11))
+
+The cart drawer shows a Shipping drop-down (prices for the cart's value band), Florida tax on items + shipping, an Est. Total and a "Shipping outside Florida? No sales tax" total. All of it comes from `lib/cart-shipping-estimate.ts`, which calls the same functions checkout uses. The pick is kept for the tab (`useShippingChoice()`, sessionStorage `nej-shipping-choice`) and is checkout's Delivery method too, in both directions. See `DECISIONS.md` → *"The cart drawer shows a Shipping drop-down…"*.
+
 ## Flow
 
 1. **Checkout page** (`src/app/[locale]/checkout/page.tsx`) reads

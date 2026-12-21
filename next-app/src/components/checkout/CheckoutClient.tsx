@@ -27,6 +27,7 @@ import {
   getShippingServiceNote,
   isShippingMethodAvailable,
 } from '@/lib/checkout-shipping';
+import { useShippingChoice } from '@/lib/cart-shipping-estimate';
 import { chargesFlSalesTax, formatCheckoutCurrency } from '@/lib/checkout-pricing';
 import CheckoutTaxExempt, { type CheckoutExemptionChoice } from '@/components/checkout/CheckoutTaxExempt';
 import HeardAboutCard from '@/components/checkout/HeardAboutCard';
@@ -42,6 +43,8 @@ import { normalizePhoneNumber } from '@/lib/phone';
 import { composeFullName, formatFullName, parseFullName } from '@/lib/person-name';
 import { AppIcon } from '@/components/AppIcon';
 import PendingReviewNotice from '@/components/checkout/PendingReviewNotice';
+import AddressAutocompleteInput, { AutofilledBox, AutofilledNote } from '@/components/checkout/AddressAutocompleteInput';
+import type { AddressPick } from '@/lib/address-autocomplete';
 
 const GOLD = '#735c00';
 
@@ -104,11 +107,17 @@ export default function CheckoutClient({ locale, paypalClientId, pickupHoursLine
   const isEs = locale === 'es';
   const hideSoldItemPrices = useHideSoldItemPrices(true);
   const prefix = isEs ? '/es' : '';
+  // The address last picked from the suggestions under Street Address: a box
+  // stays gold-tinted while it still holds the picked value.
+  const [addressPick, setAddressPick] = useState<AddressPick | null>(null);
   const [customer, setCustomer] = useState<CustomerInfo>({
     first_name: '', last_name: '', email: '', phone: '', notes: '',
     address_line1: '', address_line2: '', city: '', state: '', postal_code: '', country: 'United States',
   });
-  const [shippingMethod, setShippingMethod] = useState<string>(DEFAULT_SHIPPING_METHOD);
+  // The method picked in the cart drawer comes up already selected (owner, 2026-12-20); a change here
+  // shows in the drawer too. Nothing picked yet = the default (Insured Shipping).
+  const [shippingChoice, setShippingMethod] = useShippingChoice();
+  const shippingMethod: string = shippingChoice ?? DEFAULT_SHIPPING_METHOD;
   // Previewed discount, for display only — the code string is what gets sent
   // with the order and the server recomputes the amount from it.
   const [appliedDiscount, setAppliedDiscount] = useState<AppliedDiscount | null>(null);
@@ -897,19 +906,50 @@ export default function CheckoutClient({ locale, paypalClientId, pickupHoursLine
               <div id="checkout-address-inputs" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                 <div>
                   <label className="form-label" htmlFor="checkout-address1">{isEs ? 'Dirección' : 'Street Address'}{needsShipping ? ' *' : ''}</label>
-                  <input id="checkout-address1" required={needsShipping} className="form-field" autoComplete="address-line1" value={customer.address_line1} onChange={(e) => setCustomer({ ...customer, address_line1: e.target.value })} />
+                  <AutofilledBox on={!!addressPick && customer.address_line1 === addressPick.line1}>
+                    <AddressAutocompleteInput
+                      id="checkout-address1"
+                      required={needsShipping}
+                      autoComplete="address-line1"
+                      isEs={isEs}
+                      value={customer.address_line1}
+                      onChange={(line1) => setCustomer((c) => ({ ...c, address_line1: line1 }))}
+                      onPick={(a) => {
+                        setAddressPick(a);
+                        setCustomer((c) => ({
+                          ...c,
+                          address_line1: a.line1,
+                          address_line2: a.line2 || c.address_line2,
+                          city: a.city || c.city,
+                          state: a.state || c.state,
+                          postal_code: a.zip || c.postal_code,
+                        }));
+                      }}
+                      focusAfterPickId="checkout-address2"
+                    />
+                  </AutofilledBox>
                 </div>
                 <div>
                   <label className="form-label" htmlFor="checkout-address2">{isEs ? 'Apartamento, suite, etc. (opcional)' : 'Apartment, suite, etc. (optional)'}</label>
-                  <input id="checkout-address2" className="form-field" autoComplete="address-line2" value={customer.address_line2} onChange={(e) => setCustomer({ ...customer, address_line2: e.target.value })} />
+                  <input
+                    id="checkout-address2"
+                    className="form-field"
+                    autoComplete="address-line2"
+                    placeholder={addressPick ? (isEs ? 'Apto., suite o unidad — si la hay' : 'Apt, suite or unit — if there is one') : undefined}
+                    value={customer.address_line2}
+                    onChange={(e) => setCustomer({ ...customer, address_line2: e.target.value })}
+                  />
                 </div>
                 <div className="responsive-form-grid">
                   <div>
                     <label className="form-label" htmlFor="checkout-city">{isEs ? 'Ciudad' : 'City'}{needsShipping ? ' *' : ''}</label>
-                    <input id="checkout-city" required={needsShipping} className="form-field" autoComplete="address-level2" value={customer.city} onChange={(e) => setCustomer({ ...customer, city: e.target.value })} />
+                    <AutofilledBox on={!!addressPick?.city && customer.city === addressPick.city}>
+                      <input id="checkout-city" required={needsShipping} className="form-field" autoComplete="address-level2" value={customer.city} onChange={(e) => setCustomer({ ...customer, city: e.target.value })} />
+                    </AutofilledBox>
                   </div>
                   <div>
                     <label className="form-label" htmlFor="checkout-state">{isEs ? 'Estado' : 'State'}{needsShipping ? ' *' : ''}</label>
+                    <AutofilledBox select on={!!addressPick?.state && customer.state === addressPick.state}>
                     <select
                       id="checkout-state"
                       required={needsShipping}
@@ -923,11 +963,13 @@ export default function CheckoutClient({ locale, paypalClientId, pickupHoursLine
                         <option key={code} value={code}>{name}</option>
                       ))}
                     </select>
+                    </AutofilledBox>
                   </div>
                 </div>
                 <div className="responsive-form-grid">
                   <div>
                     <label className="form-label" htmlFor="checkout-zip">{isEs ? 'Código postal' : 'ZIP / Postal Code'}{needsShipping ? ' *' : ''}</label>
+                    <AutofilledBox on={!!addressPick?.zip && customer.postal_code === addressPick.zip}>
                     <input
                       id="checkout-zip"
                       required={needsShipping}
@@ -952,6 +994,7 @@ export default function CheckoutClient({ locale, paypalClientId, pickupHoursLine
                         });
                       }}
                     />
+                    </AutofilledBox>
                     {needsShipping && customer.postal_code.trim() !== '' && normalizedShippingZip === null && (
                       <p id="checkout-zip-error" role="alert" className="mt-1 text-xs" style={{ color: 'var(--color-error)' }}>
                         {isEs
@@ -975,6 +1018,10 @@ export default function CheckoutClient({ locale, paypalClientId, pickupHoursLine
                     </p>
                   </div>
                 </div>
+                <AutofilledNote
+                  isEs={isEs}
+                  show={!!addressPick && customer.address_line1 === addressPick.line1 && customer.city === addressPick.city}
+                />
               </div>
             )}
           </div>

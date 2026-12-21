@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { AppIcon } from '@/components/AppIcon';
+import AddressAutocompleteInput, { AutofilledBox, AutofilledNote } from '@/components/checkout/AddressAutocompleteInput';
+import type { AddressPick } from '@/lib/address-autocomplete';
 
 const GOLD = '#735c00';
 const BORDER = 'var(--color-outline-variant)';
@@ -84,6 +86,8 @@ export default function AccountProfileForm({
   const isEs = locale === 'es';
   const [form, setForm] = useState<ProfileFormState>(() => buildInitialState(profile, fallbackEmail));
   const [isEditing, setIsEditing] = useState(false);
+  // Address suggestions (2026-12-20 (20)): the pick that filled the boxes, for the gold tint.
+  const [addressPick, setAddressPick] = useState<AddressPick | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -255,29 +259,58 @@ export default function AccountProfileForm({
       <div className="grid sm:grid-cols-2 gap-5">
         <label className="sm:col-span-2">
           <span className="form-label">{isEs ? 'Dirección línea 1' : 'Address Line 1'}</span>
-          <input className={inputStyle} autoComplete="address-line1" value={form.address_line1} onChange={(e) => updateField('address_line1', e.target.value)} />
+          <AutofilledBox on={!!addressPick && form.address_line1 === addressPick.line1}>
+            <AddressAutocompleteInput
+              id="profile-address1"
+              className={inputStyle}
+              autoComplete="address-line1"
+              isEs={isEs}
+              value={form.address_line1}
+              onChange={(line1) => updateField('address_line1', line1)}
+              onPick={(a) => {
+                setAddressPick(a);
+                setForm((c) => ({
+                  ...c,
+                  address_line1: a.line1,
+                  address_line2: a.line2 || c.address_line2,
+                  city: a.city || c.city,
+                  state: a.state || c.state,
+                  postal_code: a.zip || c.postal_code,
+                  country: 'United States',
+                }));
+              }}
+              focusAfterPickId="profile-address2"
+            />
+          </AutofilledBox>
         </label>
         <label className="sm:col-span-2">
           <span className="form-label">{isEs ? 'Dirección línea 2' : 'Address Line 2'}</span>
-          <input className={inputStyle} autoComplete="address-line2" value={form.address_line2} onChange={(e) => updateField('address_line2', e.target.value)} />
+          <input id="profile-address2" className={inputStyle} autoComplete="address-line2" value={form.address_line2} onChange={(e) => updateField('address_line2', e.target.value)} />
         </label>
         <label>
           <span className="form-label">{isEs ? 'Ciudad' : 'City'}</span>
-          <input className={inputStyle} autoComplete="address-level2" value={form.city} onChange={(e) => updateField('city', e.target.value)} />
+          <AutofilledBox on={!!addressPick?.city && form.city === addressPick.city}>
+            <input className={inputStyle} autoComplete="address-level2" value={form.city} onChange={(e) => updateField('city', e.target.value)} />
+          </AutofilledBox>
         </label>
         <label>
           <span className="form-label">{isEs ? 'Estado' : 'State'}</span>
-          <input className={inputStyle} autoComplete="address-level1" value={form.state} onChange={(e) => updateField('state', e.target.value)} />
+          <AutofilledBox on={!!addressPick?.state && form.state === addressPick.state}>
+            <input className={inputStyle} autoComplete="address-level1" value={form.state} onChange={(e) => updateField('state', e.target.value)} />
+          </AutofilledBox>
         </label>
         <label>
           <span className="form-label">{isEs ? 'Código postal' : 'ZIP / Postal Code'}</span>
-          <input className={inputStyle} autoComplete="postal-code" value={form.postal_code} onChange={(e) => updateField('postal_code', e.target.value)} />
+          <AutofilledBox on={!!addressPick?.zip && form.postal_code === addressPick.zip}>
+            <input className={inputStyle} autoComplete="postal-code" value={form.postal_code} onChange={(e) => updateField('postal_code', e.target.value)} />
+          </AutofilledBox>
         </label>
         <label>
           <span className="form-label">{isEs ? 'País' : 'Country'}</span>
           <input className={inputStyle} autoComplete="country-name" value={form.country} onChange={(e) => updateField('country', e.target.value)} />
         </label>
       </div>
+      <div className="mt-3"><AutofilledNote isEs={isEs} show={!!addressPick && form.address_line1 === addressPick.line1 && form.city === addressPick.city} /></div>
 
       <label className="mt-5 flex items-center gap-2 text-sm" style={{ color: 'var(--color-on-surface-variant)' }}>
         <input

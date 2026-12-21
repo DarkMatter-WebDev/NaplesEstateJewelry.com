@@ -119,6 +119,12 @@ export const BUY_RECEIPT_SHEET_CSS = `
 .buy-receipt-sheet .sheet-input:focus { border-bottom-color: #735c00; background: #fffdf3; box-shadow: 0 1px 0 #735c00; }
 .buy-receipt-sheet .sheet-input::placeholder { color: #a79e8b; }
 .buy-receipt-sheet .brs-right { text-align: right; }
+/* A saved receipt opened from the Log (2026-12-20): the form, locked. The fieldset adds nothing to the
+   layout, and a disabled box keeps the colours of a filled one (Safari needs -webkit-text-fill-color). */
+.buy-receipt-sheet .brs-view-set { border: 0; margin: 0; padding: 0; min-width: 0; }
+.buy-receipt-sheet .brs-view-set .sheet-input:disabled { opacity: 1; color: #1a1c1c; -webkit-text-fill-color: #1a1c1c; cursor: default; }
+.buy-receipt-sheet .brs-view-set select.sheet-input:disabled { appearance: none; -webkit-appearance: none; padding: 0 6px; }
+.buy-receipt-sheet .brs-view-set input.sheet-input[type="date"]:disabled::-webkit-calendar-picker-indicator { display: none; }
 /* The Email label and the two short boxes, "Email copy" and "Mailing list", share one line under the field. */
 .buy-receipt-sheet .brs-label-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .buy-receipt-sheet .brs-email-copy { display: flex; flex: none; align-items: center; gap: 5px; margin-top: 2px; font-size: 11.5px; line-height: 1.3; white-space: nowrap; color: #746b5b; cursor: pointer; }

@@ -1,6 +1,9 @@
 'use client';
 
+import { useState } from 'react';
 import type { BillingForm } from '@/lib/card-billing';
+import type { AddressPick } from '@/lib/address-autocomplete';
+import AddressAutocompleteInput, { AutofilledBox, AutofilledNote } from '@/components/checkout/AddressAutocompleteInput';
 
 /**
  * The billing boxes under the card form — the billing ZIP for Local Pickup, or
@@ -30,6 +33,8 @@ export default function CardBillingInputs({
   onBillingChange: (billing: BillingForm) => void;
   isEs: boolean;
 }) {
+  // Last address picked from the suggestions (gold tint while a box still holds it).
+  const [pick, setPick] = useState<AddressPick | null>(null);
   const set = (key: keyof BillingForm) => (e: { target: { value: string } }) => onBillingChange({ ...billing, [key]: e.target.value });
 
   if (pickup) {
@@ -71,7 +76,27 @@ export default function CardBillingInputs({
         <div className="mt-2 grid gap-2">
           <div>
             <label className="form-label" htmlFor={`${idPrefix}-line1`}>{isEs ? 'Dirección de facturación' : 'Billing street address'}</label>
-            <input id={`${idPrefix}-line1`} className="form-field" autoComplete="billing address-line1" value={billing.line1} onChange={set('line1')} />
+            <AutofilledBox on={!!pick && billing.line1 === pick.line1}>
+              <AddressAutocompleteInput
+                id={`${idPrefix}-line1`}
+                autoComplete="billing address-line1"
+                isEs={isEs}
+                value={billing.line1}
+                onChange={(line1) => onBillingChange({ ...billing, line1 })}
+                onPick={(a) => {
+                  setPick(a);
+                  onBillingChange({
+                    ...billing,
+                    line1: a.line1,
+                    line2: a.line2 || billing.line2,
+                    city: a.city || billing.city,
+                    state: a.state || billing.state,
+                    zip: a.zip || billing.zip,
+                  });
+                }}
+                focusAfterPickId={`${idPrefix}-line2`}
+              />
+            </AutofilledBox>
           </div>
           <div>
             <label className="form-label" htmlFor={`${idPrefix}-line2`}>{isEs ? 'Apto., suite (opcional)' : 'Apt, suite (optional)'}</label>
@@ -79,18 +104,25 @@ export default function CardBillingInputs({
           </div>
           <div>
             <label className="form-label" htmlFor={`${idPrefix}-city`}>{isEs ? 'Ciudad' : 'City'}</label>
-            <input id={`${idPrefix}-city`} className="form-field" autoComplete="billing address-level2" value={billing.city} onChange={set('city')} />
+            <AutofilledBox on={!!pick?.city && billing.city === pick.city}>
+              <input id={`${idPrefix}-city`} className="form-field" autoComplete="billing address-level2" value={billing.city} onChange={set('city')} />
+            </AutofilledBox>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="form-label" htmlFor={`${idPrefix}-state`}>{isEs ? 'Estado' : 'State'}</label>
-              <input id={`${idPrefix}-state`} className="form-field" autoComplete="billing address-level1" value={billing.state} onChange={set('state')} />
+              <AutofilledBox on={!!pick?.state && billing.state === pick.state}>
+                <input id={`${idPrefix}-state`} className="form-field" autoComplete="billing address-level1" value={billing.state} onChange={set('state')} />
+              </AutofilledBox>
             </div>
             <div>
               <label className="form-label" htmlFor={`${idPrefix}-zip`}>{isEs ? 'Código postal' : 'ZIP code'}</label>
-              <input id={`${idPrefix}-zip`} className="form-field" inputMode="numeric" autoComplete="billing postal-code" value={billing.zip} onChange={set('zip')} />
+              <AutofilledBox on={!!pick?.zip && billing.zip === pick.zip}>
+                <input id={`${idPrefix}-zip`} className="form-field" inputMode="numeric" autoComplete="billing postal-code" value={billing.zip} onChange={set('zip')} />
+              </AutofilledBox>
             </div>
           </div>
+          <AutofilledNote isEs={isEs} show={!!pick && billing.line1 === pick.line1 && billing.city === pick.city} />
         </div>
       )}
     </>

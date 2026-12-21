@@ -13,8 +13,9 @@ const UPDATED = '19 de junio de 2026';
 // Privacy + Cookie Preferences: Google Ads measurement for visitors who arrive
 // from an ad (2026-10-02, lib/ads-tracking.ts). Mirrors the English pages.
 const UPDATED_ADS_MEASUREMENT = '2 de octubre de 2026';
-// 2026-10-27: Anthropic reads an uploaded tax-exempt certificate (privacy only).
-const UPDATED_TAX_EXEMPT = '27 de octubre de 2026';
+// Privacy only: dated 2026-10-27 (Anthropic reads an uploaded tax-exempt
+// certificate), then 2026-12-20 (Google address suggestions at checkout).
+const UPDATED_ADDRESS_SUGGESTIONS = '20 de diciembre de 2026';
 
 /**
  * The shipping-policy sections as a FACTORY, because bullet one prints the
@@ -38,7 +39,7 @@ export function spanishShippingSections(hoursLineEs: string): LegalSection[] {
 export const SPANISH_LEGAL_COPY: Record<LegalPageKey, SpanishLegalPageCopy> = {
   privacy: {
     title: 'Política de Privacidad',
-    updated: UPDATED_TAX_EXEMPT,
+    updated: UPDATED_ADDRESS_SUGGESTIONS,
     intro: [
       'Naples Estate Jewelry, operada por Naples Antiques LLC, respeta su privacidad. Esta política explica cómo recopilamos y utilizamos información cuando visita nuestro sitio web, crea una cuenta, envía un artículo, realiza una consulta, se suscribe a novedades o hace un pedido en línea.',
       'Esta política corresponde a nuestro sitio web actual de pequeña empresa. No afirma el cumplimiento de ninguna certificación o marco de privacidad que no hayamos obtenido por separado.',
@@ -81,6 +82,7 @@ export const SPANISH_LEGAL_COPY: Record<LegalPageKey, SpanishLegalPageCopy> = {
           'Netlify para alojamiento, despliegue, infraestructura de ejecución, formularios y registros relacionados.',
           'Resend para correo transaccional y administrativo, incluidos avisos de consultas y pedidos.',
           'Google Maps para el mapa del salón incrustado en nuestras páginas de inicio y de contacto. El mapa se carga desde Google cuando se desplaza hasta él, y Google puede recibir su dirección IP y guardar sus propias cookies conforme a sus propios términos. Nada de lo que escribe en nuestro sitio se le envía, y la dirección, los horarios y el enlace de indicaciones también se muestran como texto sin él.',
+          'Sugerencias de direcciones de Google al escribir una dirección (al pagar, en ofertas, facturas y su cuenta). Mientras escribe una dirección, lo que lleva escrito se envía desde nuestro servidor a Google para que sugiera direcciones de EE. UU. que coincidan; al elegir una se completan la ciudad, el estado y el código postal. Google trata esas solicitudes conforme a sus propios términos. Su nombre, correo, teléfono y datos de pago nunca se envían con ellas, y siempre puede escribir su dirección usted mismo.',
           'Google Ads para medir los resultados de nuestra publicidad, como se describe arriba, solo para los visitantes que llegan desde uno de nuestros anuncios. Google trata esos datos conforme a sus propios términos.',
           'TradingView para las gráficas en vivo de los precios del oro, la plata y el platino en nuestras páginas de oro, plata, lingotes y precios en vivo. Las gráficas se cargan desde TradingView, que puede recibir su dirección IP y guardar sus propias cookies conforme a sus propios términos. Nada de lo que escribe en nuestro sitio se le envía.',
           'Anthropic, un servicio de inteligencia artificial, para leer los datos impresos de un certificado de exención de impuestos de Florida que usted sube al pagar, para que no tenga que escribirlos. Anthropic procesa la imagen conforme a sus propios términos. Nosotros guardamos el certificado en privado para nuestros registros de impuestos.',

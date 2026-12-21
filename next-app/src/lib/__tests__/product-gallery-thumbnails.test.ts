@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildCircularThumbnailItems,
+  getSettledThumbnailScrollLeft,
   getThumbnailLoopDirection,
   getWholeThumbnailScrollLeft,
   getWholeThumbnailTrackLayout,
@@ -103,5 +104,36 @@ describe('whole thumbnail track geometry', () => {
     expect(getWholeThumbnailScrollLeft(288, 2, 64, 8)).toBe(288);
     expect(getWholeThumbnailScrollLeft(288, 4, 64, 8)).toBe(216);
     expect(getWholeThumbnailScrollLeft(296, 6, 64, 8, 8)).toBe(144);
+  });
+});
+
+// Owner, 2026-12-20 (thumbnail mockup 1): after a hand-scroll the strip comes
+// to rest on the nearest whole thumbnail (64px cards, 8px gaps).
+describe('getSettledThumbnailScrollLeft', () => {
+  const offsets = (scrollLeft: number, padding = 0) =>
+    Array.from({ length: 12 }, (_, i) => padding + i * 72 - scrollLeft);
+
+  it("puts back the owner's 2px nudge (214 → 216)", () => {
+    // Cards sit at 0, 72, 144… in content; scrolled to 214 the nearest is 216.
+    expect(getSettledThumbnailScrollLeft(214, offsets(214), 0, 800)).toBe(216);
+  });
+
+  it('goes to the NEAREST whole thumbnail either way', () => {
+    expect(getSettledThumbnailScrollLeft(243, offsets(243), 0, 800)).toBe(216);
+    expect(getSettledThumbnailScrollLeft(261, offsets(261), 0, 800)).toBe(288);
+  });
+
+  it('does nothing when already lined up, or with nothing to measure', () => {
+    expect(getSettledThumbnailScrollLeft(216, offsets(216), 0, 800)).toBeNull();
+    expect(getSettledThumbnailScrollLeft(216.3, offsets(216.3), 0, 800)).toBeNull();
+    expect(getSettledThumbnailScrollLeft(100, [], 0, 800)).toBeNull();
+  });
+
+  it('respects the lightbox strip padding and the scroll limits', () => {
+    // Lightbox: 8px padding inside the strip, so a card at offset 8 is lined up.
+    expect(getSettledThumbnailScrollLeft(150, offsets(150, 8), 8, 800)).toBe(144);
+    // Never past the end the strip can actually scroll to.
+    expect(getSettledThumbnailScrollLeft(790, offsets(790), 0, 792)).toBe(792);
+    expect(getSettledThumbnailScrollLeft(3, offsets(3), 0, 800)).toBe(0);
   });
 });

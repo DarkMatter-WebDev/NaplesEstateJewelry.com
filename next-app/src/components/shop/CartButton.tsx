@@ -15,7 +15,7 @@ interface Props {
 }
 
 export default function CartButton({ item, variant = 'card', locale = 'en', includeCardStyles = true }: Props) {
-  const { isIn, add, remove, notifyAdded } = useCart();
+  const { isIn, add, remove, notifyAdded, celebrateAdd } = useCart();
   const inCart = isIn(item.id);
   const isEs = locale === 'es';
   const canPurchase = isProductPurchasable(item.status, item.stockQuantity);
@@ -23,6 +23,12 @@ export default function CartButton({ item, variant = 'card', locale = 'en', incl
   const [detailQty, setDetailQty] = useState(1);
   const [showCardConfirmation, setShowCardConfirmation] = useState(false);
   const confirmationTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Cart backflip (owner, 2026-12-20, cart mockup 1, option A + C): each of the
+  // shopper's own adds bumps `flip`, which is the key of the span around the
+  // cart icon, so the icon remounts and plays `.cart-flip-icon[data-flip]`
+  // (globals.css) once. 0 on load, so a piece already in the cart never flips.
+  // The header cart's own flip comes from celebrateAdd() (CartContext).
+  const [flip, setFlip] = useState(0);
 
   useEffect(() => {
     return () => {
@@ -40,6 +46,8 @@ export default function CartButton({ item, variant = 'card', locale = 'en', incl
       remove(item.id);
     } else {
       add(item, variant === 'detail' ? detailQty : 1);
+      setFlip((n) => n + 1);
+      celebrateAdd();
       if (variant === 'card') {
         if (confirmationTimer.current) clearTimeout(confirmationTimer.current);
         setShowCardConfirmation(true);
@@ -119,11 +127,13 @@ export default function CartButton({ item, variant = 'card', locale = 'en', incl
           type="button"
           onClick={handleClick}
           disabled={!canPurchase && !inCart}
-          className={inCart ? 'outline-button flex items-center gap-2' : 'gold-button detail-cart-button flex items-center gap-2'}
-          style={inCart ? { borderColor: GOLD, color: GOLD } : !canPurchase ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
+          className={inCart ? 'gold-button detail-cart-button cart-in-gold flex items-center gap-2' : 'gold-button detail-cart-button flex items-center gap-2'}
+          style={!inCart && !canPurchase ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
           aria-pressed={inCart}
         >
-          <AppIcon name={inCart ? 'remove_shopping_cart' : 'add_shopping_cart'}  style={{ fontSize: '16px', lineHeight: 1 }} />
+          <span key={flip} className="cart-flip-icon" data-flip={flip > 0 ? '' : undefined} aria-hidden="true">
+            <AppIcon name={inCart ? 'remove_shopping_cart' : 'add_shopping_cart'}  style={{ fontSize: '16px', lineHeight: 1 }} />
+          </span>
           {inCart
             ? (isEs ? 'En el carrito' : 'In Cart')
             : canPurchase ? (isEs ? 'Agregar al carrito' : 'Add to Cart') : (isEs ? 'No disponible' : 'Unavailable')}
@@ -139,7 +149,10 @@ export default function CartButton({ item, variant = 'card', locale = 'en', incl
         onClick={handleClick}
         disabled={!canPurchase && !inCart}
         aria-pressed={inCart}
-        className="shop-list-cart-button flex items-center justify-center gap-1.5"
+        // Same green Add / gold In Cart pair as the cards and product page
+        // (owner, 2026-12-20: "Match both"). Colours come from the classes;
+        // only Unavailable keeps its inline look.
+        className={`shop-list-cart-button flex items-center justify-center gap-1.5${inCart ? ' cart-in-gold' : canPurchase ? ' cart-add-green' : ''}`}
         style={{
           borderRadius: '6px',
           padding: '0.5rem 0.85rem',
@@ -150,18 +163,15 @@ export default function CartButton({ item, variant = 'card', locale = 'en', incl
           textTransform: 'uppercase',
           whiteSpace: 'nowrap',
           cursor: canPurchase || inCart ? 'pointer' : 'not-allowed',
-          border: `1px solid ${inCart ? 'rgba(181, 137, 12, 0.5)' : 'transparent'}`,
-          background: inCart
-            ? 'rgba(255, 253, 248, 0.9)'
-            : canPurchase
-              ? 'linear-gradient(135deg, #dcb336, #b5890c)'
-              : 'rgba(115, 92, 0, 0.12)',
-          color: inCart ? GOLD : canPurchase ? '#fffdf7' : 'var(--color-on-surface-variant)',
-          boxShadow: inCart || !canPurchase ? 'none' : '0 6px 14px rgba(181, 137, 12, 0.18)',
-          opacity: !canPurchase && !inCart ? 0.6 : 1,
+          border: '1px solid transparent',
+          ...(!inCart && !canPurchase
+            ? { background: 'rgba(115, 92, 0, 0.12)', color: 'var(--color-on-surface-variant)', boxShadow: 'none', opacity: 0.6 }
+            : {}),
         }}
       >
-        <AppIcon name={inCart ? 'remove_shopping_cart' : 'add_shopping_cart'}  aria-hidden="true" style={{ fontSize: '15px', lineHeight: 1 }} />
+        <span key={flip} className="cart-flip-icon" data-flip={flip > 0 ? '' : undefined} aria-hidden="true">
+          <AppIcon name={inCart ? 'remove_shopping_cart' : 'add_shopping_cart'}  aria-hidden="true" style={{ fontSize: '15px', lineHeight: 1 }} />
+        </span>
         <span>
           {inCart
             ? (isEs ? 'En carrito' : 'In Cart')
@@ -179,24 +189,28 @@ export default function CartButton({ item, variant = 'card', locale = 'en', incl
         disabled={!canPurchase && !inCart}
         aria-label={inCart ? (isEs ? 'Quitar del carrito' : 'Remove from cart') : (isEs ? 'Agregar al carrito' : 'Add to cart')}
         aria-pressed={inCart}
-        className="shop-card-cart-icon-button flex items-center justify-center w-7 h-7 rounded-full transition-colors"
+        // Green circle / white cart before, gold circle / dark cart in the
+        // cart — the same pair as every other cart button (owner, 2026-12-20).
+        className={`shop-card-cart-icon-button flex items-center justify-center w-7 h-7 rounded-full transition-colors${inCart ? ' cart-in-gold' : canPurchase ? ' cart-add-green' : ''}`}
         style={{
-          background: inCart ? 'linear-gradient(135deg, #d9ad2f, #b98c09)' : 'rgba(255, 252, 246, 0.92)',
-          border: `1px solid ${inCart ? 'rgba(181, 137, 12, 0.5)' : 'rgba(115, 92, 0, 0.22)'}`,
-          color: inCart ? '#fffdf7' : GOLD,
+          border: !inCart && !canPurchase ? '1px solid rgba(115, 92, 0, 0.22)' : '1px solid transparent',
           boxShadow: '0 2px 8px rgba(0,0,0,0.12)',
-          opacity: !canPurchase && !inCart ? 0.5 : 1,
+          ...(!inCart && !canPurchase
+            ? { background: 'rgba(255, 252, 246, 0.92)', color: GOLD, opacity: 0.5 }
+            : {}),
           cursor: canPurchase || inCart ? 'pointer' : 'not-allowed',
         }}
       >
         {/* No fill in either state: the button already inverts its background
             and colour when the item is in the cart, so filling the cart as well
             is a redundant signal that only costs the icon its readability. */}
-        <AppIcon name="shopping_cart"
-          aria-hidden="true"
-          data-cart-icon="true"
-          style={{ fontSize: '13px', lineHeight: 1 }}
-         />
+        <span key={flip} className="cart-flip-icon" data-flip={flip > 0 ? '' : undefined} aria-hidden="true">
+          <AppIcon name="shopping_cart"
+            aria-hidden="true"
+            data-cart-icon="true"
+            style={{ fontSize: '13px', lineHeight: 1 }}
+           />
+        </span>
       </button>
     );
   }
@@ -222,11 +236,16 @@ export default function CartButton({ item, variant = 'card', locale = 'en', incl
         type="button"
         onClick={handleClick}
         disabled={!canPurchase && !inCart}
-        className="outline-button shop-card-cart-button text-xs flex w-full min-h-9 items-center justify-center gap-1 whitespace-nowrap"
-        style={inCart ? { borderColor: GOLD, color: GOLD, background: `color-mix(in srgb, ${GOLD} 8%, transparent)` } : !canPurchase ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
+        // Colours (owner, 2026-12-20): green Add, solid gold In the cart, the
+        // same pair as the product page (globals.css `.cart-add-green` /
+        // `.cart-in-gold`). Unavailable keeps the plain cream look.
+        className={`outline-button shop-card-cart-button text-xs flex w-full min-h-9 items-center justify-center gap-1 whitespace-nowrap${inCart ? ' cart-in-gold' : canPurchase ? ' cart-add-green' : ''}`}
+        style={!inCart && !canPurchase ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
         aria-pressed={inCart}
       >
-        <AppIcon name={inCart ? 'remove_shopping_cart' : 'add_shopping_cart'}  style={{ fontSize: '13px', lineHeight: 1 }} />
+        <span key={flip} className="cart-flip-icon" data-flip={flip > 0 ? '' : undefined} aria-hidden="true">
+          <AppIcon name={inCart ? 'remove_shopping_cart' : 'add_shopping_cart'}  style={{ fontSize: '13px', lineHeight: 1 }} />
+        </span>
         <span className="shop-card-cart-label-full">
           {inCart ? (isEs ? 'Quitar del carrito' : 'Remove from Cart') : canPurchase ? (isEs ? 'Agregar al carrito' : 'Add to Cart') : (isEs ? 'No disponible' : 'Unavailable')}
         </span>

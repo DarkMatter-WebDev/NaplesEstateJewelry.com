@@ -794,12 +794,15 @@ export default function ProductCard({
           .modern-product-card .modern-product-image {
             border-radius: var(--radius-xl);
           }
-          .modern-product-card .shop-card-cart-button {
+          /* Cream + gold only for the states without their own colour: green Add /
+             gold In the cart come from globals.css (.cart-add-green / .cart-in-gold,
+             owner 2026-12-20). Unavailable and Check Availability keep this look. */
+          .modern-product-card .shop-card-cart-button:not(.cart-add-green, .cart-in-gold) {
             border-radius: 999px;
             border-color: rgba(181, 137, 12, 0.38) !important;
             background: rgba(255, 253, 248, 0.86);
           }
-          .modern-product-card .shop-card-cart-button:hover {
+          .modern-product-card .shop-card-cart-button:not(.cart-add-green, .cart-in-gold):hover {
             background: linear-gradient(135deg, #d9ad2f, #b98c09);
             color: #fffdf7;
           }

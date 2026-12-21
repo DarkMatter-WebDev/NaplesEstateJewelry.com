@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from 'react';
 import AdminModal from '@/components/admin/AdminModal';
+import AddressAutocompleteInput, { AutofilledBox, AutofilledNote } from '@/components/checkout/AddressAutocompleteInput';
+import type { AddressPick } from '@/lib/address-autocomplete';
 import {
   describeChanges,
   EDIT_LIMITS,
@@ -122,6 +124,8 @@ export default function EditOrderWindow({
   function set<K extends keyof OrderEditState>(key: K, value: OrderEditState[K]) {
     setDraft((current) => ({ ...current, [key]: value }));
   }
+  // Address suggestions (2026-12-20 (20)): each block's pick, for the gold tint.
+  const [addressPicks, setAddressPicks] = useState<Partial<Record<'shippingAddress' | 'billingAddress', AddressPick>>>({});
   function setAddress(key: 'shippingAddress' | 'billingAddress', patch: Partial<EditableAddress>) {
     setDraft((current) => ({ ...current, [key]: { ...current[key], ...patch } }));
   }
@@ -192,18 +196,52 @@ export default function EditOrderWindow({
 
   const addressBlock = (key: 'shippingAddress' | 'billingAddress', title: string) => {
     const a = draft[key];
+    const pick = addressPicks[key];
     return (
       <fieldset className="mt-2">
         <legend className="form-label">{title}</legend>
         <div className="grid gap-2 sm:grid-cols-2">
-          <input className="form-field sm:col-span-2" placeholder="Street" value={a.line1} maxLength={EDIT_LIMITS.addressField} onChange={(e) => setAddress(key, { line1: e.target.value })} />
-          <input className="form-field sm:col-span-2" placeholder="Apt / Suite (optional)" value={a.line2} maxLength={EDIT_LIMITS.addressField} onChange={(e) => setAddress(key, { line2: e.target.value })} />
-          <input className="form-field" placeholder="City" value={a.city} maxLength={EDIT_LIMITS.addressField} onChange={(e) => setAddress(key, { city: e.target.value })} />
+          <div className="sm:col-span-2">
+            <AutofilledBox on={!!pick && a.line1 === pick.line1}>
+              <AddressAutocompleteInput
+                id={`edit-${key}-line1`}
+                autoComplete="off"
+                isEs={false}
+                placeholder="Street — start typing for suggestions"
+                value={a.line1}
+                onChange={(line1) => setAddress(key, { line1: line1.slice(0, EDIT_LIMITS.addressField) })}
+                onPick={(p) => {
+                  setAddressPicks((c) => ({ ...c, [key]: p }));
+                  setDraft((current) => ({
+                    ...current,
+                    [key]: {
+                      ...current[key],
+                      line1: p.line1,
+                      line2: p.line2 || current[key].line2,
+                      city: p.city || current[key].city,
+                      state: p.state || current[key].state,
+                      postalCode: p.zip || current[key].postalCode,
+                    },
+                  }));
+                }}
+                focusAfterPickId={`edit-${key}-line2`}
+              />
+            </AutofilledBox>
+          </div>
+          <input id={`edit-${key}-line2`} className="form-field sm:col-span-2" placeholder="Apt / Suite (optional)" value={a.line2} maxLength={EDIT_LIMITS.addressField} onChange={(e) => setAddress(key, { line2: e.target.value })} />
+          <AutofilledBox on={!!pick?.city && a.city === pick.city}>
+            <input className="form-field" placeholder="City" value={a.city} maxLength={EDIT_LIMITS.addressField} onChange={(e) => setAddress(key, { city: e.target.value })} />
+          </AutofilledBox>
           <div className="grid grid-cols-2 gap-2">
-            <input className="form-field" placeholder="State" value={a.state} maxLength={EDIT_LIMITS.addressField} onChange={(e) => setAddress(key, { state: e.target.value })} />
-            <input className="form-field" placeholder="ZIP" value={a.postalCode} maxLength={20} onChange={(e) => setAddress(key, { postalCode: e.target.value })} />
+            <AutofilledBox on={!!pick?.state && a.state === pick.state}>
+              <input className="form-field" placeholder="State" value={a.state} maxLength={EDIT_LIMITS.addressField} onChange={(e) => setAddress(key, { state: e.target.value })} />
+            </AutofilledBox>
+            <AutofilledBox on={!!pick?.zip && a.postalCode === pick.zip}>
+              <input className="form-field" placeholder="ZIP" value={a.postalCode} maxLength={20} onChange={(e) => setAddress(key, { postalCode: e.target.value })} />
+            </AutofilledBox>
           </div>
         </div>
+        <AutofilledNote isEs={false} show={!!pick && a.line1 === pick.line1 && a.city === pick.city} />
       </fieldset>
     );
   };

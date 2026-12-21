@@ -8,7 +8,21 @@
 
 | When | What | Where |
 |------|------|-------|
-| Next push (owner) | Shop refresh keeps your place: STAGED. No SQL, no env vars | block 2026-12-20 (8) |
+| Next push (owner) | 🔓 Buy receipt opens as the full form, locked (no SQL) | block 2026-12-20 (10) |
+| Next push (owner) | 🛒 Cart drawer Shipping drop-down + tax on shipping (no SQL) | block 2026-12-20 (11) |
+| Next push (owner) | 🪄 Header menus grow out of their button (no SQL) | block 2026-12-20 (12) |
+| Next push (owner) | 👀 Recently Viewed row + bigger centred price on product pages (no SQL) | block 2026-12-20 (13) |
+| Next push (owner) | ✨ Pulse to confirm on button clicks (no SQL) | block 2026-12-20 (14) |
+| Next push (owner) | 🖼️ Thumbnail strip settles on whole thumbnails after a hand-scroll (no SQL) | block 2026-12-20 (15) |
+| Next push (owner) | ❤️ Wishlist heart pop + red saved heart (no SQL) | block 2026-12-20 (16) |
+| Next push (owner) | 🛒 Add to Cart backflip + header cart flip + badge pop (no SQL) | block 2026-12-20 (17) |
+| ⚠️ Owner (before or after the push) | 🏠 Key CREATED 12-20 (shop account info@naplesestatejewelry.com → project `naples-estate-jewelry-website`, key "Website address suggestions (server)", Places API (New) only; the stray onboarding project "My First Project" with its unrestricted key was shut down 12-20, auto-deleted ~2027-01-19). Owner added it to Netlify 12-20 ✅ — takes effect on the next push; after the push type an address at checkout to confirm real suggestions | block 2026-12-20 (19) |
+| 📅 2026-12-29 | 🍎 Apple Branded Mail (22): Apple Business → Brands → **Branded Mail** status should read Approved/Active (was In Review 12-20); brand logo + cover photo approved (Brand Profiles). Then send a site email to an **iPhone (English) Apple Mail** inbox and look for the octopus. Also look at the Apple Maps place card: octopus logo + cover photo showing the whole storefront. Rejected → read Apple's email (CHANGELOG 2026-12-20 (22)) | (22) |
+| 📅 2026-12-23 | 🐙 Gmail sender picture (21): send any site email (e.g. a test order receipt or an Instant Sale receipt) to a **personal Gmail** address and look at the sender icon — octopus = done; still initials after 3 days → consider BIMI (CHANGELOG 2026-12-20 (21)) | (21) |
+| 📅 2027-03-15 | Google Cloud free trial (started 2026-12-20, 90 days) ends ~2027-03-20 → click **Activate full account** in console.cloud.google.com (shop account) or address suggestions quietly switch off (checkout still works) | (19) |
+| Next push (owner) | 🏠 Address suggestions on every address form — offer, My Account, Pay invoice, admin orders / Edit order / Instant Sale, buy receipt (no SQL) | CHANGELOG 2026-12-20 (20) |
+| Next push (owner) | 🏠 Address suggestions at checkout (no SQL; key in Netlify ✅) | block 2026-12-20 (19) |
+| Next push (owner) | 🎨 Cart buttons: green Add, gold "in the cart" — cards, product page, list view, round button (no SQL) | block 2026-12-20 (18) |
 | Before using that box (owner) | Accountant: does gold sent to melt count as a trade-in? | block 2026-12-20 (3) |
 | Due 2026-12-20 | First real receipt with Apt / work phone / marks; first reopened sale with ✎ Edit order; first discounted sale | blocks 12-13 (32), 12-11 (7), 12-11 (6) |
 | 2026-12-22 | First real online order under payment review | block 12-17 (1) |
@@ -16,6 +30,16 @@
 | 2026-12-27 | Rolling prices: seen rolling on live, and on the owner's phone | block 2026-12-20 (5) |
 | 2026-12-27 | Last known prices: are the saved rows fresh? | block 2026-12-20 (7) |
 | 2026-12-27 | "Previous customer" picker | block 12-12 (3) |
+| 2026-12-27 | Buy receipt opens as the full form, locked: first look on the laptop/iPad | block 2026-12-20 (10) |
+| 2026-12-27 | Cart drawer drop-down on the owner's iPhone; any order since with a drawer-picked method | block 2026-12-20 (11) |
+| 2026-12-27 | Menus grow from their button: look on the owner's iPhone and laptop | block 2026-12-20 (12) |
+| 2026-12-27 | Heart pop: on the owner's iPhone, tap a shop-card heart and the product Save button — red + pop, unsave = outline; desk Chrome (reduce motion) = red only | block 2026-12-20 (16) |
+| 2026-12-27 | Add to Cart celebration: on the owner's iPhone and laptop, add a piece from a shop card and from a product page — the button's cart backflips, then the header cart flips and the number pops; desk Chrome (reduce motion) = number changes, nothing moves | block 2026-12-20 (17) |
+| 2026-12-27 | Address suggestions: once the key is in, type an address at checkout on the owner's iPhone and laptop — list, pick, boxes fill; Google Cloud → Billing still $0? | block 2026-12-20 (19) |
+| 2026-12-27 | Cart button colours: on the owner's iPhone and laptop, a shop card and a product page — Add is green, in the cart is gold with dark words; easy to read in daylight? | block 2026-12-20 (18) |
+| 2026-12-27 | Thumbnail strip: swipe it on the owner's laptop trackpad and iPhone — always comes to rest with every frame whole | block 2026-12-20 (15) |
+| 2026-12-27 | Pulse to confirm: tap Add to Cart / Call Now on the owner's iPhone and laptop (desk Chrome shows the glow only); any button where the ring looks cut off | block 2026-12-20 (14) |
+| 2026-12-27 | Recently Viewed: on the owner's iPhone after viewing 2–3 pieces; a sold piece has dropped out; prices centred | block 2026-12-20 (13) |
 | ~2027-01-01 | Google Business Offer ends Dec 31: renew or let it lapse | archive L843 |
 | ~2027-01-02 | Google Ads read; Google reviews still all 5 stars? | block 12-19 (1); archive L750 |
 | 2027-01-03 | First real ticked trade | block 2026-12-20 (3) |
@@ -23,10 +47,54 @@
 | 2027-01-10 | eBay 20% markup: earnings against site price | block 12-10 (1) |
 
 
-## 🔴 2026-12-20 (8), (9) — 📍 Shop scroll position — (8) live, (9) STAGED, waiting on the owner's push
+## 🟡 2026-12-20 (19) — 🏠 Address suggestions while typing (Google) — STAGED, not pushed; ⚠️ needs the owner's Google key
 
-1. ✅ (8) pushed; every way back checked live. ◻ **Owner: push (9)**, the refresh fix. Then check a refresh on live.
-2. ◻ **Owner's iPhone, after the push:** scroll the shop, open an item, tap a related item, tap "← Back to Shop"; then the same with a swipe back.
+1. ◻ **⚠️ Owner: create the Google key and put it in Netlify** (until then the boxes work exactly as before — nothing breaks):
+   1. Go to **console.cloud.google.com** and sign in with the shop's Google account. Top bar → project picker → **New project** → name it "Naples Estate Jewelry Website" → Create (or pick an existing shop project).
+   2. ☰ menu → **Billing** → link a billing account (card). Google requires one even inside the free monthly allowance.
+   3. ☰ → **APIs & Services → Library** → search **"Places API (New)"** (not the plain "Places API") → **Enable**.
+   4. **APIs & Services → Credentials → + Create credentials → API key.** Click the new key → Name "Website address suggestions" → *Application restrictions:* **None** (the calls come from Netlify's servers, which have no fixed address) → *API restrictions:* **Restrict key** → tick only **Places API (New)** → Save.
+   5. Safety caps (recommended): **APIs & Services → Places API (New) → Quotas** → set "Autocomplete requests per day" to **1,000** and "Place details requests per day" to **300**; and **Billing → Budgets & alerts → Create budget** $5 with email alerts.
+   6. **Netlify → site → Site configuration → Environment variables → Add a variable:** key **`GOOGLE_PLACES_API_KEY`**, value = the key, all scopes and contexts → Create. It takes effect on the next deploy (the push).
+   7. To try it on the dev site too, add the same line to `next-app/.env.local` yourself (`GOOGLE_PLACES_API_KEY=…`) and tell Claude — Claude never sees the value.
+2. ◻ **Owner: push** (same push as (10)–(18)). No SQL.
+3. ◻ **First look once the key is in (owner's iPhone + laptop):** add a piece, go to checkout, type the start of a real address → suggestions appear under Street Address with "powered by Google" → pick one → City, State, ZIP fill in gold, the cursor sits in Apartment. Also untick "Billing address same as shipping" under the card form and try the billing street. 📅 Check-up 2026-12-27, including Google Cloud → Billing (expected $0).
+4. ◻ Not checked by Claude: real Google answers (no key on the dev box); billing street box live; Safari / iPhone.
+5. ◻ Later, if wanted (not built): the same box on Pay an invoice, My Account, and the admin forms (Instant Sale delivery, Remote Sale, Edit order, buy receipts) — ask the owner first.
+
+## 🟡 2026-12-20 (18) — 🎨 Cart buttons: green Add, gold "in the cart" — STAGED, not pushed
+
+1. ◻ **Owner: push** (same push as (10)–(17)). No SQL, no env vars.
+2. ◻ **First look after the push (owner's iPhone + laptop):** shop cards show green Add buttons; add one → it turns gold with dark "Remove". On a product page Add to Cart is green, In Cart is gold with dark words. 📅 Check-up 2026-12-27.
+3. ◻ Not checked by Claude: Safari / iPhone; an unavailable or Check Availability card (should still be cream). List-view button and the small round cart button (phone card corner, wishlist drawer) were matched too (owner: "Match both") and checked on the dev site.
+
+## 🟡 2026-12-20 (17) — 🛒 Add to Cart celebration (option A + C) — STAGED, not pushed
+
+1. ◻ **Owner: push** (same push as (10)–(16)). No SQL, no env vars.
+2. ◻ **First look after the push (owner's iPhone + laptop, not the desk PC):** add a piece from a shop card and one from a product page. The cart on the button backflips; a moment later the header cart flips and the number pops as it lands. Remove one: nothing moves. 📅 Check-up 2026-12-27.
+3. ◻ Not checked by Claude: Safari / iPhone; the small round cart button (wishlist drawer and card corner) was not clicked, though it uses the same span and rule.
+
+## 🟡 2026-12-20 (12) — 🪄 Header menus grow out of the button you used — STAGED, not pushed
+
+1. ◻ **Owner: push** (same push as (10) and (11)). No SQL, no env vars.
+2. ◻ **First look after the push:** on the **laptop** (not the desk PC — its Chrome has "reduce motion" on, so menus appear instantly there by design) point at Sell and About; on the **iPhone** tap the menu button, then Sell, then ✕. Each should grow out of what you touched and fold back into it. 📅 Check-up 2026-12-27.
+
+## 🟡 2026-12-20 (11) — 🛒 Cart drawer: Shipping drop-down, tax on items + shipping, pick carries into checkout — STAGED, not pushed
+
+1. ◻ **Owner: push** (same push as (10)). No SQL, no env vars.
+2. ◻ **First look after the push (owner's iPhone):** add any piece → the drawer shows Shipping · Insured $… with "USPS Priority Mail, fully insured." under it → pick Express, then Local Pickup: the tax and Est. Total change, the "outside Florida" line goes away for pickup → Proceed to checkout → the same choice is already selected. Tapping the box must not zoom the page. 📅 Check-up 2026-12-27.
+3. ◻ **Check-up 2026-12-27:** Admin → Orders since the push — any order whose total differs from what the drawer would have shown for its method and a Florida address? (There should be none for Florida; out-of-state orders are lower by the tax.)
+
+## 🟡 2026-12-20 (10) — 🔓 Buy receipt opened from the Log = full form, locked; Edit unlocks — STAGED, not pushed
+
+1. ◻ **Owner: push.** No SQL, no env vars.
+2. ◻ **First look after the push (owner, laptop or iPad):** Buy Receipts → Log → Open any receipt from Dec 5 on → height, weight, hair, eyes etc. show, nothing can be typed in → **Printed copy** shows the paper, **Back to the full form** returns → **Edit** → change one box → **Save changes**. On the iPad, the locked boxes should read black, not faded grey. 📅 Check-up 2026-12-27.
+3. ◻ Not checked by Claude: behind the real sign-in, the Edit/Printed copy clicks in a browser, Safari.
+
+## ✅ 2026-12-20 (8), (9) — 📍 Shop scroll position — ✅ PUSHED + checked live 2026-12-20
+
+1. ✅ (8) and (9) pushed; every way back and the refresh checked live.
+2. ✅ **Owner's iPhone:** works, 2026-12-20. Nothing left open here.
 
 ## 🔴 2026-12-20 (7) — 🕰️ Last known metal price as the backup — ✅ PUSHED + checked live 2026-12-20
 

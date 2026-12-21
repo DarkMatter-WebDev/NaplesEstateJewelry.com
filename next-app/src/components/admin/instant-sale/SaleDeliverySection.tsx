@@ -1,6 +1,9 @@
 'use client';
 
+import { useState } from 'react';
 import { formatCurrency } from '@/types/sales';
+import AddressAutocompleteInput, { AutofilledBox, AutofilledNote } from '@/components/checkout/AddressAutocompleteInput';
+import type { AddressPick } from '@/lib/address-autocomplete';
 import {
   CUSTOMER_LABEL_EMAIL,
   IN_STORE_SHIPPING_CHOICES,
@@ -58,6 +61,8 @@ export default function SaleDeliverySection({
   priceValue: number | null;
   itemCount: number;
 }) {
+  // Address suggestions (2026-12-20 (20)): the pick that filled the boxes, for the gold tint.
+  const [addressPick, setAddressPick] = useState<AddressPick | null>(null);
   const shipped = delivery === 'ship';
   const showAddress = shipped || mailingOn;
   const remote = variant === 'remote';
@@ -110,13 +115,33 @@ export default function SaleDeliverySection({
           <span className={label} style={{ ...labelStyle, gridColumn: '1 / -1', margin: 0 }}>
             {shipped ? 'Ship to' : 'Mailing address'}{shipped && remote ? <Optional /> : null}
           </span>
-          <label className="block sm:col-span-2"><span className={label} style={labelStyle}>Street</span><input className="form-field" value={address.line1} maxLength={120} onChange={(e) => onAddress({ line1: e.target.value })} placeholder={shipped && remote ? 'Customer fills it in' : undefined} autoComplete="off" required={addressRequired} /></label>
-          <label className="block sm:col-span-2"><span className={label} style={labelStyle}>Apt / suite<Optional /></span><input className="form-field" value={address.line2} maxLength={60} onChange={(e) => onAddress({ line2: e.target.value })} autoComplete="off" /></label>
-          <label className="block"><span className={label} style={labelStyle}>City</span><input className="form-field" value={address.city} maxLength={60} onChange={(e) => onAddress({ city: e.target.value })} autoComplete="off" required={addressRequired} /></label>
+          <label className="block sm:col-span-2"><span className={label} style={labelStyle}>Street</span><AutofilledBox on={!!addressPick && address.line1 === addressPick.line1}><AddressAutocompleteInput
+            id="sale-address1"
+            autoComplete="off"
+            isEs={false}
+            required={addressRequired}
+            placeholder={shipped && remote ? 'Customer fills it in' : 'Start typing the street address'}
+            value={address.line1}
+            onChange={(line1) => onAddress({ line1: line1.slice(0, 120) })}
+            onPick={(a) => {
+              setAddressPick(a);
+              onAddress({
+                line1: a.line1,
+                ...(a.line2 ? { line2: a.line2 } : {}),
+                ...(a.city ? { city: a.city } : {}),
+                ...(a.state ? { state: a.state } : {}),
+                ...(a.zip ? { zip: a.zip } : {}),
+              });
+            }}
+            focusAfterPickId="sale-address2"
+          /></AutofilledBox></label>
+          <label className="block sm:col-span-2"><span className={label} style={labelStyle}>Apt / suite<Optional /></span><input id="sale-address2" className="form-field" value={address.line2} maxLength={60} onChange={(e) => onAddress({ line2: e.target.value })} autoComplete="off" /></label>
+          <label className="block"><span className={label} style={labelStyle}>City</span><AutofilledBox on={!!addressPick?.city && address.city === addressPick.city}><input className="form-field" value={address.city} maxLength={60} onChange={(e) => onAddress({ city: e.target.value })} autoComplete="off" required={addressRequired} /></AutofilledBox></label>
           <div className="grid gap-3 grid-cols-[1fr_1.3fr]">
-            <label className="block"><span className={label} style={labelStyle}>State</span><input className="form-field" value={address.state} maxLength={20} onChange={(e) => onAddress({ state: e.target.value })} placeholder="FL" autoComplete="off" autoCapitalize="characters" required={addressRequired} /></label>
-            <label className="block"><span className={label} style={labelStyle}>ZIP</span><input className="form-field" inputMode="numeric" value={address.zip} maxLength={10} onChange={(e) => onAddress({ zip: e.target.value })} placeholder="34103" autoComplete="off" required={addressRequired} /></label>
+            <label className="block"><span className={label} style={labelStyle}>State</span><AutofilledBox on={!!addressPick?.state && address.state === addressPick.state}><input className="form-field" value={address.state} maxLength={20} onChange={(e) => onAddress({ state: e.target.value })} placeholder="FL" autoComplete="off" autoCapitalize="characters" required={addressRequired} /></AutofilledBox></label>
+            <label className="block"><span className={label} style={labelStyle}>ZIP</span><AutofilledBox on={!!addressPick?.zip && address.zip === addressPick.zip}><input className="form-field" inputMode="numeric" value={address.zip} maxLength={10} onChange={(e) => onAddress({ zip: e.target.value })} placeholder="34103" autoComplete="off" required={addressRequired} /></AutofilledBox></label>
           </div>
+          <div className="sm:col-span-2"><AutofilledNote isEs={false} show={!!addressPick && address.line1 === addressPick.line1 && address.city === addressPick.city} /></div>
           <span className="text-xs sm:col-span-2" style={hintStyle}>U.S. addresses only, checked the same way as web checkout.{shipped ? '' : ' Saved on the order only — never added to a mailing list.'}</span>
         </div>
       )}

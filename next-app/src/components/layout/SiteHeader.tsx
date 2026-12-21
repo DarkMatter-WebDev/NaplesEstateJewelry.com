@@ -17,10 +17,39 @@ const navLinkBase =
   'nav-link text-sm font-medium tracking-wide px-1 py-2 transition-colors hover:text-[#735c00]';
 
 const HEADER_STYLES = `
-  /* Desktop dropdown — white card matching the auth/shop modernization */
-  .nav-dropdown {
+  /* Desktop dropdown — grows down out of the word that opened it and shrinks
+     back into it (owner, 2026-12-20, menus mockup 1 "Build it").
+     The ANCHOR spans exactly the trigger (left/right 0 of the .group, whose
+     width is the word), so its 50% origin is the middle of the word in either
+     language with no measuring. The card hangs out of the anchor and scales
+     with it. Hidden = visibility too, so the closed card is never hit-tested;
+     focus on the trigger opens it at once (visibility 0s), so Tab still reaches
+     the links. */
+  .nav-dropdown-anchor {
+    position: absolute;
     left: 0;
+    right: 0;
     top: calc(100% + 6px);
+    z-index: 50;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: scale(0.5);
+    transform-origin: 50% -8px;
+    transition: opacity 120ms ease, transform 150ms cubic-bezier(0.4, 0, 1, 1), visibility 0s linear 150ms;
+  }
+  .group:hover > .nav-dropdown-anchor,
+  .group:focus-within > .nav-dropdown-anchor {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: scale(1);
+    transition: opacity 160ms ease, transform 280ms cubic-bezier(0.2, 0.9, 0.25, 1), visibility 0s;
+  }
+  .nav-dropdown {
+    position: absolute;
+    left: 0;
+    top: 0;
     min-width: 210px;
     background: #ffffff;
     border: 1px solid rgba(115, 92, 0, 0.15);
@@ -45,7 +74,20 @@ const HEADER_STYLES = `
     font-size: 0.82rem;
     color: var(--color-on-surface);
     text-decoration: none;
-    transition: background 150ms ease, color 150ms ease;
+    /* Items arrive one after another (--i = position) as the card opens. */
+    opacity: 0;
+    transform: translateY(-4px);
+    transition: opacity 90ms ease, transform 90ms ease, background 150ms ease, color 150ms ease;
+  }
+  .group:hover .nav-dropdown-link,
+  .group:focus-within .nav-dropdown-link {
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity 180ms ease calc(60ms + var(--i, 0) * 22ms),
+      transform 220ms cubic-bezier(0.2, 0.9, 0.25, 1) calc(60ms + var(--i, 0) * 22ms),
+      background 150ms ease,
+      color 150ms ease;
   }
   .nav-dropdown-link:hover {
     background: linear-gradient(135deg, #dcb336, #b5890c);
@@ -300,7 +342,32 @@ const HEADER_STYLES = `
     max-height: calc(100svh - var(--site-header-height));
     overflow-y: auto;
     overscroll-behavior: contain;
+    /* Opens as a circle spreading from the menu button and closes back into it
+       (owner, 2026-12-20, menus mockup 1). The panel stays in the page while
+       closed (hidden + inert) so it has something to close INTO; the button's
+       centre is written to --menu-origin-x/y on each open (openMenuFrom). */
+    visibility: hidden;
+    clip-path: circle(0px at var(--menu-origin-x, calc(100% - 1.5rem)) var(--menu-origin-y, -1.75rem));
+    transition: clip-path 240ms cubic-bezier(0.4, 0, 1, 1), visibility 0s linear 240ms;
   }
+  .mobile-menu-panel[data-open="true"] {
+    visibility: visible;
+    clip-path: circle(150% at var(--menu-origin-x, calc(100% - 1.5rem)) var(--menu-origin-y, -1.75rem));
+    transition: clip-path 460ms cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s;
+  }
+  .mobile-menu-rows > .mobile-row {
+    opacity: 0;
+    transform: translateX(10px);
+    transition: opacity 100ms ease, transform 100ms ease;
+  }
+  .mobile-menu-panel[data-open="true"] .mobile-menu-rows > .mobile-row {
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity 220ms ease calc(90ms + var(--r, 0) * 26ms),
+      transform 260ms cubic-bezier(0.2, 0.9, 0.25, 1) calc(90ms + var(--r, 0) * 26ms);
+  }
+${Array.from({ length: 16 }, (_, i) => `  .mobile-menu-rows > .mobile-row:nth-child(${i + 1}) { --r: ${i}; }`).join('\n')}
   .mobile-row {
     border-bottom: 1px solid rgba(115, 92, 0, 0.10);
   }
@@ -330,12 +397,38 @@ const HEADER_STYLES = `
     background: rgba(212, 175, 55, 0.12);
     color: ${GOLD};
   }
+  /* Sell / About unfold down out of their row; the rows below slide down with
+     them. Always in the page (hidden + inert when shut) so they can fold away. */
   .mobile-sub-list {
-    margin: 0.15rem 0 0.5rem;
-    padding: 0.3rem;
+    display: grid;
+    grid-template-rows: 0fr;
+    margin: 0;
+    padding: 0 0.3rem;
     border-radius: var(--radius-xl);
     background: rgba(255, 255, 255, 0.7);
-    border: 1px solid rgba(115, 92, 0, 0.1);
+    border: 1px solid transparent;
+    visibility: hidden;
+    transition:
+      grid-template-rows 200ms cubic-bezier(0.4, 0, 1, 1),
+      margin 200ms ease, padding 200ms ease, border-color 200ms ease,
+      visibility 0s linear 200ms;
+  }
+  .mobile-sub-list[data-open="true"] {
+    grid-template-rows: 1fr;
+    margin: 0.15rem 0 0.5rem;
+    padding: 0.3rem;
+    border-color: rgba(115, 92, 0, 0.1);
+    visibility: visible;
+    transition:
+      grid-template-rows 300ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      margin 300ms ease, padding 300ms ease, border-color 300ms ease,
+      visibility 0s;
+  }
+  .mobile-sub-inner {
+    min-height: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
   }
   .mobile-sub-link {
     display: block;
@@ -345,7 +438,38 @@ const HEADER_STYLES = `
     font-size: 0.9rem;
     color: ${GOLD};
     text-decoration: none;
-    transition: background 150ms ease, color 150ms ease;
+    opacity: 0;
+    transform: translateY(-6px);
+    transition: opacity 90ms ease, transform 90ms ease, background 150ms ease, color 150ms ease;
+  }
+  .mobile-sub-list[data-open="true"] .mobile-sub-link {
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity 200ms ease calc(70ms + var(--i, 0) * 24ms),
+      transform 240ms cubic-bezier(0.2, 0.9, 0.25, 1) calc(70ms + var(--i, 0) * 24ms),
+      background 150ms ease,
+      color 150ms ease;
+  }
+${Array.from({ length: 12 }, (_, i) => `  .mobile-sub-inner > .mobile-sub-link:nth-child(${i + 1}) { --i: ${i}; }`).join('\n')}
+  /* Motion turned off on the device: menus appear and go at once, no movement. */
+  @media (prefers-reduced-motion: reduce) {
+    .nav-dropdown-anchor,
+    .nav-dropdown-link,
+    .mobile-menu-panel,
+    .mobile-menu-rows > .mobile-row,
+    .mobile-sub-list,
+    .mobile-sub-link {
+      transition: none !important;
+    }
+    .nav-dropdown-anchor { transform: none; }
+    .nav-dropdown-link,
+    .mobile-menu-rows > .mobile-row,
+    .mobile-sub-link {
+      opacity: 1 !important;
+      transform: none !important;
+    }
+    .mobile-menu-panel { clip-path: none !important; }
   }
   .mobile-sub-link:hover,
   .mobile-sub-link:active {
@@ -362,7 +486,13 @@ export default function SiteHeader() {
   const [sellOpen, setSellOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const { count: wishlistCount, openDrawer: openWishlist } = useWishlist();
-  const { count: cartCount, openDrawer: openCart, clear: clearCart, recentlyAdded, dismissAdded } = useCart();
+  const { count: cartCount, openDrawer: openCart, clear: clearCart, recentlyAdded, dismissAdded, celebration } = useCart();
+  const badgeLabel = (n: number) => (n > 9 ? '9+' : String(n));
+  // Add to Cart celebration (cart mockup 1, A + C): the badge keeps the old
+  // number until the header cart's flip lands, then shows the new one and pops.
+  // Both numbers stay rendered for as long as that celebration is the latest,
+  // so a later remove only updates the new number: the swap (CSS, played once
+  // on mount) never replays the stale old one.
 
   function href(path: string) {
     return `${locale === 'es' ? '/es' : ''}${path}`;
@@ -435,6 +565,21 @@ export default function SiteHeader() {
   // the header too, so a narrower test would let a tap on it both close (here)
   // and re-open (its own onClick), leaving the menu stuck open.
   const headerRef = useRef<HTMLElement>(null);
+
+  // The phone menu opens as a circle from the button that opened it: its
+  // centre, measured against the (hidden, still laid-out) panel, goes into the
+  // CSS variables the panel's clip-path reads.
+  const panelRef = useRef<HTMLDivElement>(null);
+  function openMenuFrom(button: HTMLElement) {
+    const panel = panelRef.current;
+    if (panel) {
+      const b = button.getBoundingClientRect();
+      const p = panel.getBoundingClientRect();
+      panel.style.setProperty('--menu-origin-x', `${Math.round(b.left + b.width / 2 - p.left)}px`);
+      panel.style.setProperty('--menu-origin-y', `${Math.round(b.top + b.height / 2 - p.top)}px`);
+    }
+    setMenuOpen(true);
+  }
 
   useEffect(() => {
     function dismiss(target: Node | null) {
@@ -650,19 +795,31 @@ export default function SiteHeader() {
             >
               {/* Has-items state keeps the outline readable: soft gold tint
                   inside the cart instead of a solid currentColor fill. */}
-              <AppIcon name="shopping_cart"
-                fill={cartCount > 0 ? 'color-mix(in srgb, currentColor 22%, transparent)' : 'none'}
-                style={{
-                  fontSize: 'var(--site-header-action-icon-size, 20px)',
-                  lineHeight: 1,
-                }}
-               />
+              {/* Keyed to each shopper add (CartContext celebrateAdd), so the
+                  cart remounts and flips once; nothing plays on page load. */}
+              <span key={`icon-${celebration?.id ?? 0}`} className="cart-flip-icon cart-flip-icon--header" data-flip={celebration ? '' : undefined} aria-hidden="true">
+                <AppIcon name="shopping_cart"
+                  fill={cartCount > 0 ? 'color-mix(in srgb, currentColor 22%, transparent)' : 'none'}
+                  style={{
+                    fontSize: 'var(--site-header-action-icon-size, 20px)',
+                    lineHeight: 1,
+                  }}
+                 />
+              </span>
               {cartCount > 0 && (
                 <span
+                  key={`badge-${celebration?.id ?? 0}`}
                   className="site-header-count-badge absolute -top-1 -right-1 w-4 h-4 flex items-center justify-center text-[0.5rem] font-bold rounded-full"
                   style={{ background: GOLD, color: '#fff', fontFamily: 'var(--font-label)' }}
+                  data-celebrate={celebration ? '' : undefined}
+                  data-from-zero={celebration?.from === 0 ? '' : undefined}
                 >
-                  {cartCount > 9 ? '9+' : cartCount}
+                  {celebration ? (
+                    <>
+                      <span className="cart-badge-old" aria-hidden="true">{badgeLabel(celebration.from)}</span>
+                      <span className="cart-badge-new">{badgeLabel(cartCount)}</span>
+                    </>
+                  ) : badgeLabel(cartCount)}
                 </span>
               )}
             </button>
@@ -742,12 +899,13 @@ export default function SiteHeader() {
 
           <button
             type="button"
-            onClick={() => {
-              if (menuOpen) { closeAll(); } else { setMenuOpen(true); }
+            onClick={(event) => {
+              if (menuOpen) { closeAll(); } else { openMenuFrom(event.currentTarget); }
             }}
             className="menu-toggle xl:hidden"
             data-open={menuOpen ? 'true' : 'false'}
             aria-expanded={menuOpen}
+            aria-controls="site-mobile-menu"
             aria-label={menuOpen ? t('close') : t('menu')}
           >
             {/* Both are rendered; CSS picks one by width (no JS, no flash):
@@ -763,9 +921,16 @@ export default function SiteHeader() {
       </div>
 
       {/* Mobile menu */}
-      {menuOpen && (
-        <div className="mobile-menu-panel xl:hidden">
-          <div className="flex flex-col px-4 py-3" style={{ fontFamily: 'var(--font-label)' }}>
+      {/* Always in the page, hidden + inert while shut, so it can grow out of
+          the menu button and fold back into it (owner, 2026-12-20). */}
+      <div
+        ref={panelRef}
+        id="site-mobile-menu"
+        className="mobile-menu-panel xl:hidden"
+        data-open={menuOpen ? 'true' : 'false'}
+        inert={!menuOpen}
+      >
+          <div className="mobile-menu-rows flex flex-col px-4 py-3" style={{ fontFamily: 'var(--font-label)' }}>
 
             <MobileLink
               href={href('/')}
@@ -873,8 +1038,7 @@ export default function SiteHeader() {
             </div>
 
           </div>
-        </div>
-      )}
+      </div>
 
       <style>{HEADER_STYLES}</style>
     </header>
@@ -893,14 +1057,14 @@ function DesktopDropdown({
   href: (p: string) => string;
 }) {
   return (
-    <div
-      className="nav-dropdown absolute z-50 opacity-0 pointer-events-none -translate-y-1 transition-all duration-150 group-hover:opacity-100 group-hover:pointer-events-auto group-hover:translate-y-0 group-focus-within:opacity-100 group-focus-within:pointer-events-auto group-focus-within:translate-y-0"
-    >
-      {items.map(({ key, path }) => (
-        <Link key={key} href={href(path)} className="nav-dropdown-link">
-          {t(key)}
-        </Link>
-      ))}
+    <div className="nav-dropdown-anchor">
+      <div className="nav-dropdown">
+        {items.map(({ key, path }, i) => (
+          <Link key={key} href={href(path)} className="nav-dropdown-link" style={{ '--i': i } as React.CSSProperties}>
+            {t(key)}
+          </Link>
+        ))}
+      </div>
     </div>
   );
 }
@@ -936,7 +1100,9 @@ function MobileAccordion({
           style={{ fontSize: '18px', lineHeight: 1, color: GOLD, transform: open ? 'rotate(180deg)' : 'rotate(0deg)' }}
          />
       </button>
-      {open && <div className="mobile-sub-list flex flex-col">{children}</div>}
+      <div className="mobile-sub-list" data-open={open ? 'true' : 'false'} inert={!open}>
+        <div className="mobile-sub-inner">{children}</div>
+      </div>
     </div>
   );
 }

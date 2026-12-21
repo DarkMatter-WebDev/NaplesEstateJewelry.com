@@ -246,28 +246,12 @@ table {
    machines (2026-08-24 weak-GPU hero audit). Natural styles equal the
    transition's end state, so the swap is invisible — do not add rules here. */
 
-.customer-reveal-enabled .mobile-menu-panel,
-.customer-reveal-enabled .mobile-sub-list {
-  animation: customer-menu-reveal 180ms ease both;
-}
-
-@keyframes customer-menu-reveal {
-  from {
-    opacity: 0;
-    transform: translateY(-6px);
-    filter: blur(3px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-    filter: blur(0);
-  }
-}
+/* The header menus' own opening (grow out of their button) lives in
+   SiteHeader.tsx's HEADER_STYLES since 2026-12-20; the old 180ms fade-in on
+   mount (customer-menu-reveal) was removed with it. */
 
 @media (prefers-reduced-motion: reduce), print {
-  .customer-reveal-enabled [data-customer-reveal],
-  .customer-reveal-enabled .mobile-menu-panel,
-  .customer-reveal-enabled .mobile-sub-list {
+  .customer-reveal-enabled [data-customer-reveal] {
     opacity: 1 !important;
     transform: none !important;
     filter: none !important;
@@ -772,6 +756,36 @@ button:focus-visible > .hover-underline-grow,
   border-color: #083d2f;
 }
 
+/* Cart button colours (owner, 2026-12-20, cart colours mockup 1: "C3 + P3,
+   the card's after gold like P3 — they should match"). Before = green (the
+   product page's Add to Cart green), in the cart = solid gold with dark words
+   (6.6:1; white on this gold is only 3.2:1). Used by CartButton's card and
+   detail variants. `!important` because the shop card's own sheet
+   (ProductCard `.modern-product-card .shop-card-cart-button`) paints the
+   cream fill, an !important gold border and a gold hover. */
+.cart-add-green {
+  background: #0f5f46 !important;
+  border-color: #0b4f3b !important;
+  color: #ffffff !important;
+  box-shadow: 0 8px 18px rgba(15, 95, 70, 0.18);
+}
+.cart-add-green:hover {
+  background: #0b4f3b !important;
+  border-color: #083d2f !important;
+  color: #ffffff !important;
+}
+.cart-in-gold {
+  background: linear-gradient(135deg, #e2bd48, #c99a17) !important;
+  border: 1px solid #b5890c !important;
+  color: #1a1c1c !important;
+  box-shadow: 0 8px 18px rgba(181, 137, 12, 0.2);
+}
+.cart-in-gold:hover {
+  background: linear-gradient(135deg, #e2bd48, #c99a17) !important;
+  color: #1a1c1c !important;
+  filter: brightness(1.05);
+}
+
 .outline-button {
   background: rgba(255, 255, 255, 0.72);
   color: var(--color-primary);
@@ -1199,6 +1213,22 @@ button:focus-visible > .hover-underline-grow,
   }
 }
 
+.related-product-grid[data-short='true'] {
+  justify-content: center;
+}
+/* A short row (Recently Viewed with 1-3 pieces) keeps full-size cards and
+   centres them, instead of leaving them at the left beside empty slots. */
+@media (min-width: 361px) {
+  .related-product-grid[data-short='true'] {
+    grid-template-columns: repeat(var(--n2, 2), calc((100% - 1rem) / 2));
+  }
+}
+@media (min-width: 768px) {
+  .related-product-grid[data-short='true'] {
+    grid-template-columns: repeat(var(--n4, 4), calc((100% - 4.5rem) / 4));
+  }
+}
+
 .related-product-card {
   container-type: inline-size;
 }
@@ -1210,6 +1240,8 @@ button:focus-visible > .hover-underline-grow,
 .related-product-title {
   font-size: clamp(0.6rem, 0.39rem + 3.16cqi, 0.875rem);
   line-height: 1.3;
+  /* Centred like the chips and price below it (owner, 2026-12-20). */
+  text-align: center;
 }
 
 /* Wrapping below the price is ALL-OR-NOTHING across the strip (owner request
@@ -1226,11 +1258,13 @@ button:focus-visible > .hover-underline-grow,
     flex-basis: 100%;
   }
 }
+/* 2026-12-20 (owner, recently-viewed mockup 2): the chips are centred and the
+   price has its own centred line at the foot of the card (.related-product-price). */
 .related-product-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   /* Fluid too, for the same reason as the pill type: on a narrow card the gap
      between price and pills is the difference between sharing a line and not. */
   column-gap: clamp(0.25rem, 1.6cqi, 0.5rem);
@@ -1241,6 +1275,7 @@ button:focus-visible > .hover-underline-grow,
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
+  justify-content: center;
   gap: 0.4em;
   font-family: var(--font-label);
   /* Raised 2026-08-05 as part of lifting sub-11px text off the product page.
@@ -1263,6 +1298,29 @@ button:focus-visible > .hover-underline-grow,
   border: 1px solid transparent;
   border-radius: 9999px;
   padding: 0.4em 0.6em;
+}
+/* The price: centred at the foot of the card, larger (was 12px at the bottom
+   left), under a hairline. margin-top:auto sends it to the bottom, so every
+   price in a row lines up however long the titles are. ~17.6px on a computer
+   card, ~14.4px on a 2-up phone card. */
+.related-product-price {
+  margin-top: auto;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--color-outline-variant);
+  text-align: center;
+  font-family: var(--font-label);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+  color: var(--color-primary);
+  font-size: clamp(0.9rem, 0.65rem + 3cqi, 1.1rem);
+}
+/* Recently Viewed sits close above You Might Also Like, a dashed line between. */
+.product-strip--recent {
+  padding-bottom: 1.5rem;
+}
+.product-strip--recent + .product-strip {
+  border-top-style: dashed;
 }
 
 /* Gallery edge navigation (owner request 2026-08-04).
@@ -1573,6 +1631,36 @@ a.home-announcement:hover .home-announcement-arrow {
 /* Checkout summary totals (components/checkout/OrderSummary.tsx -> OrderTotals).
    Global rather than styled-jsx because the rows render from OrderSummary while
    the surrounding card is styled inside CheckoutClient's scoped block. */
+/* Cart drawer shipping drop-down + its notes (owner, 2026-12-20, mockup 3). The 16px touch-screen
+   field rule below still applies to the select on phones (no iOS zoom). */
+.cart-shipping-select {
+  min-width: 0;
+  max-width: 62%;
+  padding: 0.3rem 1.65rem 0.3rem 0.5rem;
+  border: 1px solid #d8d0c2;
+  border-radius: 0;
+  background-color: #ffffff;
+  background-image: linear-gradient(45deg, transparent 50%, #735c00 50%), linear-gradient(135deg, #735c00 50%, transparent 50%);
+  background-position: calc(100% - 13px) 50%, calc(100% - 8px) 50%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  appearance: none;
+  -webkit-appearance: none;
+  color: var(--color-on-surface);
+  font: inherit;
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+.cart-shipping-select:hover { border-color: #735c00; }
+.cart-shipping-select:active { box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.12); }
+.cart-shipping-select:focus-visible { outline: 2px solid #735c00; outline-offset: 1px; }
+.cart-shipping-note { text-wrap: pretty; margin: 0 0 0.15rem; font-size: 0.66rem; line-height: 1.35; color: #8a8170; }
+.cart-shipping-note--right { margin-top: 0.1rem; text-align: right; }
+.cart-shipping-out { margin: 0.25rem 0 0; font-size: 0.69rem; line-height: 1.4; color: var(--color-on-surface-variant); text-wrap: balance; }
+.cart-shipping-out strong { color: var(--color-on-surface); }
+
 .checkout-totals {
   display: flex;
   flex-direction: column;
@@ -1616,6 +1704,218 @@ a.home-announcement:hover .home-announcement-arrow {
 
 button:not(:disabled):not(.gold-button):not(.outline-button):active {
   filter: brightness(0.88);
+}
+
+/* ── Pulse to confirm (owner, 2026-12-20, pulse mockup 1) ─────────────────
+   lib/button-pulse.ts marks a clicked gold / outlined / dark button (the
+   :is(...) list below, kept in step with PULSE_SELECTOR there) with
+   [data-pulse] for one play: it springs back a touch past full size and a soft
+   gold ring grows out of its edge and fades. The ring is a layer drawn OUTSIDE
+   the button (box-shadow spread), so nothing around it moves. The press-in
+   while held (:active) stays as it was. Reduce motion: no spring, the ring
+   glows in place. */
+@keyframes button-pulse-pop {
+  0% { transform: scale(0.95); }
+  45% { transform: scale(1.035); }
+  100% { transform: scale(1); }
+}
+@keyframes button-pulse-ring {
+  0% { box-shadow: 0 0 0 0 rgba(220, 179, 54, 0.6); opacity: 1; }
+  70% { opacity: 0.5; }
+  100% { box-shadow: 0 0 0 14px rgba(220, 179, 54, 0); opacity: 0; }
+}
+@keyframes button-pulse-glow {
+  0% { box-shadow: 0 0 0 4px rgba(220, 179, 54, 0.55); opacity: 1; }
+  100% { box-shadow: 0 0 0 4px rgba(220, 179, 54, 0); opacity: 0; }
+}
+:is(.gold-button, .outline-button, .dark-button, .nav-cta, .hero-cta, .home-subscriber-join, .mobile-contact-bar a)[data-pulse-pos] {
+  position: relative;
+}
+:is(.gold-button, .outline-button, .dark-button, .nav-cta, .hero-cta, .home-subscriber-join, .mobile-contact-bar a)[data-pulse] {
+  animation: button-pulse-pop 420ms cubic-bezier(0.3, 1.6, 0.5, 1) backwards;
+}
+:is(.gold-button, .outline-button, .dark-button, .nav-cta, .hero-cta, .home-subscriber-join, .mobile-contact-bar a)[data-pulse]:active {
+  animation: none;
+}
+:is(.gold-button, .outline-button, .dark-button, .nav-cta, .hero-cta, .home-subscriber-join, .mobile-contact-bar a)[data-pulse]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  animation: button-pulse-ring 550ms ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.gold-button, .outline-button, .dark-button, .nav-cta, .hero-cta, .home-subscriber-join, .mobile-contact-bar a)[data-pulse] {
+    animation: none;
+  }
+  :is(.gold-button, .outline-button, .dark-button, .nav-cta, .hero-cta, .home-subscriber-join, .mobile-contact-bar a)[data-pulse]::after {
+    animation: button-pulse-glow 450ms ease-out both;
+  }
+}
+
+/* ── Wishlist heart pop (owner, 2026-12-20, heart mockup 1) ─────────────────
+   Paired with components/shop/WishlistButton.tsx. A saved heart is red on the
+   shop cards and on the product page's Save button (the button and its word
+   stay gold). Saving pops it: swell, bounce back, a ring and six red/gold
+   sparkles that fade (~0.5 s). Unsaving = back to the outline, no pop. The pop
+   only runs when the button sets data-pop, i.e. on the shopper's own save,
+   never for hearts already saved when the page loads. Reduce motion = red only. */
+.wishlist-heart {
+  position: relative;
+  display: inline-flex;
+  line-height: 0;
+}
+[aria-pressed="true"] > .wishlist-heart {
+  color: #d4344a;
+}
+.wishlist-heart::before,
+.wishlist-heart::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  pointer-events: none;
+  opacity: 0;
+}
+.wishlist-heart::before {
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  border-radius: 50%;
+  border: 2px solid #d4344a;
+}
+.wishlist-heart::after {
+  width: 4px;
+  height: 4px;
+  margin: -2px 0 0 -2px;
+  border-radius: 50%;
+  box-shadow: 0 -13px 0 #d4344a, 11.3px -6.5px 0 #dcb336, 11.3px 6.5px 0 #d4344a,
+    0 13px 0 #dcb336, -11.3px 6.5px 0 #d4344a, -11.3px -6.5px 0 #dcb336;
+}
+@keyframes wishlist-heart-pop {
+  0% { transform: scale(1); }
+  22% { transform: scale(1.38); }
+  48% { transform: scale(0.86); }
+  72% { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+@keyframes wishlist-heart-ring {
+  0% { transform: scale(0.4); opacity: 0.75; }
+  100% { transform: scale(1.7); opacity: 0; }
+}
+@keyframes wishlist-heart-dots {
+  0% { transform: scale(0.45); opacity: 0; }
+  15% { opacity: 1; }
+  100% { transform: scale(1.35); opacity: 0; }
+}
+[aria-pressed="true"] > .wishlist-heart[data-pop] > svg {
+  animation: wishlist-heart-pop 450ms cubic-bezier(0.3, 0.7, 0.4, 1) both;
+}
+[aria-pressed="true"] > .wishlist-heart[data-pop]::before {
+  animation: wishlist-heart-ring 420ms ease-out both;
+}
+[aria-pressed="true"] > .wishlist-heart[data-pop]::after {
+  animation: wishlist-heart-dots 520ms ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  [aria-pressed="true"] > .wishlist-heart[data-pop] > svg,
+  [aria-pressed="true"] > .wishlist-heart[data-pop]::before,
+  [aria-pressed="true"] > .wishlist-heart[data-pop]::after {
+    animation: none;
+  }
+}
+
+/* ── Add to Cart celebration (owner, 2026-12-20, cart mockup 1, option A + C) ──
+   Paired with components/shop/CartButton.tsx (button icon), CartContext
+   celebrateAdd() and components/layout/SiteHeader.tsx (header cart + badge).
+   1. The tapped button's cart icon crouches, jumps, backflips and lands
+      (800 ms). Only while the button is pressed (= in the cart) and only on the
+      shopper's own add: the span is re-keyed per add, so it plays once.
+   2. 260 ms later the header cart does a smaller flip; it lands at ~780 ms.
+   3. The badge keeps the old number until that landing, then shows the new one
+      and pops (or pops in, on the first piece).
+   Jumps are % of the icon's own box, so the small shop-card icon jumps less.
+   The pulse-to-confirm ring still plays on the button. Reduce motion: no
+   movement, the badge simply shows the new number. */
+.cart-flip-icon {
+  position: relative;
+  display: inline-flex;
+  line-height: 0;
+  transform-origin: 50% 50%;
+}
+@keyframes cart-icon-backflip {
+  0% { transform: translateY(0) rotate(0deg) scale(1, 1); animation-timing-function: ease-out; }
+  8.75% { transform: translateY(8%) rotate(0deg) scale(1.14, 0.8); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }
+  37.5% { transform: translateY(-130%) rotate(-200deg) scale(1, 1); animation-timing-function: ease-in; }
+  65% { transform: translateY(0) rotate(-360deg) scale(1, 1); animation-timing-function: ease-out; }
+  72.5% { transform: translateY(6%) rotate(-360deg) scale(1.16, 0.8); animation-timing-function: ease-out; }
+  86.25% { transform: translateY(0) rotate(-360deg) scale(0.95, 1.06); animation-timing-function: ease-in-out; }
+  100% { transform: translateY(0) rotate(-360deg) scale(1, 1); }
+}
+@keyframes cart-header-backflip {
+  0% { transform: translateY(0) rotate(0deg) scale(1, 1); animation-timing-function: ease-out; }
+  8.75% { transform: translateY(8%) rotate(0deg) scale(1.14, 0.8); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }
+  37.5% { transform: translateY(-60%) rotate(-200deg) scale(1, 1); animation-timing-function: ease-in; }
+  65% { transform: translateY(0) rotate(-360deg) scale(1, 1); animation-timing-function: ease-out; }
+  72.5% { transform: translateY(6%) rotate(-360deg) scale(1.16, 0.8); animation-timing-function: ease-out; }
+  86.25% { transform: translateY(0) rotate(-360deg) scale(0.95, 1.06); animation-timing-function: ease-in-out; }
+  100% { transform: translateY(0) rotate(-360deg) scale(1, 1); }
+}
+@keyframes cart-badge-pop {
+  0% { transform: scale(1); animation-timing-function: ease-out; }
+  33% { transform: scale(1.55); animation-timing-function: ease-in-out; }
+  66% { transform: scale(0.88); animation-timing-function: ease-in-out; }
+  100% { transform: scale(1); }
+}
+@keyframes cart-badge-pop-in {
+  0% { transform: scale(0); }
+  1% { transform: scale(0.2); animation-timing-function: ease-out; }
+  37% { transform: scale(1.5); animation-timing-function: ease-in-out; }
+  68% { transform: scale(0.88); animation-timing-function: ease-in-out; }
+  100% { transform: scale(1); }
+}
+@keyframes cart-badge-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes cart-badge-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+[aria-pressed="true"] > .cart-flip-icon[data-flip] {
+  animation: cart-icon-backflip 800ms linear both;
+}
+.cart-flip-icon--header[data-flip] {
+  animation: cart-header-backflip 800ms linear 260ms both;
+}
+.site-header-count-badge[data-celebrate] {
+  animation: cart-badge-pop 360ms linear 780ms backwards;
+}
+.site-header-count-badge[data-celebrate][data-from-zero] {
+  animation-name: cart-badge-pop-in;
+}
+.cart-badge-old {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: cart-badge-out 1ms linear 780ms both;
+}
+.cart-badge-new {
+  animation: cart-badge-in 1ms linear 780ms both;
+}
+@media (prefers-reduced-motion: reduce) {
+  [aria-pressed="true"] > .cart-flip-icon[data-flip],
+  .cart-flip-icon--header[data-flip],
+  .site-header-count-badge[data-celebrate],
+  .cart-badge-new {
+    animation: none;
+  }
+  .cart-badge-old {
+    display: none;
+  }
 }
 
 /* ── Route progress bar ────────────────────────────────────────────────────
@@ -1827,6 +2127,152 @@ body:has([data-site-header]) .route-progress {
   border-color: var(--color-primary);
   outline: 2px solid color-mix(in srgb, var(--color-primary) 25%, transparent);
   outline-offset: 1px;
+}
+
+/* ── Address suggestions (owner, 2026-12-20, address mockup 1) ──
+   components/checkout/AddressAutocompleteInput.tsx. The list hangs under the
+   Street Address box; a picked address tints the boxes it filled gold with a
+   tick until the shopper changes them. */
+.address-suggest {
+  position: relative;
+}
+.address-suggest > .form-field.address-suggest__input--open {
+  border-bottom-left-radius: 4px;
+  border-bottom-right-radius: 4px;
+}
+.address-suggest__list {
+  position: absolute;
+  z-index: 40;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  background: #ffffff;
+  border: 1px solid #d9cfb9;
+  border-radius: var(--radius-lg);
+  box-shadow: 0 18px 40px rgba(42, 34, 12, 0.16);
+  overflow: hidden;
+  text-align: left;
+}
+.address-suggest__list[hidden] {
+  display: none;
+}
+.address-suggest__option {
+  display: flex;
+  gap: 0.625rem;
+  align-items: flex-start;
+  padding: 0.6rem 0.85rem;
+  border-top: 1px solid #f1ece2;
+  cursor: pointer;
+}
+.address-suggest__option:first-child {
+  border-top: 0;
+}
+.address-suggest__option.is-active {
+  background: #fbf5e2;
+  box-shadow: inset 3px 0 0 #b5890c;
+}
+.address-suggest__pin {
+  color: #8a6d00;
+  display: inline-flex;
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+.address-suggest__text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.address-suggest__main {
+  font-size: 0.875rem;
+  color: var(--color-on-surface);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.address-suggest__main b {
+  font-weight: 700;
+}
+.address-suggest__secondary {
+  font-size: 0.74rem;
+  color: #6b634f;
+}
+.address-suggest__manual {
+  display: flex;
+  width: 100%;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.6rem 0.85rem;
+  border: 0;
+  border-top: 1px solid #efe8d8;
+  background: #fcfbf8;
+  font: inherit;
+  font-size: 0.78rem;
+  color: var(--color-on-surface-variant);
+  text-align: left;
+  cursor: pointer;
+}
+.address-suggest__manual u {
+  color: var(--color-primary);
+  font-weight: 700;
+  text-decoration-color: #c9a227;
+  text-underline-offset: 2px;
+}
+.address-suggest__manual:hover,
+.address-suggest__manual:focus-visible {
+  background: #fbf5e2;
+}
+.address-suggest__powered {
+  display: flex;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: 0.25rem;
+  padding: 0.3rem 0.7rem 0.4rem;
+  font-size: 0.66rem;
+  color: #6b634f;
+  border-top: 1px solid #f4efe5;
+  background: #fcfbf8;
+}
+.address-filled {
+  position: relative;
+}
+.address-filled.is-filled > .form-field,
+.address-filled.is-filled > .address-suggest > .form-field {
+  background: #fffbea;
+  border-color: #e2c35a;
+  padding-right: 2.2rem;
+}
+.address-filled.is-filled.is-select > .form-field {
+  padding-right: 3.6rem;
+}
+.address-filled.is-filled::after {
+  content: '';
+  position: absolute;
+  right: 0.85rem;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  transform: translateY(-50%);
+  background: #8a6d00;
+  pointer-events: none;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.address-filled.is-filled.is-select::after {
+  right: 2.3rem;
+}
+.address-filled-note {
+  display: inline-flex;
+  gap: 0.375rem;
+  align-items: center;
+  align-self: flex-start;
+  margin: 0;
+  font-size: 0.75rem;
+  color: #5c4a00;
+  background: #fbf3d6;
+  border: 1px solid #ecd78f;
+  border-radius: 999px;
+  padding: 0.35rem 0.75rem;
 }
 
 /* Checkout pay box (PayPal Advanced Checkout, 2026-10-28 —

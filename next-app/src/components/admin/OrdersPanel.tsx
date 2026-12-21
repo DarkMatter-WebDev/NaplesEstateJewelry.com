@@ -14,6 +14,8 @@ import { buildAddressObject, generateOrderNumber, getProductImages, getProductMe
 import { calculateFlSalesTax, isFloridaState } from '@/lib/checkout-pricing';
 import { adminGetManualOrderProducts, adminUpdateProductsStatus } from '@/app/actions/admin-products';
 import { AppIcon } from '@/components/AppIcon';
+import AddressAutocompleteInput, { AutofilledBox, AutofilledNote } from '@/components/checkout/AddressAutocompleteInput';
+import type { AddressPick } from '@/lib/address-autocomplete';
 import { removeOrderPickupFiles } from '@/components/admin/pickup/pickup-client';
 import { EMPTY_SELECTION, bulkDeleteConfirmText, bulkDeleteLabel, selectionState, toggleAll, toggleId } from '@/lib/trash-selection';
 import {
@@ -118,6 +120,8 @@ export default function OrdersPanel({
   const [productSearch, setProductSearch] = useState('');
   const [showAllProductMatches, setShowAllProductMatches] = useState(false);
   const [form, setForm] = useState<FormState>(emptyForm);
+  // Address suggestions (2026-12-20 (20)): the pick that filled the boxes, for the gold tint.
+  const [addressPick, setAddressPick] = useState<AddressPick | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<Order | null>(null);
@@ -1187,23 +1191,51 @@ export default function OrdersPanel({
                   <div className="mt-3 grid md:grid-cols-2 gap-3">
                     <label className="grid gap-1 md:col-span-2">
                       <span className="form-label">Address Line 1</span>
-                      <input className="form-field" placeholder="Street address" value={form.address_line1} onChange={(e) => setForm({ ...form, address_line1: e.target.value })} />
+                      <AutofilledBox on={!!addressPick && form.address_line1 === addressPick.line1}>
+                        <AddressAutocompleteInput
+                          id="manual-order-address1"
+                          autoComplete="off"
+                          isEs={false}
+                          placeholder="Start typing the street address"
+                          value={form.address_line1}
+                          onChange={(line1) => setForm((c) => ({ ...c, address_line1: line1 }))}
+                          onPick={(a) => {
+                            setAddressPick(a);
+                            setForm((c) => ({
+                              ...c,
+                              address_line1: a.line1,
+                              address_line2: a.line2 || c.address_line2,
+                              city: a.city || c.city,
+                              state: a.state || c.state,
+                              postal_code: a.zip || c.postal_code,
+                            }));
+                          }}
+                          focusAfterPickId="manual-order-address2"
+                        />
+                      </AutofilledBox>
                     </label>
                     <label className="grid gap-1 md:col-span-2">
                       <span className="form-label">Address Line 2</span>
-                      <input className="form-field" placeholder="Apartment, suite, or unit" value={form.address_line2} onChange={(e) => setForm({ ...form, address_line2: e.target.value })} />
+                      <input id="manual-order-address2" className="form-field" placeholder="Apartment, suite, or unit" value={form.address_line2} onChange={(e) => setForm({ ...form, address_line2: e.target.value })} />
                     </label>
                     <label className="grid gap-1">
                       <span className="form-label">City</span>
-                      <input className="form-field" placeholder="City" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} />
+                      <AutofilledBox on={!!addressPick?.city && form.city === addressPick.city}>
+                        <input className="form-field" placeholder="City" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} />
+                      </AutofilledBox>
                     </label>
                     <label className="grid gap-1">
                       <span className="form-label">State</span>
-                      <input className="form-field" placeholder="State" value={form.state} onChange={(e) => setForm({ ...form, state: e.target.value })} />
+                      <AutofilledBox on={!!addressPick?.state && form.state === addressPick.state}>
+                        <input className="form-field" placeholder="State" value={form.state} onChange={(e) => setForm({ ...form, state: e.target.value })} />
+                      </AutofilledBox>
                     </label>
                     <label className="grid gap-1">
                       <span className="form-label">Postal Code</span>
-                      <input className="form-field" placeholder="Postal code" value={form.postal_code} onChange={(e) => setForm({ ...form, postal_code: e.target.value })} />
+                      <AutofilledBox on={!!addressPick?.zip && form.postal_code === addressPick.zip}>
+                        <input className="form-field" placeholder="Postal code" value={form.postal_code} onChange={(e) => setForm({ ...form, postal_code: e.target.value })} />
+                      </AutofilledBox>
+                      <AutofilledNote isEs={false} show={!!addressPick && form.address_line1 === addressPick.line1 && form.city === addressPick.city} />
                     </label>
                     <label className="grid gap-1">
                       <span className="form-label">Country</span>

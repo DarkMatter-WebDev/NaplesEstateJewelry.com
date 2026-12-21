@@ -93,3 +93,30 @@ export function getWholeThumbnailScrollLeft(
   const leadingCardCount = Math.max(0, Math.floor((visibleCount - 2) / 2));
   return targetContentLeft - inlinePadding - leadingCardCount * (itemWidth + gap);
 }
+
+/**
+ * Where a thumbnail strip should come to rest after the shopper pushed it
+ * sideways by hand (trackpad, Shift + wheel, finger drag): the nearest scroll
+ * position at which a thumbnail's left edge sits exactly at the strip's start,
+ * so no frame is left cut at either end (owner, 2026-12-20, thumbnail mockup 1).
+ *
+ * `cardOffsets` are each thumbnail's left edge minus the strip's left edge, in
+ * CSS px, as measured now. Returns null when the strip is already lined up.
+ */
+export function getSettledThumbnailScrollLeft(
+  scrollLeft: number,
+  cardOffsets: readonly number[],
+  inlinePadding: number,
+  maxScrollLeft: number,
+): number | null {
+  if (cardOffsets.length === 0) return null;
+  const candidates = cardOffsets
+    .map((offset) => scrollLeft + offset - inlinePadding)
+    .filter((left) => left >= -0.5 && left <= maxScrollLeft + 0.5);
+  if (candidates.length === 0) return null;
+  const nearest = candidates.reduce((best, left) => (
+    Math.abs(left - scrollLeft) < Math.abs(best - scrollLeft) ? left : best
+  ));
+  const target = Math.min(maxScrollLeft, Math.max(0, nearest));
+  return Math.abs(target - scrollLeft) < 0.5 ? null : target;
+}

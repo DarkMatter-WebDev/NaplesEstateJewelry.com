@@ -16,7 +16,7 @@ interface Props {
 // (lib/ads-tracking.ts) replaced the "no Google tag was found" statement.
 // 2026-10-27: Anthropic reads an uploaded tax-exempt certificate (lib/tax-exempt-ai.ts).
 // Not exported: a page file may only export what Next.js knows.
-const PRIVACY_UPDATED = 'October 27, 2026';
+const PRIVACY_UPDATED = 'December 20, 2026';
 
 export default async function PrivacyPage({ params }: Props) {
   const { locale } = await params;
@@ -63,7 +63,7 @@ export default async function PrivacyPage({ params }: Props) {
         {
           title: isEs ? 'Cookies, almacenamiento local y medición publicitaria' : 'Cookies, Local Storage, and Advertising Measurement',
           body: [
-            'The site uses essential cookies and browser storage for authentication, language routing, cart behavior, favorites, cookie notice preferences, and basic security. We also use normal hosting logs.',
+            'The site uses essential cookies and browser storage for authentication, language routing, cart behavior, favorites, recently viewed pieces (kept only in your browser, never sent to us), cookie notice preferences, and basic security. We also use normal hosting logs.',
             'We advertise on Google. If you arrive at this site by clicking one of our Google ads, the Google tag loads for your visit and sets Google Ads cookies in your browser, so Google can measure whether the ad led to a tap on our phone number, a directions request, or a form submission. Every call link still dials our regular number, and the ad click identifier is saved with any form you send us. We keep ad personalization turned off for this tag: it measures results and is not used to build advertising audiences. Visitors who do not arrive from an ad do not load the Google tag.',
             'You can switch this measurement off at any time on the Cookie Preferences page, and we honor the Global Privacy Control signal. We do not use Google Analytics, Meta Pixel, Microsoft Clarity, Hotjar, or similar behavioral tracking tools.',
           ],
@@ -75,6 +75,7 @@ export default async function PrivacyPage({ params }: Props) {
             'Netlify for website hosting, deployment, serverless/runtime infrastructure, forms, and related logs.',
             'Resend for transactional and administrative email, including inquiry and order notices.',
             'Google Maps for the embedded showroom map on our home and contact pages. The map loads from Google when you scroll to it, and Google may receive your IP address and set its own cookies under its own terms. Nothing you enter on our site is sent to it, and every address, hour, and directions link is also shown as plain text without it.',
+            'Google address suggestions when you type an address (checkout, offers, invoices, and your account). As you type a street address, what you have typed so far is sent from our server to Google so it can suggest matching U.S. addresses; picking one fills in the city, state, and ZIP. Google processes those requests under its own terms. Your name, email, phone, and payment details are never sent with them, and you can always type your address in yourself.',
             'Google Ads for measuring the results of our advertising, as described above, only for visitors who arrive from one of our ads. Google processes that data under its own terms.',
             'TradingView for the live gold, silver, and platinum price charts on our gold, silver, bullion, and live-prices pages. The charts load from TradingView, which may receive your IP address and set its own cookies under its own terms. Nothing you enter on our site is sent to it.',
             'Anthropic, an AI service, to read the printed details from a Florida tax-exempt certificate you upload at checkout, so you do not have to type them. Anthropic processes the picture under its own terms. The certificate itself is kept privately by us for our tax records.',

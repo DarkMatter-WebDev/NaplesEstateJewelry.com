@@ -116,6 +116,7 @@ export default function ThumbprintField({
   onRemove,
   reuse,
   folderSource,
+  viewOnly = false,
 }: {
   /** What to show: an object URL for a print not uploaded yet, or a signed link. */
   previewUrl: string | null;
@@ -133,6 +134,8 @@ export default function ThumbprintField({
    * default and takes the same buttons as always.
    */
   reuse?: { from: string; onReuse: () => void; busy?: boolean };
+  /** A saved receipt opened from the Log (owner, 2026-12-20): the print shows, its buttons come with Edit. */
+  viewOnly?: boolean;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [viewing, setViewing] = useState(false);
@@ -267,7 +270,9 @@ export default function ThumbprintField({
           ? `In the SecuGen window: File → Save Image (BMP), into "${watch.folder.name}". It will appear here by itself.`
           : offerReuse
             ? `On file from ${reuse?.from} — take a fresh one for this receipt, or re-use it.`
-            : "Kept with this receipt. Not printed on the seller's copy.",
+            : viewOnly && !has
+              ? 'None on this receipt. Press Edit to add one.'
+              : "Kept with this receipt. Not printed on the seller's copy.",
         ok: true,
       };
 
@@ -303,27 +308,31 @@ export default function ThumbprintField({
           )}
         </div>
       </div>
-      {canWatch && (waiting ? (
-        <button type="button" className={buttonClass} style={buttonStyle} onClick={() => setWatch(null)}>
-          Stop
-        </button>
-      ) : (
-        <button type="button" className={buttonClass} style={buttonStyle} disabled={working} onClick={() => void startWaiting()}>
-          {has ? 'Take again' : 'Wait for a print'}
-        </button>
-      ))}
-      <button type="button" className={buttonClass} style={buttonStyle} disabled={working} onClick={() => fileRef.current?.click()}>
-        Choose a file
-      </button>
-      {offerReuse && reuse && (
-        <button type="button" className={buttonClass} style={buttonStyle} disabled={working || reuse.busy} onClick={reuse.onReuse} title={`Copy the thumbprint from ${reuse.from} to this receipt`}>
-          {reuse.busy ? 'Copying…' : 'Re-use last print'}
-        </button>
-      )}
-      {has && (
-        <button type="button" className="brs-strip-remove text-xs underline" style={{ color: '#746b5b' }} disabled={working} onClick={onRemove}>
-          Remove
-        </button>
+      {!viewOnly && (
+        <>
+          {canWatch && (waiting ? (
+            <button type="button" className={buttonClass} style={buttonStyle} onClick={() => setWatch(null)}>
+              Stop
+            </button>
+          ) : (
+            <button type="button" className={buttonClass} style={buttonStyle} disabled={working} onClick={() => void startWaiting()}>
+              {has ? 'Take again' : 'Wait for a print'}
+            </button>
+          ))}
+          <button type="button" className={buttonClass} style={buttonStyle} disabled={working} onClick={() => fileRef.current?.click()}>
+            Choose a file
+          </button>
+          {offerReuse && reuse && (
+            <button type="button" className={buttonClass} style={buttonStyle} disabled={working || reuse.busy} onClick={reuse.onReuse} title={`Copy the thumbprint from ${reuse.from} to this receipt`}>
+              {reuse.busy ? 'Copying…' : 'Re-use last print'}
+            </button>
+          )}
+          {has && (
+            <button type="button" className="brs-strip-remove text-xs underline" style={{ color: '#746b5b' }} disabled={working} onClick={onRemove}>
+              Remove
+            </button>
+          )}
+        </>
       )}
       <input ref={fileRef} type="file" accept="image/*,.bmp" className="hidden" onChange={onFile} />
 

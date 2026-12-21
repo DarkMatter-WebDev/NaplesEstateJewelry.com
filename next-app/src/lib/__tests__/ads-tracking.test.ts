@@ -425,8 +425,9 @@ describe('ads tracking: the notice, the switch and the legal pages say what the 
       expect(source).toMatch(/dials our regular number/);
     }
     expect(cookiesEn).toContain('October 2, 2026');
-    // Privacy was dated again 2026-10-27 (the tax-exempt certificate read).
-    expect(privacyEn).toContain('October 27, 2026');
+    // Privacy was dated again 2026-10-27 (the tax-exempt certificate read),
+    // then 2026-12-20 (Google address suggestions at checkout).
+    expect(privacyEn).toContain('December 20, 2026');
     expect(privacyEn).toContain('Visitors who do not arrive from an ad do not load the Google tag.');
     expect(privacyEn).toContain('TradingView');
     expect(cookiesEn).toContain('nej_gclid');
@@ -439,7 +440,7 @@ describe('ads tracking: the notice, the switch and the legal pages say what the 
     expect(spanish).toContain('nej_gclid');
     expect(spanish).toContain("updated: UPDATED_ADS_MEASUREMENT");
     expect(spanish.match(/UPDATED_ADS_MEASUREMENT/g)?.length).toBe(2); // the constant + cookie-preferences
-    expect(spanish).toContain('updated: UPDATED_TAX_EXEMPT'); // privacy, 2026-10-27
+    expect(spanish).toContain('updated: UPDATED_ADDRESS_SUGGESTIONS'); // privacy, 2026-12-20
   });
 });
 
