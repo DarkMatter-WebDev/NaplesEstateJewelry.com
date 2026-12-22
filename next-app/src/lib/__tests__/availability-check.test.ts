@@ -211,7 +211,7 @@ describe('wiring guards', () => {
     const button = read('src/components/shop/CartButton.tsx');
     const branch = button.slice(
       button.indexOf('if (item.checkFirst && canPurchase && !inCart)'),
-      button.indexOf("if (variant === 'detail') {\n    return (\n      <div"),
+      button.indexOf("if (variant === 'detail' || variant === 'bar') {\n    return (\n      <div"),
     );
     // Only the grid's first card writes the stylesheet; this branch can be that card.
     expect(branch).toContain('{includeCardStyles && <CardButtonStyles />}');

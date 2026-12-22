@@ -54,6 +54,7 @@ import TestimonialsSection from '@/components/home/TestimonialsSection';
 import { createServiceClient } from '@/lib/supabase/service';
 import { getProductVideo, toPublicProductVideo } from '@/lib/product-video-store';
 import { AppIcon } from '@/components/AppIcon';
+import ProductStickyBar from '@/components/shop/ProductStickyBar';
 
 interface Props {
   params: Promise<{ locale: string; id: string }>;
@@ -816,7 +817,12 @@ export default async function ProductDetailPage({ params, searchParams }: Props)
                 )}
                 {isPurchasable ? (
                   <>
-                  <div className={`product-cta-grid mt-3${checkFirst ? ' product-cta-grid-check' : ''}`}>
+                  {/* data-sticky-bar-anchor: the sticky bar (ProductStickyBar) shows once the LAST
+                      button block is under the header — Make an Offer's row when there is one. */}
+                  <div
+                    className={`product-cta-grid mt-3${checkFirst ? ' product-cta-grid-check' : ''}`}
+                    data-sticky-bar-anchor={p.accepts_offers === true ? undefined : ''}
+                  >
                     {/* Check Availability (owner, 2026-11-05, mockup 1): a piece
                         another dealer holds is never added to a cart — the
                         buyer asks first, no payment, and pays through the Buy
@@ -860,7 +866,7 @@ export default async function ProductDetailPage({ params, searchParams }: Props)
                   )}
                   </>
                 ) : (
-                  <div className="product-cta-grid product-cta-grid-pair mt-3">
+                  <div className="product-cta-grid product-cta-grid-pair mt-3" data-sticky-bar-anchor="">
                     <Link href={`${contactHref}?item=${encodeURIComponent(p.title)}`} rel="nofollow" className="outline-button">
                       {isEs ? 'Consultar pieza similar' : 'Inquire about a similar piece'}
                     </Link>
@@ -873,7 +879,7 @@ export default async function ProductDetailPage({ params, searchParams }: Props)
                     "Accept offers" box is ticked, full width UNDER the four
                     buttons so the row above is unchanged. lib/offers.ts. */}
                 {isPurchasable && p.accepts_offers === true && (
-                  <div className="product-offer-row mt-2">
+                  <div className="product-offer-row mt-2" data-sticky-bar-anchor="">
                     <Link
                       href={`${localePrefix}/offer/${encodeURIComponent(p.id)}`}
                       rel="nofollow"
@@ -1164,6 +1170,18 @@ export default async function ProductDetailPage({ params, searchParams }: Props)
         {/* Curated Google reviews — same list as the homepage (2026-08-04) */}
         <TestimonialsSection locale={locale} compact />
       </main>
+      {/* Sticky action bar (owner, 2026-12-21 (9), version A). */}
+      <ProductStickyBar
+        title={title}
+        image={productImages[0] ?? null}
+        cartItem={cartItem}
+        wishlistItem={wishlistItem}
+        price={{ product: pricedFields(p), initialSpot: spotData, hideSoldItemPrices: visibility.hideSoldItemPrices }}
+        isPurchasable={isPurchasable}
+        offerHref={isPurchasable && p.accepts_offers === true ? `${localePrefix}/offer/${encodeURIComponent(p.id)}` : null}
+        inquireHref={`${contactHref}?item=${encodeURIComponent(p.title)}`}
+        locale={locale}
+      />
       <SiteFooter locale={locale} />
     </>
   );

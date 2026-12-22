@@ -301,7 +301,16 @@ export default function ShopProductGrid({ products, spotData, locale, hideSoldIt
   }
 
   return (
-    <div ref={containerRef} className="shop-product-grid grid gap-2 sm:gap-5" data-shop-reflow="gallery" data-reflow-ids={reflowIds}>
+    // alignContent 'start': the filter reflow holds the old grid height for a moment
+    // (lib/shop-reflow.ts); without it the rows stretch to fill that height and a lone
+    // card grows as tall as the old grid, then squeezes back (2026-12-21 (7)).
+    <div
+      ref={containerRef}
+      className="shop-product-grid grid gap-2 sm:gap-5"
+      style={{ alignContent: 'start' }}
+      data-shop-reflow="gallery"
+      data-reflow-ids={reflowIds}
+    >
       {products.map((product, index) => (
         <ProductCard
           key={product.id}

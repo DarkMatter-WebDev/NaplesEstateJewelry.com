@@ -108,9 +108,14 @@ describe('shop reflow wiring', () => {
     expect(pagination.match(/reflow: false/g)?.length).toBe(2);
   });
 
+  it('the gallery rows keep their own height while the old grid height is held (no stretched lone card)', () => {
+    const grid = read('components/shop/ShopProductGrid.tsx');
+    expect(grid).toMatch(/className="shop-product-grid grid[^"]*"\s+style=\{\{ alignContent: 'start' \}\}/);
+  });
+
   it('both the gallery and the list mark their cards and play after each new list', () => {
     const grid = read('components/shop/ShopProductGrid.tsx');
-    expect(grid).toContain('data-shop-reflow="gallery" data-reflow-ids={reflowIds}');
+    expect(grid).toMatch(/data-shop-reflow="gallery"\s+data-reflow-ids=\{reflowIds\}/);
     expect(grid).toContain('data-shop-reflow="list" data-reflow-ids={reflowIds}');
     expect(grid).toContain('if (containerRef.current) playShopReflow(containerRef.current, view);');
     expect(grid).toContain('}, [reflowIds, view]);');

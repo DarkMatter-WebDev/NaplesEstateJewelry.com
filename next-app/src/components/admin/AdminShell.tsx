@@ -95,6 +95,7 @@ import {
 import { AppIcon } from '@/components/AppIcon';
 import { resolvePriceChip, type PriceChipInput } from '@/lib/marketplace-price-chip';
 import { onLayoutAffectingResize } from '@/lib/viewport-resize';
+import { hasInternalDetails, parseCostInput, resolveInternalFields } from '@/lib/product-internal-notes';
 
 // Quick Fill is removed from the editor UI for now. The parser and panel still
 // live in this file behind the flag so it can be restored without a backup copy.
@@ -1124,6 +1125,12 @@ export default function AdminShell({ initialProducts, userEmail, spotData, local
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState<ReturnType<typeof emptyProduct> | null>(null);
   const [isNew, setIsNew] = useState(false);
+  // "Internal notes — admin only" box (lib/product-internal-notes.ts). null = follow the
+  // item (ticked when it already has a note or a cost). Reset by every path that opens
+  // an item: new, edit, duplicate, clone.
+  const [internalBoxTicked, setInternalBoxTicked] = useState<boolean | null>(null);
+  const internalBoxOpen = internalBoxTicked ?? hasInternalDetails(editing);
+  const [costDraft, setCostDraft] = useState<string | null>(null);
   const [quickAddMode, setQuickAddMode] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
@@ -1948,6 +1955,8 @@ export default function AdminShell({ initialProducts, userEmail, spotData, local
       ? Math.max(...sourceProducts.map(p => p.sort_order ?? 0)) + 1
       : 1;
     setInventoryNumberManual(false);
+    setInternalBoxTicked(null);
+    setCostDraft(null);
     setEditing({ ...emptyProduct(), inventory_number: getNextInventoryNumber(sourceProducts), sort_order: autoOrder });
     setIsNew(true);
   }
@@ -2038,6 +2047,8 @@ export default function AdminShell({ initialProducts, userEmail, spotData, local
       copy.inventory_number ??
       getDisplayedInventoryNumber(copy, products) ??
       getNextInventoryNumber(products, copy.id);
+    setInternalBoxTicked(null);
+    setCostDraft(null);
     setEditing({ ...copy, inventory_number: autoInventoryNumber });
     setIsNew(false);
   }
@@ -2817,6 +2828,9 @@ export default function AdminShell({ initialProducts, userEmail, spotData, local
                       sort_order: products.length > 0
                         ? Math.max(...products.map(p => p.sort_order ?? 0)) + 1
                         : 1,
+                      // A copy is a different piece: its private note and cost start empty.
+                      internal_notes: null,
+                      cost_basis: null,
                     };
                     originalRef.current = null;
                     setFormErrors([]);
@@ -2824,6 +2838,8 @@ export default function AdminShell({ initialProducts, userEmail, spotData, local
                     setQuickAddMode(false);
                     setInventoryNumberManual(false);
                     setLengthInput(getProductLength(editing as Product));
+                    setInternalBoxTicked(null);
+                    setCostDraft(null);
                     setEditing(clone);
                     setIsNew(true);
                     resetUndoHistory();
@@ -3271,6 +3287,9 @@ export default function AdminShell({ initialProducts, userEmail, spotData, local
       title_es: product.title_es ? `${product.title_es} (Copia)` : null,
       status: 'draft' as ProductStatus,
       sort_order: products.length > 0 ? Math.max(...products.map(p => p.sort_order ?? 0)) + 1 : 1,
+      // A copy is a different piece: its private note and cost start empty.
+      internal_notes: null,
+      cost_basis: null,
     };
     originalRef.current = null;
     setFormErrors([]);
@@ -3283,6 +3302,8 @@ export default function AdminShell({ initialProducts, userEmail, spotData, local
     setJewelryTypeInput(nextProductType);
     setChainTypeInput(productSupportsLinkType(nextProductType) ? getProductLinkType(product) : '');
     setLengthInput(getProductLength(product));
+    setInternalBoxTicked(null);
+    setCostDraft(null);
     setEditing(copy);
     setIsNew(true);
   }
@@ -3516,7 +3537,11 @@ export default function AdminShell({ initialProducts, userEmail, spotData, local
       title_es: nextTitleEs,
       description_es: nextDescriptionEs,
       public_notes_es: nextPublicNotesEs,
-      internal_notes: foldExtraDetailsIntoInternalNotes(editing),
+      // Unticked "Internal notes" box = both private fields cleared on Save.
+      ...((internal) => ({
+        internal_notes: foldExtraDetailsIntoInternalNotes({ ...editing, internal_notes: internal.internal_notes }),
+        cost_basis: internal.cost_basis,
+      }))(resolveInternalFields(editing, internalBoxOpen)),
     };
     const originalProductId = originalRef.current?.id ?? payload.id;
     const originalImageUrls = originalRef.current
@@ -6508,6 +6533,70 @@ export default function AdminShell({ initialProducts, userEmail, spotData, local
                     onChange={(e) => setEditing({ ...editing, public_notes_es: e.target.value })} />
                   </ClearableField>
                 </div>
+              </div>
+
+              {/* Internal notes + My cost (owner, 2026-12-21 (8), option B). ADMIN ONLY:
+                  private columns internal_notes / cost_basis — never readable by shoppers or
+                  customer accounts, never in a channel feed. Unticked = both cleared on Save. */}
+              <div className="flex flex-col gap-3">
+                <label className="flex items-center gap-2 text-sm" style={{ color: 'var(--color-on-surface-variant)' }}>
+                  <input
+                    type="checkbox"
+                    checked={internalBoxOpen}
+                    onChange={(e) => setInternalBoxTicked(e.target.checked)}
+                    style={{ accentColor: 'var(--color-primary)' }}
+                  />
+                  <AppIcon name="lock" style={{ fontSize: '0.95rem' }} />
+                  Internal notes <span style={{ color: '#8b8370' }}>— admin only</span>
+                </label>
+                {internalBoxOpen && (
+                  <div className="flex flex-col gap-3 pl-3.5" style={{ borderLeft: '3px solid #d9c27a' }}>
+                    <div>
+                      <label className="form-label" htmlFor="product-internal-notes">
+                        Internal notes{' '}
+                        <span className="ml-1 rounded-full px-1.5 py-0.5 text-[0.55rem] tracking-[0.08em]" style={{ background: '#1a1c1c', color: '#e9c349' }}>Only admin sees this</span>
+                      </label>
+                      <textarea
+                        id="product-internal-notes"
+                        rows={3}
+                        className="form-field w-full resize-y"
+                        style={{ background: '#fffbea', borderColor: '#d9c27a' }}
+                        placeholder="What you paid, who it came from, your lowest price…"
+                        value={editing.internal_notes ?? ''}
+                        onChange={(e) => setEditing({ ...editing, internal_notes: e.target.value })}
+                      />
+                      <p className="mt-1 text-[0.7rem] leading-snug" style={{ color: 'var(--color-on-surface-variant)' }}>
+                        Never shown on the site, in emails, on eBay, Etsy, Instagram/Facebook or to signed-in customers. Untick the box to clear it on Save.
+                      </p>
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-[13rem_minmax(0,1fr)] sm:items-start">
+                      <div>
+                        <label className="form-label" htmlFor="product-cost-basis">
+                          My cost{' '}
+                          <span className="ml-1 rounded-full px-1.5 py-0.5 text-[0.55rem] tracking-[0.08em]" style={{ background: '#1a1c1c', color: '#e9c349' }}>Only admin sees this</span>
+                        </label>
+                        <input
+                          id="product-cost-basis"
+                          type="text"
+                          inputMode="decimal"
+                          className="form-field w-full"
+                          style={{ background: '#fffbea', borderColor: '#d9c27a' }}
+                          placeholder="$"
+                          value={costDraft ?? (editing.cost_basis != null ? String(editing.cost_basis) : '')}
+                          onChange={(e) => {
+                            setCostDraft(e.target.value);
+                            setEditing({ ...editing, cost_basis: parseCostInput(e.target.value) });
+                          }}
+                        />
+                      </div>
+                      <p className="text-[0.7rem] leading-snug sm:mt-6" style={{ color: costDraft && editing.cost_basis == null ? '#b3261e' : 'var(--color-on-surface-variant)' }}>
+                        {costDraft && editing.cost_basis == null
+                          ? 'Type a dollar amount, e.g. 340.'
+                          : <>Fills in <b>Your cost</b> on the Offers page, so an offer shows how far it is over or under what you paid.</>}
+                      </p>
+                    </div>
+                  </div>
+                )}
               </div>
               </div>
 

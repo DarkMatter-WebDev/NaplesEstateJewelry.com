@@ -9,7 +9,8 @@ import { AppIcon } from '@/components/AppIcon';
 
 interface Props {
   item: CartItem;
-  variant?: 'card' | 'detail' | 'icon' | 'list';
+  /** 'bar' = the product page sticky bar (ProductStickyBar): the detail look, no quantity stepper, adds one. */
+  variant?: 'card' | 'detail' | 'icon' | 'list' | 'bar';
   locale?: string;
   includeCardStyles?: boolean;
 }
@@ -64,7 +65,7 @@ export default function CartButton({ item, variant = 'card', locale = 'en', incl
   if (item.checkFirst && canPurchase && !inCart) {
     const href = `${isEs ? '/es' : ''}/availability/${encodeURIComponent(item.id)}`;
     if (variant === 'icon') return null;
-    if (variant === 'detail') {
+    if (variant === 'detail' || variant === 'bar') {
       return (
         <Link href={href} rel="nofollow" className="gold-button detail-cart-button flex items-center gap-2">
           {isEs ? 'Consultar disponibilidad' : 'Check Availability'}
@@ -117,10 +118,10 @@ export default function CartButton({ item, variant = 'card', locale = 'en', incl
     );
   }
 
-  if (variant === 'detail') {
+  if (variant === 'detail' || variant === 'bar') {
     return (
       <div className="flex flex-wrap items-center gap-3">
-        {!inCart && canPurchase && stockCap > 1 && (
+        {variant === 'detail' && !inCart && canPurchase && stockCap > 1 && (
           <QuantityStepper value={detailQty} max={stockCap} onChange={setDetailQty} isEs={isEs} />
         )}
         <button
@@ -130,11 +131,19 @@ export default function CartButton({ item, variant = 'card', locale = 'en', incl
           className={inCart ? 'gold-button detail-cart-button cart-in-gold flex items-center gap-2' : 'gold-button detail-cart-button flex items-center gap-2'}
           style={!inCart && !canPurchase ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
           aria-pressed={inCart}
+          aria-label={variant === 'bar' && isEs && canPurchase && !inCart ? 'Agregar al carrito' : undefined}
         >
           <span key={flip} className="cart-flip-icon" data-flip={flip > 0 ? '' : undefined} aria-hidden="true">
             <AppIcon name={inCart ? 'remove_shopping_cart' : 'add_shopping_cart'}  style={{ fontSize: '16px', lineHeight: 1 }} />
           </span>
-          {inCart
+          {variant === 'bar' && isEs && canPurchase && !inCart ? (
+            // Sticky bar, Spanish: the long label shrinks in place to "Agregar" on
+            // phones under 400px (globals.css .cart-bar-label-*), so the price keeps its room.
+            <>
+              <span className="cart-bar-label-full">Agregar al carrito</span>
+              <span className="cart-bar-label-short" aria-hidden="true">Agregar</span>
+            </>
+          ) : inCart
             ? (isEs ? 'En el carrito' : 'In Cart')
             : canPurchase ? (isEs ? 'Agregar al carrito' : 'Add to Cart') : (isEs ? 'No disponible' : 'Unavailable')}
         </button>
