@@ -1,27 +1,26 @@
 // Product page sticky action bar (owner, 2026-12-21 (9), mockup sticky-bar-1, version A).
 //
-// The bar shows only while the page's own buttons (the element marked
-// `data-sticky-bar-anchor`) are scrolled up under the fixed header, and hides
-// again once the footer comes into view, so the same buttons are never on
-// screen twice and the footer is never covered.
+// The bar comes in once the page's main button — the first button of the element
+// marked `data-sticky-bar-anchor` (Add to Cart / Check Availability / Inquire) — is
+// half under the fixed header, and leaves when it is more than half back.
+// 2026-12-21 (11), owner: start "a little bit sooner" (it used to wait for the
+// LAST button block, Make an Offer's row, to be fully gone), and stay "all the way
+// to the bottom" (it used to step aside at the footer; a spacer after the footer
+// now keeps the footer's last line clear of it).
 
 export const STICKY_BAR_ANCHOR_ATTR = 'data-sticky-bar-anchor';
 
 export type StickyBarGeometry = {
-  /** Bottom edge of the page's own button block, in viewport px. */
-  anchorBottom: number;
+  /** Top and bottom edges of the page's main button, in viewport px. */
+  buttonTop: number;
+  buttonBottom: number;
   /** Bottom edge of the fixed site header, in viewport px (0 when none). */
   headerBottom: number;
-  /** Top edge of the site footer, in viewport px (Infinity when none). */
-  footerTop: number;
-  viewportHeight: number;
 };
 
-/** True once the buttons have gone under the header, until the footer appears. */
+/** True once the main button is at least half under the header — all the way to the bottom of the page. */
 export function stickyBarShouldShow(g: StickyBarGeometry): boolean {
-  const buttonsGone = g.anchorBottom <= g.headerBottom;
-  const footerInView = g.footerTop < g.viewportHeight;
-  return buttonsGone && !footerInView;
+  return (g.buttonTop + g.buttonBottom) / 2 <= g.headerBottom;
 }
 
 /**

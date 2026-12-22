@@ -15,8 +15,10 @@ import {
   type ThumbnailLoopDirection,
 } from '@/lib/product-gallery-thumbnails';
 import { productThumbnailLoading } from '@/lib/storefront-image-loading';
+import { cancelThumbnailRestCheck, scheduleThumbnailRestCheck } from '@/lib/thumbnail-rest-check';
 import { attachPhotoSwipe } from '@/lib/photo-swipe';
 import { AppIcon } from '@/components/AppIcon';
+import CrossFadeImage from '@/components/shop/CrossFadeImage';
 
 // The hover/touch magnifier was removed on 2026-08-04 (owner request) at every
 // viewport. Full-size viewing is the lightbox, which is what the main image's
@@ -29,6 +31,7 @@ function cancelThumbnailTrackAnimation(track: HTMLDivElement) {
   if (frame !== undefined) window.cancelAnimationFrame(frame);
   thumbnailAnimationFrames.delete(track);
   delete track.dataset.thumbnailMotion;
+  cancelThumbnailRestCheck(track);
 }
 
 function findThumbnail(
@@ -82,6 +85,7 @@ function positionThumbnailPair(
 
   if (behavior === 'auto') {
     track.scrollLeft = left;
+    scheduleThumbnailRestCheck(track, inlinePadding);
     onComplete?.();
     return;
   }
@@ -90,6 +94,7 @@ function positionThumbnailPair(
   const distance = left - startLeft;
   if (Math.abs(distance) < 0.5) {
     track.scrollLeft = left;
+    scheduleThumbnailRestCheck(track, inlinePadding);
     onComplete?.();
     return;
   }
@@ -112,6 +117,8 @@ function positionThumbnailPair(
       track.scrollLeft = left;
       thumbnailAnimationFrames.delete(track);
       delete track.dataset.thumbnailMotion;
+      // Before onComplete: a wrap-around moves the strip again and restarts this.
+      scheduleThumbnailRestCheck(track, inlinePadding);
       onComplete?.();
     }
   };
@@ -202,10 +209,14 @@ function settleThumbnailTrack(track: HTMLDivElement, inlinePadding: number) {
     inlinePadding,
     Math.max(0, track.scrollWidth - track.clientWidth),
   );
-  if (left === null) return;
+  if (left === null) {
+    scheduleThumbnailRestCheck(track, inlinePadding);
+    return;
+  }
   cancelThumbnailTrackAnimation(track);
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     track.scrollLeft = left;
+    scheduleThumbnailRestCheck(track, inlinePadding);
     return;
   }
   const distance = left - startLeft;
@@ -219,6 +230,7 @@ function settleThumbnailTrack(track: HTMLDivElement, inlinePadding: number) {
     } else {
       track.scrollLeft = left;
       thumbnailAnimationFrames.delete(track);
+      scheduleThumbnailRestCheck(track, inlinePadding);
     }
   };
   thumbnailAnimationFrames.set(track, window.requestAnimationFrame(animate));
@@ -332,12 +344,13 @@ function useCircularThumbnailTrack(
     };
     const onWheel = () => {
       handScroll = true;
+      cancelThumbnailRestCheck(track);
       schedule();
     };
     const onTouchStart = () => {
       handScroll = true;
       touching = true;
-      if (thumbnailAnimationFrames.has(track)) cancelThumbnailTrackAnimation(track);
+      cancelThumbnailTrackAnimation(track);
     };
     const onTouchEnd = () => {
       touching = false;
@@ -354,6 +367,7 @@ function useCircularThumbnailTrack(
     track.addEventListener('scroll', onScroll, { passive: true });
     return () => {
       if (timer) window.clearTimeout(timer);
+      cancelThumbnailRestCheck(track);
       track.removeEventListener('wheel', onWheel);
       track.removeEventListener('touchstart', onTouchStart);
       track.removeEventListener('touchend', onTouchEnd);
@@ -378,10 +392,8 @@ export default function ProductImageGallery({ images, title, imagePadding = null
   const [active, setActive] = useState(0);
   const [videoSelected, setVideoSelected] = useState(false);
   const [lightboxOpen, setLightboxOpen] = useState(false);
-  // Cross-fade between image switches: the outgoing image stays underneath while
-  // the new one fades in on top, then is cleared when the fade completes.
-  const [prevImage, setPrevImage] = useState<string | null>(null);
-  const [lastActive, setLastActive] = useState(active);
+  // Photo changes cross-fade through CrossFadeImage (2026-12-21 (12)): the photo on
+  // screen stays until the next one has LOADED, then the next one fades in over it.
 
   const hasMultipleImages = images.length > 1;
   const isEs = locale === 'es';
@@ -518,15 +530,6 @@ export default function ProductImageGallery({ images, title, imagePadding = null
       document.body.style.overflow = previousOverflow;
     };
   }, [lightboxOpen, closeLightbox, showPreviousImage, showNextImage]);
-
-  // Remove the outgoing cross-fade layer once the incoming image has faded in.
-  // A timer (rather than onAnimationEnd) keeps this robust for reduced-motion and
-  // rapid switches.
-  useEffect(() => {
-    if (!prevImage) return;
-    const timer = window.setTimeout(() => setPrevImage(null), 320);
-    return () => window.clearTimeout(timer);
-  }, [prevImage]);
 
   // An edge arrow navigates and nothing else: the main image sits under it and
   // opens the lightbox on click, so the button must not let that click bubble.
@@ -679,13 +682,10 @@ export default function ProductImageGallery({ images, title, imagePadding = null
   };
 
   const current = images[active];
-  // When the displayed image changes, remember the outgoing one so it can sit
-  // beneath the incoming image during its fade-in (a clean cross-fade).
-  if (lastActive !== active) {
-    setPrevImage(images[lastActive] ?? null);
-    setLastActive(active);
-  }
-  const fadingFrom = prevImage && prevImage !== current ? prevImage : null;
+  // The photos either side, fetched quietly once the shopper starts moving through them.
+  const neighbourImages = hasMultipleImages
+    ? [images[(active + 1) % images.length], images[(active - 1 + images.length) % images.length]]
+    : [];
   const imageFrameBackground = resolveFrameBackground(current, active);
   return (
     <div className="flex flex-col gap-3">
@@ -718,31 +718,15 @@ export default function ProductImageGallery({ images, title, imagePadding = null
             allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture"
             allowFullScreen
           />
-        ) : <>
-        {fadingFrom && (
-          <Image
-            key={`prev-${fadingFrom}`}
-            src={fadingFrom}
-            alt=""
-            aria-hidden="true"
-            fill
+        ) : (
+          <CrossFadeImage
+            src={current}
+            alt={title}
             sizes="(max-width: 768px) 100vw, 50vw"
-            className="object-contain object-center"
-            unoptimized={fadingFrom.startsWith('/assets/')}
+            priority
+            preload={neighbourImages}
           />
         )}
-        <Image
-          key={current}
-          src={current}
-          alt={title}
-          fill
-          sizes="(max-width: 768px) 100vw, 50vw"
-          className="object-contain object-center product-gallery-fade-in"
-          loading="eager"
-          fetchPriority="high"
-          unoptimized={current.startsWith('/assets/')}
-        />
-        </>}
 
         {hasMultipleMedia && (
           <>
@@ -894,27 +878,7 @@ export default function ProductImageGallery({ images, title, imagePadding = null
             onClick={(e) => { if (e.target === e.currentTarget) closeLightbox(); }}
           >
             <div className="relative h-full w-full max-w-5xl">
-              {fadingFrom && (
-                <Image
-                  key={`lb-prev-${fadingFrom}`}
-                  src={fadingFrom}
-                  alt=""
-                  aria-hidden="true"
-                  fill
-                  sizes="100vw"
-                  className="object-contain object-center"
-                  unoptimized={fadingFrom.startsWith('/assets/')}
-                />
-              )}
-              <Image
-                key={current}
-                src={current}
-                alt={title}
-                fill
-                sizes="100vw"
-                className="object-contain object-center product-gallery-fade-in"
-                unoptimized={current.startsWith('/assets/')}
-              />
+              <CrossFadeImage src={current} alt={title} sizes="100vw" preload={neighbourImages} />
             </div>
 
             {hasMultipleImages && (

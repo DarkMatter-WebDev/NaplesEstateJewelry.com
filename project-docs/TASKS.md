@@ -26,10 +26,13 @@ Owner asked 2026-12-20 (after the (10)–(20) push) to note these for a later se
 | ✅ Pushed 12-21 (live, checked) | 🎨 Soft cart buttons S2: outline + light fill (no SQL) | block 2026-12-21 (3) |
 | ✅ Pushed 12-21 (live, checked) | 🔀 Shop filter reflow: cards glide 1.0 s (no SQL) | block 2026-12-21 (4) |
 | ✅ Pushed 12-21 (live, checked) | ✨ Homepage Buy / Sell pulse starts on the press (no SQL) | block 2026-12-21 (5) |
-| 🟡 Next push | 🔀 Filter glide fix: a lone card keeps its size (no SQL) | block 2026-12-21 (7) |
-| 🟡 Next push | 🔒 Item editor: Internal notes + My cost box, admin only (no SQL) | block 2026-12-21 (8) |
-| 🟡 Next push | 📌 Product page sticky action bar, version A (no SQL) | block 2026-12-21 (9) |
-| 🟡 Next push | 📌 Sticky bar motion P6: fades in from the top, sinks gently away (no SQL) | block 2026-12-21 (9) (motion = CHANGELOG 2026-12-21 (10)) |
+| ✅ Pushed 12-21 (live) | 🔀 Filter glide fix: a lone card keeps its size (no SQL) | block 2026-12-21 (7) |
+| ✅ Pushed 12-21 (live) | 🔒 Item editor: Internal notes + My cost box, admin only (no SQL) | block 2026-12-21 (8) |
+| ✅ Pushed 12-21 (live) | 📌 Product page sticky action bar, version A (no SQL) | block 2026-12-21 (9) |
+| ✅ Pushed 12-21 (live) | 📌 Sticky bar motion P6: fades in from the top, sinks gently away (no SQL) | block 2026-12-21 (9) (motion = CHANGELOG 2026-12-21 (10)) |
+| 🟡 Next push | 📌 Sticky bar stays to the very bottom + comes in sooner (no SQL) | block 2026-12-21 (9) (CHANGELOG 2026-12-21 (11)) |
+| 🟡 Next push | 🖼️ Product photo: smooth fade between photos, no flash (no SQL) | block 2026-12-21 (12) |
+| 🟡 Next push | 📱 iPhone: far-right thumbnail no longer cut off (no SQL) | block 2026-12-21 (12) step 3 |
 | ✅ Pushed 12-20 (live) | 🛒 Add to Cart backflip + header cart flip + badge pop (no SQL) | block 2026-12-20 (17) |
 | ✅ Live 12-21 (production returns real suggestions) | 🏠 Key CREATED 12-20 (shop account info@naplesestatejewelry.com → project `naples-estate-jewelry-website`, key "Website address suggestions (server)", Places API (New) only; the stray onboarding project "My First Project" with its unrestricted key was shut down 12-20, auto-deleted ~2027-01-19). Owner added it to Netlify 12-20 ✅ — takes effect on the next push; after the push type an address at checkout to confirm real suggestions | block 2026-12-20 (19) |
 | ✅ Pushed 12-21 (live, checked) | ⏱️ Live-price countdown: /spot-prices 30 s in step with the feed, product pages 1 min, bars fill (no SQL) | block 2026-12-21 (1) |
@@ -67,26 +70,34 @@ Owner asked 2026-12-20 (after the (10)–(20) push) to note these for a later se
 | 2027-01-10 | eBay 20% markup: earnings against site price | block 12-10 (1) |
 
 
-## 🟡 2026-12-21 (9) — 📌 Product page sticky action bar (version A) — STAGED, not pushed; no SQL, no env vars
+## 🟡 2026-12-21 (12) — 🖼️ Product photo: smooth fade between photos + cut-off thumbnail (iPhone) — fade STAGED, not pushed; no SQL, no env vars
+
+See `CHANGELOG.md` 2026-12-21 (12).
+
+1. ◻ **Owner: push** (same push as 2026-12-21 (11)). No SQL, no env vars.
+2. ◻ 📅 After the push, owner's iPhone: open a piece with many photos (#54) and press the arrow by the thumbnails several times, slowly and fast — the big photo should never flash white or go blank; each new photo fades in over the old one. Also open the full-screen viewer and use its arrows.
+3. ◻ 📅 **Cut-off right thumbnail (iPhone only) — fix built 2026-12-22 (1), STAGED** (`CHANGELOG.md` 2026-12-22 (1)). After the push, owner's iPhone, #54: press the arrow by the thumbnails slowly, then fast, then swipe the strip by finger; wait a second each time — the far-right frame must show its whole right border. Same in the full-screen viewer. If it is STILL cut, send a screenshot: the next option is 2 px of spare room at the end of the strip.
+
+## 2026-12-21 (9) — 📌 Product page sticky action bar (version A) — ✅ pushed 12-21 (live) with (10) P6 motion; (11) stay-to-bottom + sooner STAGED, not pushed; no SQL, no env vars
 
 Record `CHANGELOG.md` 2026-12-21 (9); rule `DECISIONS.md` "Product page sticky action bar".
 
-1. ◻ **Owner: push.** No SQL, no env vars. Goes up with 2026-12-21 (7) and (8).
-2. ◻ 📅 After the push, owner's iPhone: open any piece for sale, scroll down past the buttons — the bar fades in from the top and glides down to sit above the home bar (not under it) (P6 motion, 2026-12-21 (10)); scroll back up — it sinks gently away; Add to Cart works from it, it hides again at the top and at the footer; scroll with Safari's toolbar showing and hidden.
+1. ✅ **Owner: push** — done 12-21 ((9)+(10)). ◻ **Owner: push 2026-12-21 (11)** (stay to the bottom + sooner). No SQL, no env vars.
+2. ◻ 📅 After the push, owner's iPhone: open any piece for sale, scroll down past the buttons — the bar fades in from the top and glides down to sit above the home bar (not under it) (P6 motion, 2026-12-21 (10)); scroll back up — it sinks gently away; Add to Cart works from it, it starts falling as Add to Cart is half under the header (11), it stays all the way to the bottom with the footer's last line clear above it (11); scroll with Safari's toolbar showing and hidden.
 
-## 🟡 2026-12-21 (8) — 🔒 Item editor: "Internal notes — admin only" box (notes + My cost) — STAGED, not pushed; no SQL, no env vars
+## 2026-12-21 (8) — 🔒 Item editor: "Internal notes — admin only" box (notes + My cost) — ✅ pushed 12-21 (live); no SQL, no env vars
 
 Record `CHANGELOG.md` 2026-12-21 (8); rule `DECISIONS.md` "Internal notes + My cost (admin only)".
 
-1. ◻ **Owner: push.** No SQL, no env vars. Goes up with 2026-12-21 (7).
+1. ✅ **Owner: push** — done 12-21.
 2. ◻ First real use (owner): tick the box on an item with a set cost, type a note + My cost, Save, reopen — both still there; if that item gets an offer, the Offers page shows "Your cost" and "over / under your cost".
 3. ◻ Optional look: the item's public page and the shop show nothing new (they cannot — the columns are not readable by shoppers).
 
-## 🟡 2026-12-21 (7) — 🔀 Filter glide fix: a lone card keeps its size (Fix A) — STAGED, not pushed; no SQL, no env vars
+## 2026-12-21 (7) — 🔀 Filter glide fix: a lone card keeps its size (Fix A) — ✅ pushed 12-21 (live); no SQL, no env vars
 
 Record `CHANGELOG.md` 2026-12-21 (7); rule `DECISIONS.md` "Shop filter reflow" (align-content line).
 
-1. ◻ **Owner: push.** No SQL, no env vars.
+1. ✅ **Owner: push** — done 12-21.
 2. ◻ After the push: /shop → All items → Art Deco on the laptop: the one card keeps its normal size while it glides (folds into the 📅 12-28 filter-reflow check-up).
 
 ## ✅ 2026-12-21 (5) — ✨ Homepage Buy / Sell pulse starts on the press (P1) — LIVE (pushed 12-21, checked on production: CHANGELOG 2026-12-21 (6)); only the 📅 check-up left

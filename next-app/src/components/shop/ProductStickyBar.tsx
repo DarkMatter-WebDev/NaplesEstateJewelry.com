@@ -19,8 +19,9 @@ type LivePriceProps = Parameters<typeof LiveItemPrice>[0];
  * Computer (768px+): photo · name + price · Call (239) 404-8505 · Make an Offer
  * (items that take offers) · Save · Add to Cart.
  * Sold / not for sale: Inquire + Call. "Confirm availability" pieces: Check
- * Availability (CartButton's own branch). Shown only while the page's own
- * buttons are scrolled away (lib/product-sticky-bar.ts); hidden for print.
+ * Availability (CartButton's own branch). Comes in once the page's main button
+ * is half under the header and stays to the very bottom of the page
+ * (lib/product-sticky-bar.ts); hidden for print.
  *
  * Motion (owner, 2026-12-21 (10), sticky bar mockup 5, "P6"): coming in, the bar
  * starts just under the header — where the buttons went — fading in as it moves
@@ -61,15 +62,11 @@ export default function ProductStickyBar({
       frame = 0;
       const anchor = document.querySelector(`[${STICKY_BAR_ANCHOR_ATTR}]`);
       if (!anchor) { wasShown.current = false; setState((prev) => (prev === 'in' ? 'out' : prev)); return; }
+      // The main button = the block's first button (Add to Cart / Check Availability / Inquire).
+      const button = (anchor.firstElementChild ?? anchor).getBoundingClientRect();
       const header = document.querySelector('header');
-      const footer = document.querySelector('footer');
       const headerBottom = header ? Math.max(0, header.getBoundingClientRect().bottom) : 0;
-      const show = stickyBarShouldShow({
-        anchorBottom: anchor.getBoundingClientRect().bottom,
-        headerBottom,
-        footerTop: footer ? footer.getBoundingClientRect().top : Infinity,
-        viewportHeight: window.innerHeight,
-      });
+      const show = stickyBarShouldShow({ buttonTop: button.top, buttonBottom: button.bottom, headerBottom });
       const bar = barRef.current;
       // Measured once, as it starts to come in, so a scroll mid-fall never shifts it.
       if (show && !wasShown.current && bar) {
@@ -95,6 +92,9 @@ export default function ProductStickyBar({
   const callLabel = isEs ? 'Llamar' : 'Call';
 
   return (
+    <>
+    {/* Room under the footer for the bar, so its last line is never covered. */}
+    <div className="product-sticky-bar-spacer" aria-hidden="true" />
     <div
       ref={barRef}
       className="product-sticky-bar"
@@ -147,5 +147,6 @@ export default function ProductStickyBar({
         </div>
       </div>
     </div>
+    </>
   );
 }

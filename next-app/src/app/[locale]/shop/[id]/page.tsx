@@ -817,11 +817,12 @@ export default async function ProductDetailPage({ params, searchParams }: Props)
                 )}
                 {isPurchasable ? (
                   <>
-                  {/* data-sticky-bar-anchor: the sticky bar (ProductStickyBar) shows once the LAST
-                      button block is under the header — Make an Offer's row when there is one. */}
+                  {/* data-sticky-bar-anchor: the sticky bar (ProductStickyBar) starts to come in once
+                      this grid's FIRST button (Add to Cart / Check Availability) is half under the
+                      header (owner, 2026-12-21 (11): "a little bit sooner"). */}
                   <div
                     className={`product-cta-grid mt-3${checkFirst ? ' product-cta-grid-check' : ''}`}
-                    data-sticky-bar-anchor={p.accepts_offers === true ? undefined : ''}
+                    data-sticky-bar-anchor=""
                   >
                     {/* Check Availability (owner, 2026-11-05, mockup 1): a piece
                         another dealer holds is never added to a cart — the
@@ -879,7 +880,7 @@ export default async function ProductDetailPage({ params, searchParams }: Props)
                     "Accept offers" box is ticked, full width UNDER the four
                     buttons so the row above is unchanged. lib/offers.ts. */}
                 {isPurchasable && p.accepts_offers === true && (
-                  <div className="product-offer-row mt-2" data-sticky-bar-anchor="">
+                  <div className="product-offer-row mt-2">
                     <Link
                       href={`${localePrefix}/offer/${encodeURIComponent(p.id)}`}
                       rel="nofollow"
@@ -1170,7 +1171,10 @@ export default async function ProductDetailPage({ params, searchParams }: Props)
         {/* Curated Google reviews — same list as the homepage (2026-08-04) */}
         <TestimonialsSection locale={locale} compact />
       </main>
-      {/* Sticky action bar (owner, 2026-12-21 (9), version A). */}
+      <SiteFooter locale={locale} />
+      {/* Sticky action bar (owner, 2026-12-21 (9), version A). After the footer: it
+          stays to the very bottom and leaves a spacer there so it never covers the
+          footer's last line (2026-12-21 (11)). */}
       <ProductStickyBar
         title={title}
         image={productImages[0] ?? null}
@@ -1182,7 +1186,6 @@ export default async function ProductDetailPage({ params, searchParams }: Props)
         inquireHref={`${contactHref}?item=${encodeURIComponent(p.title)}`}
         locale={locale}
       />
-      <SiteFooter locale={locale} />
     </>
   );
 }

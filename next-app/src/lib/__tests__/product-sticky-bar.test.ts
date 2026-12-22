@@ -4,16 +4,14 @@ import { describe, expect, it } from 'vitest';
 import { stickyBarFallDistance, stickyBarShouldShow } from '@/lib/product-sticky-bar';
 
 const read = (rel: string) => readFileSync(path.join(__dirname, '..', '..', rel), 'utf8');
-const base = { headerBottom: 64, footerTop: Infinity, viewportHeight: 800 };
+const header = { headerBottom: 64 };
 
 describe('product sticky action bar (2026-12-21 (9))', () => {
-  it('shows only once the page buttons are under the header, and not over the footer', () => {
-    expect(stickyBarShouldShow({ ...base, anchorBottom: 500 })).toBe(false); // buttons on screen
-    expect(stickyBarShouldShow({ ...base, anchorBottom: 65 })).toBe(false); // still just visible
-    expect(stickyBarShouldShow({ ...base, anchorBottom: 64 })).toBe(true); // tucked under the header
-    expect(stickyBarShouldShow({ ...base, anchorBottom: -900 })).toBe(true);
-    expect(stickyBarShouldShow({ ...base, anchorBottom: -900, footerTop: 799 })).toBe(false); // footer in view
-    expect(stickyBarShouldShow({ ...base, anchorBottom: -900, footerTop: 801 })).toBe(true);
+  it('2026-12-21 (11): comes in once the main button is HALF under the header, and stays to the very bottom', () => {
+    expect(stickyBarShouldShow({ ...header, buttonTop: 400, buttonBottom: 444 })).toBe(false); // button on screen
+    expect(stickyBarShouldShow({ ...header, buttonTop: 43, buttonBottom: 87 })).toBe(false); // less than half under
+    expect(stickyBarShouldShow({ ...header, buttonTop: 42, buttonBottom: 86 })).toBe(true); // half under → starts
+    expect(stickyBarShouldShow({ ...header, buttonTop: -5000, buttonBottom: -4956 })).toBe(true); // footer / page end: still shown
   });
 
   it('P6 (2026-12-21 (10)): the bar starts just under the header, never below its resting place', () => {
@@ -22,13 +20,17 @@ describe('product sticky action bar (2026-12-21 (9))', () => {
     expect(stickyBarFallDistance(900, 800, 60)).toBe(0); // odd geometry never pushes it down
   });
 
-  it('the product page marks exactly the last button block and renders the bar', () => {
+  it('the product page marks the main button grid (never the offer row) and renders the bar after the footer', () => {
     const page = read('app/[locale]/shop/[id]/page.tsx');
-    // Grid is the anchor unless a Make an Offer row follows it; sold pieces anchor on their pair.
-    expect(page).toContain("data-sticky-bar-anchor={p.accepts_offers === true ? undefined : ''}");
-    expect(page).toContain('<div className="product-offer-row mt-2" data-sticky-bar-anchor="">');
+    expect(page.match(/data-sticky-bar-anchor=""/g)?.length).toBe(2); // for-sale grid + sold pair
+    expect(page).toContain('<div className="product-offer-row mt-2">');
     expect(page).toContain('<div className="product-cta-grid product-cta-grid-pair mt-3" data-sticky-bar-anchor="">');
-    expect(page).toMatch(/<ProductStickyBar[\s\S]*?isPurchasable=\{isPurchasable\}[\s\S]*?\/>\s*<SiteFooter/);
+    expect(page).toMatch(/<SiteFooter locale=\{locale\} \/>\s*\{\/\*[\s\S]*?\*\/\}\s*<ProductStickyBar[\s\S]*?isPurchasable=\{isPurchasable\}[\s\S]*?\/>\s*<\/>/);
+    // The bar measures that grid's FIRST button and leaves a spacer for the footer's last line.
+    const bar = read('components/shop/ProductStickyBar.tsx');
+    expect(bar).toContain('const button = (anchor.firstElementChild ?? anchor).getBoundingClientRect();');
+    expect(bar).toContain('<div className="product-sticky-bar-spacer" aria-hidden="true" />');
+    expect(bar).not.toContain("querySelector('footer')");
   });
 
   it('the bar reuses the real cart / save / price parts and keeps Call on every bar', () => {
@@ -59,5 +61,8 @@ describe('product sticky action bar (2026-12-21 (9))', () => {
     expect(css).toMatch(/@keyframes product-sticky-bar-sink \{[\s\S]*?to \{ transform: translateY\(110%\); visibility: hidden; \}/);
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.product-sticky-bar\[data-state\] \{\s*animation: none;/);
     expect(css).toMatch(/@media print \{\s*\.product-sticky-bar \{\s*display: none !important;/);
+    // Spacer after the footer = the bar's height (phone 59px, 768px+ 71px) + the home bar.
+    expect(css).toMatch(/\.product-sticky-bar-spacer \{\s*height: calc\(3\.6rem \+ 1px \+ env\(safe-area-inset-bottom\)\);/);
+    expect(css).toMatch(/\.product-sticky-bar-spacer \{\s*height: calc\(4\.4rem \+ 1px \+ env\(safe-area-inset-bottom\)\);/);
   });
 });
