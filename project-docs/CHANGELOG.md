@@ -3,7 +3,27 @@
 
 > Entries from 2026-12-13 on. Older ones are word for word in the monthly files listed at the end.
 
-## 2026-12-22 (1) — 📱 Cut-off right thumbnail on iPhone: the strip checks its own resting place — 🟡 STAGED, not pushed; no SQL, no env vars
+## 2026-12-22 (3) — 📱 Cut-off right thumbnail: REAL cause found (page entrance animation) + strip a little wider — 🟡 STAGED, not pushed; no SQL, no env vars
+
+- **Owner:** "The thumbnail is still cut off. It looks exactly the same … the strip … just needs to be a little bit wider".
+- **Cause (corrects 2026-12-21 (12) and 2026-12-22 (1), which blamed Safari's scrolling):** the owner's screenshot, re-measured, shows the strip centred, its first frame exactly lined up, and **278 px wide instead of 280**. While a page opens, the entrance animation (`[data-customer-reveal]` in `globals.css`) draws the content at `scale(0.992)`. The strip was fitted at that moment from `getBoundingClientRect()`, which returns DRAWN sizes: 280 × 0.992 = 277.8. An arrow press fitted it again at full size, which is why every earlier test (all after presses) read 0.0 px.
+- **Reproduced on production in desk Chrome** by holding the page at that scale while the strip was fitted: 440 px phone = strip 277.8, last frame cut 2.25 px; 375 and 390 px phones = 206.3, cut 1.67 px. So not only iPhones.
+- **After:** the strip is fitted and scrolled from layout sizes (`offsetWidth` / `offsetLeft` / computed width), which ignore the animation. The page strip also has 4 px of spare room at each end (288 px for 4 frames; the arrows sit 4 px further out), so a border is never right on the cutting edge. Same experiment on the new code: 4.0 px clear on both sides at 375 / 390 / 440, after 4 presses and after 15 fast ones.
+- **Removed:** the 2026-12-22 (1) rest check (`lib/thumbnail-rest-check.ts` + its test and calls), built on the wrong theory.
+- **Code:** `components/shop/ProductImageGallery.tsx` (`measureThumbnailCard`, `positionThumbnailPair`, `fitWholeThumbnailCards`, `PAGE_STRIP_INLINE_PADDING` + `px-1`); `lib/__tests__/product-gallery-fit-scroll.test.ts` (+2 tests).
+- **Verified (dev, nothing saved):** the experiment above; full: `npx vitest run` 250 files / 3048 ✅; `npx tsc --noEmit` exit 0; `npm run lint` 0 errors (4 old warnings); `npm run build` exit 0, 638/638; `.next` removed after.
+- **Not checked:** the owner's iPhone. The full-screen viewer shares the code (not re-tried).
+- **To reverse:** in `ProductImageGallery.tsx` measure with client rects again, drop `PAGE_STRIP_INLINE_PADDING` and `px-1`; drop the 2 tests.
+
+## 2026-12-22 (2) — ✅ Production check of 2026-12-21 (11), (12) and 2026-12-22 (1) — docs only
+
+- **Owner:** "Pushed and deployed, use Chrome to check production". Checked on naplesestatejewelry.com, item #54, desk Chrome (reduce motion off), nothing saved or added to the cart.
+- **Photo fade (12):** 4 single presses + 6 presses 70 ms apart: 0 blank frames, new photo 0 → 1 over the old one, 1 photo left at the end. Full-screen viewer, 4 presses: 0 blank frames.
+- **Thumbnail rest check (12-22 (1)):** strip at the iPhone's 280 px: 4 next, 6 fast, 5 back all 0.0 px off; pushed 2 px short during a move → back to 0.0; simulated touch shows the step aside and back (648 → 647 → 648). Full-screen viewer strip (440 px): 0.0 px off on 4 presses.
+- **Sticky bar (11):** 8 px before the midpoint hidden, 4 px after in; still in at the very bottom, footer bottom 1208 = bar top 1208.
+- **Not checked:** a real iPhone (`TASKS.md` (12) steps 2–3, (9) step 2).
+
+## 2026-12-22 (1) — 📱 Cut-off right thumbnail on iPhone: the strip checks its own resting place — ✅ LIVE (pushed + checked 2026-12-22); no SQL, no env vars
 
 - **Owner:** "Yes, build the iPhone thumbnail fix" (the finding is in 2026-12-21 (12): on the iPhone the strip stops ~2 px short of a whole frame after an arrow press; Chrome lands exactly).
 - **Before:** the arrows moved the strip and trusted the browser to stop where it was told.
@@ -14,7 +34,7 @@
 - **Not checked:** a real iPhone — the only place that can confirm it (TASKS (12) step 3). The full-screen viewer's strip was not tried separately (same code).
 - **To reverse:** remove the `scheduleThumbnailRestCheck` / `cancelThumbnailRestCheck` calls and import from `ProductImageGallery.tsx`; delete `thumbnail-rest-check.ts` and its test.
 
-## 2026-12-21 (12) — 🖼️ Product photo: smooth fade between photos (no flash) + cut-off thumbnail investigated — 🟡 STAGED, not pushed; no SQL, no env vars
+## 2026-12-21 (12) — 🖼️ Product photo: smooth fade between photos (no flash) + cut-off thumbnail investigated — ✅ LIVE (pushed + checked 2026-12-22); no SQL, no env vars
 
 - **Owner (iPhone screenshot of #54, the tazza set):** clicking the arrows by the thumbnails makes "the big photo shown flash and kind of stutter … make it just do a smooth fade into each new photo". Also: the far-right thumbnail's right edge is still cut off — investigate why and how to fix it.
 - **Cause of the flash (measured frame by frame in desk Chrome):** the old 280 ms fade started the moment the arrow was pressed, before the new photo had downloaded, and the old photo was removed by a fixed 320 ms timer. The new photo arrived at about 300–370 ms, so for a moment there was an empty frame (one blank frame measured at 361 ms), then the photo popped in. On a phone over 5G the downloads are slower, so the blank flash is longer.
@@ -26,7 +46,7 @@
 - **Not checked:** a real iPhone (TASKS (12) step 2).
 - **To reverse:** in `ProductImageGallery.tsx` put back the `fadingFrom` + `current` `<Image>` pairs, the `prevImage` / `lastActive` state and the 320 ms effect; restore `.product-gallery-fade-in` in `globals.css`; delete `CrossFadeImage.tsx`, `cross-fade-layers.ts` and its test.
 
-## 2026-12-21 (11) — 📌 Sticky bar stays to the very bottom + comes in sooner — 🟡 STAGED, not pushed; no SQL, no env vars
+## 2026-12-21 (11) — 📌 Sticky bar stays to the very bottom + comes in sooner — ✅ LIVE (pushed + checked 2026-12-22); no SQL, no env vars
 
 - **Owner (after pushing (7)–(10)):** "the drop-down sticky action bar needs to stay visible as the user scrolls all the way down to the bottom of the page … once they near the footer it currently disappears, but I want it to stay all the way to the bottom", and "it needs to drop down into place a little bit sooner. The user is able to scroll a little bit past the add to cart button before it drops down".
 - **Before:** the bar waited for the LAST button block (the Make an Offer row when the item takes offers) to be fully under the header, and stepped aside as soon as the footer came into view.

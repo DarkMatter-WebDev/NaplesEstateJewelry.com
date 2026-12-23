@@ -15,7 +15,6 @@ import {
   type ThumbnailLoopDirection,
 } from '@/lib/product-gallery-thumbnails';
 import { productThumbnailLoading } from '@/lib/storefront-image-loading';
-import { cancelThumbnailRestCheck, scheduleThumbnailRestCheck } from '@/lib/thumbnail-rest-check';
 import { attachPhotoSwipe } from '@/lib/photo-swipe';
 import { AppIcon } from '@/components/AppIcon';
 import CrossFadeImage from '@/components/shop/CrossFadeImage';
@@ -31,7 +30,6 @@ function cancelThumbnailTrackAnimation(track: HTMLDivElement) {
   if (frame !== undefined) window.cancelAnimationFrame(frame);
   thumbnailAnimationFrames.delete(track);
   delete track.dataset.thumbnailMotion;
-  cancelThumbnailRestCheck(track);
 }
 
 function findThumbnail(
@@ -47,6 +45,26 @@ function findThumbnail(
   ) ?? null;
 }
 
+/**
+ * A thumbnail's LAYOUT width and the gap after it.
+ *
+ * 🔴 Never `getBoundingClientRect()` here: it returns the size as DRAWN, and the
+ * page's entrance (`[data-customer-reveal]` in globals.css) draws everything at 99.2% while
+ * it plays. The strip is first fitted during exactly that moment, so 4 frames
+ * came out 278px wide instead of 280 and the last frame lost its right border
+ * (owner's iPhone, 2026-12-22 (3)). offsetWidth / offsetLeft ignore transforms.
+ */
+function measureThumbnailCard(thumbnail: HTMLElement) {
+  const next = thumbnail.nextElementSibling as HTMLElement | null;
+  const style = window.getComputedStyle(thumbnail.parentElement ?? thumbnail);
+  return {
+    width: thumbnail.offsetWidth,
+    gap: next
+      ? Math.max(0, next.offsetLeft - thumbnail.offsetLeft - thumbnail.offsetWidth)
+      : Number.parseFloat(style.columnGap || style.gap) || 0,
+  };
+}
+
 function positionThumbnailPair(
   track: HTMLDivElement,
   target: HTMLElement,
@@ -54,21 +72,15 @@ function positionThumbnailPair(
   inlinePadding = 0,
   onComplete?: () => void,
 ) {
-  const trackRect = track.getBoundingClientRect();
-  const targetRect = target.getBoundingClientRect();
-  const trackStyle = window.getComputedStyle(track);
-  const nextThumbnail = target.nextElementSibling as HTMLElement | null;
-  const measuredGap = nextThumbnail
-    ? nextThumbnail.getBoundingClientRect().left - targetRect.right
-    : Number.NaN;
-  const gap = Number.isFinite(measuredGap)
-    ? Math.max(0, measuredGap)
-    : Number.parseFloat(trackStyle.columnGap || trackStyle.gap) || 0;
+  const { width: cardWidth, gap } = measureThumbnailCard(target);
   const visibleCount = Math.max(
     1,
-    Math.round((track.clientWidth - inlinePadding * 2 + gap) / (targetRect.width + gap)),
+    Math.round((track.clientWidth - inlinePadding * 2 + gap) / (cardWidth + gap)),
   );
-  const targetContentLeft = track.scrollLeft + targetRect.left - trackRect.left;
+  // Distance from the first card, so neither the scroll position nor a
+  // transform on the page can bend it (see measureThumbnailCard).
+  const firstCard = track.querySelector<HTMLElement>('[data-thumbnail-copy]') ?? target;
+  const targetContentLeft = inlinePadding + target.offsetLeft - firstCard.offsetLeft;
   // Clamp to the physically scrollable range. An unreachable target would
   // otherwise freeze the eased animation against the browser's own clamp for
   // its whole duration (the boundary "stutter"); clamping first means the
@@ -77,7 +89,7 @@ function positionThumbnailPair(
   const left = Math.min(maxScrollLeft, Math.max(0, getWholeThumbnailScrollLeft(
     targetContentLeft,
     visibleCount,
-    targetRect.width,
+    cardWidth,
     gap,
     inlinePadding,
   )));
@@ -85,7 +97,6 @@ function positionThumbnailPair(
 
   if (behavior === 'auto') {
     track.scrollLeft = left;
-    scheduleThumbnailRestCheck(track, inlinePadding);
     onComplete?.();
     return;
   }
@@ -94,12 +105,11 @@ function positionThumbnailPair(
   const distance = left - startLeft;
   if (Math.abs(distance) < 0.5) {
     track.scrollLeft = left;
-    scheduleThumbnailRestCheck(track, inlinePadding);
     onComplete?.();
     return;
   }
 
-  const cardStride = Math.max(1, targetRect.width + gap);
+  const cardStride = Math.max(1, cardWidth + gap);
   const duration = Math.min(480, 260 + (Math.abs(distance) / cardStride) * 35);
   const startedAt = window.performance.now();
   track.dataset.thumbnailMotion = 'flowing';
@@ -117,8 +127,6 @@ function positionThumbnailPair(
       track.scrollLeft = left;
       thumbnailAnimationFrames.delete(track);
       delete track.dataset.thumbnailMotion;
-      // Before onComplete: a wrap-around moves the strip again and restarts this.
-      scheduleThumbnailRestCheck(track, inlinePadding);
       onComplete?.();
     }
   };
@@ -148,20 +156,14 @@ function fitWholeThumbnailCards(track: HTMLDivElement, inlinePadding: number) {
   // offered by the responsive parent.
   track.style.width = '';
   track.style.flexShrink = '';
-  const nextThumbnail = thumbnail.nextElementSibling as HTMLElement | null;
-  const measuredGap = nextThumbnail
-    ? nextThumbnail.getBoundingClientRect().left - thumbnail.getBoundingClientRect().right
-    : Number.NaN;
-  const thumbnailParentStyle = window.getComputedStyle(thumbnail.parentElement ?? track);
-  const gap = Number.isFinite(measuredGap)
-    ? Math.max(0, measuredGap)
-    : Number.parseFloat(thumbnailParentStyle.columnGap || thumbnailParentStyle.gap) || 0;
+  const { width: cardWidth, gap } = measureThumbnailCard(thumbnail);
   // clientWidth is integer-ROUNDED, so a fractional available width (423.6px
   // happens whenever the fluid parent lands off-pixel) can round UP — the
   // snapped width then exceeds the real space by under a pixel, flexbox
   // squeezes the track back down, and the last card's right border hangs in
   // the missing fraction and gets clipped. Floor the fractional truth instead.
-  const availableWidth = Math.floor(track.getBoundingClientRect().width);
+  // The computed width is fractional too, and unlike a client rect it ignores transforms.
+  const availableWidth = Math.floor(Number.parseFloat(window.getComputedStyle(track).width));
   // Never show more slots than there are real images: with `visibleCount`
   // capped at the original count, every scroll target (including both wrap
   // clones) stays within the physically scrollable range, keeping boundary
@@ -169,7 +171,7 @@ function fitWholeThumbnailCards(track: HTMLDivElement, inlinePadding: number) {
   const originalCount = track.querySelectorAll('[data-thumbnail-copy="original"]').length;
   const { trackWidth } = getWholeThumbnailTrackLayout(
     availableWidth,
-    thumbnail.getBoundingClientRect().width,
+    cardWidth,
     gap,
     inlinePadding,
     Math.max(1, Math.min(6, originalCount)),
@@ -209,14 +211,10 @@ function settleThumbnailTrack(track: HTMLDivElement, inlinePadding: number) {
     inlinePadding,
     Math.max(0, track.scrollWidth - track.clientWidth),
   );
-  if (left === null) {
-    scheduleThumbnailRestCheck(track, inlinePadding);
-    return;
-  }
+  if (left === null) return;
   cancelThumbnailTrackAnimation(track);
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     track.scrollLeft = left;
-    scheduleThumbnailRestCheck(track, inlinePadding);
     return;
   }
   const distance = left - startLeft;
@@ -230,11 +228,17 @@ function settleThumbnailTrack(track: HTMLDivElement, inlinePadding: number) {
     } else {
       track.scrollLeft = left;
       thumbnailAnimationFrames.delete(track);
-      scheduleThumbnailRestCheck(track, inlinePadding);
     }
   };
   thumbnailAnimationFrames.set(track, window.requestAnimationFrame(animate));
 }
+
+/**
+ * Spare room at each end of the page strip (its `px-1`), so a frame's border
+ * never sits right on the clipping edge (owner, 2026-12-22 (3): "a little bit
+ * wider"). Must stay under the 8px gap or a sliver of the next frame shows.
+ */
+const PAGE_STRIP_INLINE_PADDING = 4;
 
 function useCircularThumbnailTrack(
   itemCount: number,
@@ -344,13 +348,12 @@ function useCircularThumbnailTrack(
     };
     const onWheel = () => {
       handScroll = true;
-      cancelThumbnailRestCheck(track);
       schedule();
     };
     const onTouchStart = () => {
       handScroll = true;
       touching = true;
-      cancelThumbnailTrackAnimation(track);
+      if (thumbnailAnimationFrames.has(track)) cancelThumbnailTrackAnimation(track);
     };
     const onTouchEnd = () => {
       touching = false;
@@ -367,7 +370,6 @@ function useCircularThumbnailTrack(
     track.addEventListener('scroll', onScroll, { passive: true });
     return () => {
       if (timer) window.clearTimeout(timer);
-      cancelThumbnailRestCheck(track);
       track.removeEventListener('wheel', onWheel);
       track.removeEventListener('touchstart', onTouchStart);
       track.removeEventListener('touchend', onTouchEnd);
@@ -439,7 +441,7 @@ export default function ProductImageGallery({ images, title, imagePadding = null
   const {
     trackRef: mediaThumbnailTrackRef,
     prepareNavigation: prepareMediaThumbnailNavigation,
-  } = useCircularThumbnailTrack(mediaItems.length, activeMediaIndex);
+  } = useCircularThumbnailTrack(mediaItems.length, activeMediaIndex, true, PAGE_STRIP_INLINE_PADDING);
   const {
     trackRef: lightboxThumbnailTrackRef,
     prepareNavigation: prepareLightboxThumbnailNavigation,
@@ -771,7 +773,7 @@ export default function ProductImageGallery({ images, title, imagePadding = null
 
           <div
             ref={mediaThumbnailTrackRef}
-            className="product-gallery-thumbnails product-gallery-thumbnail-track flex max-w-[calc(100vw-8rem)] items-center gap-2 overflow-x-auto py-1"
+            className="product-gallery-thumbnails product-gallery-thumbnail-track flex max-w-[calc(100vw-8rem)] items-center gap-2 overflow-x-auto px-1 py-1"
           >
             {circularMediaItems.map(({ item, logicalIndex, copy }) => {
               const isClone = copy !== 'original';
