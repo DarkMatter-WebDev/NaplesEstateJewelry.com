@@ -1,5 +1,6 @@
 import 'server-only';
 import { createServiceClient } from '@/lib/supabase/service';
+import { readAllRows } from '@/lib/read-all-rows';
 import {
   buildMarketplaceSaleRecords,
   marketplaceHidePlan,
@@ -14,7 +15,6 @@ const SALE_EVENTS = 'marketplace_sale_events';
 const BASE_COLUMNS = 'channel, external_order_id, external_line_id, product_id, quantity, sale_price, outcome, title, sold_at, marketplace_status, created_at';
 /** The site's own price at the sale (supabase/marketplace-sale-site-price-2026-12.sql) — read without it until that SQL runs. */
 const SITE_PRICE_COLUMN = 'site_price';
-const ROW_LIMIT = 1000;
 
 export interface MarketplaceSaleRecordsResult {
   /** Shown in the Orders list. */
@@ -49,12 +49,17 @@ export async function loadMarketplaceSaleRecords(): Promise<MarketplaceSaleRecor
     const service = createServiceClient();
     let hideSupported = true;
     let columns = `${BASE_COLUMNS}, ${SITE_PRICE_COLUMN}`;
-    const withHide = (cols: string) => service
+    const inOrder = { ascending: false };
+    // channel + order + line is the table's own unique key: a fixed order, so no row is read twice or missed.
+    const withHide = (cols: string) => readAllRows((from, to) => service
       .from(SALE_EVENTS)
       .select(`${cols}, deleted_at, purged_at`)
       .is('purged_at', null)
-      .order('created_at', { ascending: false })
-      .limit(ROW_LIMIT);
+      .order('created_at', inOrder)
+      .order('channel')
+      .order('external_order_id')
+      .order('external_line_id')
+      .range(from, to));
     let first = await withHide(columns);
     if (first.error && isMissingSitePriceColumn(first.error)) {
       columns = BASE_COLUMNS;
@@ -64,11 +69,14 @@ export async function loadMarketplaceSaleRecords(): Promise<MarketplaceSaleRecor
     let error = first.error;
     if (error && isMissingHideColumn(error)) {
       hideSupported = false;
-      const fallback = await service
+      const fallback = await readAllRows((from, to) => service
         .from(SALE_EVENTS)
         .select(columns)
-        .order('created_at', { ascending: false })
-        .limit(ROW_LIMIT);
+        .order('created_at', inOrder)
+        .order('channel')
+        .order('external_order_id')
+        .order('external_line_id')
+        .range(from, to));
       data = fallback.data as MarketplaceSaleEventRow[] | null;
       error = fallback.error;
     }

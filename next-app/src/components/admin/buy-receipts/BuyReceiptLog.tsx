@@ -31,12 +31,15 @@ import {
 } from '@/lib/buy-receipts';
 import { formatCurrency } from '@/types/sales';
 import { useReceiptPrinter } from './BuyReceiptPrintHost';
+import BuyReceiptLogFilters from './BuyReceiptLogFilters';
+import BuyReceiptLogTotal from './BuyReceiptLogTotal';
 import { deleteReceipt, markPrinted, printableIdPhoto, printableThumbprint, requestPrint, type PrintableIdPhoto } from './buy-receipt-client';
 
 /**
  * Admin → Buy Receipts → Log: every saved receipt, newest first, 25 / 50 /
  * 100 to a page (owner, 2026-12-19). Search by number, seller or phone looks
- * through all of them, not just the page. A row opens the receipt (print options, edit, void,
+ * through all of them, not just the page; so do the period buttons and the total under the
+ * list (owner, 2026-12-22). A row opens the receipt (print options, edit, void,
  * duplicate). "Send to printer" and "Print here" (owner, 2026-09-30) are quick
  * enough to keep on the row; both use the default set — a shop copy and a seller's copy,
  * the shop copy WITH the ID photo when the receipt has one (owner, 2026-10-06).
@@ -85,14 +88,27 @@ function Tag({ children, tone }: { children: React.ReactNode; tone: 'gold' | 're
   );
 }
 
-export default function BuyReceiptLog({ adminBasePath, initialPage }: { adminBasePath: string; initialPage: BuyReceiptLogPage }) {
+export default function BuyReceiptLog({
+  adminBasePath,
+  initialPage,
+  today,
+  firstDay,
+}: {
+  adminBasePath: string;
+  initialPage: BuyReceiptLogPage;
+  /** Today and the first receipt's day in Naples, for the period buttons. */
+  today: string;
+  firstDay: string | null;
+}) {
   const [rows, setRows] = useState(initialPage.receipts);
   /** Where the rows on screen sit: the full count, and the page the server gave. */
   const [paging, setPaging] = useState({ total: initialPage.total, page: initialPage.page, perPage: initialPage.perPage });
+  /** "Total spent" under the list: every match, on all pages. */
+  const [summary, setSummary] = useState(initialPage.summary);
   /** What was asked for. A new object always loads again, even with the same values. */
   const [view, setView] = useState<BuyReceiptLogView>(BUY_RECEIPT_LOG_FIRST_VIEW);
   /** "Not in FinderPawn yet" (2026-12-04): recorded receipts from Dec 5, 2026 on not marked "Done in FinderPawn". */
-  const { q: query, notEntered } = view;
+  const { q: query, notEntered, period } = view;
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sendingId, setSendingId] = useState<string | null>(null);
@@ -121,7 +137,7 @@ export default function BuyReceiptLog({ adminBasePath, initialPage }: { adminBas
   useEffect(() => {
     const saved = (window.history.state as Record<string, unknown> | null)?.[HISTORY_KEY] as BuyReceiptLogView | undefined;
     if (!saved) return;
-    const timer = window.setTimeout(() => setView(saved), 0);
+    const timer = window.setTimeout(() => setView({ ...BUY_RECEIPT_LOG_FIRST_VIEW, ...saved }), 0);
     return () => window.clearTimeout(timer);
   }, []);
 
@@ -145,6 +161,7 @@ export default function BuyReceiptLog({ adminBasePath, initialPage }: { adminBas
         loadedQuery.current = view.q;
         setRows(data.receipts);
         setPaging({ total: data.total ?? data.receipts.length, page: data.page ?? 1, perPage: data.perPage ?? view.perPage });
+        if (data.summary) setSummary(data.summary);
       } catch (caught) {
         if (!(caught instanceof DOMException && caught.name === 'AbortError')) setError('Could not reach the server.');
       } finally {
@@ -309,24 +326,10 @@ export default function BuyReceiptLog({ adminBasePath, initialPage }: { adminBas
   return (
     <div ref={topRef} style={{ scrollMarginTop: 96 }}>
       {printer.host}
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <input
-          className="form-field"
-          style={{ maxWidth: 360 }}
-          type="search"
-          value={query}
-          placeholder="Search by number, seller or phone"
-          aria-label="Search receipts"
-          onChange={(event) => show({ q: event.target.value, page: 1 })}
-        />
-        <label className="flex cursor-pointer items-center gap-2 text-sm" title="Receipts from Dec 5, 2026 on not yet marked Done in FinderPawn">
-          <input type="checkbox" className="h-4 w-4" style={{ accentColor: 'var(--color-primary)' }} checked={notEntered} onChange={(event) => show({ notEntered: event.target.checked, page: 1 })} />
-          <span>Not in FinderPawn yet</span>
-        </label>
-        <span className="text-sm" style={hintStyle}>
-          {loading ? 'Loading…' : `${paging.total} ${paging.total === 1 ? 'receipt' : 'receipts'}`}
-        </span>
-      </div>
+      <BuyReceiptLogFilters view={view} today={today} firstDay={firstDay} onChange={(next) => show({ ...next, page: 1 })} />
+      <p className="mb-2 text-sm" style={hintStyle}>
+        {loading ? 'Loading…' : `${paging.total} ${paging.total === 1 ? 'receipt' : 'receipts'}`}
+      </p>
 
       {error && (
         <p role="alert" className="mb-3 border px-3 py-2 text-sm" style={{ borderColor: 'var(--color-error)', color: 'var(--color-error)' }}>
@@ -342,12 +345,12 @@ export default function BuyReceiptLog({ adminBasePath, initialPage }: { adminBas
       {rows.length === 0 ? (
         <div className="border bg-white px-5 py-10 text-center" style={{ borderColor: 'var(--color-outline-variant)' }}>
           <p className="text-lg" style={{ fontFamily: 'var(--font-headline)' }}>
-            {notEntered && !query.trim() ? 'Every receipt is in FinderPawn' : query.trim() || notEntered ? 'No receipts match that search' : 'No receipts yet'}
+            {period !== 'all' ? 'No receipts match those filters' : notEntered && !query.trim() ? 'Every receipt is in FinderPawn' : query.trim() || notEntered ? 'No receipts match that search' : 'No receipts yet'}
           </p>
           <p className="mt-1 text-sm" style={hintStyle}>
-            {notEntered && !query.trim() ? 'Nothing is waiting to be entered.' : query.trim() ? 'Try a seller name, a phone number or a receipt number.' : 'Saved receipts appear here, newest first.'}
+            {period !== 'all' ? 'Try another month, or All time.' : notEntered && !query.trim() ? 'Nothing is waiting to be entered.' : query.trim() ? 'Try a seller name, a phone number or a receipt number.' : 'Saved receipts appear here, newest first.'}
           </p>
-          {!query.trim() && !notEntered && (
+          {!query.trim() && !notEntered && period === 'all' && (
             <Link href={`${adminBasePath}/buy-receipts`} className="gold-button mt-4 inline-flex text-xs">
               New receipt
             </Link>
@@ -473,6 +476,7 @@ export default function BuyReceiptLog({ adminBasePath, initialPage }: { adminBas
           </table>
         </div>
       )}
+      {rows.length > 0 && <BuyReceiptLogTotal summary={summary} />}
       {rows.length > 0 && (
         <AdminPagination
           page={paging.page}

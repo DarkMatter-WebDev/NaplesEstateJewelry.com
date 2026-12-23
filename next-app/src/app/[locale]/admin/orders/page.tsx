@@ -5,6 +5,8 @@ import { getVerifiedUser } from '@/lib/auth-claims';
 import OrdersPanel from '@/components/admin/OrdersPanel';
 import AdminHeader from '@/components/admin/AdminHeader';
 import type { Order } from '@/types/sales';
+import { easternDayKey } from '@/lib/buy-receipts';
+import { readAllRows } from '@/lib/read-all-rows';
 import { loadMarketplaceSaleRecords } from '@/lib/marketplace-sale-records-server';
 
 export const metadata: Metadata = { title: 'Admin - Orders' };
@@ -21,6 +23,7 @@ const ORDER_LIST_COLUMNS = [
   'shipping_fee',
   'discount',
   'total',
+  'refund_amount',
   'payment_status',
   'fulfillment_status',
   'order_status',
@@ -80,16 +83,19 @@ export default async function AdminOrdersPage({ params, searchParams }: Props) {
     redirect(isEs ? '/es/account' : '/account');
   }
 
-  const ordersQuery = supabase
-    .from('orders')
-    .select(ORDER_LIST_COLUMNS)
-    .order('created_at', { ascending: false });
-  const filteredOrdersQuery = isTrash
-    ? ordersQuery.not('deleted_at', 'is', null)
-    : ordersQuery.is('deleted_at', null);
+  // Every order, not the first 1,000: "Total sales" adds up the whole list (2026-12-23).
+  const loadOrders = () => readAllRows((from, to) => {
+    const query = supabase
+      .from('orders')
+      .select(ORDER_LIST_COLUMNS)
+      .order('created_at', { ascending: false })
+      .order('id')
+      .range(from, to);
+    return isTrash ? query.not('deleted_at', 'is', null) : query.is('deleted_at', null);
+  });
 
   const [ordersResult, { count: unreadMessagesCount }, trashCountResult, marketplace] = await Promise.all([
-    filteredOrdersQuery,
+    loadOrders(),
     supabase
       .from('admin_notifications')
       .select('id', { count: 'exact', head: true })
@@ -141,6 +147,7 @@ export default async function AdminOrdersPage({ params, searchParams }: Props) {
       />
 
       <OrdersPanel
+        today={easternDayKey(new Date())}
         initialOrders={(orders ?? []) as unknown as Order[]}
         products={[]}
         spotData={null}

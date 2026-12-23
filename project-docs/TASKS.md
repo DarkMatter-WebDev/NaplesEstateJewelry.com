@@ -31,6 +31,8 @@ Owner asked 2026-12-20 (after the (10)–(20) push) to note these for a later se
 | ✅ Pushed 12-21 (live) | 📌 Product page sticky action bar, version A (no SQL) | block 2026-12-21 (9) |
 | ✅ Pushed 12-21 (live) | 📌 Sticky bar motion P6: fades in from the top, sinks gently away (no SQL) | block 2026-12-21 (9) (motion = CHANGELOG 2026-12-21 (10)) |
 | 🟡 Next push | 📱 Far-right thumbnail no longer cut off: real cause fixed, strip a little wider (no SQL) | block 2026-12-21 (12) step 3 |
+| 🟡 Next push | 🧾 Buy Receipts Log: Total spent + period filters (no SQL) | block 2026-12-22 (4) |
+| 🟡 Next push | 📦 Orders: period filters + Total sales (no SQL) | block 2026-12-23 (1) |
 | 📅 Now (owner's iPhone) | 🖼️📱 Photo fade + far-right thumbnail border on #54 | block 2026-12-21 (12) steps 2–3 |
 | ✅ Pushed 12-20 (live) | 🛒 Add to Cart backflip + header cart flip + badge pop (no SQL) | block 2026-12-20 (17) |
 | ✅ Live 12-21 (production returns real suggestions) | 🏠 Key CREATED 12-20 (shop account info@naplesestatejewelry.com → project `naples-estate-jewelry-website`, key "Website address suggestions (server)", Places API (New) only; the stray onboarding project "My First Project" with its unrestricted key was shut down 12-20, auto-deleted ~2027-01-19). Owner added it to Netlify 12-20 ✅ — takes effect on the next push; after the push type an address at checkout to confirm real suggestions | block 2026-12-20 (19) |
@@ -68,6 +70,20 @@ Owner asked 2026-12-20 (after the (10)–(20) push) to note these for a later se
 | ~2027-01-05 | Google Ads seasonal step-down: ask the owner (budgets were already cut to $102/day on 12-19) | archive L260 |
 | 2027-01-10 | eBay 20% markup: earnings against site price | block 12-10 (1) |
 
+
+## 🟡 2026-12-23 (1) — 📦 Orders: period filters + Total sales — staged, not pushed; no SQL, no env vars
+
+Record `CHANGELOG.md` 2026-12-23 (1); rule `DECISIONS.md` "Orders: periods and Total sales".
+
+1. ◻ **Owner: push** (goes up with 2026-12-22 (3) and (4)).
+2. ◻ 📅 2026-12-29: on the iPhone and laptop, Orders → each Show button and Pick a month; the total follows; open an order and go Back, the month is still picked. The first unpaid, held or refunded order shows as "not counted".
+
+## 🟡 2026-12-22 (4) — 🧾 Buy Receipts Log: Total spent + period filters — staged, not pushed; no SQL, no env vars
+
+Record `CHANGELOG.md` 2026-12-22 (4); rule `DECISIONS.md` "Buy Receipts Log: Total spent and periods".
+
+1. ◻ **Owner: push** (goes up with 2026-12-22 (3)).
+2. ◻ 📅 2026-12-29: on the iPhone and laptop, Log → each Show button and Pick a month; the total follows. The first void receipt or draft shows as "not counted".
 
 ## 🟡 2026-12-21 (12) — 🖼️ Product photo: smooth fade between photos + cut-off thumbnail (iPhone) — ✅ pushed + checked live 12-22; iPhone checks left
 

@@ -3,6 +3,30 @@
 
 > Entries from 2026-12-13 on. Older ones are word for word in the monthly files listed at the end.
 
+## 2026-12-23 (1) — 📦 Orders: period filters + "Total sales" — 🟡 STAGED, not pushed; no SQL, no env vars
+
+- **Owner:** "lets add the same filters to the orders page". Mockup 1, A (filters only) or B (filters + total) → "Filters + total … paid orders only".
+- **Before:** search + Payment / Fulfillment / Order drop-downs, no dates, no total; the choices were lost when an order was opened.
+- **After:** one filter box: search, the three drop-downs (and Payment review, Clear), and the Log's Show row: All time / Last 30 days / This month / Last month / Pick a month. It goes by the date in the list (order placed; eBay / Etsy item sold), in Naples days, in the Recycle Bin too. Back from an order returns to the same choices (kept on the history entry, never in the address).
+- **Total sales** under the list (not in the Recycle Bin): paid orders the filters match. Partial refunds are taken off. Unpaid, held, cancelled and refunded orders are not added in and are counted in a small line. Site orders at their full total (tax, shipping, trade-in credit included); eBay / Etsy at the item price. Sales, not profit.
+- **Shared parts:** the Log's buttons and total band moved to `components/admin/PeriodButtons.tsx` and `ListTotal.tsx`; the Log looks and works as before.
+- **Every row is read:** orders and marketplace sales were capped at 1,000 rows by one request; `lib/read-all-rows.ts` now asks until the end, so the total can never be quietly short.
+- **Code:** `lib/orders-list-total.ts` + `lib/read-all-rows.ts` (new), `lib/__tests__/orders-list-total.test.ts` (new, 6 tests), `lib/buy-receipt-periods.ts` (`isInBuyReceiptPeriod`), `lib/marketplace-sale-records-server.ts`, `components/admin/OrdersPanel.tsx`, `admin/orders/page.tsx`, `BuyReceiptLogFilters.tsx`, `BuyReceiptLogTotal.tsx`.
+- **Verified:** read-only on the dev site signed in as the owner in Chrome (51 real sales): all time, last 30 days, each of the 6 months and the whole year equal a separate add-up of the rows; Back from an order keeps the month; the Recycle Bin filters and shows no total; the Log still works. Made-up orders in headless Chrome at 1280 / 800 / 390 px (unpaid, held, cancelled, refunded, partial refund, empty result, Clear, Payment review; no sideways overflow, no console errors; temporary page removed). Full: `npx vitest run` 251 files / 3059 ✅ (two halves); `npm run lint` 0 errors (4 old warnings); `npx tsc --noEmit` exit 0; `npm run build` exit 0.
+- **Not checked:** a real unpaid, held, cancelled or refunded order (none in the list right now), the owner's iPhone.
+- **To reverse:** in `OrdersPanel.tsx` drop `<PeriodButtons>`, `<ListTotal>` and `period`; the shared parts stay for the Log.
+
+## 2026-12-22 (4) — 🧾 Buy Receipts Log: "Total spent" + period filters — 🟡 STAGED, not pushed; no SQL, no env vars
+
+- **Owner:** a total at the bottom of the Log for the entire list, and a filters area for the last 30 days or particular months. Mockup 1 → "Build it … exactly as in the mockup, with no custom dates".
+- **Before:** search + "Not in FinderPawn yet" only; no total anywhere.
+- **After:** one filter box above the list: search, FinderPawn tick, and Show: All time / Last 30 days / This month / Last month / Pick a month (every month since the first receipt, then whole years). All of them work together. Under the list: **Total spent** for every match on every page. Void receipts and drafts are not added in and are counted in a small line; trade-in credit is included, with its share shown when there is any. The Log still opens on All time.
+- **Days are Naples days** (Eastern, both clock changes handled); 30 days includes today.
+- **Code:** `lib/buy-receipt-periods.ts` (new); `lib/buy-receipt-log.ts` (`period`, `summary`, `loadFirstBuyReceiptDay`); `components/admin/buy-receipts/BuyReceiptLogFilters.tsx` + `BuyReceiptLogTotal.tsx` (new); `BuyReceiptLog.tsx`; `admin/buy-receipts/log/page.tsx`; `lib/__tests__/buy-receipt-log.test.ts` (+5 tests).
+- **Verified:** real components with made-up receipts in headless Chrome at 1280 and 390 px (every button, search, empty result, paging; no console errors; temporary page removed). Read-only on the dev site signed in as the owner in Chrome (real receipts): for all 7 periods the total equals a separate add-up of the rows across all pages. Full: `npx vitest run` 250 files / 3053 ✅ (two halves); `npm run lint` 0 errors (4 old warnings); `npx tsc --noEmit` exit 0; `npm run build` exit 0.
+- **Not checked:** a real void receipt or draft (none exist right now; covered by tests), the owner's iPhone.
+- **To reverse:** restore the old search row in `BuyReceiptLog.tsx`, drop `<BuyReceiptLogTotal>`, and remove `period` / `summary` from `buy-receipt-log.ts`.
+
 ## 2026-12-22 (3) — 📱 Cut-off right thumbnail: REAL cause found (page entrance animation) + strip a little wider — 🟡 STAGED, not pushed; no SQL, no env vars
 
 - **Owner:** "The thumbnail is still cut off. It looks exactly the same … the strip … just needs to be a little bit wider".

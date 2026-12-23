@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { startRouteProgress } from '@/components/layout/RouteProgressBar';
@@ -14,7 +14,12 @@ import { buildAddressObject, generateOrderNumber, getProductImages, getProductMe
 import { calculateFlSalesTax, isFloridaState } from '@/lib/checkout-pricing';
 import { adminGetManualOrderProducts, adminUpdateProductsStatus } from '@/app/actions/admin-products';
 import { AppIcon } from '@/components/AppIcon';
+import ListTotal from '@/components/admin/ListTotal';
+import PeriodButtons from '@/components/admin/PeriodButtons';
 import AddressAutocompleteInput, { AutofilledBox, AutofilledNote } from '@/components/checkout/AddressAutocompleteInput';
+import { easternDayKey } from '@/lib/buy-receipts';
+import { buyReceiptPeriodLabel, buyReceiptPeriodRange, isInBuyReceiptPeriod, type BuyReceiptPeriod } from '@/lib/buy-receipt-periods';
+import { ordersCountedLine, ordersListTotal } from '@/lib/orders-list-total';
 import type { AddressPick } from '@/lib/address-autocomplete';
 import { removeOrderPickupFiles } from '@/components/admin/pickup/pickup-client';
 import { EMPTY_SELECTION, bulkDeleteConfirmText, bulkDeleteLabel, selectionState, toggleAll, toggleId } from '@/lib/trash-selection';
@@ -29,6 +34,17 @@ import {
 } from '@/lib/marketplace-sale-records';
 
 const GOLD = '#735c00';
+
+/** The search, the drop-downs and the period; kept on the history entry so Back from an order returns to them (2026-12-23). */
+interface OrdersFilters {
+  search: string;
+  payment: string;
+  fulfillment: string;
+  order: string;
+  period: BuyReceiptPeriod;
+}
+const NO_FILTERS: OrdersFilters = { search: '', payment: '', fulfillment: '', order: '', period: 'all' };
+const HISTORY_KEY = 'ordersFilters';
 const BORDER = 'var(--color-outline-variant)';
 
 function isMissingItemYearColumnError(error: { message?: string | null } | null | undefined) {
@@ -37,6 +53,8 @@ function isMissingItemYearColumnError(error: { message?: string | null } | null 
 }
 
 interface Props {
+  /** Today in Naples, `2026-12-23`, for the period buttons. */
+  today: string;
   initialOrders: Order[];
   products: Product[];
   spotData: SpotData | null;
@@ -89,6 +107,7 @@ const emptyForm: FormState = {
 };
 
 export default function OrdersPanel({
+  today,
   initialOrders,
   products: initialProducts,
   spotData: initialSpotData,
@@ -109,10 +128,8 @@ export default function OrdersPanel({
   const [spotData, setSpotData] = useState<SpotData | null>(initialSpotData);
   const [loadingProducts, setLoadingProducts] = useState(false);
   const [syncedFrom, setSyncedFrom] = useState(initialOrders);
-  const [search, setSearch] = useState('');
-  const [paymentFilter, setPaymentFilter] = useState('');
-  const [fulfillmentFilter, setFulfillmentFilter] = useState('');
-  const [orderFilter, setOrderFilter] = useState('');
+  const [filters, setFilters] = useState<OrdersFilters>(NO_FILTERS);
+  const { search, payment: paymentFilter, fulfillment: fulfillmentFilter, order: orderFilter, period } = filters;
   const [showCreate, setShowCreate] = useState(false);
   const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
   const [selectedProductDiscounts, setSelectedProductDiscounts] = useState<Record<string, string>>({});
@@ -154,6 +171,20 @@ export default function OrdersPanel({
     setConfirmMarketplace(null);
     setActingMarketplaceKey(null);
   }
+
+  function filterBy(next: Partial<OrdersFilters>) {
+    const updated = { ...filters, ...next };
+    setFilters(updated);
+    // Not in the address: a search can be a customer's name or phone.
+    window.history.replaceState({ ...window.history.state, [HISTORY_KEY]: updated }, '');
+  }
+
+  useEffect(() => {
+    const saved = (window.history.state as Record<string, unknown> | null)?.[HISTORY_KEY] as Partial<OrdersFilters> | undefined;
+    if (!saved) return;
+    const timer = window.setTimeout(() => setFilters({ ...NO_FILTERS, ...saved }), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const availableProducts = useMemo(
     () => products.filter((product) => isProductPurchasable(product.status, product.quantity)),
@@ -206,7 +237,11 @@ export default function OrdersPanel({
     : 0;
   const total = Math.max(subtotal - discount, 0) + tax + shippingFee;
 
+  // The period (owner, 2026-12-23) goes by the date in the list: when a site
+  // order was placed, when an eBay / Etsy item sold. In the Recycle Bin too.
+  const periodRange = buyReceiptPeriodRange(period, today);
   const filteredOrders = orders.filter((order) => {
+    if (!isInBuyReceiptPeriod(order.created_at, periodRange)) return false;
     if (paymentFilter && order.payment_status !== paymentFilter) return false;
     if (fulfillmentFilter && order.fulfillment_status !== fulfillmentFilter) return false;
     if (orderFilter && order.order_status !== orderFilter) return false;
@@ -231,8 +266,12 @@ export default function OrdersPanel({
   const visibleMarketplace = marketplaceRecords.filter((record) => !removedMarketplaceKeys.has(record.key));
   const filteredMarketplace = statusFilterOn
     ? []
-    : visibleMarketplace.filter((record) => marketplaceRecordMatches(record, search));
+    : visibleMarketplace.filter((record) => isInBuyReceiptPeriod(record.soldAt, periodRange) && marketplaceRecordMatches(record, search));
   const listEntries = mergeOrdersAndMarketplace(filteredOrders, filteredMarketplace);
+  const oldest = [...orders.map((order) => order.created_at), ...visibleMarketplace.map((record) => record.soldAt)]
+    .reduce<string | null>((first, at) => (first && Date.parse(first) <= Date.parse(at) ? first : at), null);
+  const filtersOn = Boolean(search || statusFilterOn || period !== 'all');
+  const salesTotal = isTrash ? null : ordersListTotal(filteredOrders, filteredMarketplace);
   // The list's checkbox column: always in the Recycle Bin; in the list only
   // for eBay / Etsy rows, and only once the hide SQL has run.
   const showMarketplaceSelect = !isTrash && marketplaceHideSupported && visibleMarketplace.length > 0;
@@ -700,39 +739,45 @@ export default function OrdersPanel({
           </div>
         )}
 
-        <div className="mb-5 rounded-lg border bg-white p-3 shadow-sm md:flex md:flex-wrap md:items-end md:gap-2 md:rounded-none md:border-0 md:bg-transparent md:p-0 md:shadow-none">
-          <input
-            type="search"
-            placeholder="Search order, customer, item..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="form-field mb-3 w-full md:mb-0 md:min-w-60 md:flex-1"
-          />
+        <div className="mb-4 grid gap-3 border bg-white px-4 py-3.5" style={{ borderColor: BORDER }}>
+          <div className="md:flex md:flex-wrap md:items-end md:gap-3">
+          <div className="mb-3 md:mb-0 md:max-w-[460px] md:flex-[1_1_15rem]">
+            <input
+              type="search"
+              placeholder="Search order, customer, item..."
+              aria-label="Search orders"
+              value={search}
+              onChange={(e) => filterBy({ search: e.target.value })}
+              className="form-field w-full"
+            />
+          </div>
           {/* Payment review (2026-12-17): held payments first, with a count. */}
           {!isTrash && orders.some((order) => order.payment_status === 'authorized') && (
             <button
               type="button"
               className="gold-button mb-3 text-sm md:mb-0"
-              onClick={() => setPaymentFilter(paymentFilter === 'authorized' ? '' : 'authorized')}
+              onClick={() => filterBy({ payment: paymentFilter === 'authorized' ? '' : 'authorized' })}
             >
               Payment review · {orders.filter((order) => order.payment_status === 'authorized').length}
             </button>
           )}
           <div className="grid grid-cols-2 gap-2 md:contents">
-            <Filter label="Payment" value={paymentFilter} setValue={setPaymentFilter} options={['authorized', 'unpaid', 'pending', 'paid', 'voided', 'failed', 'refunded', 'partially_refunded']} />
-            <Filter label="Fulfillment" value={fulfillmentFilter} setValue={setFulfillmentFilter} options={['pending', 'packed', 'shipped', 'picked_up', 'cancelled']} />
-            <Filter label="Order" value={orderFilter} setValue={setOrderFilter} options={['open', 'completed', 'cancelled', 'refunded']} />
+            <Filter label="Payment" value={paymentFilter} setValue={(payment) => filterBy({ payment })} options={['authorized', 'unpaid', 'pending', 'paid', 'voided', 'failed', 'refunded', 'partially_refunded']} />
+            <Filter label="Fulfillment" value={fulfillmentFilter} setValue={(fulfillment) => filterBy({ fulfillment })} options={['pending', 'packed', 'shipped', 'picked_up', 'cancelled']} />
+            <Filter label="Order" value={orderFilter} setValue={(order) => filterBy({ order })} options={['open', 'completed', 'cancelled', 'refunded']} />
           </div>
-          {(search || paymentFilter || fulfillmentFilter || orderFilter) && (
+          {filtersOn && (
             <button
               type="button"
-              onClick={() => { setSearch(''); setPaymentFilter(''); setFulfillmentFilter(''); setOrderFilter(''); }}
+              onClick={() => filterBy(NO_FILTERS)}
               className="hover-underline-grow mt-3 text-xs font-bold uppercase tracking-wide md:mt-0 md:pb-2"
               style={{ color: 'var(--color-on-surface-variant)', fontFamily: 'var(--font-label)' }}
             >
               Clear
             </button>
           )}
+          </div>
+          <PeriodButtons period={period} today={today} firstDay={oldest && easternDayKey(oldest)} label="Show orders from" onChange={(next) => filterBy({ period: next })} />
         </div>
 
         <div className="mb-3 flex items-center justify-between text-xs md:hidden" style={{ color: 'var(--color-on-surface-variant)' }}>
@@ -868,7 +913,7 @@ export default function OrdersPanel({
             </article>
             );
           })}
-          {listEntries.length === 0 && <EmptyOrders isTrash={isTrash} />}
+          {listEntries.length === 0 && <EmptyOrders isTrash={isTrash} filtered={filtersOn} />}
         </div>
 
         <div className="hidden overflow-x-auto border md:block" style={{ borderColor: BORDER, background: 'white' }}>
@@ -999,13 +1044,28 @@ export default function OrdersPanel({
               {listEntries.length === 0 && (
                 <tr>
                   <td colSpan={selectColumn ? 11 : 10} className="px-4 py-12 text-center" style={{ color: 'var(--color-on-surface-variant)' }}>
-                    No orders found.
+                    {filtersOn ? 'No orders match those filters. Try another month, or press Clear.' : isTrash ? 'The recycle bin is empty.' : 'No orders found.'}
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
         </div>
+        {salesTotal && (
+          <div className="mt-3 md:mt-0">
+            <ListTotal
+              title="Total sales"
+              periodLabel={buyReceiptPeriodLabel(period, today)}
+              amount={salesTotal.sales}
+              notes={[
+                ordersCountedLine(salesTotal),
+                ...(salesTotal.partialRefunds > 0 ? [`${formatCurrency(salesTotal.partialRefunds)} in partial refunds taken off`] : []),
+                ...(salesTotal.withoutPrice > 0 ? [`${salesTotal.withoutPrice} eBay / Etsy ${salesTotal.withoutPrice === 1 ? 'sale has' : 'sales have'} no price`] : []),
+                'Site orders include tax and shipping; eBay and Etsy are the item price',
+              ]}
+            />
+          </div>
+        )}
       </div>
 
       {showCreate && (
@@ -1621,15 +1681,15 @@ function StatusBlock({ label, value }: { label: string; value: string }) {
   );
 }
 
-function EmptyOrders({ isTrash = false }: { isTrash?: boolean }) {
+function EmptyOrders({ isTrash = false, filtered = false }: { isTrash?: boolean; filtered?: boolean }) {
   return (
     <div className="rounded-lg border bg-white px-4 py-10 text-center shadow-sm" style={{ borderColor: BORDER }}>
       <AppIcon name="receipt_long" className="mx-auto block text-4xl" aria-hidden="true" style={{ color: 'rgba(115, 92, 0, 0.32)' }} />
       <strong className="mt-3 block" style={{ color: 'var(--color-on-surface)' }}>
-        {isTrash ? 'The recycle bin is empty.' : 'No orders found.'}
+        {filtered ? 'No orders match those filters.' : isTrash ? 'The recycle bin is empty.' : 'No orders found.'}
       </strong>
       <p className="mt-1 text-sm" style={{ color: 'var(--color-on-surface-variant)' }}>
-        {isTrash ? 'Deleted orders will appear here.' : 'Try clearing filters or creating a manual order.'}
+        {filtered ? 'Try another month, or press Clear.' : isTrash ? 'Deleted orders will appear here.' : 'Create a manual order to start.'}
       </p>
     </div>
   );

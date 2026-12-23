@@ -1,5 +1,6 @@
 # Feature: Buy Receipts (Admin)
 
+> 2026-12-22 (4) — 🧾 **Log: Total spent + period filters.** STAGED, not pushed; no SQL.
 > 2026-12-20 (10) — 🔓 **A receipt opened from the Log shows the full form, locked** (every box, the ◇ ones too); **Edit** unlocks it; **Printed copy** shows the paper. STAGED, not pushed; no SQL. See *A saved receipt's page* below and `CHANGELOG.md` 2026-12-20 (10).
 > 2026-12-13 (32) — 🪪 **Apt · Work phone · Marks/scars/tattoos** added to the Seller section (FinderPawn's last three customer boxes, all optional). Apt prints with the street; Work phone and Marks are ◇ never printed. Bookmark fields `Suite` / `WorkPhone` / `Marks`. ✅ LIVE 2026-12-13 (33): SQL run, pushed, deployed, checked read-only in Chrome. See `CHANGELOG.md` 2026-12-13 (32).
 > 2026-12-04 — 🟢 **FinderPawn (sheriff's reporting)** LIVE (SQL run, pushed, deployed; checked read-only in Chrome). Name fix for older receipts staged — see *FinderPawn (sheriff's reporting)*.
@@ -42,7 +43,7 @@ Admin → **Buy Receipts** has three tabs:
 | Tab | URL | What it is |
 |---|---|---|
 | New receipt | `/admin/buy-receipts` | The form, shaped like the paper |
-| Log | `/admin/buy-receipts/log` | Every saved receipt, newest first, 25 / 50 / 100 a page with the full count (2026-12-19); search by number, seller, phone looks through all of them. Code: `lib/buy-receipt-log.ts`, `AdminPagination.tsx` |
+| Log | `/admin/buy-receipts/log` | Every saved receipt, newest first, 25 / 50 / 100 a page with the full count (2026-12-19); search by number, seller, phone looks through all of them. Period buttons + "Total spent" for every match (2026-12-22; voids and drafts not counted, trade-in credit included). Code: `lib/buy-receipt-log.ts`, `lib/buy-receipt-periods.ts`, `BuyReceiptLogFilters.tsx`, `BuyReceiptLogTotal.tsx` (buttons and band shared with Orders: `admin/PeriodButtons.tsx`, `admin/ListTotal.tsx`), `AdminPagination.tsx` |
 | Print station | `/admin/buy-receipts/station` | The page left open on the printer PC |
 
 A saved receipt has its own page, `/admin/buy-receipts/<id>`: print it again,
