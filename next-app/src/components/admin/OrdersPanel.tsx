@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { startRouteProgress } from '@/components/layout/RouteProgressBar';
@@ -15,11 +15,13 @@ import { calculateFlSalesTax, isFloridaState } from '@/lib/checkout-pricing';
 import { adminGetManualOrderProducts, adminUpdateProductsStatus } from '@/app/actions/admin-products';
 import { AppIcon } from '@/components/AppIcon';
 import ListTotal from '@/components/admin/ListTotal';
+import { OrderLine, OrderLines } from '@/components/admin/OrderLines';
 import PeriodButtons from '@/components/admin/PeriodButtons';
 import AddressAutocompleteInput, { AutofilledBox, AutofilledNote } from '@/components/checkout/AddressAutocompleteInput';
 import { easternDayKey } from '@/lib/buy-receipts';
 import { buyReceiptPeriodLabel, buyReceiptPeriodRange, isInBuyReceiptPeriod, type BuyReceiptPeriod } from '@/lib/buy-receipt-periods';
 import { ordersCountedLine, ordersListTotal } from '@/lib/orders-list-total';
+import { orderItemTitle, orderLineDate, orderLineItems, orderLineTag } from '@/lib/order-line';
 import type { AddressPick } from '@/lib/address-autocomplete';
 import { removeOrderPickupFiles } from '@/components/admin/pickup/pickup-client';
 import { EMPTY_SELECTION, bulkDeleteConfirmText, bulkDeleteLabel, selectionState, toggleAll, toggleId } from '@/lib/trash-selection';
@@ -45,6 +47,13 @@ interface OrdersFilters {
 }
 const NO_FILTERS: OrdersFilters = { search: '', payment: '', fulfillment: '', order: '', period: 'all' };
 const HISTORY_KEY = 'ordersFilters';
+/** The open rows, kept the same way, so Back from an order finds them open. */
+const OPEN_KEY = 'ordersOpen';
+const noSubscription = () => () => {};
+const savedOpenRows = () => {
+  const saved = (window.history.state as Record<string, unknown> | null)?.[OPEN_KEY];
+  return Array.isArray(saved) ? saved.join('\n') : '';
+};
 const BORDER = 'var(--color-outline-variant)';
 
 function isMissingItemYearColumnError(error: { message?: string | null } | null | undefined) {
@@ -130,6 +139,11 @@ export default function OrdersPanel({
   const [syncedFrom, setSyncedFrom] = useState(initialOrders);
   const [filters, setFilters] = useState<OrdersFilters>(NO_FILTERS);
   const { search, payment: paymentFilter, fulfillment: fulfillmentFilter, order: orderFilter, period } = filters;
+  // Read while drawing, not after: the page needs its full height before the
+  // browser puts the scroll place back.
+  const savedOpen = useSyncExternalStore(noSubscription, savedOpenRows, () => '');
+  const [changedOpen, setChangedOpen] = useState<string[] | null>(null);
+  const openRows = changedOpen ?? (savedOpen ? savedOpen.split('\n') : []);
   const [showCreate, setShowCreate] = useState(false);
   const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
   const [selectedProductDiscounts, setSelectedProductDiscounts] = useState<Record<string, string>>({});
@@ -177,6 +191,12 @@ export default function OrdersPanel({
     setFilters(updated);
     // Not in the address: a search can be a customer's name or phone.
     window.history.replaceState({ ...window.history.state, [HISTORY_KEY]: updated }, '');
+  }
+
+  function toggleRow(key: string) {
+    const next = openRows.includes(key) ? openRows.filter((row) => row !== key) : [...openRows, key];
+    setChangedOpen(next);
+    window.history.replaceState({ ...window.history.state, [OPEN_KEY]: next }, '');
   }
 
   useEffect(() => {
@@ -275,7 +295,6 @@ export default function OrdersPanel({
   // The list's checkbox column: always in the Recycle Bin; in the list only
   // for eBay / Etsy rows, and only once the hide SQL has run.
   const showMarketplaceSelect = !isTrash && marketplaceHideSupported && visibleMarketplace.length > 0;
-  const selectColumn = isTrash || showMarketplaceSelect;
   const filteredMarketplaceKeys = filteredMarketplace.map((record) => record.key);
   const marketplaceSelection = showMarketplaceSelect
     ? selectionState(filteredMarketplaceKeys, selectedMarketplaceKeys)
@@ -780,7 +799,7 @@ export default function OrdersPanel({
           <PeriodButtons period={period} today={today} firstDay={oldest && easternDayKey(oldest)} label="Show orders from" onChange={(next) => filterBy({ period: next })} />
         </div>
 
-        <div className="mb-3 flex items-center justify-between text-xs md:hidden" style={{ color: 'var(--color-on-surface-variant)' }}>
+        <div className="mb-3 flex items-center justify-between text-xs" style={{ color: 'var(--color-on-surface-variant)' }}>
           <span>{listEntries.length} {listEntries.length === 1 ? 'order' : 'orders'}</span>
           {isTrash ? (
             <label className="flex items-center gap-2">
@@ -805,26 +824,59 @@ export default function OrdersPanel({
               <span>{marketplaceSelection.count > 0 ? `${marketplaceSelection.count} selected` : 'Select all eBay / Etsy'}</span>
             </label>
           ) : (
-            <span>Tap View for details</span>
+            <span>Click an order to open it</span>
           )}
         </div>
 
-        <div className="grid gap-3 md:hidden">
+        {listEntries.length === 0 ? <EmptyOrders isTrash={isTrash} filtered={filtersOn} /> : (
+        <OrderLines>
           {listEntries.map((entry) => {
-            if (entry.kind === 'marketplace') return <MarketplaceSaleCard key={entry.record.key} record={entry.record} actions={marketplaceRowProps(entry.record)} />;
+            if (entry.kind === 'marketplace') {
+              const { record } = entry;
+              const actions = marketplaceRowProps(record);
+              const { first, more } = orderLineItems(record.items);
+              return (
+                <OrderLine
+                  key={record.key}
+                  tinted
+                  date={orderLineDate(record.soldAt, today)}
+                  name={<MarketplaceChip record={record} />}
+                  tag={record.status === 'sold' ? null : { label: marketplaceLabels(record).status, tone: 'muted' }}
+                  item={first}
+                  more={more}
+                  total={record.total}
+                  open={openRows.includes(record.key)}
+                  onToggle={() => toggleRow(record.key)}
+                  checkbox={isTrash && <MarketplaceSelectBox record={record} actions={actions} />}
+                >
+                  <MarketplaceSaleCard record={record} actions={actions} />
+                </OrderLine>
+              );
+            }
             const order = entry.order;
+            const titles = (order.order_items ?? []).map(orderItemTitle);
+            const { first, more } = orderLineItems(titles);
             return (
-            <article key={order.id} className="rounded-lg border bg-white p-4 shadow-sm" style={{ borderColor: BORDER }}>
-              <div className="flex items-start justify-between gap-3">
-                {isTrash && (
+              <OrderLine
+                key={order.id}
+                date={orderLineDate(order.created_at, today)}
+                name={order.customer_name || 'No customer name'}
+                tag={orderLineTag(order)}
+                item={first}
+                more={more}
+                total={order.total}
+                open={openRows.includes(order.id)}
+                onToggle={() => toggleRow(order.id)}
+                checkbox={isTrash && (
                   <input
                     type="checkbox"
                     aria-label={`Select ${order.order_number}`}
                     checked={selectedTrashIds.has(order.id)}
                     onChange={() => setSelectedTrashIds((current) => toggleId(current, order.id))}
-                    className="mt-1 h-5 w-5 shrink-0"
                   />
                 )}
+              >
+              <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-[0.62rem] font-bold uppercase tracking-[0.18em]" style={{ color: GOLD, fontFamily: 'var(--font-label)' }}>
                     Order
@@ -846,7 +898,8 @@ export default function OrdersPanel({
                 </div>
               </div>
 
-              <div className="mt-4 rounded-md border p-3" style={{ borderColor: 'rgba(115, 92, 0, 0.12)', background: 'var(--color-surface-container-low)' }}>
+              <div className="md:mt-4 md:grid md:grid-cols-2 md:gap-4 lg:grid-cols-[1fr_1fr_1.3fr]">
+              <div className="mt-4 rounded-md border p-3 md:mt-0" style={{ borderColor: 'rgba(115, 92, 0, 0.12)', background: 'var(--color-surface-container-low)' }}>
                 <p className="font-semibold leading-snug" style={{ color: 'var(--color-on-surface)' }}>
                   {order.customer_name || 'No customer name'}
                 </p>
@@ -859,29 +912,29 @@ export default function OrdersPanel({
                   </p>
                 )}
               </div>
-
-              <div className="mt-4">
+              <div className="mt-4 md:mt-0">
                 <p className="text-[0.58rem] font-bold uppercase tracking-[0.14em]" style={{ color: 'var(--color-on-surface-variant)', fontFamily: 'var(--font-label)' }}>
                   Items
                 </p>
-                <p className="mt-1 text-sm leading-relaxed" style={{ color: 'var(--color-on-surface)' }}>
-                  {itemCountLabel(order)}
-                </p>
+                {(titles.length > 0 ? titles : [itemCountLabel(order)]).map((title, i) => (
+                  <p key={i} className="mt-1 text-sm leading-relaxed" style={{ color: 'var(--color-on-surface)' }}>{title}</p>
+                ))}
               </div>
 
-              <div className="mt-4 grid grid-cols-3 gap-2">
+              <div className="mt-4 grid grid-cols-3 content-start gap-2 md:col-span-2 md:mt-0 lg:col-span-1">
                 <StatusBlock label="Payment" value={order.payment_status} />
                 <StatusBlock label="Fulfillment" value={order.fulfillment_status} />
                 <StatusBlock label="Status" value={order.order_status} />
               </div>
+              </div>
 
               {isTrash ? (
-                <div className="mt-4 grid gap-2">
+                <div className="order-line-actions">
                   <button
                     type="button"
                     onClick={() => restoreOrder(order)}
                     disabled={actingOrderId === order.id}
-                    className="gold-button w-full justify-center text-sm disabled:opacity-50"
+                    className="gold-button w-full justify-center text-sm md:w-auto disabled:opacity-50"
                   >
                     {actingOrderId === order.id ? 'Working...' : 'Restore Order'}
                   </button>
@@ -889,170 +942,32 @@ export default function OrdersPanel({
                     type="button"
                     onClick={() => purgeOrder(order)}
                     disabled={actingOrderId === order.id}
-                    className="w-full rounded-md border py-2 text-xs font-bold uppercase tracking-wide disabled:opacity-50"
-                    style={{ borderColor: 'var(--color-error)', color: 'var(--color-error)', fontFamily: 'var(--font-label)' }}
+                    className="outline-button social-danger-button w-full justify-center text-sm md:w-auto disabled:opacity-50"
                   >
                     Delete Forever
                   </button>
                 </div>
               ) : (
-                <>
-                  <Link href={`${adminBasePath}/orders/${order.id}`} className="gold-button mt-4 w-full justify-center text-sm">
+                <div className="order-line-actions">
+                  <Link href={`${adminBasePath}/orders/${order.id}`} className="gold-button w-full justify-center md:w-auto text-sm">
                     View Order
                   </Link>
                   <button
                     type="button"
                     onClick={() => { setReturnToInventory(true); setConfirmDelete(order); }}
-                    className="mt-2 w-full rounded-md border py-2 text-xs font-bold uppercase tracking-wide"
-                    style={{ borderColor: 'var(--color-error)', color: 'var(--color-error)', fontFamily: 'var(--font-label)' }}
+                    className="outline-button social-danger-button w-full justify-center text-sm md:w-auto"
                   >
                     Delete Order
                   </button>
-                </>
+                </div>
               )}
-            </article>
+              </OrderLine>
             );
           })}
-          {listEntries.length === 0 && <EmptyOrders isTrash={isTrash} filtered={filtersOn} />}
-        </div>
-
-        <div className="hidden overflow-x-auto border md:block" style={{ borderColor: BORDER, background: 'white' }}>
-          <table className="w-full min-w-[1100px] text-left text-sm">
-            <thead style={{ background: 'var(--color-surface-container-low)' }}>
-              <tr>
-                {isTrash && (
-                  <th className="w-10 px-4 py-3">
-                    <input
-                      type="checkbox"
-                      aria-label="Select all shown"
-                      checked={trashSelection.all}
-                      ref={(el) => { if (el) el.indeterminate = trashSelection.some; }}
-                      onChange={() => setSelectedTrashIds((current) => toggleAll(current, trashVisibleIds))}
-                    />
-                  </th>
-                )}
-                {showMarketplaceSelect && (
-                  <th className="w-10 px-4 py-3">
-                    <input
-                      type="checkbox"
-                      aria-label="Select all shown eBay / Etsy sales"
-                      title="Select all shown eBay / Etsy sales"
-                      checked={marketplaceSelection.all}
-                      disabled={filteredMarketplace.length === 0}
-                      ref={(el) => { if (el) el.indeterminate = marketplaceSelection.some; }}
-                      onChange={() => setSelectedMarketplaceKeys((current) => toggleAll(current, filteredMarketplaceKeys))}
-                    />
-                  </th>
-                )}
-                {['Order', 'Date', 'Customer', 'Email / Phone', 'Items', 'Total', 'Payment', 'Fulfillment', 'Status', 'Actions'].map((heading) => (
-                  <th key={heading} className="px-4 py-3 text-[0.68rem] uppercase tracking-widest font-bold"
-                    style={{ color: 'var(--color-on-surface-variant)', fontFamily: 'var(--font-label)' }}>
-                    {heading}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {listEntries.map((entry) => {
-                if (entry.kind === 'marketplace') return <MarketplaceSaleRow key={entry.record.key} record={entry.record} actions={marketplaceRowProps(entry.record)} />;
-                const order = entry.order;
-                return (
-                <tr
-                  key={order.id}
-                  className={isTrash
-                    ? 'border-t'
-                    : 'border-t cursor-pointer transition-colors hover:bg-[var(--color-surface-container-low)]'}
-                  style={{ borderColor: BORDER }}
-                  onClick={isTrash ? undefined : (event) => {
-                    // Row click opens the order like View, but the row's own
-                    // controls and an in-progress text selection keep their
-                    // native behavior.
-                    if ((event.target as HTMLElement).closest('a, button')) return;
-                    if (window.getSelection()?.toString()) return;
-                    startRouteProgress(`${adminBasePath}/orders/${order.id}`);
-                    router.push(`${adminBasePath}/orders/${order.id}`);
-                  }}
-                >
-                  {isTrash && (
-                    <td className="px-4 py-3">
-                      <input
-                        type="checkbox"
-                        aria-label={`Select ${order.order_number}`}
-                        checked={selectedTrashIds.has(order.id)}
-                        onChange={() => setSelectedTrashIds((current) => toggleId(current, order.id))}
-                      />
-                    </td>
-                  )}
-                  {/* Site orders are deleted one at a time (Delete → Recycle Bin, as before). */}
-                  {showMarketplaceSelect && <td className="px-4 py-3" />}
-                  <td className="px-4 py-3 font-bold" style={{ color: GOLD }}>{order.order_number}</td>
-                  <td className="px-4 py-3 whitespace-nowrap" style={{ color: 'var(--color-on-surface-variant)' }}>{formatOrderDate(order.created_at)}</td>
-                  <td className="px-4 py-3" style={{ color: 'var(--color-on-surface)' }}>{order.customer_name || '-'}</td>
-                  <td className="px-4 py-3" style={{ color: 'var(--color-on-surface-variant)' }}>
-                    <div>{order.customer_email || '-'}</div>
-                    <div>{order.customer_phone || ''}</div>
-                  </td>
-                  <td className="px-4 py-3 whitespace-nowrap" style={{ color: 'var(--color-on-surface-variant)' }}>
-                    {itemCountLabel(order)}
-                  </td>
-                  <td className="px-4 py-3 font-semibold" style={{ color: GOLD }}>{formatCurrency(order.total)}</td>
-                  <td className="px-4 py-3"><Badge value={order.payment_status} /></td>
-                  <td className="px-4 py-3"><Badge value={order.fulfillment_status} /></td>
-                  <td className="px-4 py-3"><Badge value={order.order_status} /></td>
-                  <td className="px-4 py-3 whitespace-nowrap">
-                    {isTrash ? (
-                      <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => restoreOrder(order)}
-                          disabled={actingOrderId === order.id}
-                          className="hover-underline-grow text-xs font-bold uppercase tracking-wide disabled:opacity-50"
-                          style={{ color: GOLD, fontFamily: 'var(--font-label)' }}
-                        >
-                          Restore
-                        </button>
-                        <span className="opacity-30">|</span>
-                        <button
-                          type="button"
-                          onClick={() => purgeOrder(order)}
-                          disabled={actingOrderId === order.id}
-                          className="hover-underline-grow text-xs font-bold uppercase tracking-wide disabled:opacity-50"
-                          style={{ color: 'var(--color-error)', fontFamily: 'var(--font-label)' }}
-                        >
-                          Delete Forever
-                        </button>
-                      </div>
-                    ) : (
-                      <>
-                        <Link href={`${adminBasePath}/orders/${order.id}`} className="hover-underline-grow text-xs font-bold uppercase tracking-wide" style={{ color: GOLD, fontFamily: 'var(--font-label)' }}>
-                          View
-                        </Link>
-                        <button
-                          type="button"
-                          onClick={() => { setReturnToInventory(true); setConfirmDelete(order); }}
-                          className="hover-underline-grow ml-4 text-xs font-bold uppercase tracking-wide"
-                          style={{ color: 'var(--color-error)', fontFamily: 'var(--font-label)' }}
-                        >
-                          Delete
-                        </button>
-                      </>
-                    )}
-                  </td>
-                </tr>
-                );
-              })}
-              {listEntries.length === 0 && (
-                <tr>
-                  <td colSpan={selectColumn ? 11 : 10} className="px-4 py-12 text-center" style={{ color: 'var(--color-on-surface-variant)' }}>
-                    {filtersOn ? 'No orders match those filters. Try another month, or press Clear.' : isTrash ? 'The recycle bin is empty.' : 'No orders found.'}
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+        </OrderLines>
+        )}
         {salesTotal && (
-          <div className="mt-3 md:mt-0">
+          <div className="mt-3">
             <ListTotal
               title="Total sales"
               periodLabel={buyReceiptPeriodLabel(period, today)}
@@ -1447,15 +1362,6 @@ function marketplaceLabels(record: MarketplaceSaleRecord) {
   return { payment: `Paid on ${name}`, fulfillment: `On ${name}`, status: 'Sold' };
 }
 
-function PlainBadge({ label }: { label: string }) {
-  return (
-    <span className="inline-flex px-2 py-1 text-[0.62rem] font-bold uppercase tracking-wide"
-      style={{ background: 'var(--color-surface-container-low)', color: 'var(--color-on-surface-variant)' }}>
-      {label}
-    </span>
-  );
-}
-
 function MarketplaceLink({ record, className }: { record: MarketplaceSaleRecord; className?: string }) {
   return (
     <a
@@ -1493,86 +1399,13 @@ function MarketplaceSelectBox({ record, actions, className }: { record: Marketpl
   );
 }
 
-/** An eBay / Etsy sale in the desktop table: what sold, when, how much — no customer. */
-function MarketplaceSaleRow({ record, actions }: { record: MarketplaceSaleRecord; actions: MarketplaceRowActions }) {
-  const labels = marketplaceLabels(record);
-  return (
-    <tr className="border-t" style={{ borderColor: BORDER, background: '#fffdf5' }}>
-      {actions.mode !== 'none' && (
-        <td className="px-4 py-3"><MarketplaceSelectBox record={record} actions={actions} /></td>
-      )}
-      <td className="px-4 py-3">
-        <MarketplaceChip record={record} />
-        <div className="mt-1 font-bold" style={{ color: GOLD }}>{record.externalOrderId}</div>
-      </td>
-      <td className="px-4 py-3 whitespace-nowrap" style={{ color: 'var(--color-on-surface-variant)' }}>{formatOrderDate(record.soldAt)}</td>
-      <td className="px-4 py-3" style={{ color: 'var(--color-on-surface-variant)' }}>-</td>
-      <td className="px-4 py-3" style={{ color: 'var(--color-on-surface-variant)' }}>-</td>
-      <td className="px-4 py-3 max-w-[18rem]" style={{ color: 'var(--color-on-surface)' }}>
-        {record.items.map((item, i) => <div key={i} className="leading-snug">{item}</div>)}
-      </td>
-      <td className="px-4 py-3 font-semibold" style={{ color: GOLD }}>
-        {record.total != null ? formatCurrency(record.total) : '-'}
-        {record.siteTotal != null && (
-          // What the site itself asked (the marketplace price carries its markup) — 2026-12-09.
-          <span className="block text-[0.65rem] font-normal whitespace-nowrap" style={{ color: 'var(--color-on-surface-variant)' }}>
-            site price {formatCurrency(record.siteTotal)}
-          </span>
-        )}
-      </td>
-      <td className="px-4 py-3"><PlainBadge label={labels.payment} /></td>
-      <td className="px-4 py-3"><PlainBadge label={labels.fulfillment} /></td>
-      <td className="px-4 py-3"><PlainBadge label={labels.status} /></td>
-      <td className="px-4 py-3 whitespace-nowrap">
-        {actions.mode === 'trash' ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={actions.onRestore}
-              disabled={actions.busy}
-              className="hover-underline-grow text-xs font-bold uppercase tracking-wide disabled:opacity-50"
-              style={{ color: GOLD, fontFamily: 'var(--font-label)' }}
-            >
-              Restore
-            </button>
-            <span className="opacity-30">|</span>
-            <button
-              type="button"
-              onClick={actions.onPurge}
-              disabled={actions.busy}
-              className="hover-underline-grow text-xs font-bold uppercase tracking-wide disabled:opacity-50"
-              style={{ color: 'var(--color-error)', fontFamily: 'var(--font-label)' }}
-            >
-              Delete Forever
-            </button>
-          </div>
-        ) : (
-          <>
-            <MarketplaceLink record={record} />
-            {actions.mode === 'active' && (
-              <button
-                type="button"
-                onClick={actions.onDelete}
-                className="hover-underline-grow ml-4 text-xs font-bold uppercase tracking-wide"
-                style={{ color: 'var(--color-error)', fontFamily: 'var(--font-label)' }}
-              >
-                Delete
-              </button>
-            )}
-          </>
-        )}
-      </td>
-    </tr>
-  );
-}
-
-/** An eBay / Etsy sale on a phone. */
+/** The opened eBay / Etsy sale: what sold, when, how much — no customer. */
 function MarketplaceSaleCard({ record, actions }: { record: MarketplaceSaleRecord; actions: MarketplaceRowActions }) {
   const labels = marketplaceLabels(record);
   return (
-    <article className="rounded-lg border p-4 shadow-sm" style={{ borderColor: BORDER, background: '#fffdf5' }}>
+    <>
       <div className="flex items-start justify-between gap-3">
-        <MarketplaceSelectBox record={record} actions={actions} className="mt-1 h-5 w-5 shrink-0" />
+        {actions.mode === 'active' && <MarketplaceSelectBox record={record} actions={actions} className="mt-1 h-5 w-5 shrink-0" />}
         <div className="min-w-0 flex-1">
           <MarketplaceChip record={record} />
           <h2 className="mt-1 text-lg font-bold leading-tight break-all" style={{ color: GOLD }}>
@@ -1596,7 +1429,8 @@ function MarketplaceSaleCard({ record, actions }: { record: MarketplaceSaleRecor
           )}
         </div>
       </div>
-      <div className="mt-4">
+      <div className="md:mt-4 md:grid md:gap-4 lg:grid-cols-[1.6fr_1fr]">
+      <div className="mt-4 md:mt-0">
         <p className="text-[0.58rem] font-bold uppercase tracking-[0.14em]" style={{ color: 'var(--color-on-surface-variant)', fontFamily: 'var(--font-label)' }}>
           Item
         </p>
@@ -1604,18 +1438,19 @@ function MarketplaceSaleCard({ record, actions }: { record: MarketplaceSaleRecor
           <p key={i} className="mt-1 text-sm leading-relaxed" style={{ color: 'var(--color-on-surface)' }}>{item}</p>
         ))}
       </div>
-      <div className="mt-4 grid grid-cols-3 gap-2">
+      <div className="mt-4 grid grid-cols-3 content-start gap-2 md:mt-0">
         <MarketplaceStatusBlock label="Payment" value={labels.payment} />
         <MarketplaceStatusBlock label="Fulfillment" value={labels.fulfillment} />
         <MarketplaceStatusBlock label="Status" value={labels.status} />
       </div>
+      </div>
       {actions.mode === 'trash' ? (
-        <div className="mt-4 grid gap-2">
+        <div className="order-line-actions">
           <button
             type="button"
             onClick={actions.onRestore}
             disabled={actions.busy}
-            className="gold-button w-full justify-center text-sm disabled:opacity-50"
+            className="gold-button w-full justify-center text-sm md:w-auto disabled:opacity-50"
           >
             {actions.busy ? 'Working...' : 'Restore Sale'}
           </button>
@@ -1623,33 +1458,33 @@ function MarketplaceSaleCard({ record, actions }: { record: MarketplaceSaleRecor
             type="button"
             onClick={actions.onPurge}
             disabled={actions.busy}
-            className="outline-button social-danger-button w-full justify-center text-sm disabled:opacity-50"
+            className="outline-button social-danger-button w-full justify-center text-sm md:w-auto disabled:opacity-50"
           >
             Delete Forever
           </button>
         </div>
       ) : (
-        <>
-          <MarketplaceLink record={record} className="outline-button mt-4 w-full justify-center text-sm" />
+        <div className="order-line-actions">
+          <MarketplaceLink record={record} className="outline-button w-full justify-center text-sm md:w-auto" />
           {actions.mode === 'active' && (
             <button
               type="button"
               onClick={actions.onDelete}
-              className="outline-button social-danger-button mt-2 w-full justify-center text-sm"
+              className="outline-button social-danger-button w-full justify-center text-sm md:w-auto"
             >
               Delete Sale
             </button>
           )}
-        </>
+        </div>
       )}
-    </article>
+    </>
   );
 }
 
 function MarketplaceStatusBlock({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0 rounded-md border bg-white p-2" style={{ borderColor: 'rgba(115, 92, 0, 0.12)' }}>
-      <span className="block text-[0.54rem] font-bold uppercase tracking-[0.12em]" style={{ color: 'var(--color-on-surface-variant)', fontFamily: 'var(--font-label)' }}>
+      <span className="block whitespace-nowrap text-[0.54rem] font-bold uppercase tracking-[0.03em] sm:tracking-[0.12em]" style={{ color: 'var(--color-on-surface-variant)', fontFamily: 'var(--font-label)' }}>
         {label}
       </span>
       <span className="mt-1 block text-[0.68rem] font-bold uppercase leading-tight" style={{ color: 'var(--color-on-surface)' }}>
@@ -1659,19 +1494,10 @@ function MarketplaceStatusBlock({ label, value }: { label: string; value: string
   );
 }
 
-function Badge({ value }: { value: string }) {
-  return (
-    <span className="inline-flex px-2 py-1 text-[0.62rem] font-bold uppercase tracking-wide"
-      style={{ background: 'var(--color-surface-container-low)', color: 'var(--color-on-surface-variant)' }}>
-      {orderStatusLabel(value)}
-    </span>
-  );
-}
-
 function StatusBlock({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0 rounded-md border bg-white p-2" style={{ borderColor: 'rgba(115, 92, 0, 0.12)' }}>
-      <span className="block text-[0.54rem] font-bold uppercase tracking-[0.12em]" style={{ color: 'var(--color-on-surface-variant)', fontFamily: 'var(--font-label)' }}>
+      <span className="block whitespace-nowrap text-[0.54rem] font-bold uppercase tracking-[0.03em] sm:tracking-[0.12em]" style={{ color: 'var(--color-on-surface-variant)', fontFamily: 'var(--font-label)' }}>
         {label}
       </span>
       <strong className="mt-1 block truncate text-[0.72rem]" style={{ color: GOLD }}>

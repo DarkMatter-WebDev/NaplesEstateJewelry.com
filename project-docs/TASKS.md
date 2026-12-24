@@ -30,9 +30,10 @@ Owner asked 2026-12-20 (after the (10)–(20) push) to note these for a later se
 | ✅ Pushed 12-21 (live) | 🔒 Item editor: Internal notes + My cost box, admin only (no SQL) | block 2026-12-21 (8) |
 | ✅ Pushed 12-21 (live) | 📌 Product page sticky action bar, version A (no SQL) | block 2026-12-21 (9) |
 | ✅ Pushed 12-21 (live) | 📌 Sticky bar motion P6: fades in from the top, sinks gently away (no SQL) | block 2026-12-21 (9) (motion = CHANGELOG 2026-12-21 (10)) |
-| 🟡 Next push | 📱 Far-right thumbnail no longer cut off: real cause fixed, strip a little wider (no SQL) | block 2026-12-21 (12) step 3 |
-| 🟡 Next push | 🧾 Buy Receipts Log: Total spent + period filters (no SQL) | block 2026-12-22 (4) |
-| 🟡 Next push | 📦 Orders: period filters + Total sales (no SQL) | block 2026-12-23 (1) |
+| ✅ Pushed 12-23 (live, checked) | 📱 Far-right thumbnail no longer cut off: real cause fixed, strip a little wider (no SQL) | block 2026-12-21 (12) step 3 |
+| ✅ Pushed 12-23 (live, checked) | 🧾 Buy Receipts Log: Total spent + period filters (no SQL) | block 2026-12-22 (4) |
+| ✅ Pushed 12-23 (live, checked) | 📦 Orders: period filters + Total sales (no SQL) | block 2026-12-23 (1) |
+| 🟡 Next push | 📦 Orders: one row per order, opens on a click (no SQL) | block 2026-12-23 (3) |
 | 📅 Now (owner's iPhone) | 🖼️📱 Photo fade + far-right thumbnail border on #54 | block 2026-12-21 (12) steps 2–3 |
 | ✅ Pushed 12-20 (live) | 🛒 Add to Cart backflip + header cart flip + badge pop (no SQL) | block 2026-12-20 (17) |
 | ✅ Live 12-21 (production returns real suggestions) | 🏠 Key CREATED 12-20 (shop account info@naplesestatejewelry.com → project `naples-estate-jewelry-website`, key "Website address suggestions (server)", Places API (New) only; the stray onboarding project "My First Project" with its unrestricted key was shut down 12-20, auto-deleted ~2027-01-19). Owner added it to Netlify 12-20 ✅ — takes effect on the next push; after the push type an address at checkout to confirm real suggestions | block 2026-12-20 (19) |
@@ -71,18 +72,25 @@ Owner asked 2026-12-20 (after the (10)–(20) push) to note these for a later se
 | 2027-01-10 | eBay 20% markup: earnings against site price | block 12-10 (1) |
 
 
-## 🟡 2026-12-23 (1) — 📦 Orders: period filters + Total sales — staged, not pushed; no SQL, no env vars
+## 🟡 2026-12-23 (3) — 📦 Orders: one row per order — staged, not pushed; no SQL, no env vars
+
+Record `CHANGELOG.md` 2026-12-23 (3); rule `DECISIONS.md` "Orders: one row per order".
+
+1. ◻ **Owner: push.**
+2. ◻ 📅 2026-12-30: on the iPhone and iPad, open a row, View Order, go Back: the row is still open at the same place. The next unshipped order shows "To ship".
+
+## 2026-12-23 (1) — 📦 Orders: period filters + Total sales — ✅ live 12-23; iPhone check left; no SQL, no env vars
 
 Record `CHANGELOG.md` 2026-12-23 (1); rule `DECISIONS.md` "Orders: periods and Total sales".
 
-1. ◻ **Owner: push** (goes up with 2026-12-22 (3) and (4)).
+1. ✅ **Owner: push** — done 12-23, checked on production (`CHANGELOG.md` 2026-12-23 (2)).
 2. ◻ 📅 2026-12-29: on the iPhone and laptop, Orders → each Show button and Pick a month; the total follows; open an order and go Back, the month is still picked. The first unpaid, held or refunded order shows as "not counted".
 
-## 🟡 2026-12-22 (4) — 🧾 Buy Receipts Log: Total spent + period filters — staged, not pushed; no SQL, no env vars
+## 2026-12-22 (4) — 🧾 Buy Receipts Log: Total spent + period filters — ✅ live 12-23; iPhone check left; no SQL, no env vars
 
 Record `CHANGELOG.md` 2026-12-22 (4); rule `DECISIONS.md` "Buy Receipts Log: Total spent and periods".
 
-1. ◻ **Owner: push** (goes up with 2026-12-22 (3)).
+1. ✅ **Owner: push** — done 12-23, checked on production (`CHANGELOG.md` 2026-12-23 (2)).
 2. ◻ 📅 2026-12-29: on the iPhone and laptop, Log → each Show button and Pick a month; the total follows. The first void receipt or draft shows as "not counted".
 
 ## 🟡 2026-12-21 (12) — 🖼️ Product photo: smooth fade between photos + cut-off thumbnail (iPhone) — ✅ pushed + checked live 12-22; iPhone checks left
@@ -91,7 +99,7 @@ See `CHANGELOG.md` 2026-12-21 (12).
 
 1. ✅ **Owner: push** — done 12-22, checked on production (`CHANGELOG.md` 2026-12-22 (2)).
 2. ◻ 📅 After the push, owner's iPhone: open a piece with many photos (#54) and press the arrow by the thumbnails several times, slowly and fast — the big photo should never flash white or go blank; each new photo fades in over the old one. Also open the full-screen viewer and use its arrows.
-3. ◻ **Owner: push 2026-12-22 (3)** (cut-off right thumbnail: the first fix did not help; real cause found — the strip was measured during the page's opening animation). No SQL, no env vars. Then 📅 on the iPhone: open #54 from the shop and DON'T press anything — the far-right frame must show its whole right border; then press the arrows and check again.
+3. ◻ ✅ Pushed 12-23, 4 px clear on simulated phones; the iPhone check below is left. **2026-12-22 (3)** (cut-off right thumbnail: the first fix did not help; real cause found — the strip was measured during the page's opening animation). No SQL, no env vars. Then 📅 on the iPhone: open #54 from the shop and DON'T press anything — the far-right frame must show its whole right border; then press the arrows and check again.
 
 ## 2026-12-21 (9) — 📌 Product page sticky action bar (version A) — ✅ pushed 12-21 (live) with (10) P6 motion; (11) stay-to-bottom + sooner ✅ live 12-22
 

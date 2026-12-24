@@ -3,7 +3,29 @@
 
 > Entries from 2026-12-13 on. Older ones are word for word in the monthly files listed at the end.
 
-## 2026-12-23 (1) — 📦 Orders: period filters + "Total sales" — 🟡 STAGED, not pushed; no SQL, no env vars
+## 2026-12-23 (3) — 📦 Orders: one row per order, opens on a click — 🟡 STAGED, not pushed; no SQL, no env vars
+
+- **Owner:** "compress each order into a single line accordion" (orders were very tall on the phone). Then "shrink the name … include a one-liner of … the first item they bought". Mockups 1–3 → **A, item under the name**. First phones only, then "also apply this new format to the computer view" and tablet.
+- **Before:** phones: a full card per order (about 420 px each). Tablet / computer: a 10-column table; a row click went straight into the order.
+- **After, every screen:** one row (52 px on phones, 56 px wider): date (year only when not this one), customer, first item with "+N more", total, arrow. A click opens the card under it with View Order and Delete Order; several can be open. Open rows are kept on the history entry, so Back from an order and a refresh find them open, at the same scroll place.
+- **Tag beside the name only when needed:** To ship / For pickup / To deliver, Unpaid / Failed / Review (held), or gray Refunded / Cancelled / Not charged.
+- **eBay / Etsy rows:** the chip in place of the customer (no buyer data), then the item. Their tick box is inside the opened card; "Select all eBay / Etsy" stays above the list. In the Recycle Bin the tick boxes are on the rows.
+- **Added beyond the mockup:** the opened card lists each item's full title instead of "1 item", because a closed row can cut the title short.
+- **Files:** new `components/admin/OrderLines.tsx`, `lib/order-line.ts`, `lib/__tests__/order-line.test.ts`; `components/admin/OrdersPanel.tsx` (table and its row parts removed).
+- **Checks:** vitest 252 files / 3065 tests (two shards, 1681 + 1384); lint 0 errors (4 old `<img>` warnings); tsc 0; build exit 0. Owner's Chrome on the dev site, 52 real orders, read-only: rows add up to Total sales ($78,218.42); Back kept the open rows and the scroll place; Recycle Bin 22 rows, tick works while closed; no console errors. Made-up orders at 320 / 390 / 820 / 1024 px: nothing cut or wider than the page (temporary page removed).
+- **Not checked:** a real iPhone or iPad; pressing Delete / Restore for real.
+- **To reverse:** restore `OrdersPanel.tsx` from before this entry and delete the three new files.
+
+## 2026-12-23 (2) — ✅ Production check of 2026-12-22 (3), (4) and 2026-12-23 (1) — docs only
+
+- **Owner:** "pushed and deployed, use chrome to check production". Read-only on naplesestatejewelry.com; nothing saved.
+- **Orders (1), signed in as the owner, 51 real sales:** all time, last 30 days, all 6 months and the whole year equal a separate add-up of the rows; Back from an order keeps the month and total; the Recycle Bin has the buttons and no total; search box 460 px.
+- **Buy Receipts Log (4):** each Show button changes the total; 117 receipts all time, the same figures as the preview.
+- **Thumbnail strip (3), item #54, simulated phones 375 / 390 / 440 px:** 4.0 px clear on both sides before any press and after 4 presses.
+- **Chrome's "tab using resources" alert (owner, shop tab, same day):** not reproduced. Live /shop idle 0.6% CPU; memory flat over 24 price updates and 18 filter changes. Likely this PC being busy with builds and tests; no code change.
+- **Not checked:** a real iPhone.
+
+## 2026-12-23 (1) — 📦 Orders: period filters + "Total sales" — ✅ LIVE 2026-12-23 (pushed, checked on production); no SQL, no env vars
 
 - **Owner:** "lets add the same filters to the orders page". Mockup 1, A (filters only) or B (filters + total) → "Filters + total … paid orders only".
 - **Before:** search + Payment / Fulfillment / Order drop-downs, no dates, no total; the choices were lost when an order was opened.
@@ -16,7 +38,7 @@
 - **Not checked:** a real unpaid, held, cancelled or refunded order (none in the list right now), the owner's iPhone.
 - **To reverse:** in `OrdersPanel.tsx` drop `<PeriodButtons>`, `<ListTotal>` and `period`; the shared parts stay for the Log.
 
-## 2026-12-22 (4) — 🧾 Buy Receipts Log: "Total spent" + period filters — 🟡 STAGED, not pushed; no SQL, no env vars
+## 2026-12-22 (4) — 🧾 Buy Receipts Log: "Total spent" + period filters — ✅ LIVE 2026-12-23 (pushed, checked on production); no SQL, no env vars
 
 - **Owner:** a total at the bottom of the Log for the entire list, and a filters area for the last 30 days or particular months. Mockup 1 → "Build it … exactly as in the mockup, with no custom dates".
 - **Before:** search + "Not in FinderPawn yet" only; no total anywhere.
@@ -27,7 +49,7 @@
 - **Not checked:** a real void receipt or draft (none exist right now; covered by tests), the owner's iPhone.
 - **To reverse:** restore the old search row in `BuyReceiptLog.tsx`, drop `<BuyReceiptLogTotal>`, and remove `period` / `summary` from `buy-receipt-log.ts`.
 
-## 2026-12-22 (3) — 📱 Cut-off right thumbnail: REAL cause found (page entrance animation) + strip a little wider — 🟡 STAGED, not pushed; no SQL, no env vars
+## 2026-12-22 (3) — 📱 Cut-off right thumbnail: REAL cause found (page entrance animation) + strip a little wider — ✅ LIVE 2026-12-23 (pushed, checked on production); no SQL, no env vars
 
 - **Owner:** "The thumbnail is still cut off. It looks exactly the same … the strip … just needs to be a little bit wider".
 - **Cause (corrects 2026-12-21 (12) and 2026-12-22 (1), which blamed Safari's scrolling):** the owner's screenshot, re-measured, shows the strip centred, its first frame exactly lined up, and **278 px wide instead of 280**. While a page opens, the entrance animation (`[data-customer-reveal]` in `globals.css`) draws the content at `scale(0.992)`. The strip was fitted at that moment from `getBoundingClientRect()`, which returns DRAWN sizes: 280 × 0.992 = 277.8. An arrow press fitted it again at full size, which is why every earlier test (all after presses) read 0.0 px.
