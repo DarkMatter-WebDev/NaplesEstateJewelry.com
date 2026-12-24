@@ -3,7 +3,36 @@
 
 > Entries from 2026-12-13 on. Older ones are word for word in the monthly files listed at the end.
 
-## 2026-12-23 (3) — 📦 Orders: one row per order, opens on a click — 🟡 STAGED, not pushed; no SQL, no env vars
+## 2026-12-23 (6) — 🛍️ Google product list: age group, color and gender — STAGED, needs push; no SQL, no env vars
+
+- **Owner:** "yes, add the age group, color and gender" (Merchant Center warned on 38 items, see (5)).
+- **Before:** the Google feed sent none of the three. **After:** worn pieces only (jewelry, watches, cufflinks) send `age_group` adult, `gender` unisex, `color` from the item's metal (Gold, White Gold, Rose Gold, Silver, Platinum; two colors joined with "/"). Tableware, boxes, coins and bullion send none.
+- **Two exceptions, so Google never contradicts the title:** "Men's" / "Ladies'" in the title sends male / female (#84); a pearl strand "with … clasp" sends Pearl/Gold, not the clasp's color (#158, #159, #160). Unknown metal = no color.
+- **The Instagram / Facebook list (`?channel=meta`) is unchanged.**
+- **Files:** new `lib/google-feed-attributes.ts`, `lib/__tests__/google-feed-attributes.test.ts`; `app/api/merchant-feed/route.ts`.
+- **Checks:** dev feed against the live feed, 57 items each: 38 with the new fields (the number Google flagged), 19 without, every other field except the live price identical; Meta feed identical. vitest 253 files / 3072 tests; lint 0 errors (4 old `<img>` warnings); tsc 0; build exit 0.
+- **Not checked:** Google accepting the values; only visible after the push and the next midnight pickup.
+- **To reverse:** remove the `worn` lines and the import in the feed route, delete the two new files.
+
+## 2026-12-23 (5) — 🛍️ Google Merchant Center check: 57/57 approved — docs only, nothing changed
+
+- **Owner:** "yes, check Merchant Center for rejected items". Read-only, account 5836867944 (sign-in info@surettesystems.com).
+- **57 Approved · 0 Limited · 0 Not approved · 0 Under review;** none rejected in the last 28 days. Feed picked up 12-23 00:00 EST, 57 products, same as the live feed.
+- **Clicks, last 28 days:** 220 (+2.8%).
+- **Warnings only (items still show):** missing age group / color / gender on 38 items; the feed does not send them.
+- **Store quality "Fair" (was "Good" on 10-25):** shipping cost Low (average $71.05), return cost "Incomplete" (the policy there is defects only).
+- **Shipping price table = `checkout-shipping.ts` Standard tiers, every row.** Delivery speed there is "UPS 2nd Day Air" for all items, but pieces of $5,000 and up go by Registered Mail (site: 2-10 business days), so Google can show too fast a date on those. Not changed.
+- ⛔ Still never click "Add all products found" (57).
+
+## 2026-12-23 (4) — 🔎 Google "pages not indexed" emails investigated — docs only, no code change
+
+- **Owner:** four Search Console emails on 12-22 evening. All four are ONE new reason, "Duplicate, Google chose different canonical than user": two properties, each with an "all pages" and a "sitemap" email.
+- **Affected: 1 page, `/es/estate-services`,** last crawled Aug 19. URL Inspection says Google-selected canonical = "Same as user-declared", so Google's own data disagrees with the label. The live page is correct: 200, own canonical, en/es/x-default hreflang, Spanish title / description / H1, in the sitemap. `/estate-services` (English) is indexed.
+- **Report (data to 12-20):** 298 indexed (241 on 09-07), 340 not indexed. Noindex 87 (72 are `/offer/`, rest legal / account / order-lookup, on purpose); Crawled not indexed 126 (99 are `/contact?item=`, moved over from "Alternate page"); Alternate 58 (contact / shop query URLs); Redirect 41 (`/en/...`, old addresses); 404 12 (deleted items, stray text); Discovered 14 (new items not visited yet, 6 English + 8 Spanish). Sitemap: Success, read 12-22, 186 pages.
+- **Nothing to fix in code.** Owner: "Yes, submit" → Request Indexing sent 12-23 for `/es/estate-services` and the new English items #142, #150, #158, #159, #160 (#161 is sold); all six answered "Indexing requested". #142, #150 and #159 already read "URL is on Google" that evening.
+- **Not checked:** the URL behind the one "Blocked by robots.txt" row (already Passed on the main property).
+
+## 2026-12-23 (3) — 📦 Orders: one row per order, opens on a click — ✅ LIVE 2026-12-23 (pushed, checked on production); no SQL, no env vars
 
 - **Owner:** "compress each order into a single line accordion" (orders were very tall on the phone). Then "shrink the name … include a one-liner of … the first item they bought". Mockups 1–3 → **A, item under the name**. First phones only, then "also apply this new format to the computer view" and tablet.
 - **Before:** phones: a full card per order (about 420 px each). Tablet / computer: a 10-column table; a row click went straight into the order.
@@ -13,6 +42,7 @@
 - **Added beyond the mockup:** the opened card lists each item's full title instead of "1 item", because a closed row can cut the title short.
 - **Files:** new `components/admin/OrderLines.tsx`, `lib/order-line.ts`, `lib/__tests__/order-line.test.ts`; `components/admin/OrdersPanel.tsx` (table and its row parts removed).
 - **Checks:** vitest 252 files / 3065 tests (two shards, 1681 + 1384); lint 0 errors (4 old `<img>` warnings); tsc 0; build exit 0. Owner's Chrome on the dev site, 52 real orders, read-only: rows add up to Total sales ($78,218.42); Back kept the open rows and the scroll place; Recycle Bin 22 rows, tick works while closed; no console errors. Made-up orders at 320 / 390 / 820 / 1024 px: nothing cut or wider than the page (temporary page removed).
+- **Production check (owner: "use chrome to check production"), read-only:** 52 rows; Last 30 days, This month, Last month and All time each equal the add-up of the rows; every row 56 px; Back kept the open rows and the scroll place; Recycle Bin 22 rows, tick works while closed; no console errors.
 - **Not checked:** a real iPhone or iPad; pressing Delete / Restore for real.
 - **To reverse:** restore `OrdersPanel.tsx` from before this entry and delete the three new files.
 

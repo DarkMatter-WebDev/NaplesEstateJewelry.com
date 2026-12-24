@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import { fetchSpotData } from '@/lib/spot-price';
 import { getProductPriceValue, isLiveSpotMissing } from '@/lib/pricing';
 import type { Product } from '@/types/product';
+import { googleFeedAttributes } from '@/lib/google-feed-attributes';
 import {
   feedImagePath,
   META_FEED_MAX_IMAGES,
@@ -36,8 +37,10 @@ import {
 // the Instagram shop: it adds `g:brand` (Meta requires it) and
 // `g:quantity_to_sell_on_facebook` (without it Instagram shows every piece
 // out of stock), and points every
-// image at the JPEG converter, since Meta does not take WebP. Without the
-// parameter the output is byte-for-byte what Merchant Center has always read.
+// image at the JPEG converter, since Meta does not take WebP.
+//
+// Google only (2026-12-23): `g:age_group`, `g:gender` and `g:color` on worn
+// pieces, see lib/google-feed-attributes.ts. The Meta output does not carry them.
 // See lib/meta-feed.ts.
 
 export const dynamic = 'force-dynamic';
@@ -47,13 +50,15 @@ const BASE = 'https://naplesestatejewelry.com';
 /** Everything the feed and its pricing path actually read. */
 const FEED_COLUMNS =
   'id, status, title, description, category, brand, image_urls, images, inventory_number, '
-  + 'price_mode, pricing_multiplier, gram_weight, weight_grams, purity, manual_price_label, sold_price, quantity';
+  + 'price_mode, pricing_multiplier, gram_weight, weight_grams, purity, manual_price_label, sold_price, '
+  + 'product_type, jewelry_type, metal_type, metal_variant, quantity';
 
 type FeedRow = Pick<
   Product,
   | 'id' | 'status' | 'title' | 'description' | 'category' | 'brand' | 'image_urls' | 'images'
   | 'inventory_number' | 'price_mode' | 'pricing_multiplier' | 'gram_weight'
   | 'weight_grams' | 'purity' | 'manual_price_label' | 'sold_price' | 'quantity'
+  | 'product_type' | 'jewelry_type' | 'metal_type' | 'metal_variant'
 >;
 
 function xmlEscape(value: string): string {
@@ -142,6 +147,7 @@ export async function GET(request: Request): Promise<Response> {
 
     const link = `${BASE}/shop/${encodeURIComponent(row.id)}`;
     const description = (row.description ?? '').trim() || `${row.title} — Naples Estate Jewelry`;
+    const worn = channel === 'google' ? googleFeedAttributes(row) : null;
     const additionalImages = imageUrls
       .slice(1, 11)
       .map((url) => `      <g:additional_image_link>${xmlEscape(url)}</g:additional_image_link>`)
@@ -159,6 +165,9 @@ export async function GET(request: Request): Promise<Response> {
         '      <g:availability>in_stock</g:availability>',
         `      <g:price>${price.toFixed(2)} USD</g:price>`,
         '      <g:condition>used</g:condition>',
+        worn ? `      <g:age_group>${worn.ageGroup}</g:age_group>` : '',
+        worn ? `      <g:gender>${worn.gender}</g:gender>` : '',
+        worn?.color ? `      <g:color>${xmlEscape(worn.color)}</g:color>` : '',
         channel === 'meta' ? `      <g:brand>${xmlEscape(metaFeedBrand(row.brand))}</g:brand>` : '',
         channel === 'meta'
           ? `      <g:quantity_to_sell_on_facebook>${metaFeedQuantity(row.quantity)}</g:quantity_to_sell_on_facebook>`

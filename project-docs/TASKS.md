@@ -33,11 +33,14 @@ Owner asked 2026-12-20 (after the (10)–(20) push) to note these for a later se
 | ✅ Pushed 12-23 (live, checked) | 📱 Far-right thumbnail no longer cut off: real cause fixed, strip a little wider (no SQL) | block 2026-12-21 (12) step 3 |
 | ✅ Pushed 12-23 (live, checked) | 🧾 Buy Receipts Log: Total spent + period filters (no SQL) | block 2026-12-22 (4) |
 | ✅ Pushed 12-23 (live, checked) | 📦 Orders: period filters + Total sales (no SQL) | block 2026-12-23 (1) |
-| 🟡 Next push | 📦 Orders: one row per order, opens on a click (no SQL) | block 2026-12-23 (3) |
+| ✅ Pushed 12-23 (live, checked) | 📦 Orders: one row per order, opens on a click (no SQL) | block 2026-12-23 (3) |
 | 📅 Now (owner's iPhone) | 🖼️📱 Photo fade + far-right thumbnail border on #54 | block 2026-12-21 (12) steps 2–3 |
 | ✅ Pushed 12-20 (live) | 🛒 Add to Cart backflip + header cart flip + badge pop (no SQL) | block 2026-12-20 (17) |
 | ✅ Live 12-21 (production returns real suggestions) | 🏠 Key CREATED 12-20 (shop account info@naplesestatejewelry.com → project `naples-estate-jewelry-website`, key "Website address suggestions (server)", Places API (New) only; the stray onboarding project "My First Project" with its unrestricted key was shut down 12-20, auto-deleted ~2027-01-19). Owner added it to Netlify 12-20 ✅ — takes effect on the next push; after the push type an address at checkout to confirm real suggestions | block 2026-12-20 (19) |
 | ✅ Pushed 12-21 (live, checked) | ⏱️ Live-price countdown: /spot-prices 30 s in step with the feed, product pages 1 min, bars fill (no SQL) | block 2026-12-21 (1) |
+| 📅 2027-01-06 | 🔎 Search Console → Pages: is `/es/estate-services` out of "Duplicate, Google chose different canonical", and are #158 and #160 indexed? (All submitted 12-23; #142 / #150 / #159 already on Google.) ⛔ Never "Validate fix" on Page with redirect | CHANGELOG 2026-12-23 (4) |
+| 🟡 PUSH | 🛍️ Google product list: age group, color, gender (no SQL) | CHANGELOG 2026-12-23 (6) |
+| 📅 2 days after that push | 🛍️ Merchant Center → Products → Needs attention → View all issues: the 38 "Missing age group / color / gender" warnings gone, all items still Approved | CHANGELOG 2026-12-23 (6) |
 | 📅 2026-12-28 | ⏱️ Countdown live look on iPhone + laptop; gold-api.com still answering, Netlify function usage normal | block 2026-12-21 (1) |
 | 📅 2026-12-29 | 🍎 Apple Branded Mail (22): Apple Business → Brands → **Branded Mail** status should read Approved/Active (was In Review 12-20); brand logo + cover photo approved (Brand Profiles). Then send a site email to an **iPhone (English) Apple Mail** inbox and look for the octopus. Also look at the Apple Maps place card: octopus logo + cover photo showing the whole storefront. Rejected → read Apple's email (CHANGELOG 2026-12-20 (22)) | (22) |
 | 📅 2026-12-23 | 🐙 Gmail sender picture (21): send any site email (e.g. a test order receipt or an Instant Sale receipt) to a **personal Gmail** address and look at the sender icon — octopus = done; still initials after 3 days → consider BIMI (CHANGELOG 2026-12-20 (21)) | (21) |
@@ -72,11 +75,11 @@ Owner asked 2026-12-20 (after the (10)–(20) push) to note these for a later se
 | 2027-01-10 | eBay 20% markup: earnings against site price | block 12-10 (1) |
 
 
-## 🟡 2026-12-23 (3) — 📦 Orders: one row per order — staged, not pushed; no SQL, no env vars
+## 2026-12-23 (3) — 📦 Orders: one row per order — ✅ live 12-23; iPhone / iPad check left; no SQL, no env vars
 
 Record `CHANGELOG.md` 2026-12-23 (3); rule `DECISIONS.md` "Orders: one row per order".
 
-1. ◻ **Owner: push.**
+1. ✅ **Owner: push** — done 12-23, checked on production.
 2. ◻ 📅 2026-12-30: on the iPhone and iPad, open a row, View Order, go Back: the row is still open at the same place. The next unshipped order shows "To ship".
 
 ## 2026-12-23 (1) — 📦 Orders: period filters + Total sales — ✅ live 12-23; iPhone check left; no SQL, no env vars
