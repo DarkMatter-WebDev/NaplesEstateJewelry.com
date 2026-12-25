@@ -1,5 +1,7 @@
 'use client';
 
+import IdOnFileBox from '@/components/admin/IdOnFileBox';
+import { hasIdFile, type IdFile } from '@/lib/customer-id-file';
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -143,6 +145,8 @@ interface Props {
    * field as saved. Null = a web-checkout order: the small Edit order window.
    */
   saleForm?: SaleFormKind | null;
+  /** The customer's ID photo and fingerprint on file (lib/customer-id-file.ts, 2026-12-25). ⛔ This page only: never a print or an email. */
+  idFile?: IdFile;
 }
 
 export default function OrderDetailPanel({
@@ -171,7 +175,9 @@ export default function OrderDetailPanel({
   saleForm = null,
   orderChanges = { ready: true, rows: [] },
   thankYouNote,
+  idFile,
 }: Props) {
+  const hasId = hasIdFile(idFile);
   const router = useRouter();
   const supabase = createClient();
   const adminBasePath = locale === 'es' ? '/es/admin' : '/admin';
@@ -1093,11 +1099,17 @@ export default function OrderDetailPanel({
                   </span>
                 )}
               </h2>
+              {/* "ID on file" (owner, mockup 2, 2026-12-25): first on a phone; on a computer in the space right of language + address. */}
+              <div className={hasId ? 'grid gap-4 md:grid-cols-[minmax(0,290px)_minmax(0,1fr)] md:gap-x-[22px]' : undefined}>
+                {hasId && <IdOnFileBox file={idFile} name={order.customer_name ?? ''} contact={{ phone: order.customer_phone, email: order.customer_email }} className="md:col-start-2 md:row-start-2 self-start" />}
+                <div className={hasId ? 'md:col-span-2 md:row-start-1' : undefined}>
               <div className="grid md:grid-cols-3 gap-4 text-sm">
                 <Field label="Name" value={order.customer_name} />
                 <Field label="Email" value={order.customer_email} />
                 <Field label="Phone" value={order.customer_phone} />
               </div>
+                </div>
+                <div className={hasId ? 'md:col-start-1 md:row-start-2 [&>:first-child]:mt-0' : undefined}>
               {initialCustomerLanguage.ready && (
                 <div className="mt-4 grid gap-1">
                   <ReceiptLanguageSwitch label="Language" value={customerLanguage} onChange={(next) => void changeCustomerLanguage(next)} disabled={languageSaving} />
@@ -1113,7 +1125,7 @@ export default function OrderDetailPanel({
                 const billing = formatOrderAddress(order.billing_address);
                 if (!shipping && !billing) return null;
                 return (
-                  <div className="mt-4 grid gap-4 md:grid-cols-2 text-sm">
+                  <div className={`mt-4 grid gap-4 text-sm ${hasId ? '' : 'md:grid-cols-2'}`}>
                     {shipping && (
                       <div>
                         <span className="mb-1 block text-[0.62rem] font-bold uppercase tracking-widest" style={{ color: 'var(--color-on-surface-variant)', fontFamily: 'var(--font-label)' }}>
@@ -1136,6 +1148,8 @@ export default function OrderDetailPanel({
                   </div>
                 );
               })()}
+                </div>
+              </div>
               {gift && (
                 <div className="mt-4 text-sm">
                   <span className="mb-1 block text-[0.62rem] font-bold uppercase tracking-widest" style={{ color: 'var(--color-on-surface-variant)', fontFamily: 'var(--font-label)' }}>

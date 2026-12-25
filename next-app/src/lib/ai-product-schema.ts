@@ -324,12 +324,16 @@ function cleanPurity(value: unknown): number | null {
   return null;
 }
 
-function cleanMetalVariant(value: unknown, fallbackCategory: Product['category'] = 'Gold'): ProductMetalVariant | null {
+function cleanMetalVariant(value: unknown, fallbackCategory: Product['category'], metalType: string | null): ProductMetalVariant | null {
   const raw = cleanString(value, MAX_SHORT_TEXT_LENGTH);
   if (!raw) return null;
   const normalized = normalizeProductMetalVariant(raw, fallbackCategory);
   const allValues = [...PRODUCT_METAL_VARIANTS.Gold, ...PRODUCT_METAL_VARIANTS.Silver].map((item) => item.value);
-  return allValues.includes(normalized) ? normalized : null;
+  if (!allValues.includes(normalized)) return null;
+  // Sterling with 14K accents is still silver; a gold color here would put it
+  // under the wrong Metal Color in the shop.
+  if (metalType === 'Silver' && PRODUCT_METAL_VARIANTS.Gold.some((item) => item.value === normalized)) return 'silver';
+  return normalized;
 }
 
 function cleanLength(value: unknown): string | null {
@@ -353,6 +357,24 @@ function cleanLength(value: unknown): string | null {
 function cleanQuantity(value: unknown): number | null {
   const numeric = cleanNumber(value, { min: 1, max: 500, decimals: 0 });
   return numeric != null ? Math.round(numeric) : null;
+}
+
+/**
+ * A two-color piece must not be titled with one color. The model reads the
+ * color from the photos but tends to copy the seller's "14K yellow gold" into
+ * the title, so the wording is settled here. A title the admin already had on
+ * the form is left alone.
+ */
+export function alignTitleWithMetalColor(
+  fields: Pick<ProductAutofillFields, 'title' | 'metal_variant'>,
+  currentTitle?: string | null,
+): string | null {
+  const { title } = fields;
+  if (!title || fields.metal_variant !== 'bicolor_gold' || title === currentTitle) return title;
+  if (/\b(two[- ]tone|bicolor|white|rose)\b/i.test(title)) return title;
+  return title
+    .replace(/\byellow[- ]tone gold\b/i, 'Two-Tone Gold')
+    .replace(/\byellow gold\b/i, 'Two-Tone Gold');
 }
 
 export function coerceProductAutofill(input: ProductAutofillProviderResult): ProductAutofillDraft {
@@ -382,7 +404,7 @@ export function coerceProductAutofill(input: ProductAutofillProviderResult): Pro
     product_type: productType,
     brand: cleanString(rawFields.brand, MAX_SHORT_TEXT_LENGTH),
     metal_type: metalType,
-    metal_variant: cleanMetalVariant(rawFields.metal_variant, fallbackCategory),
+    metal_variant: cleanMetalVariant(rawFields.metal_variant, fallbackCategory, metalType),
     gender: cleanGender(rawFields.gender),
     chain_type: cleanString(rawFields.chain_type, MAX_SHORT_TEXT_LENGTH),
     length: cleanLength(rawFields.length),

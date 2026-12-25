@@ -21,6 +21,7 @@ import SaleItemsEditor, {
   type InStoreProduct,
   type SaleItemDraft,
 } from './SaleItemsEditor';
+import SaleNoteField from './SaleNoteField';
 import SalePaymentsEditor, {
   newSalePayments,
   salePaymentParts,
@@ -243,7 +244,7 @@ function TradeSaleSide({ context }: { context: TradeSideContext }) {
 
         <label className="block">
           <span className={label} style={labelStyle}>Note<span style={{ ...hintStyle, letterSpacing: '0.06em' }}> optional · kept on the order</span></span>
-          <input className="form-field" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder="Anything to remember about this trade" />
+          <SaleNoteField value={note} onChange={setNote} placeholder="Anything to remember about this trade" />
         </label>
 
         {context.error && (

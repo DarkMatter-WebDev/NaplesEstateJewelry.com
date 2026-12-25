@@ -4,6 +4,7 @@ import {
   MAX_PRODUCT_AUTOFILL_NOTES,
   PRODUCT_AUTOFILL_SCHEMA,
   buildMissingPricingNote,
+  alignTitleWithMetalColor,
   coerceProductAutofill,
   sanitizeBuyerFacingText,
 } from '@/lib/ai-product-schema';
@@ -12,6 +13,7 @@ import {
   CURRENT_PRODUCT_FIELD_CONTRACT,
   DEFAULT_TIMEOUT_MS,
   ITERATIVE_LISTING_CONTRACT,
+  PRODUCT_EXTRACTION_SYSTEM_PROMPT,
   aiTimeoutMessage,
   buildProductSystemPrompt,
   buildProductUserPrompt,
@@ -59,6 +61,41 @@ describe('AI buyer-facing copy guardrails', () => {
     expect(prompt).toContain('stored in INCHES');
     // A metric measurement must keep its unit so the form can convert it.
     expect(prompt).toContain('"470 mm"');
+  });
+});
+
+describe('AI brand and metal color rules', () => {
+  it('keeps places, peoples and materials out of the Brand filter', () => {
+    const rule = PRODUCT_EXTRACTION_SYSTEM_PROMPT.split('\n- brand:')[1].split('\n- metal_type:')[0];
+    expect(rule).toContain('NEVER a brand');
+    for (const word of ['Taxco', 'Peru', 'Thailand', 'Navajo', 'Roman glass']) expect(rule).toContain(word);
+    expect(rule).toContain('brand "Len Adakai"');
+    expect(PRODUCT_EXTRACTION_SYSTEM_PROMPT).not.toMatch(/set brand to "Taxco"/);
+  });
+
+  it('never stores a gold color on a silver piece', () => {
+    const color = (metal_type: string, metal_variant: string) =>
+      coerceProductAutofill({ fields: { metal_type, metal_variant } }).fields.metal_variant;
+    expect(color('Silver', 'bicolor_gold')).toBe('silver');
+    expect(color('Silver', 'vermeil')).toBe('vermeil');
+    expect(color('Gold', 'bicolor_gold')).toBe('bicolor_gold');
+  });
+
+  it('names both colors in a new title for a bicolor piece, never the admin title', () => {
+    const align = (title: string, metal_variant: 'bicolor_gold' | 'yellow_gold', current?: string) =>
+      alignTitleWithMetalColor({ title, metal_variant }, current);
+    expect(align('14K Yellow Gold Sapphire Earrings', 'bicolor_gold')).toBe('14K Two-Tone Gold Sapphire Earrings');
+    expect(align('Yellow-Tone Gold Earrings', 'bicolor_gold')).toBe('Two-Tone Gold Earrings');
+    expect(align('14K Yellow & White Gold Cross', 'bicolor_gold')).toBe('14K Yellow & White Gold Cross');
+    expect(align('14K Yellow Gold Ring', 'yellow_gold')).toBe('14K Yellow Gold Ring');
+    expect(align('14K Yellow Gold Earrings', 'bicolor_gold', '14K Yellow Gold Earrings')).toBe('14K Yellow Gold Earrings');
+  });
+
+  it('sends two gold colors to bicolor and keeps gold-accented silver as silver', () => {
+    const rule = PRODUCT_EXTRACTION_SYSTEM_PROMPT.split('\n- metal_variant:')[1].split('\n- chain_type:')[0];
+    expect(rule).toMatch(/two gold colors in the design -> bicolor_gold/);
+    expect(rule).toMatch(/white prongs[^\n]*do NOT count as a second color/);
+    expect(rule).toMatch(/silver piece with gold accents[^\n]*-> silver/);
   });
 });
 

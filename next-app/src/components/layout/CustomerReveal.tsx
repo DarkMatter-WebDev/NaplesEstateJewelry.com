@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
+import { isPhotoTravelArrival } from '@/lib/photo-travel';
 
 const REVEAL_SELECTOR = [
   'main > section',
@@ -250,7 +251,7 @@ export default function CustomerReveal() {
     const normalizedPathname = normalizeRevealPathname(pathname);
     const isAdminRoute = normalizedPathname === '/admin' || normalizedPathname.startsWith('/admin/');
     const skipReveal =
-      pathname === lastRevealPathname ? lastRunSkippedReveal : shouldSkipReveal(lastRevealPathname, pathname);
+      pathname === lastRevealPathname ? lastRunSkippedReveal : shouldSkipReveal(lastRevealPathname, pathname) || isPhotoTravelArrival(pathname);
     lastRevealPathname = pathname;
     lastRunSkippedReveal = skipReveal;
 
@@ -295,7 +296,7 @@ export default function CustomerReveal() {
     const sweep = () => {
       if (disposed) return;
       const here = window.location.pathname;
-      if (here !== pathname && isLocaleOnlyChange(pathname, here)) {
+      if (here !== pathname && (isLocaleOnlyChange(pathname, here) || isPhotoTravelArrival(here))) {
         settleWithoutReveal();
         return;
       }

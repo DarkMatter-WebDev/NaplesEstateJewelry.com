@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useRef, useState } from 'react';
+import { hasIdFile } from '@/lib/customer-id-file';
 import { CUSTOMER_LOOKUP_MIN_CHARS, listName, type LookupPerson, type PersonCertificate } from '@/lib/customer-lookup';
 
 /**
@@ -17,7 +18,8 @@ import { CUSTOMER_LOOKUP_MIN_CHARS, listName, type LookupPerson, type PersonCert
  * the parent's business — see lib/customer-fill.ts.
  *
  * ⛔ The list carries names, phones, emails and visit dates only — never an ID
- * number or a picture (the search route keeps those out).
+ * number or a picture, only an "ID on file" tag (2026-12-25). The pick carries
+ * WHERE the pictures are; showing one still takes the admin's own signed link.
  */
 
 export type PickedPerson = LookupPerson & { certificate: PersonCertificate | null };
@@ -206,10 +208,15 @@ export default function CustomerPicker({
                     <span className="cust-pick-name">{listName(person)}</span>
                     <span className="cust-pick-phone">{person.phone ?? person.email ?? ''}</span>
                     <span className="cust-pick-when">
-                      {line.sold && <><span className="cust-pick-tag is-sold">Sold to us</span> {line.sold}</>}
-                      {line.sold && line.bought && <span className="cust-pick-dot"> · </span>}
-                      {line.bought && <><span className="cust-pick-tag is-bought">Bought</span> {line.bought}{line.web ? <span className="cust-pick-dot"> · web order</span> : null}</>}
-                      {person.certificate && <span className="cust-pick-dot"> · tax certificate on file</span>}
+                      {[
+                        line.sold && <><span className="cust-pick-tag is-sold">Sold to us</span> {line.sold}</>,
+                        line.bought && <><span className="cust-pick-tag is-bought">Bought</span> {line.bought}{line.web ? ' · web order' : null}</>,
+                        hasIdFile(person.idFile) && <span className="cust-pick-tag is-id">ID on file</span>,
+                        person.certificate && 'tax certificate on file',
+                      ].filter(Boolean).map((piece, at) => (
+                        // Each piece stays whole; a person with several takes a second line instead of being cut off.
+                        <Fragment key={at}>{at > 0 && ' '}<span className="cust-pick-piece">{at > 0 && '· '}{piece}</span></Fragment>
+                      ))}
                     </span>
                   </button>
                 </li>
@@ -249,10 +256,12 @@ const PICKER_CSS = `
 .cust-pick-row.is-active{background:#fbf5dd}
 .cust-pick-name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cust-pick-phone{color:#4d4635;white-space:nowrap;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis}
-.cust-pick-when{color:#746b5b;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}
+.cust-pick-when{color:#746b5b;font-size:12px;text-align:right}
+.cust-pick-piece{white-space:nowrap}
 .cust-pick-tag{display:inline-block;font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;font-weight:700;padding:1px 6px;border-radius:999px;vertical-align:1px}
 .cust-pick-tag.is-sold{background:#eef6ea;color:#3b6d11}
 .cust-pick-tag.is-bought{background:#fbf5dd;color:#735c00}
+.cust-pick-tag.is-id{background:#e8eef4;color:#33526f}
 .cust-pick-none{padding:8px 10px;color:#746b5b;font-size:12.5px}
 .cust-pick-foot{padding:6px 10px 3px;border-top:1px solid #efe9d6;font-size:10.5px;color:#a79e8b;letter-spacing:.04em}
 .cust-pick-foot:empty{display:none}

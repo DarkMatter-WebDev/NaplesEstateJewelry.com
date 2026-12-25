@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import LegalPolicyPage from '@/components/legal/LegalPolicyPage';
 import UnsubscribeForm from '@/components/legal/UnsubscribeForm';
+import PieceStopForm from '@/components/legal/PieceStopForm';
 import { getSecondaryPageMetadata } from '@/lib/secondary-page-metadata';
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -10,13 +11,29 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 interface Props {
   params: Promise<{ locale: string }>;
-  searchParams?: Promise<{ email?: string; token?: string }>;
+  searchParams?: Promise<{ email?: string; token?: string; piece?: string }>;
 }
 
 export default async function UnsubscribePage({ params, searchParams }: Props) {
   const { locale } = await params;
   const query = await searchParams;
   const isEs = locale === 'es';
+
+  // "Stop these emails" from a "one just came in" email (2026-12-25).
+  if (typeof query?.piece === 'string' && query.piece) {
+    return (
+      <LegalPolicyPage
+        locale={locale}
+        title={isEs ? 'Avisos de piezas' : 'Piece Alerts'}
+        intro={[isEs
+          ? 'Usted nos pidió avisarle cuando llegara una pieza. Aquí puede dejar de recibir esos correos.'
+          : 'You asked us to tell you when a piece came in. This stops those emails.']}
+        sections={[]}
+      >
+        <PieceStopForm locale={locale} token={query.piece} />
+      </LegalPolicyPage>
+    );
+  }
 
   return (
     <LegalPolicyPage

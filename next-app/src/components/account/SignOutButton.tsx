@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { startRouteProgress } from '@/components/layout/RouteProgressBar';
 import { createClient } from '@/lib/supabase/client';
+import { forgetKeptSale } from '@/lib/kept-sale-storage';
 
 interface Props {
   label: string;
@@ -21,6 +22,7 @@ export default function SignOutButton({ label, locale, className }: Props) {
     try {
       const supabase = createClient();
       await supabase.auth.signOut();
+      forgetKeptSale();
       const home = locale === 'es' ? '/es' : '/';
       startRouteProgress(home);
       router.push(home);

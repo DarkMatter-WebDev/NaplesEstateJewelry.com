@@ -47,6 +47,7 @@ import PriceUpdateTicker from '@/components/shop/PriceUpdateTicker';
 import { ProductPolicyAccordions, ProductTrustBadges } from '@/components/shop/ProductTrustSections';
 import { hoursLine } from '@/lib/business-location';
 import { getStoreHours } from '@/lib/store-hours';
+import ShareLink from '@/components/shop/ShareLink';
 import RelatedProductsStrip from '@/components/shop/RelatedProductsStrip';
 import RecentlyViewedStrip from '@/components/shop/RecentlyViewedStrip';
 import SpotRefreshPill from '@/components/shop/SpotRefreshPill';
@@ -54,6 +55,8 @@ import TestimonialsSection from '@/components/home/TestimonialsSection';
 import { createServiceClient } from '@/lib/supabase/service';
 import { getProductVideo, toPublicProductVideo } from '@/lib/product-video-store';
 import { AppIcon } from '@/components/AppIcon';
+import TellMeWhenButton from '@/components/shop/TellMeWhenButton';
+import { wantFromProduct, wantLabel, wantPhrase } from '@/lib/piece-requests';
 import ProductStickyBar from '@/components/shop/ProductStickyBar';
 
 interface Props {
@@ -429,6 +432,9 @@ export default async function ProductDetailPage({ params, searchParams }: Props)
   const isPurchasable = isProductPurchasable(p.status, p.quantity);
   // "Confirm availability first" (owner, 2026-11-05): Check Availability, never a cart.
   const checkFirst = p.confirm_availability === true;
+  // "Tell me when one like this comes in" (owner, 2026-12-25): sold pieces only.
+  const wants = isSold ? wantFromProduct(p) : null;
+  const wantLanguage = isEs ? 'es' as const : 'en' as const;
   const stockQuantity = normalizeProductQuantity(p.quantity);
   const productImages = p.image_urls?.length ? p.image_urls : p.images ?? [];
   const firstImagePadding = productImagePaddingForImage(p.image_padding, p.image_padding_by_image, productImages[0], 0);
@@ -631,14 +637,18 @@ export default async function ProductDetailPage({ params, searchParams }: Props)
             from the gallery beneath it. */}
         <div className="ultrawide-page-medium max-w-7xl mx-auto px-4 md:px-8 mb-6">
           <BreadcrumbTrailFromLd ld={breadcrumbLd} tone={isDarkPage ? 'dark' : 'light'} className="mb-3" />
+          <div className="flex items-center justify-between gap-4">
           <ProductBackLink
             href={backHref}
             shopHref={shopHref}
+            productId={p.id}
             className="hover-underline-grow inline-flex items-center gap-1 text-xs font-bold uppercase tracking-widest"
             style={{ color: 'var(--color-primary)', fontFamily: 'var(--font-label)' }}
           >
             ← {backLabel}
           </ProductBackLink>
+          <ShareLink url={canonicalProductUrl} title={title} isEs={isEs} />
+          </div>
         </div>
 
         {/* MEDIUM tier (1600px), not wide (2200px), deliberately: the gallery is
@@ -671,6 +681,7 @@ export default async function ProductDetailPage({ params, searchParams }: Props)
                 imagePaddingByImage={p.image_padding_by_image}
                 video={productVideo}
                 locale={locale}
+                productId={p.id}
               />
             </div>
 
@@ -867,6 +878,19 @@ export default async function ProductDetailPage({ params, searchParams }: Props)
                   )}
                   </>
                 ) : (
+                  <>
+                  {wants && (
+                    <TellMeWhenButton
+                      productId={p.id}
+                      title={title}
+                      image={productImages[0] ? `/_next/image?url=${encodeURIComponent(productImages[0])}&w=128&q=75` : null}
+                      closeLabel={wants.close ? wantLabel(wants.close, wantLanguage) : null}
+                      anyLabel={wantLabel(wants.any, wantLanguage)}
+                      closePhrase={wants.close ? wantPhrase(wants.close, wantLanguage) : null}
+                      anyPhrase={wantPhrase(wants.any, wantLanguage)}
+                      locale={locale}
+                    />
+                  )}
                   <div className="product-cta-grid product-cta-grid-pair mt-3" data-sticky-bar-anchor="">
                     <Link href={`${contactHref}?item=${encodeURIComponent(p.title)}`} rel="nofollow" className="outline-button">
                       {isEs ? 'Consultar pieza similar' : 'Inquire about a similar piece'}
@@ -875,6 +899,7 @@ export default async function ProductDetailPage({ params, searchParams }: Props)
                       {isEs ? 'Llamar' : 'Call'}
                     </a>
                   </div>
+                  </>
                 )}
                 {/* Make an Offer (owner, 2026-10-15): only on items whose
                     "Accept offers" box is ticked, full width UNDER the four

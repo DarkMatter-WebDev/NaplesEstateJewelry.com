@@ -54,14 +54,18 @@ export default async function AdminMessagesPage({ params, searchParams }: Props)
   // Preferred query: includes photos AND the soft-delete column, filtered to the
   // active view. Falls back gracefully if deleted_at (recycle-bin migration) or
   // image_urls aren't present yet.
-  const fullQuery = supabase
-    .from('admin_notifications')
-    .select(ADMIN_NOTIFICATION_SELECT_FULL)
-    .order('created_at', { ascending: false })
-    .limit(200);
-  const full = await (isTrash
-    ? fullQuery.not('deleted_at', 'is', null)
-    : fullQuery.is('deleted_at', null));
+  const loadFull = (columns: string) => {
+    const query = supabase
+      .from('admin_notifications')
+      .select(columns)
+      .order('created_at', { ascending: false })
+      .limit(200);
+    return isTrash ? query.not('deleted_at', 'is', null) : query.is('deleted_at', null);
+  };
+  // "Replied" (2026-12-25) needs supabase/admin-messages-replied-2026-12.sql; without it, as before.
+  const withReplied = await loadFull(`${ADMIN_NOTIFICATION_SELECT_FULL}, replied_at`);
+  const repliedSupported = !withReplied.error;
+  const full = repliedSupported ? withReplied : await loadFull(ADMIN_NOTIFICATION_SELECT_FULL);
 
   let notifications: unknown[] | null = full.data;
   let recycleBinSupported = !full.error;
@@ -114,6 +118,7 @@ export default async function AdminMessagesPage({ params, searchParams }: Props)
         view={isTrash ? 'trash' : 'inbox'}
         trashCount={trashCount}
         recycleBinSupported={recycleBinSupported}
+        repliedSupported={repliedSupported}
       />
     </div>
   );

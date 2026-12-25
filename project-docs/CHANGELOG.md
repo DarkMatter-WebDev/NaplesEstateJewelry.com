@@ -3,7 +3,145 @@
 
 > Entries from 2026-12-13 on. Older ones are word for word in the monthly files listed at the end.
 
-## 2026-12-23 (6) — 🛍️ Google product list: age group, color and gender — STAGED, needs push; no SQL, no env vars
+## 2026-12-25 (11) — ✨ Six small touches (last of the site sweep) — 🟡 STAGED, needs a push and 🔴 `supabase/admin-messages-replied-2026-12.sql`; no env vars
+
+- **Owner:** site sweep item 5, mockup 1, "Yes" to all six as drawn.
+- **Share:** across from Back to Shop on every product page. Phone or tablet: its own share menu. Computer: copies the link and says "Link copied". Before: no share link.
+- **Rolling numbers:** the shop's piece count, Total sales and Total spent now roll like the prices. The cart total already did; not touched.
+- **Saved list:** "↓ $46 lower since you saved it", green. $10 or more only; never for a rise, a sold piece, or a piece saved before this went live (its old price was not kept).
+- **Fixed with it:** a saved piece kept the typed price it had on the day it was saved, even after the owner changed it. The list now picks up the new price.
+- **No match in the shop:** was one gray line. Now "Nothing like that right now", a button per filter to take it off, Clear filters, Call, and the four newest pieces for sale. English and Spanish.
+- **Profit:** Edit item, inside the admin-only box, on a sold piece with My cost filled in: "Sold for $1,600.00 / Profit $…", red "Loss" below cost, "before fees" for eBay / Etsy. Blank until My cost is typed (0 of 162 pieces on 12-25).
+- **Messages:** "Mark replied" on customer messages → "✓ Replied Dec 25", press again to undo; also marks read. Without its SQL the button is hidden and Messages works as before.
+- **Files:** new `lib/saved-price.ts`, `lib/piece-profit.ts`, `lib/shop-active-filters.ts`, a test, `ShareLink.tsx`, `ShopNoMatch.tsx`, `JustInRow.tsx`, the SQL; changed `shop-page-renderer.tsx`, `ShopFilters.tsx`, `shop-filter-state.ts`, `shop/[id]/page.tsx`, `AppIcon.tsx`, `ListTotal.tsx`, `WishlistContext.tsx`, `WishlistDrawer.tsx`, `AdminShell.tsx`, `MessagesPanel.tsx`, `admin/messages/page.tsx`, `api/admin/messages/route.ts`.
+- **Checks:** dev site: Share on a phone size (stubbed share menu) and a computer (link copied); no-match page at 390 and 1280, and 320 in Spanish, no sideways scroll; one filter taken off, the count rolled; a piece saved at its live price, then shown $46 lower. Owner's Chrome: both admin totals rolled; profit, loss and blank on a sold piece (not saved); Mark replied, undo and a failed save with saves stubbed. vitest 261 files / 3144 tests; tsc 0; lint 0 errors (4 old `<img>` warnings); build exit 0, 642 pages (the first try failed on the known Google Fonts download hiccup).
+- **Not checked:** a real phone's share menu; the SQL and a real Mark replied; a typed price change reaching a saved list.
+- **To reverse:** each touch stands alone: remove `<ShareLink>`; put plain text back for `<RollingPrice>`; remove the `drop` line in `WishlistDrawer.tsx`; put the one-line message back for `<ShopNoMatch>`; remove the `editingProfit` block; the SQL file names its own undo.
+
+## 2026-12-25 (10) — 📌 "Today" button on admin Products — 🟡 STAGED, needs a push; no SQL, no env vars
+
+- **Owner:** site sweep item 4. Mockup 1 (an open strip) was "way too big on mobile"; mockup 2, "start collapsed and show a small notification flag", approved.
+- **Before:** what needed the owner was spread over Orders, Offers and Messages. **After:** a Today button beside Filters, always closed at first, with a red number for everything waiting. No flag = nothing waiting; "!" = it could not check.
+- **Opened:** payments to approve and offers to answer first, with the time left (the soonest, when there are several); then to ship, to deliver, waiting for pickup, new messages. Zeros are left out. Below: Sold (dollars, sales) and Bought (receipts only, no dollars) for the Naples day.
+- **Added while building:** a "To deliver" line for local delivery orders, which would otherwise be missing.
+- **Where the numbers come from:** orders by the same tag the Orders list shows (`orderLineTag`); Sold = the Orders page's Total sales rule (tax and shipping in, eBay / Etsy included); messages = the Messages badge.
+- **A line opens its list:** `/admin/orders?waiting=ship` shows only those orders, says "Showing: To ship", and Clear shows all.
+- **Checks itself** when the page opens, every minute while the tab is on screen, on coming back to the tab, and when opened.
+- **Phone:** Actions, Filters and Today share one row (slightly smaller letters), so the toolbar is no taller.
+- **Files:** new `lib/admin-today.ts`, `lib/admin-today-server.ts`, a test, `api/admin/today`, `AdminTodayButton.tsx`; changed `AdminShell.tsx`, `OrdersPanel.tsx`, `admin/orders/page.tsx`, `globals.css`.
+- **Checks:** owner's Chrome on the dev site: real numbers (nothing waiting, 1 sale today), then made-up busy numbers; opens closed, flag, Escape, click away, failed check + Try again, the To ship link. Real toolbar drawn at 375 and 320 wide, also with "Actions (12)": one row, no sideways scroll. Signed out = 401. vitest 260 files / 3135 tests; tsc 0; lint 0 errors (4 old `<img>` warnings); build exit 0, 642 pages.
+- **Not checked:** a real phone; a real waiting order (there is none now).
+- **To reverse:** remove `<AdminTodayButton>` from `AdminShell.tsx` and the `admin-tool-button` block at the end of `globals.css`.
+
+## 2026-12-25 (9) — 🔔 "Tell me when one like this comes in" on sold pieces — 🟡 STAGED, needs a push and 🔴 `supabase/piece-requests-2026-12.sql`; no env vars
+
+- **Owner:** site sweep item 3, mockup 1. Email wording: "Combo of 3 and 1. 3 remind them that we are emailing since they asked us, and 1 says what it is" → "You asked us to watch for this" above "A gold bracelet just came in" (also the subject).
+- **Before:** a sold piece offered Inquire and Call only. **After:** a gold button above them opens a window: a close match ("Gold Cuban link bracelets", or the maker's name) or any ("Any gold bracelet"), email required, first name and cell optional. English and Spanish.
+- **Owner's side:** after a piece is saved or marked Available, a bar above Products says "2 people are waiting for one like this": **Email them** / **Not a match**. It names the piece, and comes back after a reload (pieces added after the person asked) until answered. ⛔ Nothing is emailed without the click.
+- **Subscribers → "Waiting for a piece"**: who, what they want, the sold piece they asked from, email, cell to call, Waiting / Emailed / Stopped, Remove.
+- **Match:** same metal and kind of piece; a close request also needs the same maker, or the same link style when the sold piece had no maker. "Any silver spoon" includes berry spoons; a napkin ring is not a ring.
+- **Never twice:** one row per person and piece is claimed before sending. A refused email frees it, says why, and can be pressed again.
+- **Stopping:** the email's link stops all of that person's piece alerts. Unsubscribing from the newsletter stops them too. Asking does not add anyone to the newsletter or text deals.
+- **Before the SQL runs:** the window says it did not save and to call (239) 404-8505; the tab names the SQL file; no bar.
+- **Files:** new `lib/piece-requests.ts`, `lib/piece-requests-server.ts`, `lib/piece-request-email.ts`, two tests, `api/piece-requests` (+ `/stop`), `api/admin/piece-requests`, `TellMeWhenButton.tsx`, `PieceWaitingBar.tsx`, `WaitingForPieceList.tsx`, `PieceStopForm.tsx`; changed `shop/[id]/page.tsx`, `AdminShell.tsx`, `admin/subscribers/page.tsx`, `unsubscribe/page.tsx`, `api/unsubscribe/route.ts`.
+- **Checks:** dev site with the save faked: window at 1280 and 375 wide, English and Spanish, bad email, failed save, thank-you, Escape; the real route without its table gives the "call us" message. Owner's Chrome: the bar with made-up people (one email failing, both sent, Not a match) and the tab with made-up rows. The email drawn in both languages. Tests: sends once each even on two clicks at once, never to a stopped person, never for a sold piece. vitest 259 files / 3128 tests; tsc 0; lint 0 errors (4 old `<img>` warnings); build exit 0, 641 pages. Bar and list also drawn at 375 wide with the built styles.
+- **Not checked:** a real sign-up, a real email and the stop link end to end (need the SQL); a real phone.
+- **To reverse:** remove `<TellMeWhenButton>` from `shop/[id]/page.tsx` and `<PieceWaitingBar>` from `AdminShell.tsx`. The table can stay.
+
+## 2026-12-25 (8) — 💍 Card photo grows into the product page, shrinks back on Back to Shop — 🟡 STAGED, needs a push; no SQL, no env vars
+
+- **Owner:** site sweep item 2, mockup 1 (A 0.5 / B 0.7 / C 1.0 s): "Build the 0.7 second one".
+- **Before:** the shop vanished, then the product page faded in (0.62 s). **After:** the tapped card's photo grows into its place in 0.7 s while the shop fades out and the page fades in around it; the header stays still. Back to Shop shrinks it into its card, at the same spot.
+- **Back to Shop is faster too:** straight after opening a piece from the shop, the link now steps back in the browser's history (as the Back button does) instead of loading the shop again behind the gray placeholder. Otherwise it works as before.
+- **Plain page change as before:** reduce motion, browsers without view transitions, the browser's own Back / iPhone edge swipe, list view, the photo scrolled out of view, a product page not opened from the shop.
+- **Files:** new `lib/photo-travel.ts` (+ test); `ProductCard.tsx`, `ProductImageGallery.tsx`, `ProductBackLink.tsx`, `ShopNavigationProgress.tsx` (`ShopScrollRestoration`), `CustomerReveal.tsx` (no entrance fade on an arriving photo), `shop/[id]/page.tsx`, `globals.css` ("Card photo ⇄ item page").
+- **Checks:** production build in headless Chrome at 1440 and 390 wide, slowed down frame by frame, both ways: photo starts and lands on the exact card / frame box, list back at the same scroll spot. Also Spanish + a metal filter, slow connection, photo off screen, direct visit, reduce motion, browser Back, view switch; no page errors. vitest 257 files / 3113 tests; tsc 0; lint 0 errors (4 old `<img>` warnings); build exit 0, 638 pages.
+- **Not checked:** Safari / a real iPhone.
+- **To reverse:** in `lib/photo-travel.ts` make `canTravel()` return false (motion off everywhere). The history step is the `wasOpenedFromShop` branch in `ProductBackLink.tsx`.
+
+## 2026-12-25 (7) — 🧾 Sale "Pick up where you left off?" · 👆 full-screen photo swipe · 🩶 "Off eBay" tag — 🟡 STAGED, needs a push; no SQL, no env vars
+
+- **Owner:** site sweep batch 1, mockup 1: "Yes, build all three as drawn".
+- **In-store sale. Before:** a refresh or wrong click lost everything typed. **After:** the form saves itself in that browser; coming back shows a gold bar with Start fresh / Pick up. Gone when the sale is recorded, on Clear, Start fresh, sign-out, or after 24 hours. Not used by ✎ Edit order, Remote or Trade-in.
+- Never kept: item photos, the certificate photo, the ID on file. After Pick up the form says which photos to add again, and names a listed piece that is no longer for sale.
+- **Added while building:** if the page closed after Record was pressed and before the answer, the bar says to check Orders first, so a sale is not entered twice.
+- **Photo viewer. Before:** arrows and small photos only. **After:** a sideways swipe changes the photo. While pinch-zoomed, a finger moves around the photo instead.
+- **Products list. Before:** #83, #84 and #151 showed red "Error / Price failed" although they are kept off eBay on purpose. **After:** one grey "Off eBay". Only when eBay holds no listing number for the piece.
+- **Files:** new `lib/in-store-sale-keep.ts`, `lib/kept-sale-storage.ts`, `components/admin/instant-sale/KeptSaleBar.tsx`, two tests; changed `InStoreSaleForm.tsx`, `SaleItemsEditor.tsx` (`saleItemsFromDraft`, moved from `RemoteSaleForm.tsx`), `AdminShell.tsx`, `AdminHeader.tsx`, `SignOutButton.tsx`, `lib/ebay/guards.ts`, `lib/photo-swipe.ts`, `ProductImageGallery.tsx`, `photo-swipe.test.ts`.
+- **Checks:** Chrome on the dev site, nothing recorded (save call faked): keep, reload, Pick up, Start fresh, a failed record, a good record, an unanswered record; the three grey tags, 0 red left; swipe next / back / up-down with made-up touches, a tap beside the photo still closes. A listed piece came back, one no longer for sale was named. Bar at 390px wide. vitest 256 files / 3106 tests; tsc 0; lint 0 errors (4 old `<img>` warnings); build exit 0, 638 pages.
+- **Not checked:** a real phone (swipe, pinch), a Remote draft reopened in Chrome after the shared code moved.
+- **To reverse:** remove `<KeptSaleBar>` and the two keep effects from `InStoreSaleForm.tsx`; the lightbox effect in `ProductImageGallery.tsx`; the two `isKeptOffEbay` branches in `AdminShell.tsx`.
+
+## 2026-12-25 (6) — 🗑️ Erase an ID kept from a deleted receipt — 🟡 STAGED, needs a push; uses (5)'s SQL file, no new SQL
+
+- **Owner:** mockup 3 approved, "Builds the erase link and confirmation as drawn on all three screens, then stages it".
+- **Before:** an ID kept from a deleted receipt could only be erased in Supabase. **After:** "View larger" on the In-store sale, Remote sale and order page has a red "Erase this photo" / "Erase this fingerprint" link; it asks first in the same window, erases that one picture for good, says so, and shows what is left (an older one takes its place if there is one).
+- Only for kept pictures. One on a receipt that still exists has no erase link; the window names the receipt to open (a void receipt is frozen, so it says deleting it is the only way).
+- The site checks the picture is really gone from storage before it says erased.
+- **Files:** `components/admin/IdOnFileBox.tsx`, new route `api/admin/customer-id-files/[id]`, `lib/customer-id-keep-server.ts` (`eraseKeptPicture`), `lib/customer-id-file.ts`, `sale-customer-pick.ts`, the two sale forms, `OrderDetailPanel.tsx`, the test.
+- **Checks:** Chrome on the dev site: In-store with the erase call intercepted (question, failure message, success, box left with the fingerprint); order page shows the receipt note and no erase link. Remote uses the same box, not opened this time. vitest 254 files / 3095 tests; tsc 0; lint 0 errors (4 old `<img>` warnings); build exit 0, 638 pages.
+- **Not checked:** a real erase (needs the SQL and a kept ID), a phone.
+- **To reverse:** remove the `kept` branch under the picture in `IdOnFileBox.tsx` and the route folder.
+
+## 2026-12-25 (5) — 🪪 ID photo + fingerprint on the sale forms and the order page; kept when a receipt is deleted — 🟡 STAGED, needs a push + 🔴 ONE SQL file
+
+- **Owner:** one list for sellers and buyers, their ID photo and fingerprint shown on the order form and on the reopened order, never on a customer's copy. Mockups 1 and 2 approved: "Build both. Sale form, order page, search tag and keep-on-delete, all as drawn".
+- **🔴 SQL:** `supabase/customer-id-files-2026-12.sql` (new admin-only table `customer_id_files`). Before it runs everything works except keeping an ID on a delete: that shows a message and deletes nothing.
+- **Before:** the search list was already shared, but the pictures showed only on the buy form, only from the newest receipt; deleting a receipt erased them for good (this is how one customer's only ID photo was lost on 12-25).
+- **After:** (1) In-store and Remote sale: an "ID on file" box under the picked customer, click to enlarge, view only. (2) Order page: the same box in the Customer block, past and website orders too, matched by phone or email only. (3) Search list: "ID on file" tag; a busy row wraps to a second line instead of being cut off. (4) The newest picture of each kind is used, void receipts included; the buy form takes the photo and the fingerprint from different receipts when needed. (5) Deleting a receipt: "Keep the ID photo … on file", ticked each time; unticked erases as before. (6) A pick also fills the sale's mailing address, seen once "Add a mailing address" or Ship is chosen; never from a gift order.
+- **Rule change in the list:** two records with the same name but different phones (or emails) are now two people. Before, the name alone joined them, which could have shown the wrong person's ID.
+- **Files:** new `lib/customer-id-file.ts` (+ test), `lib/customer-id-keep-server.ts`, `components/admin/IdOnFileBox.tsx`; changed `lib/customer-lookup.ts`, `lib/customer-lookup-server.ts`, `lib/customer-fill.ts`, `CustomerPicker.tsx`, `sale-customer-pick.ts`, `InStoreSaleForm.tsx`, `RemoteSaleForm.tsx`, `OrderDetailPanel.tsx`, `admin/orders/[id]/page.tsx`, `BuyReceiptForm.tsx`, `BuyReceiptLog.tsx`, `buy-receipt-client.ts`, routes `buy-receipts/[id]` and `[id]/copy-pictures`.
+- **Checks:** Chrome on the dev site, nothing saved or deleted: In-store and Remote pick (both pictures, address filled, Clear empties all), larger view, a real order, its print and invoice pages without the ID, the Delete window opened and closed, the buy form pick. Phone layout checked at 308px block width, not on a phone. vitest 254 files / 3092 tests; tsc 0; lint 0 errors (4 old `<img>` warnings); build exit 0, 638 pages.
+- **Not checked:** a real keep-on-delete and copying a kept picture to a new receipt (both need the SQL and a real receipt; covered by tests with a stand-in database only).
+- **To reverse:** remove `<IdOnFileBox>` from the three screens and the tick box from `BuyReceiptLog.tsx`; the table can stay.
+
+## 2026-12-25 (4) — 📝 Sale "Note" box wraps and grows — 🟡 STAGED, needs a push; no SQL, no env vars
+
+- **Owner:** the Note (optional) box under "Paid by" should wrap and get bigger when the text does not fit.
+- **Before:** a single-line box; a long note ran out of sight. **After:** one line tall like the other boxes, grows with the text, shrinks back. Still 300 characters.
+- Enter no longer records the sale from this box; pasted line breaks become spaces (the note stays one line of text on the order).
+- **Files:** new `components/admin/instant-sale/SaleNoteField.tsx`; used by `InStoreSaleForm.tsx` and `TradeInSaleForm.tsx` (same box). Remote sale has no such box.
+- **Checks:** In-store form on the dev site in Chrome, nothing recorded: 44px empty and short (same as the Email box), 65px at 229 characters, 149px when 300px wide, back to 44px when cleared, never clipped. Trade-in screen not opened. vitest 253 files / 3079 tests; tsc 0; lint 0 errors (4 old `<img>` warnings); build exit 0, 638 pages.
+- **To reverse:** put `<input className="form-field" … maxLength={300} />` back in both forms and delete the new file.
+
+## 2026-12-25 (3) — 🏷️ Nine item records corrected (LIVE) + listing assistant learns brand and color — 🟡 code STAGED, needs a push; no SQL, no env vars
+
+- **Owner:** "correct all of them, and amend the AI assistant prompt to educate it on how to better handle these inputs in the future."
+- **Records, live since 12-25** (through `PUT /api/admin/products/fields`; before → after): brand #15 Navajo → Len Adakai; #62, #63, #64 Taxco → blank; #85 Peru → blank; #91 Roman glass → blank; #120 Thailand → blank; color #12, #27 Yellow Gold → Bicolor Gold. A before / after comparison of every public record shows only these nine fields changed. Blank brand reads "Unbranded" on eBay.
+- **Cause:** the prompt itself told the assistant to use Taxco, Navajo, Bali and Siam as brands; it said nothing about two-color pieces.
+- **Prompt `product-listing-fill-v21`:** a brand is a person or company, never a place, people, style, material or registry code (those go in the title and description); two gold colors = Bicolor Gold, even when the note says only "yellow gold"; white prongs do not count; silver with gold accents stays Silver; link types use the shop's own names; men's / ladies' is never Unisex.
+- **Settled in code, because the model was not reliable:** a silver piece can never get a gold color; a NEW title for a bicolor piece says "Two-Tone Gold", a title already on the form is never touched (`alignTitleWithMetalColor`).
+- **Also:** the hidden Quick Fill text no longer says Bicolor Gold appears under Silver.
+- **Files:** `lib/ai-product-provider.ts`, `lib/ai-product-schema.ts`, its test, `lib/admin-settings.ts`, `app/api/admin/ai-product-fill/route.ts`.
+- **Checks:** the real assistant on the dev site, nothing saved, photos of #15, #27, #62, #91, #131 plus text-only notes. Final wording: #131 four times, a white-prong ring and Taxco, all right; Navajo, Roman glass and #27 right on the wording just before. Peru right on the first wording only. vitest 253 files / 3079 tests (two halves); lint 0 errors (4 old `<img>` warnings); tsc 0; build exit 0, 638 pages.
+- **Known:** "a sapphire in a white gold head" gave Bicolor Gold; the note names two golds.
+- **To reverse:** put the old brand / color back on the items (listed above); prompt = v20's `brand`, `metal_variant`, `chain_type`, `gender` lines.
+
+## 2026-12-25 (2) — 🔎 Shop search matches whole words; every filter walked through — 🟡 STAGED, needs a push; no SQL, no env vars
+
+- **Owner:** "walk through all the filters and make sure nothing else is misrepresented like that and all the filter results are accurate."
+- **Fixed, the search box.** It looked for the typed letters anywhere, as one phrase. **Before (for sale):** "rings" = 6 earrings and no rings; "ring" included every pair of earrings; "pin" = a pineapple pendant; "cartier ring", "14k bracelet", "sterling spoon" = nothing. **After:** every word must be there, in any order, as a whole word; plurals and accents do not matter; a part-typed word matches word starts. It also reads the item type in both languages, and "pin" finds brooches.
+- **Everything else was right:** metal, color, purity, gender, item type, category, link type, length, width, brand, era, price range, sorting and status.
+- **Left as is:** "ring" also finds napkin rings (#52, #104) and the "Bar & Ring Link" necklace (#151); "gold" finds #52 (gold-washed inside): the words are in their titles. A piece dated on an era's edge (e.g. 2000) shows in both eras; the slider shows both years. #6, #12 and #7 match a link type by their tags on purpose.
+- **Records that look wrong, NOT changed (live data, owner's call):** see `TASKS.md` 2026-12-25 (2).
+- **Files:** `lib/shop-filter-state.ts` (new `matchShopSearch`), its test, `app/[locale]/shop/(list)/shop-page-renderer.tsx` (`getShopSearchText`).
+- **Checks:** all 159 public records compared with their own title, tags and description; 298 filter views against the records (only #6/#12 and #7 differ, as above); 7 price ranges and 7 sorts; 31 searches, 3 Spanish; Chrome on the dev site: the real controls operated one by one and in combinations, counts equal to the records. vitest 253 files / 3075 tests (two halves, 1690 + 1385); lint 0 errors (4 old `<img>` warnings); tsc 0; build exit 0.
+- **Not checked:** dragging the price handles (the Min / Max boxes were used), a phone, production.
+- **To reverse:** in `shop-page-renderer.tsx` replace the `searchHits` lines with a plain "text includes query" test.
+
+## 2026-12-25 (1) — 🔎 Shop filters: gold no longer shows under Silver — 🟡 STAGED, needs a push; no SQL, no env vars
+
+- **Owner:** "sorted the items to only show silver, and several gold items showed up near the end of the list … check our filters … let's fix it."
+- **Cause:** a June 2026 rule put every Bicolor Gold piece under both Gold and Silver. Bicolor gold is white + yellow gold, no silver in it. Four pieces for sale: #89, #131, #147, #149.
+- **Before:** Metal = Silver showed 30 for sale, 4 of them gold (checked on production). **After:** 26, all silver. Gold is unchanged (31, the four included). Silver pieces with gold accents (e.g. #19) stay under Silver.
+- **Second fix, found by the sweep:** Link Type "Box Link" missed pieces recorded as just "Box" (sold #36). "Box" and "Box link" now count as the same.
+- **Files:** `lib/shop-filter-state.ts` (new `productMatchesShopMetal`), its test, `app/[locale]/shop/(list)/shop-page-renderer.tsx`.
+- **Checks:** dev shop against the product records, 298 filter views (149 choices, for sale and sold: metal, color, purity, category, item type, gender, brand, link type, width, length, one year range). All match except two sold necklace views, which match on the item's tags on purpose (#6, #12 Cuban; #7 Oval). Not swept: price slider, search box. Chrome on the dev site: Silver = 26, no gold. vitest 253 files / 3073 tests (two halves, 1688 + 1385); lint 0 errors (4 old `<img>` warnings); tsc 0; build exit 0.
+- **To reverse:** in `queryShopCatalog` and `productMatchesShopMetal`, let `bicolor_gold` count as silver again.
+
+## 2026-12-23 (6) — 🛍️ Google product list: age group, color and gender — LIVE 2026-12-24; no SQL, no env vars
+
+- **Production check 2026-12-24** (owner: "pushed and deployed, use chrome to check production"): live `/api/merchant-feed` = 200, 57 items, 38 with all three fields, 0 partial, 19 with none; #84 = male; #158/#159/#160 = Pearl/Gold. `?channel=meta` = 200, 57 items, 0 with the fields. Not yet known: Google accepting them (next pickup is midnight Dec 25).
 
 - **Owner:** "yes, add the age group, color and gender" (Merchant Center warned on 38 items, see (5)).
 - **Before:** the Google feed sent none of the three. **After:** worn pieces only (jewelry, watches, cufflinks) send `age_group` adult, `gender` unisex, `color` from the item's metal (Gold, White Gold, Rose Gold, Silver, Platinum; two colors joined with "/"). Tableware, boxes, coins and bullion send none.

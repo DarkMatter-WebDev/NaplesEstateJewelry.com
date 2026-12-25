@@ -8,6 +8,7 @@ import {
   type BuyReceiptDraft,
   type BuyReceiptRow,
 } from '@/lib/buy-receipts';
+import type { IdPicture } from '@/lib/customer-id-file';
 import { DRAFT_NOT_SAVED } from '@/lib/buy-receipt-drafts';
 import type { IdReadFields } from '@/lib/buy-receipt-id-read';
 import { THUMBPRINT_MAX_EDGE_PX } from '@/lib/buy-receipt-thumbprint';
@@ -130,10 +131,10 @@ export function setFinderPawnDone(id: string, done: boolean): Promise<ReceiptRes
 
 export type DeleteReceiptResult = { deleted: true } | { error: string };
 
-/** Removes the receipt and its ID photo for good. There is no way back. */
-export async function deleteReceipt(id: string): Promise<DeleteReceiptResult> {
+/** Removes the receipt for good. `keepId`: its ID photo and fingerprint stay on file for the person (2026-12-25); without it they go too. */
+export async function deleteReceipt(id: string, keepId: boolean): Promise<DeleteReceiptResult> {
   try {
-    const res = await fetch(`/api/admin/buy-receipts/${id}`, { method: 'DELETE' });
+    const res = await fetch(`/api/admin/buy-receipts/${id}${keepId ? '?keep=1' : ''}`, { method: 'DELETE' });
     const data = (await res.json().catch(() => ({}))) as { deleted?: boolean; error?: string };
     if (!res.ok || data.deleted !== true) return { error: data.error ?? 'Could not delete the receipt.' };
     return { deleted: true };
@@ -149,11 +150,28 @@ export function loadReceipt(id: string): Promise<ReceiptResult> {
 
 /**
  * "Previous customer" (2026-12-12): copy the seller's last ID photo and/or
- * thumbprint from receipt `from` into this receipt's own folder (the server
- * copies inside the private bucket; nothing passes through the browser).
+ * thumbprint into this receipt's own folder (the server copies inside the
+ * private bucket; nothing passes through the browser). Each may come from a
+ * different record (2026-12-25), so they go one at a time and fail one at a time.
  */
-export function copyReceiptPictures(id: string, from: string, which: { idPhoto: boolean; thumbprint: boolean }): Promise<ReceiptResult> {
-  return call(`/api/admin/buy-receipts/${id}/copy-pictures`, json('POST', { from, ...which }), 'The previous pictures could not be copied.');
+export async function copyReceiptPictures(
+  id: string,
+  from: { idPhoto: IdPicture | null; thumbprint: IdPicture | null },
+): Promise<{ receipt: BuyReceiptRow | null; photoError: string | null; thumbprintError: string | null }> {
+  const copy = (source: IdPicture, which: { idPhoto: boolean; thumbprint: boolean }) =>
+    call(
+      `/api/admin/buy-receipts/${id}/copy-pictures`,
+      json('POST', { from: source.id, kept: source.kind === 'kept', ...which }),
+      'The previous picture could not be copied.',
+    );
+  const photo = from.idPhoto ? await copy(from.idPhoto, { idPhoto: true, thumbprint: false }) : null;
+  const print = from.thumbprint ? await copy(from.thumbprint, { idPhoto: false, thumbprint: true }) : null;
+  const latest = [print, photo].find((result) => result && 'receipt' in result);
+  return {
+    receipt: latest && 'receipt' in latest ? latest.receipt : null,
+    photoError: photo && 'error' in photo ? photo.error : null,
+    thumbprintError: print && 'error' in print ? print.error : null,
+  };
 }
 
 export function removeIdPhoto(id: string): Promise<ReceiptResult> {

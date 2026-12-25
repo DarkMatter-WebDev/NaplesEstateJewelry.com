@@ -23,6 +23,8 @@ export type AdminNotification = {
   customer_email: string | null;
   image_urls?: string[] | null;
   is_read: boolean;
+  /** When the owner pressed Mark replied. Absent before its SQL has run. */
+  replied_at?: string | null;
   created_at: string;
   deleted_at?: string | null;
 };
@@ -61,6 +63,10 @@ function TypeChip({ type }: { type: string }) {
   );
 }
 
+/** "Dec 23", the Naples day. */
+const repliedDay = (at: string) =>
+  new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'America/New_York' }).format(new Date(at));
+
 /** Types whose body is a customer's own message (contact + lead forms). */
 const CUSTOMER_MESSAGE_TYPES = new Set(['message', 'inquiry']);
 
@@ -86,6 +92,7 @@ function MessageCard({
   onToggleSelect,
   onToggleOpen,
   onMarkRead,
+  onReplied,
 }: {
   item: AdminNotification;
   isTrash: boolean;
@@ -95,6 +102,8 @@ function MessageCard({
   onToggleSelect: () => void;
   onToggleOpen: () => void;
   onMarkRead: () => void;
+  /** Null = not offered (the SQL has not run). */
+  onReplied: ((replied: boolean) => void) | null;
 }) {
   const parsed = parseMessageBody(item.body);
   const photos = [...new Set([...imageList(item.image_urls), ...parsed.photoUrls])];
@@ -104,6 +113,7 @@ function MessageCard({
 
   const showOpenOrder = !isTrash && Boolean(item.order_id);
   const showMarkRead = !isTrash && !item.is_read;
+  const showReplied = !isTrash && isCustomerMessage && onReplied !== null;
   const stop = (event: React.MouseEvent) => event.stopPropagation();
 
   const rows: { label: string; value: React.ReactNode }[] = [];
@@ -197,7 +207,7 @@ function MessageCard({
               </p>
             </div>
 
-            {(showOpenOrder || showMarkRead) && (
+            {(showOpenOrder || showMarkRead || showReplied) && (
               <div className="flex flex-wrap items-center gap-2 shrink-0" onClick={stop}>
                 {showOpenOrder && (
                   <Link href={`${adminBasePath}/orders/${item.order_id}`} className="gold-button text-sm">
@@ -209,6 +219,22 @@ function MessageCard({
                     Mark Read
                   </button>
                 )}
+                {showReplied && (item.replied_at ? (
+                  <button
+                    type="button"
+                    onClick={() => onReplied(false)}
+                    className="hover-underline-grow whitespace-nowrap py-2 text-sm font-bold"
+                    style={{ color: '#12633f' }}
+                    title="Press to undo"
+                    aria-label={`Replied ${repliedDay(item.replied_at)}. Press to undo.`}
+                  >
+                    ✓ Replied {repliedDay(item.replied_at)}
+                  </button>
+                ) : (
+                  <button type="button" onClick={() => onReplied(true)} className="outline-button text-sm">
+                    Mark replied
+                  </button>
+                ))}
               </div>
             )}
 
@@ -297,12 +323,14 @@ export default function MessagesPanel({
   view = 'inbox',
   trashCount = 0,
   recycleBinSupported = true,
+  repliedSupported = false,
 }: {
   notifications: AdminNotification[];
   locale: string;
   view?: View;
   trashCount?: number;
   recycleBinSupported?: boolean;
+  repliedSupported?: boolean;
 }) {
   const supabase = createClient();
   const router = useRouter();
@@ -313,6 +341,7 @@ export default function MessagesPanel({
   const [items, setItems] = useState(notifications);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
+  const [repliedFailed, setRepliedFailed] = useState(false);
   // Every message starts COLLAPSED (owner, 2026-11-08); a click opens it.
   // Opening never marks it read — the New tag stays until Mark Read.
   const [openIds, setOpenIds] = useState<Set<string>>(new Set());
@@ -365,6 +394,24 @@ export default function MessagesPanel({
     if (!error) {
       setItems((current) => current.map((item) => item.id === id ? { ...item, is_read: true } : item));
     }
+  }
+
+  // Shown at once; put back, with a line saying so, when the save fails.
+  async function setReplied(id: string, replied: boolean) {
+    const before = items.find((item) => item.id === id);
+    if (!before) return;
+    const put = (next: Partial<AdminNotification>) =>
+      setItems((current) => current.map((item) => item.id === id ? { ...item, ...next } : item));
+    setRepliedFailed(false);
+    put({ replied_at: replied ? new Date().toISOString() : null, is_read: before.is_read || replied });
+    const res = await fetch('/api/admin/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: replied ? 'replied' : 'unreplied', ids: [id] }),
+    }).catch(() => null);
+    if (res?.ok) return;
+    put({ replied_at: before.replied_at, is_read: before.is_read });
+    setRepliedFailed(true);
   }
 
   // Calls the messages API with one of the recycle-bin actions and, on success,
@@ -479,6 +526,10 @@ export default function MessagesPanel({
           </label>
         )}
 
+        {repliedFailed && (
+          <p role="alert" className="mb-3 text-sm font-semibold" style={{ color: RED }}>That did not save. Try again.</p>
+        )}
+
         <div className="flex flex-col gap-3">
           {items.map((item) => (
             <MessageCard
@@ -491,6 +542,7 @@ export default function MessagesPanel({
               onToggleSelect={() => toggleOne(item.id)}
               onToggleOpen={() => toggleOpen(item.id)}
               onMarkRead={() => markRead(item.id)}
+              onReplied={repliedSupported ? (replied) => void setReplied(item.id, replied) : null}
             />
           ))}
 

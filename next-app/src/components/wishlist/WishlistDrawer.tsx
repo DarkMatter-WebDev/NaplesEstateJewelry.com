@@ -5,10 +5,11 @@ import Link from 'next/link';
 import { useWishlist, type WishlistItem } from '@/context/WishlistContext';
 import type { CartItem } from '@/context/CartContext';
 import CartButton from '@/components/shop/CartButton';
-import { getProductSoldPriceLock, isProductSold, productImagePaddingBackground, type Product, type SpotData } from '@/types/product';
+import { getProductSoldPriceLock, isProductSold, productImagePaddingBackground, type SpotData } from '@/types/product';
 import RollingPrice from '@/components/shop/RollingPrice';
 import { useLiveSpot } from '@/lib/live-spot';
-import { calcSpotPriceValue, formatUsdPrice } from '@/lib/pricing';
+import { formatUsdPrice } from '@/lib/pricing';
+import { savedItemPrice, savedPriceDrop } from '@/lib/saved-price';
 import { normalizeLegacyLocalImageUrl } from '@/lib/image-url';
 import { useHideSoldItemPrices } from '@/hooks/useHideSoldItemPrices';
 import { AppIcon } from '@/components/AppIcon';
@@ -160,19 +161,8 @@ function DrawerItem({
   // purity is stored as karat (<=24); silver as fineness (>24), matching the rest
   // of the app. Falls back to the "live price" label until spot loads or if the
   // item is missing weight/purity.
-  const spotPrice = spot && item.price_mode === 'spot-multiplier'
-    ? calcSpotPriceValue(
-        {
-          price_mode: item.price_mode,
-          pricing_multiplier: item.pricing_multiplier,
-          weight_grams: item.weight_grams,
-          gram_weight: item.weight_grams,
-          purity: item.purity,
-          category: item.purity != null && item.purity > 24 ? 'Silver' : 'Gold',
-        } as unknown as Product,
-        spot,
-      )
-    : null;
+  const spotPrice = spot && item.price_mode === 'spot-multiplier' ? savedItemPrice(item, spot) : null;
+  const drop = savedPriceDrop(item, spot);
 
   const priceLabel =
     hideSoldItemPrices && isSold
@@ -251,6 +241,12 @@ function DrawerItem({
         >
           <RollingPrice text={priceLabel} />
         </p>
+        {drop != null && (
+          <p className="text-xs font-bold" style={{ color: '#12633f' }}>
+            <span aria-hidden="true">↓ </span>
+            {isEs ? `${formatUsdPrice(drop)} menos desde que la guardó` : `${formatUsdPrice(drop)} lower since you saved it`}
+          </p>
+        )}
       </div>
 
       {/* Actions: add to cart + remove */}

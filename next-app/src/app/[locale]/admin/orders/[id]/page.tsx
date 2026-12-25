@@ -20,6 +20,7 @@ import { loadBullionLineIds } from '@/lib/bullion-sale-server';
 import { loadCustomerSendsLabel } from '@/lib/customer-label-server';
 import AdminHeader from '@/components/admin/AdminHeader';
 import type { Order, OrderItem } from '@/types/sales';
+import { loadIdFileForContact } from '@/lib/customer-lookup-server';
 import { loadOrderChanges } from '@/lib/order-edit-server';
 import { loadSaleFormKind } from '@/lib/sale-edit-server';
 import { loadThankYouNote } from '@/lib/thank-you-note-server';
@@ -266,9 +267,12 @@ export default async function AdminOrderDetailPage({ params }: Props) {
 
   const taxExemption = await loadOrderTaxExemption(supabase, id);
   // The customer's receipt language (2026-11-21). `ready` = its SQL has run.
-  const [customerLanguage, languageReady] = await Promise.all([
+  // "ID on file" (2026-12-25): the customer's newest ID photo and fingerprint, by phone or email only.
+  const contact = order as unknown as Order;
+  const [customerLanguage, languageReady, idFile] = await Promise.all([
     loadOrderLanguage(supabase, id),
     orderLanguageReady(supabase),
+    loadIdFileForContact(supabase, { phone: contact.customer_phone, email: contact.customer_email }),
   ]);
   const spanishTitles = Object.fromEntries(await loadSpanishItemTitles(supabase, orderItems.map((item) => item.product_id)));
   const storeHours = await getStoreHours();
@@ -287,6 +291,7 @@ export default async function AdminOrderDetailPage({ params }: Props) {
         pickupHoursEs={formatPickupHours(storeHours, 'es')}
         customerLanguage={{ value: customerLanguage, ready: languageReady }}
         spanishTitles={spanishTitles}
+        idFile={idFile}
         initialOrder={order as unknown as Order & { order_items: OrderItem[] }}
         itemMeltValues={itemMeltValues}
         initialInvoices={(invoices ?? []) as Invoice[]}

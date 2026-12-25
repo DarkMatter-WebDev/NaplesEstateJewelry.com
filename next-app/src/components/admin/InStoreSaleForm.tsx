@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import type { SpotData } from '@/types/product';
 import { formatCurrency } from '@/types/sales';
@@ -23,6 +23,7 @@ import SaleItemsEditor, {
   saleItemLabel,
   saleItemPayload,
   saleItemsProblem,
+  saleItemsFromDraft,
   saleItemsTaxFree,
   type InStoreProduct,
   type SaleItemDraft,
@@ -41,6 +42,7 @@ import TaxExemptSaleBox, {
 } from '@/components/admin/instant-sale/TaxExemptSaleBox';
 import { exemptShortTag } from '@/lib/tax-exempt';
 import ReceiptLanguageSwitch from '@/components/admin/instant-sale/ReceiptLanguageSwitch';
+import IdOnFileBox from '@/components/admin/IdOnFileBox';
 import CustomerPicker from '@/components/admin/CustomerPicker';
 import { useSaleCustomerPick } from '@/components/admin/instant-sale/sale-customer-pick';
 import type { OrderLanguage } from '@/lib/order-language';
@@ -66,6 +68,10 @@ import {
   saleItemsFromEdit,
   salePaymentsFromEdit,
 } from '@/components/admin/instant-sale/sale-edit-form';
+import SaleNoteField from '@/components/admin/instant-sale/SaleNoteField';
+import KeptSaleBar from '@/components/admin/instant-sale/KeptSaleBar';
+import { forgetKeptSale } from '@/lib/kept-sale-storage';
+import { keptSaleHasContent, readKeptSale, writeKeptSale, type KeptSale, type KeptSaleForm } from '@/lib/in-store-sale-keep';
 import { SaleEditBanner, SaleEditChanges, SaleEditSaved, type SaleEditSavedResult } from '@/components/admin/instant-sale/SaleEditParts';
 
 export type { InStoreProduct } from '@/components/admin/instant-sale/SaleItemsEditor';
@@ -158,6 +164,8 @@ export default function InStoreSaleForm({
   const previous = useSaleCustomerPick({
     customer: { firstName, lastName, phone, email },
     setCustomer: (next) => { setFirstName(next.firstName); setLastName(next.lastName); setPhone(next.phone); changeEmail(next.email); },
+    address: { line1, line2, city, state: shipState, zip },
+    setAddress: (next) => { setLine1(next.line1); setLine2(next.line2); setCity(next.city); setShipState(next.state); setZip(next.zip); },
     taxBox,
     setTaxBox,
     allowCertificate: !edit,
@@ -166,6 +174,11 @@ export default function InStoreSaleForm({
   const [printNote, setPrintNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [recorded, setRecorded] = useState<Recorded | null>(null);
+  // "Pick up where you left off?" (owner, 2026-12-25): the form as typed, kept in this browser only.
+  const [kept, setKept] = useState<KeptSale | null>(null);
+  const [keptNotes, setKeptNotes] = useState<string[]>([]);
+  const keptWritten = useRef(false);
+  const recordPressed = useRef(false);
 
   const prices = items.map((item) => parseInStorePrice(item.price));
   // The items' total — every price typed — is what the shipping table and the tax go by.
@@ -223,6 +236,93 @@ export default function InStoreSaleForm({
     ]
     : [];
 
+  // The form as kept in the browser. Photos and the ID on file are left out (lib/in-store-sale-keep.ts).
+  const keptForm: KeptSaleForm = {
+    items: items.map((item) => ({
+      mode: item.mode, productId: item.selected?.id ?? null, title: item.title, metal: item.metal, gramWeight: item.gramWeight,
+      purity: item.purity, price: item.price, photoUrl: null, bullion: item.bullion,
+    })),
+    customer: { firstName, lastName, phone, email },
+    delivery: { method: delivery, mailingOn, address: { line1, line2, city, state: shipState, zip }, shipping, customFee },
+    discount,
+    receiptLanguage,
+    emailCopy,
+    payments: { paidBy: payments.paidBy, split: payments.split, lines: payments.lines.map(({ method, amount, typed }) => ({ method, amount, typed })), wire: payments.wire },
+    note,
+    tax: {
+      enabled: taxBox.enabled, certificateId: taxBox.certificateId, pickedHasCopy: taxBox.pickedHasCopy, certType: taxBox.certType,
+      businessName: taxBox.businessName, certNumber: taxBox.certNumber, expiresOn: taxBox.expiresOn, flAuthNumber: taxBox.flAuthNumber,
+      physicalCopySeen: taxBox.physicalCopySeen, paperCopyKept: taxBox.paperCopyKept, saveForNextTime: taxBox.saveForNextTime,
+      aiState: taxBox.aiState, numberNeedsCheck: taxBox.numberNeedsCheck,
+    },
+    itemPhotos: items.flatMap((item, index) => (item.photoUrl ? [index + 1] : [])),
+    certificatePhoto: Boolean(taxBox.photoPath),
+  };
+  const keptHasContent = keptSaleHasContent(keptForm);
+  const keptText = JSON.stringify(keptForm);
+  const keeping = !edit && !recorded;
+
+  useEffect(() => {
+    if (edit) return;
+    // Read after mount (the server has no localStorage), so the flag below is a false positive.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setKept(readKeptSale());
+  }, [edit]);
+
+  useEffect(() => {
+    if (!keeping) return;
+    if (keptHasContent) {
+      writeKeptSale(JSON.parse(keptText) as KeptSaleForm, recordPressed.current);
+      keptWritten.current = true;
+    } else if (keptWritten.current) {
+      // Emptied by hand. A sale from an earlier visit, still offered above, is left alone.
+      forgetKeptSale();
+      keptWritten.current = false;
+    }
+  }, [keeping, keptHasContent, keptText]);
+
+  function dropKept() {
+    forgetKeptSale();
+    keptWritten.current = false;
+    recordPressed.current = false;
+    setKept(null);
+    setKeptNotes([]);
+  }
+
+  /** "Start fresh" drops the offered sale; anything typed since stays, and stays kept. */
+  function startFresh() {
+    if (keptHasContent) writeKeptSale(keptForm, false);
+    else forgetKeptSale();
+    setKept(null);
+  }
+
+  function pickUpKept() {
+    if (!kept) return;
+    const { form } = kept;
+    const back = saleItemsFromDraft(form.items, products);
+    setItems(back.items);
+    setFirstName(form.customer.firstName); setLastName(form.customer.lastName); setPhone(form.customer.phone); setEmail(form.customer.email);
+    setEmailCopy(form.emailCopy); setReceiptLanguage(form.receiptLanguage);
+    previous.reset();
+    setDelivery(form.delivery.method); setMailingOn(form.delivery.mailingOn);
+    setLine1(form.delivery.address.line1); setLine2(form.delivery.address.line2); setCity(form.delivery.address.city);
+    setShipState(form.delivery.address.state); setZip(form.delivery.address.zip);
+    setShipping(form.delivery.shipping); setCustomFee(form.delivery.customFee);
+    setPayments({ ...form.payments, lines: form.payments.lines.map((line, index) => ({ ...line, key: `kept-${kept.savedAt}-${index}` })) });
+    setNote(form.note);
+    setDiscount(form.discount);
+    setTaxBox({ ...newTaxExemptBox(), ...form.tax });
+    setError(null); setPrintNote(null);
+    const photos = form.itemPhotos.length > 0 ? (form.items.length > 1 ? `Add the photo again on item ${form.itemPhotos.join(', ')}.` : 'Add the item photo again.') : null;
+    setKeptNotes([
+      ...back.gone.map((number) => `Item ${number} is no longer for sale on the site. Pick it again or remove it.`),
+      ...(photos ? [photos] : []),
+      ...(form.certificatePhoto ? ['Add the tax certificate photo again.'] : []),
+    ]);
+    recordPressed.current = kept.recordPressed;
+    setKept(null);
+  }
+
   function changeEmail(next: string) {
     if (!edit && !email.trim() && next.trim()) setEmailCopy(true);
     if (!next.trim()) setEmailCopy(false);
@@ -238,6 +338,7 @@ export default function InStoreSaleForm({
     setDiscount(newSaleDiscount());
     setTaxBox(newTaxExemptBox());
     setError(null); setRecorded(null); setPrintNote(null);
+    dropKept();
   }
 
   async function onSubmit(event: React.FormEvent) {
@@ -275,6 +376,9 @@ export default function InStoreSaleForm({
     if (edit) { await saveEdit(print); return; }
     setBusy(action);
     setPrintNote(null);
+    // If the page closes before the answer, the kept sale says it may already be in Orders.
+    recordPressed.current = true;
+    writeKeptSale(keptForm, true);
     try {
       const res = await fetch('/api/admin/in-store-sales', {
         method: 'POST',
@@ -299,7 +403,13 @@ export default function InStoreSaleForm({
         }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) { setError(data.error ?? 'Could not record the sale.'); return; }
+      if (!res.ok) {
+        setError(data.error ?? 'Could not record the sale.');
+        recordPressed.current = false;
+        writeKeptSale(keptForm, false);
+        return;
+      }
+      dropKept();
       const paper: PaperReceipt | null = data.paper ?? null;
       setRecorded({
         paper,
@@ -473,6 +583,12 @@ export default function InStoreSaleForm({
   return (
     <div className="grid gap-4">
     {edit && <SaleEditBanner edit={edit} adminBasePath={adminBasePath} />}
+    {kept && <KeptSaleBar kept={kept} onPickUp={pickUpKept} onStartFresh={startFresh} disabled={Boolean(busy)} />}
+    {keptNotes.length > 0 && (
+      <div className="rounded-2xl border px-4 py-3 text-sm grid gap-1" role="status" style={{ borderColor: '#d4af37', background: '#fffdf3' }}>
+        {keptNotes.map((line) => <span key={line}>{line}</span>)}
+      </div>
+    )}
     <form onSubmit={onSubmit} className="grid gap-6 lg:grid-cols-[1.25fr_1fr] items-start">
       <div className="grid gap-4">
         <section className="rounded-[1.25rem] border bg-white p-5 grid gap-4" style={cardStyle}>
@@ -505,6 +621,7 @@ export default function InStoreSaleForm({
               disabled={Boolean(busy)}
             />
           )}
+          {previous.picked && <IdOnFileBox file={previous.picked.idFile} name={previous.picked.name} contact={previous.picked.contact} />}
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block"><span className={label} style={labelStyle}>First name</span><input className="form-field" style={previous.fieldStyle('firstName')} value={firstName} onChange={(e) => { previous.typed('firstName'); setFirstName(e.target.value); }} autoComplete="off" required /></label>
             <label className="block"><span className={label} style={labelStyle}>Last name</span><input className="form-field" style={previous.fieldStyle('lastName')} value={lastName} onChange={(e) => { previous.typed('lastName'); setLastName(e.target.value); }} autoComplete="off" required /></label>
@@ -584,7 +701,7 @@ export default function InStoreSaleForm({
           {edit?.rules.notes.map((warning) => <span key={warning} className="text-xs" style={{ color: '#8a6d00' }}>{warning}</span>)}
           <label className="block">
             <span className={label} style={labelStyle}>Note<Optional /></span>
-            <input className="form-field" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder="Traded in a ring, $200 credit applied" />
+            <SaleNoteField value={note} onChange={setNote} placeholder="Traded in a ring, $200 credit applied" />
           </label>
         </section>
       </div>
@@ -680,7 +797,10 @@ export default function InStoreSaleForm({
             <button type="button" className="outline-button text-xs" style={{ borderWidth: '1.5px', borderColor: '#b5890c' }} disabled={Boolean(busy) || (payments.split && Boolean(paymentsProblem))} onClick={() => void record('station')}>
               {busy === 'station' ? 'Recording…' : 'Record & send to desktop printer'}
             </button>
-            <button type="button" className="text-xs underline justify-self-start" style={hintStyle} onClick={clearAll} disabled={Boolean(busy)}>Clear</button>
+            <div className="flex items-baseline justify-between gap-3 text-xs" style={hintStyle}>
+              <span>{keptHasContent ? 'Kept on this device until you record the sale.' : ''}</span>
+              <button type="button" className="underline" onClick={clearAll} disabled={Boolean(busy)}>Clear</button>
+            </div>
           </div>
           )}
         </section>

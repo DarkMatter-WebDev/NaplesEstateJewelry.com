@@ -4,6 +4,7 @@ import { generateProductDraft } from '@/lib/ai-product-provider';
 import { fetchStoredSystemPrompt } from '@/lib/ai-settings-store';
 import {
   PRODUCT_AUTOFILL_SCHEMA,
+  alignTitleWithMetalColor,
   coerceProductAutofill,
 } from '@/lib/ai-product-schema';
 import { mentionsOffers } from '@/lib/offers';
@@ -124,6 +125,7 @@ export async function POST(req: Request) {
       systemPrompt: storedSystemPrompt ?? undefined,
     });
     const draft = coerceProductAutofill(result.draft);
+    draft.fields.title = alignTitleWithMetalColor(draft.fields, currentFields?.title);
     // "Accept offers" moves only on the admin's own words (owner, 2026-10-15):
     // without an offers word in what they just said, the model's value is
     // dropped and the box keeps whatever the form already has.

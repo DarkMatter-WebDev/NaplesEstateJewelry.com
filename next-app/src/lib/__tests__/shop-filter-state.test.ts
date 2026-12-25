@@ -3,12 +3,14 @@ import {
   changeShopItemGroupParams,
   changeShopItemTypeParams,
   filterAvailableShopItemTypeOptions,
+  matchShopSearch,
   normalizeShopFilterState,
   normalizeShopLengthInches,
   normalizeShopSearchQuery,
   normalizeShopStatusFilter,
   normalizeShopWidthRanges,
   productMatchesShopLengthInches,
+  productMatchesShopMetal,
   productMatchesShopWidthRanges,
 } from '@/lib/shop-filter-state';
 
@@ -28,6 +30,35 @@ describe('shop filter state', () => {
   it('collapses repeated search whitespace before filtering or URL updates', () => {
     expect(normalizeShopSearchQuery('  yellow   gold\t ring  ')).toBe('yellow gold ring');
     expect(normalizeShopFilterState({ q: 'yellow   gold' })).toEqual({ q: 'yellow gold' });
+  });
+
+  it('searches by whole words, in any order, ignoring plurals and accents', () => {
+    const texts = [
+      'Cartier Juste un Clou 18K Yellow Gold Ring Anillo jt:Ring',
+      'David Yurman 18K Cable Crossover Earrings Aretes Pavé jt:Earrings',
+      '14K Yellow Gold Pineapple Pendant len:7.5',
+      "Vintage Men's Watch",
+    ];
+    const found = (query: string) => matchShopSearch(texts, query)
+      .flatMap((hit, index) => (hit ? [index] : []));
+    expect(found('ring')).toEqual([0]);
+    expect(found('rings')).toEqual([0]);
+    expect(found('anillos')).toEqual([0]);
+    expect(found('earring')).toEqual([1]);
+    expect(found('pave')).toEqual([1]);
+    expect(found('ring by cartier')).toEqual([0]);
+    expect(found('cartier earrings')).toEqual([]);
+    expect(found('gold')).toEqual([0, 2]);
+    expect(found('7.5')).toEqual([2]);
+    expect(found('mens watches')).toEqual([3]);
+  });
+
+  it('matches the start of a word only while no piece has the whole word', () => {
+    expect(matchShopSearch(['Pineapple pendant', 'Brooch pin'], 'pin')).toEqual([false, true]);
+    expect(matchShopSearch(['Pineapple pendant', 'Brooch pin'], 'pine')).toEqual([true, false]);
+    expect(matchShopSearch(['Reloj Rolex', 'Collar'], 'relojes')).toEqual([true, false]);
+    expect(matchShopSearch(['Gold bracelet', 'Gold ring'], 'gold brac')).toEqual([true, false]);
+    expect(matchShopSearch(['Gold ring'], '&')).toEqual([false]);
   });
 
   it('keeps every sort the gallery offers and drops unknown values', () => {
@@ -132,6 +163,14 @@ describe('shop filter state', () => {
     expect(productMatchesShopWidthRanges(10, ['10-plus'])).toBe(true);
     expect(productMatchesShopWidthRanges(null, ['10-plus'])).toBe(false);
     expect(productMatchesShopWidthRanges(4, ['under-3', '3-4.9'])).toBe(true);
+  });
+
+  it('matches metal by what the piece is made of, so gold never shows under Silver', () => {
+    expect(productMatchesShopMetal('Gold', 'gold')).toBe(true);
+    expect(productMatchesShopMetal('Gold', 'silver')).toBe(false);
+    expect(productMatchesShopMetal('Silver', 'silver')).toBe(true);
+    expect(productMatchesShopMetal('Silver', 'gold')).toBe(false);
+    expect(productMatchesShopMetal('Gold', undefined)).toBe(true);
   });
 
   it('does not silently force a metal when an item type is chosen', () => {

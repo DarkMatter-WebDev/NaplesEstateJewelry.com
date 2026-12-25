@@ -19,6 +19,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   useTransition,
@@ -27,6 +28,7 @@ import {
 import { useRouter } from 'next/navigation';
 import { useLinkStatus } from 'next/link';
 import { startRouteProgress } from '@/components/layout/RouteProgressBar';
+import { currentPhotoTravel, photoBackLanded } from '@/lib/photo-travel';
 import { snapshotShopGrid } from '@/lib/shop-reflow';
 import {
   clearHistoryShopReturn,
@@ -160,6 +162,17 @@ export function ShopScrollRestoration() {
       window.removeEventListener('pagehide', rememberShopUnload);
       window.removeEventListener('pageshow', onPageShow);
     };
+  }, []);
+
+  // A photo is shrinking back into its card: the list must be at its spot, and drawn
+  // in full, before the browser takes the picture the photo lands on. The effect
+  // below still holds the spot afterwards.
+  useLayoutEffect(() => {
+    if (currentPhotoTravel('back') === null) return;
+    document.querySelector('.shop-entry-reveal')?.closest('main')?.classList.add('shop-repeat-visit');
+    const scrollY = readRequestedShopReturn() ?? readHistoryShopReturn();
+    if (scrollY != null) window.scrollTo({ top: scrollY, behavior: 'instant' });
+    photoBackLanded();
   }, []);
 
   useEffect(() => {

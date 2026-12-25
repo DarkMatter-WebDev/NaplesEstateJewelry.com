@@ -5,6 +5,7 @@ import AdminMessagesLink from './AdminMessagesLink';
 import AdminOrdersLink from './AdminOrdersLink';
 import AdminOffersLink from './AdminOffersLink';
 import { AppIcon } from '@/components/AppIcon';
+import { readKeptSale } from '@/lib/in-store-sale-keep';
 
 const GOLD = '#735c00';
 
@@ -99,6 +100,8 @@ export default function AdminHeader({
   const [collapsed, setCollapsed] = useState(false);
 
   useEffect(() => {
+    // A kept In-store sale older than 24 hours is erased from any admin page.
+    readKeptSale();
     // Apply the persisted collapse preference after mount (see the note above the
     // useState default) — post-hydration on purpose to avoid a mismatch, so the
     // set-state-in-effect flag is a false positive here.

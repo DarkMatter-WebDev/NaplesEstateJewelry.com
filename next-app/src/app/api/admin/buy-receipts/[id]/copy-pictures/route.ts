@@ -14,7 +14,9 @@ import {
  * ID photo ("Use this ID", ticked by default) and, if the owner asks for it,
  * their last thumbprint ("Re-use last print") come along to the NEW receipt.
  *
- * POST { from: <receipt id>, idPhoto?: true, thumbprint?: true } COPIES the
+ * POST { from: <receipt id>, kept?: true, idPhoto?: true, thumbprint?: true }
+ * (`kept` = `from` is a `customer_id_files` row, the pictures of a deleted
+ * receipt, 2026-12-25) COPIES the
  * object(s) inside the private bucket into this receipt's own folder, under a
  * new name, and points the row at the copies — so every receipt still owns its
  * pictures and deleting one never takes another's away. Nothing is downloaded
@@ -37,8 +39,9 @@ export async function POST(req: Request, context: Context) {
   const { id } = await context.params;
   if (!isReceiptId(id)) return notFound();
 
-  const body = (await req.json().catch(() => null)) as { from?: unknown; idPhoto?: unknown; thumbprint?: unknown } | null;
+  const body = (await req.json().catch(() => null)) as { from?: unknown; kept?: unknown; idPhoto?: unknown; thumbprint?: unknown } | null;
   const from = isReceiptId(body?.from) ? body.from : null;
+  const fromKept = body?.kept === true;
   const wantPhoto = body?.idPhoto === true;
   const wantPrint = body?.thumbprint === true;
   if (!from || from === id || (!wantPhoto && !wantPrint)) {
@@ -48,9 +51,13 @@ export async function POST(req: Request, context: Context) {
   const { data: rows } = await admin.supabase
     .from('buy_receipts')
     .select('id, status, seller_id_photo_path, seller_thumbprint_path')
-    .in('id', [id, from]);
+    .in('id', fromKept ? [id] : [id, from]);
   const target = (rows as Pictures[] | null)?.find((row) => row.id === id);
-  const source = (rows as Pictures[] | null)?.find((row) => row.id === from);
+  let source: Pick<Pictures, 'seller_id_photo_path' | 'seller_thumbprint_path'> | undefined = (rows as Pictures[] | null)?.find((row) => row.id === from);
+  if (fromKept) {
+    const { data: kept } = await admin.supabase.from('customer_id_files').select('id_photo_path, thumbprint_path').eq('id', from).maybeSingle();
+    source = kept ? { seller_id_photo_path: kept.id_photo_path, seller_thumbprint_path: kept.thumbprint_path } : undefined;
+  }
   if (!target) return notFound();
   if (!source) return notFound('Previous receipt');
   if (target.status === 'void') return NextResponse.json({ error: 'A void receipt cannot be changed.' }, { status: 409 });

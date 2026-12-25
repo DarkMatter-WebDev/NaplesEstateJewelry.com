@@ -68,10 +68,9 @@ const WATCH_FAST_FOR_MS = 2 * 60_000;
 const WATCH_FOR_MS = 30 * 60_000;
 const hintStyle = { color: 'var(--color-on-surface-variant)' } as const;
 
-/** What goes with a deleted receipt, for the confirmation window: its ID photo, its thumbprint, both or neither. */
-function deletedWith(row: Pick<BuyReceiptRow, 'seller_id_photo_path' | 'seller_thumbprint_path'>): string {
-  const kept = [row.seller_id_photo_path ? 'ID photo' : null, row.seller_thumbprint_path ? 'thumbprint' : null].filter(Boolean);
-  return kept.length > 0 ? `, together with its ${kept.join(' and ')}` : '';
+/** The pictures a receipt holds, for the Delete window: "ID photo", "fingerprint", both, or '' for neither. */
+function picturesOf(row: Pick<BuyReceiptRow, 'seller_id_photo_path' | 'seller_thumbprint_path'>): string {
+  return [row.seller_id_photo_path ? 'ID photo' : null, row.seller_thumbprint_path ? 'fingerprint' : null].filter(Boolean).join(' and ');
 }
 
 function Tag({ children, tone }: { children: React.ReactNode; tone: 'gold' | 'red' | 'grey' | 'green' }) {
@@ -116,6 +115,7 @@ export default function BuyReceiptLog({
   const [deleting, setDeleting] = useState<BuyReceiptLogRow | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [keepId, setKeepId] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
   const printer = useReceiptPrinter();
   const loadedQuery = useRef('');
@@ -294,6 +294,7 @@ export default function BuyReceiptLog({
   function askDelete(row: BuyReceiptLogRow) {
     setDeleteError(null);
     setNotice(null);
+    setKeepId(true);
     setDeleting(row);
   }
 
@@ -307,7 +308,7 @@ export default function BuyReceiptLog({
     if (!deleting || deleteBusy) return;
     setDeleteBusy(true);
     setDeleteError(null);
-    const result = await deleteReceipt(deleting.id);
+    const result = await deleteReceipt(deleting.id, keepId && picturesOf(deleting) !== '');
     setDeleteBusy(false);
     if ('error' in result) {
       setDeleteError(result.error);
@@ -315,7 +316,7 @@ export default function BuyReceiptLog({
     }
     setRows((current) => current.filter((item) => item.id !== deleting.id));
     setPaging((current) => ({ ...current, total: Math.max(0, current.total - 1) }));
-    setNotice(`${deleting.receipt_number} was deleted.`);
+    setNotice(`${deleting.receipt_number} was deleted.${keepId && picturesOf(deleting) ? ` The ${picturesOf(deleting)} stayed on file.` : ''}`);
     setDeleting(null);
     // Bring the next receipt up into the gap.
     setView((current) => ({ ...current }));
@@ -498,7 +499,7 @@ export default function BuyReceiptLog({
               {deleting.seller_name} · {formatReceiptDate(deleting.created_at)} · {formatCurrency(deleting.total)}
             </p>
             <p className="text-sm" style={hintStyle}>
-              This removes the receipt from the log for good{deletedWith(deleting)}. It cannot be
+              This removes the receipt from the log for good. It cannot be
               undone, and the number {deleting.receipt_number} will not be used again.
             </p>
             {/* A draft never was a purchase on record, so Void is not its alternative. */}
@@ -506,6 +507,18 @@ export default function BuyReceiptLog({
               <p className="text-sm" style={hintStyle}>
                 For a real purchase that was reversed, open the receipt and use <strong>Void</strong> instead — a void receipt stays in the log.
               </p>
+            )}
+            {/* Owner, mockup 1, 2026-12-25: ticked by default. */}
+            {picturesOf(deleting) && (
+              <label className="flex cursor-pointer items-start gap-3 rounded-xl border px-3 py-3 text-sm" style={{ borderColor: '#d4af37', background: '#fbf9f2' }}>
+                <input type="checkbox" className="mt-0.5 h-[18px] w-[18px] shrink-0" style={{ accentColor: '#735c00' }} checked={keepId} disabled={deleteBusy} onChange={(e) => setKeepId(e.target.checked)} />
+                <span>
+                  <strong>Keep the {picturesOf(deleting)} on file</strong>
+                  <span className="block text-[0.8rem] text-pretty" style={hintStyle}>
+                    {deleting.seller_name} can still be looked up on both forms. Untick to erase {deleting.seller_id_photo_path && deleting.seller_thumbprint_path ? 'them' : 'it'} too.
+                  </span>
+                </span>
+              </label>
             )}
             {deleteError && <p role="alert" className="text-sm" style={{ color: 'var(--color-error)' }}>{deleteError}</p>}
             <div className="flex justify-end gap-2">

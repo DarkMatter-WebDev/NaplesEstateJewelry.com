@@ -1,5 +1,9 @@
 'use client';
 
+import { pieceProfit } from '@/lib/piece-profit';
+import { formatCurrency } from '@/types/sales';
+import AdminTodayButton from '@/components/admin/AdminTodayButton';
+import PieceWaitingBar, { type WaitingCheck } from '@/components/admin/PieceWaitingBar';
 import { adminGetProduct, adminUpdateProductStatus, adminRevalidateProduct } from '@/app/actions/admin-products';
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
@@ -94,6 +98,8 @@ import {
 } from '@/lib/admin-spanish-copy';
 import { AppIcon } from '@/components/AppIcon';
 import { resolvePriceChip, type PriceChipInput } from '@/lib/marketplace-price-chip';
+import { forgetKeptSale } from '@/lib/kept-sale-storage';
+import { isKeptOffEbay, KEPT_OFF_EBAY_LABEL, KEPT_OFF_EBAY_TOOLTIP } from '@/lib/ebay/guards';
 import { onLayoutAffectingResize } from '@/lib/viewport-resize';
 import { hasInternalDetails, parseCostInput, resolveInternalFields } from '@/lib/product-internal-notes';
 
@@ -726,6 +732,8 @@ const EBAY_CHIP_LABELS: Record<string, string> = {
  */
 type MarketplaceChipRow = PriceChipInput & {
   sync_state: string;
+  /** eBay only: set while a listing exists there — then the row never reads "Off eBay". */
+  ebay_listing_id?: string | null;
   /** eBay only: the item allows Best Offer (from /api/admin/ebay/listings) → "Live + Offer". */
   best_offer?: boolean;
 };
@@ -748,6 +756,19 @@ function MarketplacePriceChip({ listing }: { listing: PriceChipInput | undefined
       title={chip.tooltip}
     >
       {chip.label}
+    </span>
+  );
+}
+
+/** One calm grey chip in place of "Error" + "Price failed" for a piece we keep off eBay (owner, 2026-12-25). */
+function KeptOffEbayChip() {
+  return (
+    <span
+      className="inline-flex text-[0.6rem] font-bold uppercase tracking-widest px-2 py-0.5"
+      style={{ background: 'var(--color-surface-container)', color: 'var(--color-on-surface-variant)' }}
+      title={KEPT_OFF_EBAY_TOOLTIP}
+    >
+      {KEPT_OFF_EBAY_LABEL}
     </span>
   );
 }
@@ -1130,6 +1151,7 @@ export default function AdminShell({ initialProducts, userEmail, spotData, local
   // an item: new, edit, duplicate, clone.
   const [internalBoxTicked, setInternalBoxTicked] = useState<boolean | null>(null);
   const internalBoxOpen = internalBoxTicked ?? hasInternalDetails(editing);
+  const editingProfit = editing ? pieceProfit(editing as Parameters<typeof pieceProfit>[0]) : null;
   const [costDraft, setCostDraft] = useState<string | null>(null);
   const [quickAddMode, setQuickAddMode] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -1572,6 +1594,8 @@ export default function AdminShell({ initialProducts, userEmail, spotData, local
     lengthInput: string;
   } | null>(null);
   const [showAdvancedIds, setShowAdvancedIds] = useState(false);
+  // Pieces just saved or put on sale: is anyone waiting for one like them?
+  const [waitingCheck, setWaitingCheck] = useState<WaitingCheck | null>(null);
   const [inventoryNumberManual, setInventoryNumberManual] = useState(false);
   const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
   const [translatingSpanish, setTranslatingSpanish] = useState(false);
@@ -1918,6 +1942,7 @@ export default function AdminShell({ initialProducts, userEmail, spotData, local
   // --- Sign out ---
   async function handleSignOut() {
     await supabase.auth.signOut();
+    forgetKeptSale();
     startRouteProgress('/');
     router.push('/');
     router.refresh();
@@ -3158,9 +3183,14 @@ export default function AdminShell({ initialProducts, userEmail, spotData, local
     });
   }
 
+  function checkWhoIsWaiting(ids: string[]) {
+    setWaitingCheck((last) => ({ ids, n: (last?.n ?? 0) + 1 }));
+  }
+
   async function updateProductStatus(product: Product, status: ProductStatus) {
     const result = await adminUpdateProductStatus(product.id, status);
     if (!result.error) {
+      checkWhoIsWaiting([product.id]);
       const hasSoldPrice = Object.prototype.hasOwnProperty.call(result.soldPrices ?? {}, product.id);
       setProducts((prev) => prev.map((p) => p.id === product.id ? {
         ...p,
@@ -3657,6 +3687,7 @@ export default function AdminShell({ initialProducts, userEmail, spotData, local
     // marketplaces. Saving the product and announcing the save are separate
     // concerns; the announcement must not hinge on unrelated work succeeding.
     if (savedId) void adminRevalidateProduct(savedId);
+    if (savedId && productChanged) checkWhoIsWaiting([savedId]);
 
     const videoResult = await productVideoEditorRef.current?.commit(payload.id, payload.images?.[0] ?? null);
     if (videoResult && !videoResult.ok) {
@@ -4318,6 +4349,8 @@ export default function AdminShell({ initialProducts, userEmail, spotData, local
           </div>
         )}
 
+        <PieceWaitingBar check={waitingCheck} />
+
         {/* Toolbar */}
         <div className="mb-3 flex flex-col gap-2 md:mb-5 md:gap-3">
           <div className="flex flex-wrap items-center gap-2 md:gap-3">
@@ -4352,7 +4385,7 @@ export default function AdminShell({ initialProducts, userEmail, spotData, local
             <button
               type="button"
               onClick={() => setShowSelectedActionsModal(true)}
-              className="outline-button inline-flex items-center gap-2 text-sm flex-shrink-0"
+              className="outline-button admin-tool-button inline-flex items-center gap-2 text-sm flex-shrink-0"
               aria-label={selectedProductIds.length > 0 ? `Actions for ${selectedProductIds.length} selected ${selectedProductIds.length === 1 ? 'product' : 'products'}` : 'Product actions'}
               title={selectedProductIds.length > 0 ? 'Actions for selected products' : 'Product actions'}
             >
@@ -4362,7 +4395,7 @@ export default function AdminShell({ initialProducts, userEmail, spotData, local
             <button
               type="button"
               onClick={() => setShowTableFilters((current) => !current)}
-              className="outline-button inline-flex items-center gap-2 text-sm flex-shrink-0"
+              className="outline-button admin-tool-button inline-flex items-center gap-2 text-sm flex-shrink-0"
               aria-expanded={showTableFilters}
               aria-controls="admin-product-table-filters"
               aria-label="Filters"
@@ -4375,6 +4408,7 @@ export default function AdminShell({ initialProducts, userEmail, spotData, local
                 Filters{activeDropdownFilterCount > 0 ? ` (${activeDropdownFilterCount})` : ''}
               </span>
             </button>
+            <AdminTodayButton adminBasePath={adminBasePath} />
             <span className="ml-auto hidden text-xs md:inline"
               style={{ color: 'var(--color-on-surface-variant)', fontFamily: 'var(--font-label)' }}>
               {filtered.length} / {products.length}
@@ -4960,17 +4994,21 @@ export default function AdminShell({ initialProducts, userEmail, spotData, local
                       <MarketplacePriceChip listing={etsyListingsByProduct[p.id]} />
                     </td>
                     <td className="px-2 py-3 whitespace-nowrap">
-                      <span
-                        className="inline-flex text-[0.6rem] font-bold uppercase tracking-widest px-2 py-0.5"
-                        style={{ background: ebayChipTone(ebayListingsByProduct[p.id]?.sync_state).bg, color: ebayChipTone(ebayListingsByProduct[p.id]?.sync_state).fg }}
-                      >
-                        {ebayChipLabelWithOffer(
-                          EBAY_CHIP_LABELS[ebayListingsByProduct[p.id]?.sync_state ?? 'pending'] ?? 'Not listed',
-                          ebayListingsByProduct[p.id]?.sync_state,
-                          ebayListingsByProduct[p.id]?.best_offer,
-                        )}
-                      </span>
-                      <MarketplacePriceChip listing={ebayListingsByProduct[p.id]} />
+                      {isKeptOffEbay(p, ebayListingsByProduct[p.id]) ? <KeptOffEbayChip /> : (
+                        <>
+                          <span
+                            className="inline-flex text-[0.6rem] font-bold uppercase tracking-widest px-2 py-0.5"
+                            style={{ background: ebayChipTone(ebayListingsByProduct[p.id]?.sync_state).bg, color: ebayChipTone(ebayListingsByProduct[p.id]?.sync_state).fg }}
+                          >
+                            {ebayChipLabelWithOffer(
+                              EBAY_CHIP_LABELS[ebayListingsByProduct[p.id]?.sync_state ?? 'pending'] ?? 'Not listed',
+                              ebayListingsByProduct[p.id]?.sync_state,
+                              ebayListingsByProduct[p.id]?.best_offer,
+                            )}
+                          </span>
+                          <MarketplacePriceChip listing={ebayListingsByProduct[p.id]} />
+                        </>
+                      )}
                     </td>
                     <td className={`sticky right-0 px-1 max-md:px-0 py-3 w-[44px] min-w-[44px] max-w-[44px] max-md:w-[28px] max-md:min-w-[28px] max-md:max-w-[28px] ${actionMenuId === p.id ? 'z-30' : 'z-10'}`} style={{ background: dragTargetProductId === p.id ? 'color-mix(in srgb, var(--color-primary) 8%, var(--color-surface-container-lowest))' : 'var(--color-surface-container-lowest)' }}>
                       <div className="relative flex justify-end">
@@ -5272,16 +5310,18 @@ export default function AdminShell({ initialProducts, userEmail, spotData, local
                         </span>
                       </span>
                       <span className="flex shrink-0 items-center gap-2">
-                        <span
-                          className="inline-flex text-[0.6rem] font-bold uppercase tracking-widest px-2 py-0.5"
-                          style={{ background: ebayChipTone(ebayState).bg, color: ebayChipTone(ebayState).fg }}
-                        >
-                          {ebayChipLabelWithOffer(
-                            EBAY_CHIP_LABELS[ebayState] ?? 'Not listed',
-                            ebayState,
-                            ebayListingsByProduct[productActionTarget.id]?.best_offer,
-                          )}
-                        </span>
+                        {isKeptOffEbay(productActionTarget, ebayListingsByProduct[productActionTarget.id]) ? <KeptOffEbayChip /> : (
+                          <span
+                            className="inline-flex text-[0.6rem] font-bold uppercase tracking-widest px-2 py-0.5"
+                            style={{ background: ebayChipTone(ebayState).bg, color: ebayChipTone(ebayState).fg }}
+                          >
+                            {ebayChipLabelWithOffer(
+                              EBAY_CHIP_LABELS[ebayState] ?? 'Not listed',
+                              ebayState,
+                              ebayListingsByProduct[productActionTarget.id]?.best_offer,
+                            )}
+                          </span>
+                        )}
                         <AppIcon name="chevron_right"  style={marketplaceIconStyle} aria-hidden="true" />
                       </span>
                     </a>
@@ -6595,6 +6635,23 @@ export default function AdminShell({ initialProducts, userEmail, spotData, local
                           : <>Fills in <b>Your cost</b> on the Offers page, so an offer shows how far it is over or under what you paid.</>}
                       </p>
                     </div>
+                    {editingProfit && (
+                      <p
+                        className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border px-4 py-3 text-sm"
+                        style={{
+                          borderRadius: '10px',
+                          ...(editingProfit.profit < 0 ? { background: '#fdf2f1', borderColor: '#ecc4c0' } : { background: '#f1f8f3', borderColor: '#bcdcc8' }),
+                        }}
+                      >
+                        <span>
+                          Sold for {formatCurrency(editingProfit.soldFor)}
+                          {editingProfit.marketplace && ` on ${editingProfit.marketplace}, before fees`}
+                        </span>
+                        <b className="whitespace-nowrap text-lg" style={{ color: editingProfit.profit < 0 ? '#b3261e' : '#12633f' }}>
+                          {editingProfit.profit < 0 ? 'Loss' : 'Profit'} {formatCurrency(Math.abs(editingProfit.profit))}
+                        </b>
+                      </p>
+                    )}
                   </div>
                 )}
               </div>

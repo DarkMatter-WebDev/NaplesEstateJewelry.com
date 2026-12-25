@@ -19,9 +19,10 @@ function like(value: unknown, pattern: string): boolean {
 
 /** A table that filters, counts and ranges like PostgREST, with its row cap and its "range not satisfiable". */
 function fakeClient(rows: Row[], cap = 1000): SupabaseClient {
-  const from = () => ({
+  // `customer_id_files` (IDs kept from deleted receipts) is a table of its own: empty here.
+  const from = (table: string) => ({
     select: (_columns: string, options: { head?: boolean } = {}) => {
-      let found = [...rows];
+      let found = table === 'customer_id_files' ? [] : [...rows];
       let range: [number, number] = [0, cap - 1];
       const keep = (test: (row: Row) => boolean) => {
         found = found.filter(test);
@@ -34,6 +35,7 @@ function fakeClient(rows: Row[], cap = 1000): SupabaseClient {
         },
         ilike: (column: string, pattern: string) => keep((row) => like(row[column], pattern)),
         eq: (column: string, value: unknown) => keep((row) => row[column] === value),
+        in: (column: string, values: unknown[]) => keep((row) => values.includes(row[column])),
         is: (column: string, value: unknown) => keep((row) => (row[column] ?? null) === value),
         gte: (column: string, value: string) => keep((row) => String(row[column]) >= value),
         lt: (column: string, value: string) => keep((row) => String(row[column]) < value),

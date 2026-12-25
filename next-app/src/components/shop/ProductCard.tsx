@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, ViewTransition } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { formatProductItemYear, inferProductJewelryType, isProductPurchasable, isProductSold, normalizeProductQuantity, normalizeProductStatus, productImagePaddingBackground, productImagePaddingForImage, productLengthSizeDisplay, productMetalVariantLabel, productStatusLabel, productSupportsLinkType, productWidthDisplay, type Product, type SpotData } from '@/types/product';
@@ -17,6 +17,7 @@ import { getMountedProductImageIndexes } from '@/lib/shop-card-images';
 import { getShopCardDots } from '@/lib/shop-card-dots';
 import { claimShopCardPhotoFocus, subscribeShopCardPhotoFocus } from '@/lib/shop-card-photo-focus';
 import { attachPhotoSwipe } from '@/lib/photo-swipe';
+import { armPhotoOpen, photoTravelName } from '@/lib/photo-travel';
 import { AppIcon } from '@/components/AppIcon';
 
 /**
@@ -58,6 +59,9 @@ export default function ProductCard({
   // both of those would fight the finger, since a touch pointer also fires
   // pointerenter/pointerleave.
   const [isTouchCarousel, setIsTouchCarousel] = useState(false);
+  // This card's photo is growing into the item page (lib/photo-travel.ts). Named
+  // only for that trip, so nothing else animates.
+  const [travelling, setTravelling] = useState(false);
   const isEs = locale === 'es';
   const title = isEs && product.title_es ? product.title_es : product.title;
   const price = getStorefrontDisplayPrice(product, useLiveSpot(spotData), hideSoldItemPrices, locale);
@@ -268,7 +272,15 @@ export default function ProductCard({
     if (suppressNextClick.current) {
       suppressNextClick.current = false;
       event.preventDefault();
+      return;
     }
+    startPhotoTravel(event);
+  };
+
+  const startPhotoTravel = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    // A new tab or window is not a trip.
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (activeImage && armPhotoOpen(product.id)) setTravelling(true);
   };
 
   const imageDots = isModern ? getShopCardDots(images.length, safeActiveImageIndex) : [];
@@ -397,7 +409,16 @@ export default function ProductCard({
         )}
 
         {activeImage ? (
-          <Link href={href} prefetch={false} className="absolute inset-0" onClick={handleImageLinkClick}>
+          <ViewTransition name={travelling ? photoTravelName(product.id) : 'auto'} share={travelling ? 'card-photo' : 'none'} default="none">
+          <Link
+            href={href}
+            prefetch={false}
+            className="absolute inset-0"
+            data-card-photo={product.id}
+            // The frame's own colour, so the travelling photo keeps its square.
+            style={{ background: imageFrameBackground }}
+            onClick={handleImageLinkClick}
+          >
             {mountedImageIndexes.map((index) => {
               const image = images[index];
               return (
@@ -421,6 +442,7 @@ export default function ProductCard({
               );
             })}
           </Link>
+          </ViewTransition>
         ) : (
           <div className="flex h-full w-full items-center justify-center text-[#735c00]/35">
             <AppIcon name="image"  style={{ fontSize: '2rem' }} aria-hidden="true" />
@@ -511,7 +533,7 @@ export default function ProductCard({
           {metalLabel}
         </span>
 
-        <Link href={href} prefetch={false} className="group/title">
+        <Link href={href} prefetch={false} className="group/title" onClick={startPhotoTravel}>
           <h3
             className="hover-underline-grow font-bold text-[0.98rem] leading-snug mt-0.5 line-clamp-3"
             style={{

@@ -1,5 +1,5 @@
 import type { BuyReceiptDraft } from '@/lib/buy-receipts';
-import type { LookupPerson } from '@/lib/customer-lookup';
+import type { LookupAddress, LookupPerson } from '@/lib/customer-lookup';
 
 /**
  * What a "Previous customer" pick (2026-12-12) does to the form — the pure rule,
@@ -117,4 +117,24 @@ export function clearSaleFill(current: SaleCustomer, filled: ReadonlySet<SaleCus
   const customer = { ...current };
   for (const key of filled) customer[key] = '';
   return customer;
+}
+
+const NO_ADDRESS: LookupAddress = { line1: '', line2: '', city: '', state: '', zip: '' };
+const ADDRESS_KEYS = ['line1', 'line2', 'city', 'state', 'zip'] as const;
+const sameAddress = (a: LookupAddress, b: LookupAddress) => ADDRESS_KEYS.every((key) => a[key].trim() === b[key].trim());
+
+/**
+ * The sale forms' mailing address (owner, mockup 1, 2026-12-25), filled as ONE
+ * piece so two addresses are never mixed: only while every box is empty, or
+ * still exactly what the last pick put there. `next` null = Clear, or a person
+ * with no address. It shows, and is used, only once "Add a mailing address" is
+ * ticked or Ship is chosen.
+ */
+export function fillSaleAddress(
+  current: LookupAddress,
+  next: LookupAddress | null,
+  previouslyFilled: LookupAddress | null,
+): { address: LookupAddress; filled: LookupAddress | null } {
+  const ours = sameAddress(current, NO_ADDRESS) || (previouslyFilled !== null && sameAddress(current, previouslyFilled));
+  return ours ? { address: next ?? NO_ADDRESS, filled: next } : { address: current, filled: null };
 }

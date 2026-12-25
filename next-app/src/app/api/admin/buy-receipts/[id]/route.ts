@@ -3,6 +3,7 @@ import { requireAdmin } from '@/lib/admin-auth';
 import { DRAFT_NOT_SAVED, buyReceiptDraftColumns, normalizeBuyReceiptDraftSave } from '@/lib/buy-receipt-drafts';
 import { addSellerToMailingList } from '@/lib/buy-receipt-mailing-list';
 import { sendBuyReceiptEmail } from '@/lib/buy-receipt-mailer';
+import { keepIdFromReceipt } from '@/lib/customer-id-keep-server';
 import {
   BUY_RECEIPT_COLUMNS,
   BUY_RECEIPT_ID_BUCKET,
@@ -29,7 +30,10 @@ import {
  * removes the receipt for good — recorded or void — together with its ID photo.
  * The number is never used again (identity sequence). Void is still the tool
  * for a real purchase that was reversed; this is for test and mistaken entries.
- * It needed no SQL: the table already grants DELETE to `authenticated` behind
+ * `?keep=1` (owner, 2026-12-25; ticked by default in the Delete window) first
+ * copies the ID photo and fingerprint to `customer_id_files`, so the person can
+ * still be looked up; if they cannot be kept, nothing is deleted.
+ * The delete itself needed no SQL: the table already grants DELETE to `authenticated` behind
  * the admin-only policy, `duplicated_from` is `on delete set null`, and the
  * guard trigger only watches updates.
  */
@@ -145,7 +149,7 @@ export async function PUT(req: Request, context: Context) {
   return NextResponse.json({ receipt, emailed, emailError, mailingList });
 }
 
-export async function DELETE(_req: Request, context: Context) {
+export async function DELETE(req: Request, context: Context) {
   const admin = await requireAdmin();
   if (admin.error) return admin.error;
   const { id } = await context.params;
@@ -153,7 +157,7 @@ export async function DELETE(_req: Request, context: Context) {
 
   const { data: current } = await admin.supabase
     .from('buy_receipts')
-    .select('id, receipt_number, status, payments, seller_id_photo_path, seller_thumbprint_path')
+    .select('id, receipt_number, status, payments, seller_name, seller_first_name, seller_last_name, seller_phone, seller_email, seller_id_photo_path, seller_thumbprint_path, created_at')
     .eq('id', id)
     .maybeSingle();
   if (!current) return notFound();
@@ -164,6 +168,14 @@ export async function DELETE(_req: Request, context: Context) {
       { error: `This receipt paid toward sale ${trade.orderNumber ?? ''}. Void it first (you can send the sale to the Recycle Bin from the same dialog).` },
       { status: 409 },
     );
+  }
+
+  // "Keep the ID photo and fingerprint on file": their own copies, made before anything is removed.
+  let undoKept = async () => {};
+  if (new URL(req.url).searchParams.get('keep') === '1' && (current.seller_id_photo_path || current.seller_thumbprint_path)) {
+    const kept = await keepIdFromReceipt(admin.supabase, current, admin.user.email ?? null);
+    if ('error' in kept) return NextResponse.json({ error: kept.error }, { status: kept.status });
+    undoKept = kept.undo;
   }
 
   // The ID photo goes FIRST. This bucket is private and has no garbage
@@ -177,6 +189,7 @@ export async function DELETE(_req: Request, context: Context) {
   const folder = buyReceiptIdPhotoFolder(id);
   const { data: listed, error: listError } = await bucket.list(folder, { limit: 100 });
   if (listError) {
+    await undoKept();
     console.error('[buy-receipts] delete: id photo list failed', listError.message);
     return NextResponse.json({ error: 'Could not reach the ID photo storage. Nothing was deleted.' }, { status: 502 });
   }
@@ -186,6 +199,7 @@ export async function DELETE(_req: Request, context: Context) {
   if (paths.size > 0) {
     const { error: removeError } = await bucket.remove([...paths]);
     if (removeError) {
+      await undoKept();
       console.error('[buy-receipts] delete: id photo not removed', removeError.message);
       return NextResponse.json({ error: 'The ID photo or thumbprint could not be removed. Nothing was deleted.' }, { status: 502 });
     }

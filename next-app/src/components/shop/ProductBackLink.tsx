@@ -3,6 +3,7 @@
 import type { CSSProperties, MouseEvent, ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { travelBackToShop, wasOpenedFromShop } from '@/lib/photo-travel';
 import { requestShopReturn } from '@/lib/shop-return';
 
 interface Props {
@@ -10,6 +11,7 @@ interface Props {
   className?: string;
   href: string;
   shopHref: string;
+  productId: string;
   style?: CSSProperties;
 }
 
@@ -18,6 +20,7 @@ export default function ProductBackLink({
   className,
   href,
   shopHref,
+  productId,
   style,
 }: Props) {
   const router = useRouter();
@@ -39,6 +42,12 @@ export default function ProductBackLink({
     if (!returnHref) return;
 
     event.preventDefault();
+    // Straight from the list: step back to it. The browser still has it, so there is
+    // no loading screen, and the photo can shrink back into its card.
+    if (wasOpenedFromShop(returnHref)) {
+      travelBackToShop(productId, () => router.back());
+      return;
+    }
     router.push(returnHref, { scroll: false });
   };
 

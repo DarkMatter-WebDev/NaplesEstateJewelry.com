@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useCallback, useEffect, useMemo } from 'react';
+import { useState, useRef, useCallback, useEffect, useMemo, ViewTransition } from 'react';
 import { createPortal } from 'react-dom';
 import Image from 'next/image';
 import { productImagePaddingBackground, productImagePaddingForImage, type ProductImagePaddingMap } from '@/types/product';
@@ -16,6 +16,7 @@ import {
 } from '@/lib/product-gallery-thumbnails';
 import { productThumbnailLoading } from '@/lib/storefront-image-loading';
 import { attachPhotoSwipe } from '@/lib/photo-swipe';
+import { clearPhotoTravel, markOpenedFromShop, PHOTO_TRAVEL_SETTLE_MS, photoTravelName } from '@/lib/photo-travel';
 import { AppIcon } from '@/components/AppIcon';
 import CrossFadeImage from '@/components/shop/CrossFadeImage';
 
@@ -388,9 +389,18 @@ interface Props {
   imagePaddingByImage?: ProductImagePaddingMap | null;
   video?: PublicProductVideo | null;
   locale?: string;
+  /** The item: a shop card's photo with this id grows into the main photo. */
+  productId?: string;
 }
 
-export default function ProductImageGallery({ images, title, imagePadding = null, imagePaddingByImage = null, video = null, locale = 'en' }: Props) {
+export default function ProductImageGallery({ images, title, imagePadding = null, imagePaddingByImage = null, video = null, locale = 'en', productId = '' }: Props) {
+  // Where a shop card's photo lands (lib/photo-travel.ts).
+  useEffect(() => {
+    if (!productId) return;
+    markOpenedFromShop(productId);
+    const timer = window.setTimeout(() => clearPhotoTravel('open'), PHOTO_TRAVEL_SETTLE_MS);
+    return () => window.clearTimeout(timer);
+  }, [productId]);
   const [active, setActive] = useState(0);
   const [videoSelected, setVideoSelected] = useState(false);
   const [lightboxOpen, setLightboxOpen] = useState(false);
@@ -602,9 +612,9 @@ export default function ProductImageGallery({ images, title, imagePadding = null
    * click so the lightbox and text selection behave as before, which is free
    * here because touch listeners never fire for a mouse.
    */
-  const swipeDeps = useRef({ hasMultipleMedia, videoSelected, showNextMedia, showPreviousMedia });
+  const swipeDeps = useRef({ hasMultipleMedia, videoSelected, showNextMedia, showPreviousMedia, hasMultipleImages, showNextImage, showPreviousImage });
   useEffect(() => {
-    swipeDeps.current = { hasMultipleMedia, videoSelected, showNextMedia, showPreviousMedia };
+    swipeDeps.current = { hasMultipleMedia, videoSelected, showNextMedia, showPreviousMedia, hasMultipleImages, showNextImage, showPreviousImage };
   });
 
   useEffect(() => {
@@ -630,6 +640,41 @@ export default function ProductImageGallery({ images, title, imagePadding = null
       };
     });
   }, []);
+
+  // The same swipe in the full-screen viewer (owner, 2026-12-25).
+  const lightboxStageRef = useRef<HTMLDivElement>(null);
+  const lightboxDraggedAt = useRef(0);
+  useEffect(() => {
+    const stage = lightboxStageRef.current;
+    if (!lightboxOpen || !stage) return;
+    const viewport = window.visualViewport;
+    const zoomed = () => (viewport?.scale ?? 1) > 1.01;
+    // Zoomed in, one finger must move around the photo; at normal size it swipes.
+    const syncTouchAction = () => { stage.style.touchAction = zoomed() ? 'auto' : 'pan-y pinch-zoom'; };
+    syncTouchAction();
+    viewport?.addEventListener('resize', syncTouchAction);
+    const detach = attachPhotoSwipe(stage, () => {
+      const deps = swipeDeps.current;
+      return {
+        isEnabled: () => !zoomed(),
+        onDragged: () => { lightboxDraggedAt.current = Date.now(); },
+        canSwipe: () => deps.hasMultipleImages,
+        onSwipe: (direction) => {
+          if (direction === 'next') deps.showNextImage();
+          else deps.showPreviousImage();
+        },
+      };
+    });
+    return () => {
+      viewport?.removeEventListener('resize', syncTouchAction);
+      detach();
+    };
+  }, [lightboxOpen]);
+
+  /** A tap beside the photo closes the viewer; the click a finished drag leaves behind does not. */
+  const closeLightboxFromStage = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.target === e.currentTarget && Date.now() - lightboxDraggedAt.current > 400) closeLightbox();
+  };
 
   const handleFramePointerMove = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     // Mouse only. A touch device keeps the CSS `(hover: none)` treatment, and
@@ -699,6 +744,7 @@ export default function ProductImageGallery({ images, title, imagePadding = null
       {/* The remaining pointer handlers are the MOUSE edge-bar reveal only; the
           swipe is bound natively in an effect above, because React's pointer
           events cannot preventDefault a scroll. */}
+      <ViewTransition name={productId ? photoTravelName(productId) : 'auto'} share={productId ? 'card-photo' : 'none'} default="none">
       <div
         ref={revealFrameRef}
         onPointerMove={handleFramePointerMove}
@@ -757,6 +803,7 @@ export default function ProductImageGallery({ images, title, imagePadding = null
         )}
 
       </div>
+      </ViewTransition>
 
       {/* Thumbnails */}
       {hasMultipleMedia && (
@@ -876,8 +923,9 @@ export default function ProductImageGallery({ images, title, imagePadding = null
           </button>
 
           <div
+            ref={lightboxStageRef}
             className="relative flex flex-1 items-center justify-center px-4 pt-16 pb-4"
-            onClick={(e) => { if (e.target === e.currentTarget) closeLightbox(); }}
+            onClick={closeLightboxFromStage}
           >
             <div className="relative h-full w-full max-w-5xl">
               <CrossFadeImage src={current} alt={title} sizes="100vw" preload={neighbourImages} />

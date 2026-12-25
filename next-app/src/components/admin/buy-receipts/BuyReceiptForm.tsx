@@ -28,6 +28,8 @@ import {
   type BuyReceiptRow,
 } from '@/lib/buy-receipts';
 import { formatCurrency } from '@/types/sales';
+import { pickedFrom } from '@/components/admin/instant-sale/sale-customer-pick';
+import { idPictureLabel, type IdPicture } from '@/lib/customer-id-file';
 import CustomerPicker, { type PickedPerson } from '@/components/admin/CustomerPicker';
 import BuyReceiptSheet from './BuyReceiptSheet';
 import BuyReceiptTabs from './BuyReceiptTabs';
@@ -151,13 +153,12 @@ type EmailState = { status: 'sent'; to: string } | { status: 'failed'; error: st
 
 /** What a "Previous customer" pick brought along, and where from. */
 type Carried = {
-  /** The receipt the seller boxes were filled from (null: a buyer with no receipt — only name, phone, email came). */
-  receiptId: string | null;
   /** "BUY-00142, Mar 3, 2026" / "NEJ-20261112-Q4R7T". */
   from: string;
   name: string;
-  idPhotoPath: string | null;
-  thumbprintPath: string | null;
+  /** The newest of each on file, each from its own receipt (2026-12-25; lib/customer-id-file.ts). */
+  idPhoto: IdPicture | null;
+  thumbprint: IdPicture | null;
   /** "Use this ID" is ticked: the photo is copied to this receipt on save. */
   useIdPhoto: boolean;
   /** "Re-use last print" was pressed: the print is copied to this receipt on save. */
@@ -230,13 +231,13 @@ export default function BuyReceiptForm({
   const [filled, setFilled] = useState<ReadonlySet<SellerFillKey>>(() => new Set());
   const [picking, setPicking] = useState(false);
   const [copyingPrint, setCopyingPrint] = useState(false);
-  const carriedPhotoUrl = useIdPhotoUrl(carried?.useIdPhoto ? carried.idPhotoPath : null);
-  const carriedPrintUrl = useIdPhotoUrl(carried?.useThumbprint ? carried.thumbprintPath : null);
+  const carriedPhotoUrl = useIdPhotoUrl(carried?.useIdPhoto ? carried.idPhoto?.path : null);
+  const carriedPrintUrl = useIdPhotoUrl(carried?.useThumbprint ? carried.thumbprint?.path : null);
   /** The carried pictures still to be copied when this (unsaved) receipt is saved — a picture taken here wins over a carried one. */
-  const carriedToCopy = carried?.receiptId && !linked
-    ? { idPhoto: carried.useIdPhoto && !photo && Boolean(carried.idPhotoPath), thumbprint: carried.useThumbprint && !thumbprint && Boolean(carried.thumbprintPath) }
-    : { idPhoto: false, thumbprint: false };
-  const hasPhoto = linked ? Boolean(linked.seller_id_photo_path) : photo !== null || carriedToCopy.idPhoto;
+  const carriedToCopy = carried && !linked
+    ? { idPhoto: carried.useIdPhoto && !photo ? carried.idPhoto : null, thumbprint: carried.useThumbprint && !thumbprint ? carried.thumbprint : null }
+    : { idPhoto: null, thumbprint: null };
+  const hasPhoto = linked ? Boolean(linked.seller_id_photo_path) : photo !== null || carriedToCopy.idPhoto !== null;
   // A trade: what the gold is worth against what they buy (null until the purchase is priced).
   const tradeValue = draftTotal(draft);
   const tradeSaleTotal = trade ? trade.saleTotal(tradeValue) : null;
@@ -294,12 +295,12 @@ export default function BuyReceiptForm({
     setError(null);
     let from = { ...blankBuyReceiptDraft(), sellerFirstName: person.first, sellerLastName: person.last, sellerPhone: person.phone ?? '', sellerEmail: person.email ?? '' };
     let next: Carried = {
-      receiptId: null,
-      from: person.visits[0]?.kind === 'bought' ? person.visits[0].orderNumber : 'a previous visit',
+      from: pickedFrom(person),
       name: `${person.first} ${person.last}`.trim(),
-      idPhotoPath: null,
-      thumbprintPath: null,
-      useIdPhoto: false,
+      idPhoto: person.idFile.idPhoto,
+      thumbprint: person.idFile.thumbprint,
+      // Ticked by default (owner, 2026-12-12) — unless a photo was already taken for THIS receipt.
+      useIdPhoto: Boolean(person.idFile.idPhoto) && !photo && !linked?.seller_id_photo_path,
       useThumbprint: false,
     };
     if (person.lastReceipt) {
@@ -311,14 +312,9 @@ export default function BuyReceiptForm({
       }
       from = draftFromReceipt(loaded.receipt);
       next = {
-        receiptId: loaded.receipt.id,
+        ...next,
         from: `${loaded.receipt.receipt_number}, ${formatReceiptDate(loaded.receipt.created_at)}`,
         name: loaded.receipt.seller_name,
-        idPhotoPath: loaded.receipt.seller_id_photo_path,
-        thumbprintPath: loaded.receipt.seller_thumbprint_path,
-        // Ticked by default (owner, 2026-12-12) — unless a photo was already taken for THIS receipt.
-        useIdPhoto: Boolean(loaded.receipt.seller_id_photo_path) && !photo && !linked?.seller_id_photo_path,
-        useThumbprint: false,
       };
     }
     setDraft((current) => {
@@ -327,10 +323,9 @@ export default function BuyReceiptForm({
       return result.draft;
     });
     // A saved draft keeps its pictures in storage: the copy is made now, not at save time.
-    const fromId = next.receiptId;
-    if (linked && fromId && next.useIdPhoto) {
+    if (linked && next.useIdPhoto) {
       next = { ...next, useIdPhoto: false };
-      await storeCarried(linked.id, fromId, { idPhoto: true, thumbprint: false });
+      await storeCarried(linked.id, { idPhoto: next.idPhoto, thumbprint: null });
     }
     setCarried(next);
     setPicking(false);
@@ -353,25 +348,22 @@ export default function BuyReceiptForm({
   }
 
   /** Copy the carried picture(s) from the previous receipt onto a SAVED receipt or draft (the server copies inside the bucket). */
-  async function storeCarried(id: string, from: string, which: { idPhoto: boolean; thumbprint: boolean }) {
+  async function storeCarried(id: string, which: { idPhoto: IdPicture | null; thumbprint: IdPicture | null }) {
     if (which.idPhoto) setPhotoBusy(true);
     if (which.thumbprint) setCopyingPrint(true);
-    const result = await copyReceiptPictures(id, from, which);
+    const result = await copyReceiptPictures(id, which);
     if (which.idPhoto) setPhotoBusy(false);
     if (which.thumbprint) setCopyingPrint(false);
-    if ('error' in result) {
-      if (which.idPhoto) setPhotoNote(result.error);
-      else setThumbprintNote(result.error);
-      return;
-    }
-    setLinked(result.receipt);
+    if (result.photoError) setPhotoNote(result.photoError);
+    if (result.thumbprintError) setThumbprintNote(result.thumbprintError);
+    if (result.receipt) setLinked(result.receipt);
   }
 
   /** "Re-use last print" (owner, 2026-12-12): the previous receipt's thumbprint, copied on save — or now, on a saved draft. */
   async function reuseThumbprint() {
-    if (!carried?.receiptId || !carried.thumbprintPath) return;
+    if (!carried?.thumbprint) return;
     if (linked) {
-      await storeCarried(linked.id, carried.receiptId, { idPhoto: false, thumbprint: true });
+      await storeCarried(linked.id, { idPhoto: null, thumbprint: carried.thumbprint });
       return;
     }
     setThumbprint(null);
@@ -494,10 +486,11 @@ export default function BuyReceiptForm({
         if ('error' in uploaded) missed.push('thumbprint');
         else receipt = uploaded.receipt;
       }
-      if (carried?.receiptId && (carriedToCopy.idPhoto || carriedToCopy.thumbprint)) {
-        const copied = await copyReceiptPictures(receipt.id, carried.receiptId, carriedToCopy);
-        if ('error' in copied) missed.push(carriedToCopy.idPhoto ? 'previous ID photo' : 'previous thumbprint');
-        else receipt = copied.receipt;
+      if (carried && (carriedToCopy.idPhoto || carriedToCopy.thumbprint)) {
+        const copied = await copyReceiptPictures(receipt.id, carriedToCopy);
+        if (copied.photoError) missed.push('previous ID photo');
+        if (copied.thumbprintError) missed.push('previous thumbprint');
+        if (copied.receipt) receipt = copied.receipt;
         setCarried({ ...carried, useIdPhoto: false, useThumbprint: false });
       }
       // From here the pictures live with the draft, not in this browser.
@@ -564,14 +557,11 @@ export default function BuyReceiptForm({
       if ('error' in uploaded) setThumbprintFailed(uploaded.error);
       else current = uploaded.receipt;
     }
-    if (carried?.receiptId && (carriedToCopy.idPhoto || carriedToCopy.thumbprint)) {
-      const copied = await copyReceiptPictures(current.id, carried.receiptId, carriedToCopy);
-      if ('error' in copied) {
-        if (carriedToCopy.idPhoto) setPhotoFailed(copied.error);
-        if (carriedToCopy.thumbprint) setThumbprintFailed(copied.error);
-      } else {
-        current = copied.receipt;
-      }
+    if (carriedToCopy.idPhoto || carriedToCopy.thumbprint) {
+      const copied = await copyReceiptPictures(current.id, carriedToCopy);
+      if (copied.photoError) setPhotoFailed(copied.photoError);
+      if (copied.thumbprintError) setThumbprintFailed(copied.thumbprintError);
+      if (copied.receipt) current = copied.receipt;
     }
     return current;
   }
@@ -786,15 +776,14 @@ export default function BuyReceiptForm({
 
   async function retryPhoto() {
     if (!saved || retrying) return;
-    const copying = !photo && carried?.receiptId && carriedToCopy.idPhoto;
-    if (!photo && !copying) return;
+    if (!photo && !carriedToCopy.idPhoto) return;
     setRetrying(true);
     const uploaded = photo
       ? await uploadIdPhoto(saved.receipt.id, photo.blob)
-      : await copyReceiptPictures(saved.receipt.id, carried!.receiptId!, { idPhoto: true, thumbprint: false });
+      : await copyReceiptPictures(saved.receipt.id, { idPhoto: carriedToCopy.idPhoto, thumbprint: null });
     setRetrying(false);
-    if ('error' in uploaded) {
-      setPhotoFailed(uploaded.error);
+    if ('error' in uploaded || !uploaded.receipt) {
+      setPhotoFailed('photoError' in uploaded ? uploaded.photoError : 'error' in uploaded ? uploaded.error : null);
       return;
     }
     setPhotoFailed(null);
@@ -803,15 +792,14 @@ export default function BuyReceiptForm({
 
   async function retryThumbprint() {
     if (!saved || retryingThumbprint) return;
-    const copying = !thumbprint && carried?.receiptId && carriedToCopy.thumbprint;
-    if (!thumbprint && !copying) return;
+    if (!thumbprint && !carriedToCopy.thumbprint) return;
     setRetryingThumbprint(true);
     const uploaded = thumbprint
       ? await uploadThumbprint(saved.receipt.id, thumbprint.blob)
-      : await copyReceiptPictures(saved.receipt.id, carried!.receiptId!, { idPhoto: false, thumbprint: true });
+      : await copyReceiptPictures(saved.receipt.id, { idPhoto: null, thumbprint: carriedToCopy.thumbprint });
     setRetryingThumbprint(false);
-    if ('error' in uploaded) {
-      setThumbprintFailed(uploaded.error);
+    if ('error' in uploaded || !uploaded.receipt) {
+      setThumbprintFailed('thumbprintError' in uploaded ? uploaded.thumbprintError : 'error' in uploaded ? uploaded.error : null);
       return;
     }
     setThumbprintFailed(null);
@@ -869,8 +857,8 @@ export default function BuyReceiptForm({
           onRemove={() => void removePhoto()}
           autoFill={{ checked: fillFromId, onChange: changeFillFromId, reading: readingId }}
           carried={
-            carried?.receiptId && carried.idPhotoPath && !photo && !linked
-              ? { from: carried.from, checked: carried.useIdPhoto, onChange: (checked) => setCarried({ ...carried, useIdPhoto: checked }) }
+            carried?.idPhoto && !photo && !linked
+              ? { from: idPictureLabel(carried.idPhoto), checked: carried.useIdPhoto, onChange: (checked) => setCarried({ ...carried, useIdPhoto: checked }) }
               : undefined
           }
         />
@@ -885,14 +873,14 @@ export default function BuyReceiptForm({
               : linked?.seller_thumbprint_path && !storedThumbprintUrl
                 ? { text: 'Loading the thumbprint…', ok: true }
                 : carriedToCopy.thumbprint
-                  ? { text: `Re-used from ${carried?.from}. A copy goes with this receipt when you save; Take again replaces it with a fresh print.`, ok: true }
+                  ? { text: `Re-used from ${idPictureLabel(carriedToCopy.thumbprint)}. A copy goes with this receipt when you save; Take again replaces it with a fresh print.`, ok: true }
                   : null
           }
           onPick={(print) => void pickThumbprint(print)}
           onRemove={() => void dropThumbprint()}
           reuse={
-            carried?.receiptId && carried.thumbprintPath && !carriedToCopy.thumbprint && !thumbprint && !linked?.seller_thumbprint_path
-              ? { from: carried.from, onReuse: () => void reuseThumbprint(), busy: copyingPrint }
+            carried?.thumbprint && !carriedToCopy.thumbprint && !thumbprint && !linked?.seller_thumbprint_path
+              ? { from: idPictureLabel(carried.thumbprint), onReuse: () => void reuseThumbprint(), busy: copyingPrint }
               : undefined
           }
         />

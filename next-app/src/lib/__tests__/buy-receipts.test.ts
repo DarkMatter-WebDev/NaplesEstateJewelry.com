@@ -680,7 +680,10 @@ describe('buy receipts: routes', () => {
 
   it('the Log asks before deleting, in a pop-up window, and points to Void for a real purchase', () => {
     const log = components('BuyReceiptLog.tsx');
-    expect(log).toContain('deleteReceipt(deleting.id)');
+    expect(log).toContain('deleteReceipt(deleting.id, keepId');
+    // Owner, 2026-12-25: the ID photo and fingerprint stay on file unless unticked, every time the window opens.
+    expect(log).toContain('setKeepId(true);\n    setDeleting(row);');
+    expect(log).toContain('Keep the {picturesOf(deleting)} on file');
     expect(log).toContain('<AdminModal title={`Delete ${deleting.receipt_number}`}');
     expect(log).toContain('It cannot be');
     expect(log).toContain('<strong>Void</strong>');
@@ -702,7 +705,7 @@ describe('buy receipts: routes', () => {
     // No preview page is ever shipped.
     expect(existsSync(join(root, 'src', 'app', '[locale]', 'zz-receipt-log-preview'))).toBe(false);
     const client = components('buy-receipt-client.ts');
-    expect(client).toContain("fetch(`/api/admin/buy-receipts/${id}`, { method: 'DELETE' })");
+    expect(client).toContain("fetch(`/api/admin/buy-receipts/${id}${keepId ? '?keep=1' : ''}`, { method: 'DELETE' })");
     expect(client).toContain('data.deleted !== true');
   });
 });

@@ -60,7 +60,7 @@ Metal Color helps determine the legacy pricing metal when it is known:
 Yellow Gold, White Gold, Rose Gold, Tricolor Gold, and Bicolor Gold are Gold.
 Silver and Vermeil are Silver.
 If you include both Metal Type and Metal Color, make sure they agree.
-Bicolor Gold is a gold metal color, but the shop treats it as a crossover item that appears under both broad Gold and Silver filters.
+Bicolor Gold is yellow and white (or rose) gold in one piece. It is Gold only and never appears under Silver.
 
 ${QUICK_FILL_PRODUCT_HIERARCHY_RULES_ADDENDUM}
 

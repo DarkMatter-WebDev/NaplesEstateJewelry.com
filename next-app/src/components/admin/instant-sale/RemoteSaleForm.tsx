@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import IdOnFileBox from '@/components/admin/IdOnFileBox';
 import CustomerPicker from '@/components/admin/CustomerPicker';
 import { useSaleCustomerPick } from './sale-customer-pick';
 import TaxExemptSaleBox, {
@@ -34,7 +35,7 @@ import {
 import { WIRE_INSTRUCTIONS_MAX } from '@/lib/wire-details';
 import LinkHoursPicker from '@/components/admin/LinkHoursPicker';
 import { normalizeUsState } from '@/lib/us-address';
-import SaleItemsEditor, { newSaleItem, saleItemLabel, saleItemPayload, saleItemsProblem, saleItemsTaxFree, type InStoreProduct, type SaleItemDraft } from './SaleItemsEditor';
+import SaleItemsEditor, { newSaleItem, saleItemLabel, saleItemPayload, saleItemsFromDraft, saleItemsProblem, saleItemsTaxFree, type InStoreProduct, type SaleItemDraft } from './SaleItemsEditor';
 import SaleDeliverySection, { EMPTY_SALE_ADDRESS, type DeliveryMethod, type SaleAddressDraft } from './SaleDeliverySection';
 import RemoteInvoiceCard from './RemoteInvoiceCard';
 import ReceiptLanguageSwitch from '@/components/admin/instant-sale/ReceiptLanguageSwitch';
@@ -58,29 +59,6 @@ const cardStyle = { borderColor: 'var(--color-outline-variant)' } as const;
 
 function Optional() {
   return <span style={{ color: 'var(--color-on-surface-variant)', letterSpacing: '0.06em' }}> optional</span>;
-}
-
-/** A stored draft's items → the editor's cards; a listed piece no longer for sale comes back unpicked. */
-function itemsFromDraft(form: RemoteDraftForm | null, products: InStoreProduct[]): { items: SaleItemDraft[]; gone: number[] } {
-  if (!form || form.items.length === 0) return { items: [newSaleItem()], gone: [] };
-  const gone: number[] = [];
-  const items = form.items.map((item, index) => {
-    const selected = item.mode === 'listed' && item.productId ? products.find((p) => p.id === item.productId) ?? null : null;
-    if (item.mode === 'listed' && item.productId && !selected) gone.push(index + 1);
-    return {
-      ...newSaleItem(),
-      mode: item.mode,
-      selected,
-      title: item.title,
-      metal: item.metal,
-      gramWeight: item.gramWeight,
-      purity: item.purity,
-      price: selected || item.mode === 'unlisted' ? item.price : '',
-      photoUrl: item.photoUrl,
-      bullion: item.bullion === true && (item.mode === 'unlisted' || Boolean(selected)),
-    };
-  });
-  return { items, gone };
 }
 
 function savedAtLabel(iso: string): string {
@@ -126,7 +104,7 @@ export default function RemoteSaleForm({
   const startName = splitCustomerName(before?.customerName);
   const startAddress = before?.shippingAddress ?? EMPTY_ADDRESS;
   const startAddressTyped = Boolean(before) && Object.values(startAddress).some((value) => value.trim());
-  const [restored] = useState(() => itemsFromDraft(start, products));
+  const [restored] = useState(() => saleItemsFromDraft(start?.items ?? [], products));
   const [items, setItems] = useState<SaleItemDraft[]>(() => (before ? saleItemsFromEdit(before.items, products) : restored.items));
   const [firstName, setFirstName] = useState(before ? startName.firstName : start?.customer.firstName ?? '');
   const [lastName, setLastName] = useState(before ? startName.lastName : start?.customer.lastName ?? '');
@@ -179,6 +157,8 @@ export default function RemoteSaleForm({
   const previous = useSaleCustomerPick({
     customer: { firstName, lastName, phone, email },
     setCustomer: (next) => { setFirstName(next.firstName); setLastName(next.lastName); setPhone(next.phone); setEmail(next.email); },
+    address,
+    setAddress,
     taxBox,
     setTaxBox,
     allowCertificate: !edit,
@@ -529,6 +509,7 @@ export default function RemoteSaleForm({
               disabled={busy}
             />
           )}
+          {previous.picked && <IdOnFileBox file={previous.picked.idFile} name={previous.picked.name} contact={previous.picked.contact} />}
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block"><span className={label} style={labelStyle}>First name</span><input className="form-field" style={previous.fieldStyle('firstName')} value={firstName} onChange={(e) => { previous.typed('firstName'); setFirstName(e.target.value); }} autoComplete="off" required /></label>
             <label className="block"><span className={label} style={labelStyle}>Last name</span><input className="form-field" style={previous.fieldStyle('lastName')} value={lastName} onChange={(e) => { previous.typed('lastName'); setLastName(e.target.value); }} autoComplete="off" required /></label>

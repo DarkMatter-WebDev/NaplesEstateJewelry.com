@@ -4,6 +4,7 @@ import {
   HORIZONTAL_TRIGGER_PX,
   SWIPE_ADVANCE_MIN_PX,
   VERTICAL_TRIGGER_PX,
+  attachPhotoSwipe,
   resolveSwipeAxis,
   swipeAdvanceThresholdPx,
 } from '@/lib/photo-swipe';
@@ -92,5 +93,43 @@ describe('photo swipe — advance threshold', () => {
     // getBoundingClientRect can report 0 before layout; the floor must hold or
     // any twitch would count as a swipe.
     expect(swipeAdvanceThresholdPx(0)).toBe(SWIPE_ADVANCE_MIN_PX);
+  });
+});
+
+describe('photo swipe — the gesture on a frame', () => {
+  function frame() {
+    const listeners: Record<string, (event: unknown) => void> = {};
+    return {
+      element: {
+        addEventListener: (name: string, fn: (event: unknown) => void) => { listeners[name] = fn; },
+        removeEventListener: () => {},
+        getBoundingClientRect: () => ({ width: 390 }),
+      } as unknown as HTMLElement,
+      swipe(from: number, to: number) {
+        const at = (x: number) => ({ clientX: x, clientY: 300 });
+        const moved = { touches: [at(to)], cancelable: true, prevented: false, preventDefault() { this.prevented = true; } };
+        listeners.touchstart({ touches: [at(from)] });
+        listeners.touchmove(moved);
+        listeners.touchend({ changedTouches: [at(to)] });
+        return moved.prevented;
+      },
+    };
+  }
+
+  it('turns the page on a sideways swipe', () => {
+    const f = frame();
+    const seen: string[] = [];
+    attachPhotoSwipe(f.element, () => ({ onSwipe: (direction) => seen.push(direction) }));
+    f.swipe(300, 150);
+    f.swipe(100, 250);
+    expect(seen).toEqual(['next', 'previous']);
+  });
+
+  it('keeps out of the way entirely when not enabled (zoomed in: the finger pans)', () => {
+    const f = frame();
+    const seen: string[] = [];
+    attachPhotoSwipe(f.element, () => ({ isEnabled: () => false, onSwipe: (direction) => seen.push(direction) }));
+    expect(f.swipe(300, 150)).toBe(false);
+    expect(seen).toEqual([]);
   });
 });

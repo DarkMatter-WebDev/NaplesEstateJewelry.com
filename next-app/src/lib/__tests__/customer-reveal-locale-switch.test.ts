@@ -57,7 +57,7 @@ describe('shouldSkipReveal', () => {
 
   it('is the decision the effect uses, remembered per pathname', () => {
     const source = readFileSync(join(process.cwd(), 'src/components/layout/CustomerReveal.tsx'), 'utf8');
-    expect(source).toContain(': shouldSkipReveal(lastRevealPathname, pathname);');
+    expect(source).toContain(': shouldSkipReveal(lastRevealPathname, pathname) || isPhotoTravelArrival(pathname);');
     expect(source).toContain('if (skipReveal) settleWithoutReveal();');
     expect(source).toContain('lastRunSkippedReveal = skipReveal;');
   });

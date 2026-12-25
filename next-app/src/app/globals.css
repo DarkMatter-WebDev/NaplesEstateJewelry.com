@@ -2313,6 +2313,31 @@ body:has([data-site-header]) .route-progress {
   color: var(--color-on-surface-light);
 }
 
+/* Card photo ⇄ item page (owner, 2026-12-25, "Build the 0.7 second one").
+   lib/photo-travel.ts decides WHEN: only a tap on a shop card, or Back to Shop,
+   ever starts a view transition on this site. The old page fades out first, the
+   new one fades in around the moving photo, the header stays still. */
+[data-photo-travel] [data-site-header] { view-transition-name: site-header; }
+::view-transition { background: #fff; pointer-events: none; }
+::view-transition-group(.card-photo) {
+  animation-duration: 0.7s;
+  animation-timing-function: cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+::view-transition-old(.card-photo),
+::view-transition-new(.card-photo) { animation-duration: 0.3s; }
+::view-transition-group(site-header) { z-index: 2; animation: none; }
+::view-transition-old(site-header) { display: none; }
+::view-transition-new(site-header) { animation: none; }
+::view-transition-old(root) { animation: photo-travel-out 0.32s ease both; }
+::view-transition-new(root) { animation: photo-travel-in 0.45s ease 0.25s both; }
+@keyframes photo-travel-out { to { opacity: 0; } }
+@keyframes photo-travel-in { from { opacity: 0; } }
+/* The dark title label on hover is not part of the picture the photo leaves. */
+[data-photo-travel] .modern-card-hover-title { display: none; }
+[data-photo-landing] > :not(a) { animation: photo-travel-in 0.2s ease 0.62s both; }
+/* The card is a moving target while off-screen cards are only estimated. */
+[data-photo-travel="back"] .shop-product-grid > article { content-visibility: visible; }
+
 /* Cross-fade for product gallery image switches: the incoming image fades in
    over the outgoing one. */
 /* Product photo cross-fade (2026-12-21 (12), components/shop/CrossFadeImage.tsx).
@@ -4420,4 +4445,17 @@ main a.underline {
 @media (prefers-reduced-motion: reduce) {
   .spot-live-dot { animation: none; }
   .spot-countdown-bar { display: none !important; }
+}
+
+/* Admin → Products on a phone: Actions, Filters and Today share one row (2026-12-25). */
+@media (max-width: 767px) {
+  .outline-button.admin-tool-button {
+    flex: 1 1 auto;
+    justify-content: center;
+    gap: 0.3rem;
+    padding-inline: 0.4rem;
+    font-size: 0.62rem;
+    letter-spacing: 0.07em;
+    white-space: nowrap;
+  }
 }

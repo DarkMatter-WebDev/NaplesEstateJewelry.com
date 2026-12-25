@@ -22,6 +22,7 @@ import { easternDayKey } from '@/lib/buy-receipts';
 import { buyReceiptPeriodLabel, buyReceiptPeriodRange, isInBuyReceiptPeriod, type BuyReceiptPeriod } from '@/lib/buy-receipt-periods';
 import { ordersCountedLine, ordersListTotal } from '@/lib/orders-list-total';
 import { orderItemTitle, orderLineDate, orderLineItems, orderLineTag } from '@/lib/order-line';
+import { ORDER_WAITING_LABEL, orderWaiting, type OrderWaiting } from '@/lib/admin-today';
 import type { AddressPick } from '@/lib/address-autocomplete';
 import { removeOrderPickupFiles } from '@/components/admin/pickup/pickup-client';
 import { EMPTY_SELECTION, bulkDeleteConfirmText, bulkDeleteLabel, selectionState, toggleAll, toggleId } from '@/lib/trash-selection';
@@ -41,11 +42,13 @@ const GOLD = '#735c00';
 interface OrdersFilters {
   search: string;
   payment: string;
+  /** What an order still needs, from a line in the "Today" panel. */
+  waiting: OrderWaiting | '';
   fulfillment: string;
   order: string;
   period: BuyReceiptPeriod;
 }
-const NO_FILTERS: OrdersFilters = { search: '', payment: '', fulfillment: '', order: '', period: 'all' };
+const NO_FILTERS: OrdersFilters = { search: '', payment: '', waiting: '', fulfillment: '', order: '', period: 'all' };
 const HISTORY_KEY = 'ordersFilters';
 /** The open rows, kept the same way, so Back from an order finds them open. */
 const OPEN_KEY = 'ordersOpen';
@@ -69,6 +72,8 @@ interface Props {
   spotData: SpotData | null;
   locale: string;
   view?: OrdersView;
+  /** `?waiting=ship`: opened from the "Today" panel, showing only those. */
+  waiting?: OrderWaiting | null;
   trashCount?: number;
   recycleBinSupported?: boolean;
   /** eBay / Etsy sales, mixed into the list (2026-11-16) — records only, no buyer data. In the trash view: the deleted ones. */
@@ -122,6 +127,7 @@ export default function OrdersPanel({
   spotData: initialSpotData,
   locale,
   view = 'active',
+  waiting: openedOn = null,
   trashCount = 0,
   recycleBinSupported = true,
   marketplaceRecords = [],
@@ -137,8 +143,8 @@ export default function OrdersPanel({
   const [spotData, setSpotData] = useState<SpotData | null>(initialSpotData);
   const [loadingProducts, setLoadingProducts] = useState(false);
   const [syncedFrom, setSyncedFrom] = useState(initialOrders);
-  const [filters, setFilters] = useState<OrdersFilters>(NO_FILTERS);
-  const { search, payment: paymentFilter, fulfillment: fulfillmentFilter, order: orderFilter, period } = filters;
+  const [filters, setFilters] = useState<OrdersFilters>({ ...NO_FILTERS, waiting: openedOn ?? '' });
+  const { search, payment: paymentFilter, waiting: waitingFilter, fulfillment: fulfillmentFilter, order: orderFilter, period } = filters;
   // Read while drawing, not after: the page needs its full height before the
   // browser puts the scroll place back.
   const savedOpen = useSyncExternalStore(noSubscription, savedOpenRows, () => '');
@@ -263,6 +269,7 @@ export default function OrdersPanel({
   const filteredOrders = orders.filter((order) => {
     if (!isInBuyReceiptPeriod(order.created_at, periodRange)) return false;
     if (paymentFilter && order.payment_status !== paymentFilter) return false;
+    if (waitingFilter && orderWaiting(order) !== waitingFilter) return false;
     if (fulfillmentFilter && order.fulfillment_status !== fulfillmentFilter) return false;
     if (orderFilter && order.order_status !== orderFilter) return false;
     if (search) {
@@ -282,7 +289,7 @@ export default function OrdersPanel({
   // have no site payment/fulfillment/order status, so any of those filters
   // hides them; the search box matches their order id, item and marketplace.
   // In the Recycle Bin the page passes the deleted ones (2026-11-18).
-  const statusFilterOn = Boolean(paymentFilter || fulfillmentFilter || orderFilter);
+  const statusFilterOn = Boolean(paymentFilter || waitingFilter || fulfillmentFilter || orderFilter);
   const visibleMarketplace = marketplaceRecords.filter((record) => !removedMarketplaceKeys.has(record.key));
   const filteredMarketplace = statusFilterOn
     ? []
@@ -779,6 +786,11 @@ export default function OrdersPanel({
             >
               Payment review · {orders.filter((order) => order.payment_status === 'authorized').length}
             </button>
+          )}
+          {waitingFilter && (
+            <p className="mb-3 text-sm font-bold md:mb-0 md:pb-2" style={{ color: GOLD }}>
+              Showing: {ORDER_WAITING_LABEL[waitingFilter]}
+            </p>
           )}
           <div className="grid grid-cols-2 gap-2 md:contents">
             <Filter label="Payment" value={paymentFilter} setValue={(payment) => filterBy({ payment })} options={['authorized', 'unpaid', 'pending', 'paid', 'voided', 'failed', 'refunded', 'partially_refunded']} />

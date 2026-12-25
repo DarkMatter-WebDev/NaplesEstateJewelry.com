@@ -10,6 +10,7 @@ import {
   inferProductJewelryType,
   isProductPurchasable,
   isProductVisibleInShop,
+  normalizeProductLinkType,
   normalizeProductMetalVariant,
   normalizeProductStatus,
   productMetalVariantLabel,
@@ -23,6 +24,10 @@ import { fetchShopVisibilitySettings } from '@/lib/shop-settings';
 import { getProductPriceValue } from '@/lib/pricing';
 import { compactShopCardProductImages } from '@/lib/shop-card-images';
 import ShopProductGrid from '@/components/shop/ShopProductGrid';
+import RollingPrice from '@/components/shop/RollingPrice';
+import ShopNoMatch from '@/components/shop/ShopNoMatch';
+import JustInRow from '@/components/shop/JustInRow';
+import { activeShopFilters } from '@/lib/shop-active-filters';
 import ShopFilters from '@/components/shop/ShopFilters';
 import ShopSortSelect from '@/components/shop/ShopSortSelect';
 import ShopViewToggle from '@/components/shop/ShopViewToggle';
@@ -39,12 +44,15 @@ import SiteFooter from '@/components/layout/SiteFooter';
 import {
   filterAvailableShopItemTypeOptions,
   isShopJewelryItemType,
+  matchShopSearch,
   normalizeShopFilterState,
   normalizeShopLengthInches,
   normalizeShopStatusFilter,
   normalizeShopWidthRanges,
   productMatchesShopLengthInches,
+  productMatchesShopMetal,
   productMatchesShopWidthRanges,
+  shopCountRest,
 } from '@/lib/shop-filter-state';
 import { AppIcon } from '@/components/AppIcon';
 import { shopSelectPickerCss } from '@/lib/shop-select-picker';
@@ -190,6 +198,18 @@ function getShopItemTypeOptions(products: Product[]) {
   return [...availableKnownOptions, ...uniqueDynamic];
 }
 
+/** Everything the search box looks through, including what the piece is in both
+ *  languages ("reloj"), and "pin" for a brooch. */
+function getShopSearchText(p: Product): string {
+  const type = inferProductJewelryType(p);
+  return [
+    p.title, p.title_es, p.brand, p.inventory_number, p.sku,
+    productJewelryTypeLabel(type, 'en'), productJewelryTypeLabel(type, 'es'), type === 'Brooch' ? 'pin' : '',
+    productMetalVariantLabel(p.metal_variant, p.category), p.chain_type, p.length,
+    ...(p.tags ?? []), ...(p.tags_es ?? []),
+  ].join(' ');
+}
+
 function getProductLinkType(product: Product): string {
   const jewelryType = inferProductJewelryType(product);
   if (!productSupportsLinkType(jewelryType)) return '';
@@ -216,15 +236,6 @@ function getEffectiveMetalColor(metal: string | undefined, metalColor: string | 
   return [...PRODUCT_METAL_VARIANTS.Gold, ...PRODUCT_METAL_VARIANTS.Silver].some((variant) => variant.value === metalColor)
     ? metalColor
     : undefined;
-}
-
-function productMatchesBroadMetal(product: Product, metal: string | undefined): boolean {
-  if (!metal) return true;
-  const metalVariant = normalizeProductMetalVariant(product.metal_variant, product.category);
-  if (metalVariant === 'bicolor_gold') return metal === 'gold' || metal === 'silver';
-  if (metal === 'gold') return product.category === 'Gold';
-  if (metal === 'silver') return product.category === 'Silver';
-  return true;
 }
 
 function isVisibleInPublicGallery(product: Product): boolean {
@@ -382,7 +393,7 @@ async function queryShopCatalog(filterKey: ShopCatalogFilterKey, columns: string
     } else if (filterKey.metal === 'gold') {
       query = query.eq('category', 'Gold');
     } else if (filterKey.metal === 'silver') {
-      query = query.or('category.eq.Silver,metal_variant.eq.bicolor_gold');
+      query = query.eq('category', 'Silver');
     }
     if (filterKey.brand) {
       query = query.eq('brand', filterKey.brand);
@@ -577,9 +588,16 @@ export async function renderShopPage({
   const yearUpperLimit = effectiveYearMax != null && effectiveYearMax < yearMaxBound ? effectiveYearMax : null;
   const isYearFilterActive = yearLowerLimit != null || yearUpperLimit != null;
 
-  const filtered = collectionProducts.filter((p) => {
+  const searchHits = filters.q
+    ? matchShopSearch(
+        collectionProducts.map(getShopSearchText),
+        filters.q,
+      )
+    : null;
+
+  const filtered = collectionProducts.filter((p, index) => {
     if (filters.metal) {
-      if (!productMatchesBroadMetal(p, filters.metal)) return false;
+      if (!productMatchesShopMetal(p.category, filters.metal)) return false;
     }
     if (selectedMetalColor && normalizeProductMetalVariant(p.metal_variant, p.category) !== selectedMetalColor) {
       return false;
@@ -599,16 +617,14 @@ export async function renderShopPage({
         if (!kws.some(k => txt.includes(k))) return false;
       }
     }
-    if (filters.q) {
-      const q = filters.q.toLowerCase();
-      const txt = [p.title, p.title_es, p.brand, p.inventory_number, p.sku, productMetalVariantLabel(p.metal_variant, p.category), p.chain_type, p.length, ...(p.tags ?? []), ...(p.tags_es ?? [])].join(' ').toLowerCase();
-      if (!txt.includes(q)) return false;
-    }
+    if (searchHits && !searchHits[index]) return false;
     if (filters.chainType && (filters.itemType === 'necklace' || filters.itemType === 'bracelet')) {
       const kws = CHAIN_KEYWORDS[filters.chainType];
       if (kws) {
         if (!productSupportsLinkType(inferProductJewelryType(p))) return false;
-        const txt = [getProductLinkType(p), ...(p.tags ?? [])].join(' ').toLowerCase();
+        const linkType = getProductLinkType(p);
+        // "Box" and "Box link" are the same link type; match on the full name.
+        const txt = [normalizeProductLinkType(linkType) ?? linkType, ...(p.tags ?? [])].join(' ').toLowerCase();
         if (!kws.some(k => txt.includes(k))) return false;
       }
     }
@@ -781,9 +797,16 @@ export async function renderShopPage({
   // Piece count shown in the results toolbar on mobile/tablet (on desktop it
   // stays in the filter sidebar). Mirrors the count in ShopFilters exactly.
   const resultsAllCount = totalInventoryCount ?? collectionProducts.length;
-  const resultsCountLabel = isEs
-    ? (sorted.length === resultsAllCount ? `${resultsAllCount} piezas` : `${sorted.length} de ${resultsAllCount} piezas`)
-    : (sorted.length === resultsAllCount ? `${resultsAllCount} pieces` : `${sorted.length} of ${resultsAllCount} pieces`);
+  const activeFilters = sorted.length > 0 ? [] : activeShopFilters(filters, {
+    itemTypeOptions,
+    metalColor: selectedMetalColor,
+    lengths: effectiveSelectedLengths,
+    widths: effectiveSelectedWidthRanges,
+    yearMin: yearLowerLimit,
+    yearMax: yearUpperLimit,
+    priceMin: priceRange ? (effectivePriceMin != null && effectivePriceMin > priceRange.min ? effectivePriceMin : null) : parsedPriceMin,
+    priceMax: priceRange ? (effectivePriceMax != null && effectivePriceMax < priceRange.max ? effectivePriceMax : null) : parsedPriceMax,
+  }, isEs);
 
   return (
     <>
@@ -981,19 +1004,16 @@ export async function renderShopPage({
                     <Suspense fallback={<div style={{ minHeight: '2.26rem', width: '4.4rem' }} aria-hidden="true" />}>
                       <ShopViewToggle locale={locale} currentView={view} />
                     </Suspense>
-                    <span className="shop-toolbar-count">{resultsCountLabel}</span>
+                    <span className="shop-toolbar-count"><RollingPrice text={String(sorted.length)} />{shopCountRest(sorted.length, resultsAllCount, isEs)}</span>
                   </div>
                   <Suspense fallback={<div style={{ minHeight: '2.25rem', width: '11.5rem' }} aria-hidden="true" />}>
                     <ShopSortSelect locale={locale} currentSort={filters.sort} />
                   </Suspense>
                 </div>
                 {filtered.length === 0 ? (
-                  <p
-                    className="py-24 text-center text-sm"
-                    style={{ color: 'var(--color-on-surface-variant)' }}
-                  >
-                    {isEs ? 'Ningún artículo coincide con sus filtros.' : 'No items match your filters.'}
-                  </p>
+                  <ShopNoMatch filters={activeFilters} isEs={isEs}>
+                    <JustInRow spotData={spotData} locale={locale} />
+                  </ShopNoMatch>
                 ) : (
                   <>
                     <ShopProductGrid

@@ -1,3 +1,4 @@
+import RollingPrice from '@/components/shop/RollingPrice';
 import { formatCurrency } from '@/types/sales';
 
 /**
@@ -23,7 +24,7 @@ export default function ListTotal({
         <p className="list-total-note">{periodLabel}</p>
       </div>
       <div className="list-total-figures">
-        <p className="list-total-amount">{formatCurrency(amount)}</p>
+        <p className="list-total-amount"><RollingPrice text={formatCurrency(amount)} /></p>
         {notes.map((note) => <p key={note} className="list-total-note">{note}</p>)}
       </div>
       <style>{CSS}</style>

@@ -11,10 +11,23 @@ Owner asked 2026-12-20 (after the (10)–(20) push) to note these for a later se
 1. ~~🔀 Filter reflow on the shop gallery~~ → built 2026-12-21 (4) (option C, 1.0 s glide), LIVE 12-21.
 2. ~~✨ Pulse visible on the homepage Buy / Sell buttons~~ → built 2026-12-21 (5) (P1: starts on the press, nothing waits), LIVE 12-21. Old note: **✨ Pulse visible on the homepage Buy / Sell buttons.** Visit Us and Join the List show the pulse-to-confirm because they stay on the page; Buy and Sell go to the next page at once, so the pulse is never seen. Idea: hold the page change ~200 ms so the spring + ring shows, then go. Decide in the mockup whether the short wait is worth it; if not, leave Buy/Sell going straight to the next page (owner is fine either way). Never delay Call buttons. Pulse code: one shared listener (memory "Pulse to confirm").
 
+**Site sweep list (owner 2026-12-25: "Let's start working through all those- how you recommend").** One batch at a time: mockup → yes → build → checks → docs → staging.
+
+1. **Batch 1 — ✅ built and STAGED 12-25 (7). Owner 12-25: finish the whole list first, then run the SQL and push once:** In-store sale "Pick up where you left off?" (kept in the browser only, 24 h, no photos, never ID pictures) · swipe in the full-screen photo viewer (reuse `lib/photo-swipe.ts`) · grey "Off eBay" tag for pieces kept off eBay on purpose (⛔ never when the listing is still live).
+2. **✅ built and STAGED 12-25 (8), 0.7 s; the owner's iPhone check comes after the push:** card photo grows into the product page (React `ViewTransition`; owner iPhone check needed).
+3. **✅ built and STAGED 12-25 (9):** "Tell me when one like this comes in" on sold pieces. 🔴 SQL at the end: `supabase/piece-requests-2026-12.sql` (one row, every value true). After the push + SQL: sign up once from a sold piece with your own email, see it on Subscribers → Waiting for a piece, then Remove it.
+4. **✅ built and STAGED 12-25 (10):** "Today" button on admin Products, closed at first with a red number flag; no SQL. ⛔ never starts open, no dollars for Bought. After the push: look at it once on the iPhone.
+5. **✅ built and STAGED 12-25 (11): the list is finished.** Share link, rolling counts, "lower since you saved it", no-match page, profit in the admin-only box, Mark replied.
+
+**🔴 Owner, once, in this order:** (1) run in Supabase: `supabase/customer-id-files-2026-12.sql`, `supabase/piece-requests-2026-12.sql`, `supabase/admin-messages-replied-2026-12.sql` (each ends in one row, every value true); (2) push. Then on the iPhone: pick-up bar and photo swipe (7), photo growing into the page (8), Tell me when with your own email (9), Today (10), Share and Mark replied (11).
+
 ## 📅 Coming up
 
 | When | What | Where |
 |------|------|-------|
+| 📅 2027-01-25 | ✨ Small touches: is Mark replied used? Is My cost being typed, so profit shows? Any "lower since you saved it" seen? | `CHANGELOG.md` 2026-12-25 (11) |
+| 📅 2027-01-25 | 📌 "Today" button: is it used, are its numbers right against Orders, anything missing or never needed? | `CHANGELOG.md` 2026-12-25 (10) |
+| 📅 2027-01-25 | 🔔 "Tell me when" on sold pieces: how many asked, how many were emailed, any sale from it? Nobody asking → rethink the button | `CHANGELOG.md` 2026-12-25 (9) |
 | ✅ Pushed 12-20 (live) | 🔓 Buy receipt opens as the full form, locked (no SQL) | block 2026-12-20 (10) |
 | ✅ Pushed 12-20 (live) | 🛒 Cart drawer Shipping drop-down + tax on shipping (no SQL) | block 2026-12-20 (11) |
 | ✅ Pushed 12-20 (live) | 🪄 Header menus grow out of their button (no SQL) | block 2026-12-20 (12) |
@@ -39,8 +52,7 @@ Owner asked 2026-12-20 (after the (10)–(20) push) to note these for a later se
 | ✅ Live 12-21 (production returns real suggestions) | 🏠 Key CREATED 12-20 (shop account info@naplesestatejewelry.com → project `naples-estate-jewelry-website`, key "Website address suggestions (server)", Places API (New) only; the stray onboarding project "My First Project" with its unrestricted key was shut down 12-20, auto-deleted ~2027-01-19). Owner added it to Netlify 12-20 ✅ — takes effect on the next push; after the push type an address at checkout to confirm real suggestions | block 2026-12-20 (19) |
 | ✅ Pushed 12-21 (live, checked) | ⏱️ Live-price countdown: /spot-prices 30 s in step with the feed, product pages 1 min, bars fill (no SQL) | block 2026-12-21 (1) |
 | 📅 2027-01-06 | 🔎 Search Console → Pages: is `/es/estate-services` out of "Duplicate, Google chose different canonical", and are #158 and #160 indexed? (All submitted 12-23; #142 / #150 / #159 already on Google.) ⛔ Never "Validate fix" on Page with redirect | CHANGELOG 2026-12-23 (4) |
-| 🟡 PUSH | 🛍️ Google product list: age group, color, gender (no SQL) | CHANGELOG 2026-12-23 (6) |
-| 📅 2 days after that push | 🛍️ Merchant Center → Products → Needs attention → View all issues: the 38 "Missing age group / color / gender" warnings gone, all items still Approved | CHANGELOG 2026-12-23 (6) |
+| 📅 2026-12-26 | 🛍️ Merchant Center → Products → Needs attention → View all issues: the 38 "Missing age group / color / gender" warnings gone, all items still Approved | CHANGELOG 2026-12-23 (6) |
 | 📅 2026-12-28 | ⏱️ Countdown live look on iPhone + laptop; gold-api.com still answering, Netlify function usage normal | block 2026-12-21 (1) |
 | 📅 2026-12-29 | 🍎 Apple Branded Mail (22): Apple Business → Brands → **Branded Mail** status should read Approved/Active (was In Review 12-20); brand logo + cover photo approved (Brand Profiles). Then send a site email to an **iPhone (English) Apple Mail** inbox and look for the octopus. Also look at the Apple Maps place card: octopus logo + cover photo showing the whole storefront. Rejected → read Apple's email (CHANGELOG 2026-12-20 (22)) | (22) |
 | 📅 2026-12-23 | 🐙 Gmail sender picture (21): send any site email (e.g. a test order receipt or an Instant Sale receipt) to a **personal Gmail** address and look at the sender icon — octopus = done; still initials after 3 days → consider BIMI (CHANGELOG 2026-12-20 (21)) | (21) |
@@ -74,6 +86,74 @@ Owner asked 2026-12-20 (after the (10)–(20) push) to note these for a later se
 | ~2027-01-05 | Google Ads seasonal step-down: ask the owner (budgets were already cut to $102/day on 12-19) | archive L260 |
 | 2027-01-10 | eBay 20% markup: earnings against site price | block 12-10 (1) |
 
+
+## 🟡 2026-12-25 (9) — 🔔 "Tell me when one like this comes in" — STAGED, needs a push + 🔴 SQL
+
+Record `CHANGELOG.md` 2026-12-25 (9).
+
+1. ◻ 🔴 **Owner: run `supabase/piece-requests-2026-12.sql`** together with `customer-id-files-2026-12.sql`, before the push. The last result is one row, every value true.
+2. ◻ **Owner: push** (goes with the rest of the sweep list).
+3. ◻ After both: ask from a sold piece with your own email, see it on Subscribers → "Waiting for a piece". On the next matching piece press Email them, check the email, then its stop link.
+4. ◻ 📅 2027-01-25: how many asked, how many were emailed, any sale? Any wrong match in the bar?
+
+## 🟡 2026-12-25 (8) — 💍 Card photo grows into the product page — STAGED, needs a push; no SQL, no env vars
+
+Record `CHANGELOG.md` 2026-12-25 (8).
+
+1. ◻ **Owner: push** (goes with the rest of the sweep list).
+2. ◻ Owner's iPhone after the push: tap a card photo, then Back to Shop. Smooth? Lands on the right card? Then swipe back from the edge: only Safari's own slide should play.
+3. ◻ 📅 2027-01-08: still liked at 0.7 s? Any report of a flash or of the shop losing its place?
+
+## 🟡 2026-12-25 (7) — 🧾 Sale pick-up bar · 👆 photo swipe · 🩶 "Off eBay" tag — STAGED, needs a push; no SQL, no env vars
+
+Record `CHANGELOG.md` 2026-12-25 (7).
+
+1. ◻ **Owner: push** (goes with (1) to (6)).
+2. ◻ Owner's iPhone after the push: open a photo full screen, swipe both ways, pinch in and move around the photo, pinch out and swipe again.
+3. ◻ 📅 2027-01-08: has the pick-up bar helped, or shown when it should not? Any piece reading "Off eBay" that should be listed?
+
+## 🟡 2026-12-25 (5) — 🪪 ID on file: sale forms, order page, kept on delete — STAGED, needs a push + 🔴 SQL
+
+Record `CHANGELOG.md` 2026-12-25 (5).
+
+1. ◻ 🔴 **Owner: run `supabase/customer-id-files-2026-12.sql`** in the Supabase SQL Editor (before or after the push). The last result is one row, every value true.
+2. ◻ **Owner: push** (goes with (1) to (4) and (6)).
+3. ◻ After both: the next time a receipt is really deleted, leave the box ticked, then search that person on a sale: "ID on file" still shows.
+4. ◻ 📅 2027-01-08: any person listed twice in the picker (same name, two phones)? Any wrong ID on an order? Look at the iPhone view of the order page.
+5. ◻ After both ((6), erase link): the first time a kept ID really should go, View larger → Erase; it should be gone after a refresh too.
+
+## 🟡 2026-12-25 (4) — 📝 Sale "Note" box wraps and grows — STAGED, needs a push; no SQL, no env vars
+
+Record `CHANGELOG.md` 2026-12-25 (4).
+
+1. ◻ **Owner: push** (goes with (1), (2) and (3)).
+2. ◻ After the push: Instant Sale → In-store, type a long note; the box grows and the whole note shows. Same on Trade-in.
+
+## 🟡 2026-12-25 (3) — 🏷️ Listing assistant: brand and color rules — STAGED, needs a push; no SQL, no env vars
+
+Record `CHANGELOG.md` 2026-12-25 (3); rule `DECISIONS.md` "Brand = who made it". The nine record corrections are already live.
+
+1. ◻ **Owner: push** (goes with (1) and (2)).
+2. ◻ After the push: the next Taxco, Native American or two-tone piece listed with the assistant has the right Brand and Metal Color.
+3. ◻ 📅 2027-01-08: read the Brand list in the shop filter; no places or materials in it.
+
+## 🟡 2026-12-25 (2) — 🔎 Shop search by whole words + records to correct — STAGED, needs a push; no SQL, no env vars
+
+Record `CHANGELOG.md` 2026-12-25 (2); rule `DECISIONS.md` "Shop search".
+
+1. ◻ **Owner: push** (goes with (1)).
+2. ◻ After the push: /shop, search "rings" shows rings and no earrings; "cartier ring" shows #144.
+3. ◻ **Owner decides, item records** (the brands and #12 / #27 were corrected 12-25, see (3)):
+   - #157: marked Yellow Gold, description has "white-tone gold" frames.
+   - ✅ #157 quantity 0: owner set it to 1 on 12-25; live page and shop show Add to Cart, $8,100.
+4. ◻ **Owner decides, choices that miss pieces (results are right, but some pieces cannot be picked):** bracelet Length is exact (7, 7.5, 8), so 6 of 9 for sale match no button (6.5, 7.125, 7.13, 7.25 twice, 7.75); Purity has no 900 or 950 silver (#125, #118).
+
+## 🟡 2026-12-25 (1) — 🔎 Shop filters: gold no longer under Silver — STAGED, needs a push; no SQL, no env vars
+
+Record `CHANGELOG.md` 2026-12-25 (1); rule `DECISIONS.md` "Shop Metal filter".
+
+1. ◻ **Owner: push.**
+2. ◻ After the push: naplesestatejewelry.com/shop, Metal = Silver shows no gold pieces (26 for sale on 12-25; was 30).
 
 ## 2026-12-23 (3) — 📦 Orders: one row per order — ✅ live 12-23; iPhone / iPad check left; no SQL, no env vars
 
@@ -165,7 +245,7 @@ Record `CHANGELOG.md` 2026-12-21 (1); rule `DECISIONS.md` top entry.
 3. ◻ **Check-up 2026-12-28 (Claude, read-only):** gold-api.com still answering (no ban / 429): `/spot-prices` "Updated" time within a minute of now on a weekday; Netlify function usage for `/api/metal-prices` not jumped out of line (Netlify → Usage). If it has, raise `LIVE_READ_REUSE_MS` / `s-maxage` before anything else.
 4. ◻ Not checked by Claude: Safari / iPhone; weekend behaviour (feed frozen → each page asks once on open, then every cycle); a real CDN on Netlify (the `?at=` bucket and `s-maxage=10`).
 
-## 🟡 2026-12-20 (19) — 🏠 Address suggestions while typing (Google) — STAGED, not pushed; ⚠️ needs the owner's Google key
+## 🟡 2026-12-20 (19) — 🏠 Address suggestions while typing (Google) — ✅ LIVE (pushed 2026-12-20); any open check boxes below still stand
 
 1. ◻ **⚠️ Owner: create the Google key and put it in Netlify** (until then the boxes work exactly as before — nothing breaks):
    1. Go to **console.cloud.google.com** and sign in with the shop's Google account. Top bar → project picker → **New project** → name it "Naples Estate Jewelry Website" → Create (or pick an existing shop project).
@@ -180,30 +260,30 @@ Record `CHANGELOG.md` 2026-12-21 (1); rule `DECISIONS.md` top entry.
 4. ◻ Not checked by Claude: real Google answers (no key on the dev box); billing street box live; Safari / iPhone.
 5. ◻ Later, if wanted (not built): the same box on Pay an invoice, My Account, and the admin forms (Instant Sale delivery, Remote Sale, Edit order, buy receipts) — ask the owner first.
 
-## 🟡 2026-12-20 (18) — 🎨 Cart buttons: green Add, gold "in the cart" — STAGED, not pushed
+## 🟡 2026-12-20 (18) — 🎨 Cart buttons: green Add, gold "in the cart" — ✅ LIVE (pushed 2026-12-20); any open check boxes below still stand
 
 1. ◻ **Owner: push** (same push as (10)–(17)). No SQL, no env vars.
 2. ◻ **First look after the push (owner's iPhone + laptop):** shop cards show green Add buttons; add one → it turns gold with dark "Remove". On a product page Add to Cart is green, In Cart is gold with dark words. 📅 Check-up 2026-12-27.
 3. ◻ Not checked by Claude: Safari / iPhone; an unavailable or Check Availability card (should still be cream). List-view button and the small round cart button (phone card corner, wishlist drawer) were matched too (owner: "Match both") and checked on the dev site.
 
-## 🟡 2026-12-20 (17) — 🛒 Add to Cart celebration (option A + C) — STAGED, not pushed
+## 🟡 2026-12-20 (17) — 🛒 Add to Cart celebration (option A + C) — ✅ LIVE (pushed 2026-12-20); any open check boxes below still stand
 
 1. ◻ **Owner: push** (same push as (10)–(16)). No SQL, no env vars.
 2. ◻ **First look after the push (owner's iPhone + laptop, not the desk PC):** add a piece from a shop card and one from a product page. The cart on the button backflips; a moment later the header cart flips and the number pops as it lands. Remove one: nothing moves. 📅 Check-up 2026-12-27.
 3. ◻ Not checked by Claude: Safari / iPhone; the small round cart button (wishlist drawer and card corner) was not clicked, though it uses the same span and rule.
 
-## 🟡 2026-12-20 (12) — 🪄 Header menus grow out of the button you used — STAGED, not pushed
+## 🟡 2026-12-20 (12) — 🪄 Header menus grow out of the button you used — ✅ LIVE (pushed 2026-12-20); any open check boxes below still stand
 
 1. ◻ **Owner: push** (same push as (10) and (11)). No SQL, no env vars.
 2. ◻ **First look after the push:** on the **laptop** (not the desk PC — its Chrome has "reduce motion" on, so menus appear instantly there by design) point at Sell and About; on the **iPhone** tap the menu button, then Sell, then ✕. Each should grow out of what you touched and fold back into it. 📅 Check-up 2026-12-27.
 
-## 🟡 2026-12-20 (11) — 🛒 Cart drawer: Shipping drop-down, tax on items + shipping, pick carries into checkout — STAGED, not pushed
+## 🟡 2026-12-20 (11) — 🛒 Cart drawer: Shipping drop-down, tax on items + shipping, pick carries into checkout — ✅ LIVE (pushed 2026-12-20); any open check boxes below still stand
 
 1. ◻ **Owner: push** (same push as (10)). No SQL, no env vars.
 2. ◻ **First look after the push (owner's iPhone):** add any piece → the drawer shows Shipping · Insured $… with "USPS Priority Mail, fully insured." under it → pick Express, then Local Pickup: the tax and Est. Total change, the "outside Florida" line goes away for pickup → Proceed to checkout → the same choice is already selected. Tapping the box must not zoom the page. 📅 Check-up 2026-12-27.
 3. ◻ **Check-up 2026-12-27:** Admin → Orders since the push — any order whose total differs from what the drawer would have shown for its method and a Florida address? (There should be none for Florida; out-of-state orders are lower by the tax.)
 
-## 🟡 2026-12-20 (10) — 🔓 Buy receipt opened from the Log = full form, locked; Edit unlocks — STAGED, not pushed
+## 🟡 2026-12-20 (10) — 🔓 Buy receipt opened from the Log = full form, locked; Edit unlocks — ✅ LIVE (pushed 2026-12-20); any open check boxes below still stand
 
 1. ✅ **Owner: push** — done 12-21. No SQL, no env vars.
 2. ◻ **First look after the push (owner, laptop or iPad):** Buy Receipts → Log → Open any receipt from Dec 5 on → height, weight, hair, eyes etc. show, nothing can be typed in → **Printed copy** shows the paper, **Back to the full form** returns → **Edit** → change one box → **Save changes**. On the iPad, the locked boxes should read black, not faded grey. 📅 Check-up 2026-12-27.

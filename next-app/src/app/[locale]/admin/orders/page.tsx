@@ -6,6 +6,7 @@ import OrdersPanel from '@/components/admin/OrdersPanel';
 import AdminHeader from '@/components/admin/AdminHeader';
 import type { Order } from '@/types/sales';
 import { easternDayKey } from '@/lib/buy-receipts';
+import { parseOrderWaiting } from '@/lib/admin-today';
 import { readAllRows } from '@/lib/read-all-rows';
 import { loadMarketplaceSaleRecords } from '@/lib/marketplace-sale-records-server';
 
@@ -56,12 +57,12 @@ function isMissingDeletedAtColumnError(error: { message?: string | null } | null
 
 interface Props {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ view?: string }>;
+  searchParams: Promise<{ view?: string; waiting?: string }>;
 }
 
 export default async function AdminOrdersPage({ params, searchParams }: Props) {
   const { locale } = await params;
-  const { view } = await searchParams;
+  const { view, waiting } = await searchParams;
   const isTrash = view === 'trash';
   const isEs = locale === 'es';
   const adminBasePath = isEs ? '/es/admin' : '/admin';
@@ -153,6 +154,7 @@ export default async function AdminOrdersPage({ params, searchParams }: Props) {
         spotData={null}
         locale={locale}
         view={isTrash ? 'trash' : 'active'}
+        waiting={isTrash ? null : parseOrderWaiting(waiting)}
         trashCount={trashCount}
         recycleBinSupported={recycleBinSupported}
         marketplaceRecords={isTrash ? marketplace.trash : marketplace.active}

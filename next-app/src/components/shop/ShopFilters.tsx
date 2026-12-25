@@ -4,6 +4,7 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import { useCallback, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { PRODUCT_METAL_VARIANTS, type SpotData } from '@/types/product';
+import RollingPrice from '@/components/shop/RollingPrice';
 import ShopSortSelect from '@/components/shop/ShopSortSelect';
 import SpotRefreshPill from '@/components/shop/SpotRefreshPill';
 import { useShopNavigation } from '@/components/shop/ShopNavigationProgress';
@@ -14,7 +15,9 @@ import {
   normalizeShopLengthInches,
   normalizeShopSearchQuery,
   normalizeShopWidthRanges,
+  SHOP_LINK_TYPE_OPTIONS,
   SHOP_WIDTH_RANGE_OPTIONS,
+  shopCountRest,
   shopItemTypeSupportsLinkType,
 } from '@/lib/shop-filter-state';
 import { AppIcon } from '@/components/AppIcon';
@@ -661,13 +664,9 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
                   style={selectStyle}
                 >
                   <option value="">{isEs ? 'Todos los enlaces' : 'All link types'}</option>
-                  <option value="cuban-link">{isEs ? 'Cubana' : 'Cuban link'}</option>
-                  <option value="figaro-link">{isEs ? 'Figaro' : 'Figaro link'}</option>
-                  <option value="rope-chain">{isEs ? 'Cuerda' : 'Rope chain'}</option>
-                  <option value="anchor-link">{isEs ? 'Ancla / Gucci' : 'Anchor / Gucci'}</option>
-                  <option value="oval-link">{isEs ? 'Ovalada' : 'Oval link'}</option>
-                  <option value="byzantine-link">{isEs ? 'Bizantina' : 'Byzantine'}</option>
-                  <option value="box-link">{isEs ? 'Caja' : 'Box link'}</option>
+                  {SHOP_LINK_TYPE_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>{isEs ? option.labelEs : option.label}</option>
+                  ))}
                 </select>
               </div>
             )}
@@ -1051,9 +1050,8 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
           and the piece count moves down to the results toolbar. */}
       <div className="shop-filters-meta">
         <span className="shop-filters-meta-count">
-          {isEs
-            ? (filteredCount === allCount ? `${allCount} piezas` : `${filteredCount} de ${allCount} piezas`)
-            : (filteredCount === allCount ? `${allCount} pieces` : `${filteredCount} of ${allCount} pieces`)}
+          <RollingPrice text={String(filteredCount)} />
+          {shopCountRest(filteredCount, allCount, isEs)}
         </span>
         <div className="shop-filters-meta-search">
           <input

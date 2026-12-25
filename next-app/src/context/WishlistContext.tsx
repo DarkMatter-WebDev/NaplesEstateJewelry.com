@@ -1,6 +1,8 @@
 'use client';
 
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { checkSpot, currentSpot } from '@/lib/live-spot';
+import { savedItemPrice } from '@/lib/saved-price';
 import WishlistDrawer from '@/components/wishlist/WishlistDrawer';
 import { productImagePaddingForImage, type Product, type ProductStatus } from '@/types/product';
 import { createClient } from '@/lib/supabase/client';
@@ -19,6 +21,8 @@ export interface WishlistItem {
   pricing_multiplier: number | null;
   manual_price_label: string | null;
   sold_price?: number | null;
+  /** What it cost when it was saved (2026-12-25). Absent on older saves; never filled in later. */
+  saved_price?: number | null;
 }
 
 interface WishlistContextValue {
@@ -94,7 +98,7 @@ export function WishlistProvider({
     async function loadCurrentProductState() {
       const { data } = await createClient()
         .from('products')
-        .select('id, status, sold_price, image_padding, image_padding_by_image')
+        .select('id, status, sold_price, price_mode, manual_price_label, pricing_multiplier, purity, weight_grams, image_padding, image_padding_by_image')
         .in('id', productIds);
 
       if (cancelled || !data) return;
@@ -110,9 +114,18 @@ export function WishlistProvider({
             : item.image_padding;
           const status = product.status as ProductStatus;
           const soldPrice = product.sold_price ?? null;
-          if (imagePadding === item.image_padding && status === item.status && soldPrice === (item.sold_price ?? null)) return item;
+          // The price too: a saved piece used to keep the price it had that day.
+          const pricing = {
+            price_mode: product.price_mode as WishlistItem['price_mode'],
+            manual_price_label: product.manual_price_label as string | null,
+            pricing_multiplier: product.pricing_multiplier as number | null,
+            purity: product.purity as number | null,
+            weight_grams: product.weight_grams as number | null,
+          };
+          const samePricing = (Object.keys(pricing) as (keyof typeof pricing)[]).every((key) => pricing[key] === item[key]);
+          if (samePricing && imagePadding === item.image_padding && status === item.status && soldPrice === (item.sold_price ?? null)) return item;
           changed = true;
-          return { ...item, image_padding: imagePadding, status, sold_price: soldPrice };
+          return { ...item, ...pricing, image_padding: imagePadding, status, sold_price: soldPrice };
         });
         return changed ? next : current;
       });
@@ -128,12 +141,24 @@ export function WishlistProvider({
   const isIn = useCallback((id: string) => items.some((i) => i.id === id), [items]);
 
   const toggle = useCallback((item: WishlistItem) => {
-    const normalized = normalizeWishlistItem(item);
+    const savedPrice = savedItemPrice(item, currentSpot(null));
+    const normalized = { ...normalizeWishlistItem(item), saved_price: savedPrice };
     setItems((prev) =>
       prev.some((i) => i.id === normalized.id)
         ? prev.filter((i) => i.id !== normalized.id)
         : [...prev, normalized]
     );
+    // A page that has not asked for the live metal price yet: ask now, so the
+    // price kept is the one of this moment.
+    if (savedPrice == null && item.price_mode === 'spot-multiplier') {
+      void checkSpot().then(() => {
+        const price = savedItemPrice(item, currentSpot(null));
+        if (price == null) return;
+        setItems((prev) => prev.some((i) => i.id === item.id && i.saved_price === null)
+          ? prev.map((i) => i.id === item.id ? { ...i, saved_price: price } : i)
+          : prev);
+      });
+    }
   }, []);
 
   const remove = useCallback((id: string) => {

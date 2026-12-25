@@ -101,6 +101,11 @@ export function swipeAdvanceThresholdPx(frameWidth: number): number {
 }
 
 export interface PhotoSwipeHandlers {
+  /**
+   * Asked as the finger lands: false leaves the whole gesture to the browser
+   * (the full-screen viewer while pinch-zoomed, where a finger pans the photo).
+   */
+  isEnabled?: () => boolean;
   /** A finger landed. Use for "this is a touch device" state. */
   onGestureStart?: () => void;
   /** Would a swipe this way actually change the photo? */
@@ -136,6 +141,10 @@ export function attachPhotoSwipe(
   const onTouchStart = (event: TouchEvent) => {
     // A second finger is a pinch-zoom, not a swipe.
     if (event.touches.length !== 1) {
+      tracking = false;
+      return;
+    }
+    if (getHandlers().isEnabled?.() === false) {
       tracking = false;
       return;
     }

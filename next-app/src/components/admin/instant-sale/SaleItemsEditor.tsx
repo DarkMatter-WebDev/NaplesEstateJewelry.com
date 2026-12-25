@@ -12,6 +12,7 @@ import {
   parseInStorePrice,
   type InStoreMetal,
 } from '@/lib/in-store-sale';
+import type { RemoteDraftItem } from '@/lib/remote-sale';
 import SalePhotoField from './SalePhotoField';
 import { uploadSalePhoto } from './sale-client';
 
@@ -69,6 +70,33 @@ export function newSaleItem(): SaleItemDraft {
     photoError: null,
     bullion: false,
   };
+}
+
+/**
+ * A stored draft's items (a Remote draft, or an In-store sale kept in the
+ * browser) → the editor's cards; a listed piece no longer for sale comes back
+ * unpicked, and its number is in `gone`.
+ */
+export function saleItemsFromDraft(stored: readonly RemoteDraftItem[], products: InStoreProduct[]): { items: SaleItemDraft[]; gone: number[] } {
+  if (stored.length === 0) return { items: [newSaleItem()], gone: [] };
+  const gone: number[] = [];
+  const items = stored.map((item, index) => {
+    const selected = item.mode === 'listed' && item.productId ? products.find((p) => p.id === item.productId) ?? null : null;
+    if (item.mode === 'listed' && item.productId && !selected) gone.push(index + 1);
+    return {
+      ...newSaleItem(),
+      mode: item.mode,
+      selected,
+      title: item.title,
+      metal: item.metal,
+      gramWeight: item.gramWeight,
+      purity: item.purity,
+      price: selected || item.mode === 'unlisted' ? item.price : '',
+      photoUrl: item.photoUrl,
+      bullion: item.bullion === true && (item.mode === 'unlisted' || Boolean(selected)),
+    };
+  });
+  return { items, gone };
 }
 
 /** One line in the request body (`lib/in-store-sale.ts` → `normalizeSaleItems`). */

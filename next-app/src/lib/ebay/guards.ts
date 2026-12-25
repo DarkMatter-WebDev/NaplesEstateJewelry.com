@@ -37,3 +37,22 @@ export const EBAY_EXCLUDED_PRODUCT_IDS: ReadonlySet<string> = new Set([
 
 export const EBAY_EXCLUDED_REASON =
   'This item is not listed on eBay per owner decision.';
+
+export const KEPT_OFF_EBAY_LABEL = 'Off eBay';
+export const KEPT_OFF_EBAY_TOOLTIP = 'Kept off eBay on purpose.';
+
+/**
+ * Admin → Products (owner, 2026-12-25): a piece the owner keeps off eBay reads
+ * a calm "Off eBay" instead of the red "Error / Price failed" its refused
+ * pushes leave behind — so red always means a real problem.
+ *
+ * ⛔ Never while a listing exists there (`ebay_listing_id`): then the normal
+ * chips stay. Before the listings have loaded (`undefined`) it says nothing.
+ */
+export function isKeptOffEbay(
+  product: { id: string; confirm_availability?: boolean | null },
+  listing: { ebay_listing_id?: string | null } | null | undefined,
+): boolean {
+  if (!listing || listing.ebay_listing_id) return false;
+  return EBAY_EXCLUDED_PRODUCT_IDS.has(product.id) || product.confirm_availability === true;
+}
