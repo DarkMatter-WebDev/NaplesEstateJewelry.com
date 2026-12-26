@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { revalidatePath, revalidateTag } from 'next/cache';
+import { refreshPieces } from '@/lib/shop-refresh';
 import { requireAdmin } from '@/lib/admin-auth';
 import { createServiceClient } from '@/lib/supabase/service';
 import { scheduleProductStatusHooks } from '@/lib/product-status-hooks';
@@ -44,9 +44,7 @@ export async function PUT(req: Request) {
   const { error: writeError } = await service.from('products').update(result.patch).eq('id', productId);
   if (writeError) return NextResponse.json({ error: writeError.message }, { status: 500 });
 
-  revalidateTag('shop-catalog', { expire: 0 });
-  revalidatePath(`/shop/${productId}`);
-  revalidatePath(`/es/shop/${productId}`);
+  refreshPieces([productId]);
   scheduleProductStatusHooks([productId], { scanOutOfDate: true });
 
   return NextResponse.json({ success: true, patch: result.patch });

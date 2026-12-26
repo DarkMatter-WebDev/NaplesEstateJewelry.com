@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, ViewTransition } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { formatProductItemYear, inferProductJewelryType, isProductPurchasable, isProductSold, normalizeProductQuantity, normalizeProductStatus, productImagePaddingBackground, productImagePaddingForImage, productLengthSizeDisplay, productMetalVariantLabel, productStatusLabel, productSupportsLinkType, productWidthDisplay, type Product, type SpotData } from '@/types/product';
@@ -17,7 +17,8 @@ import { getMountedProductImageIndexes } from '@/lib/shop-card-images';
 import { getShopCardDots } from '@/lib/shop-card-dots';
 import { claimShopCardPhotoFocus, subscribeShopCardPhotoFocus } from '@/lib/shop-card-photo-focus';
 import { attachPhotoSwipe } from '@/lib/photo-swipe';
-import { armPhotoOpen, photoTravelName } from '@/lib/photo-travel';
+import { openPiece } from '@/lib/open-piece';
+import { usePieceHeadStart } from '@/hooks/usePieceHeadStart';
 import { AppIcon } from '@/components/AppIcon';
 
 /**
@@ -59,9 +60,6 @@ export default function ProductCard({
   // both of those would fight the finger, since a touch pointer also fires
   // pointerenter/pointerleave.
   const [isTouchCarousel, setIsTouchCarousel] = useState(false);
-  // This card's photo is growing into the item page (lib/photo-travel.ts). Named
-  // only for that trip, so nothing else animates.
-  const [travelling, setTravelling] = useState(false);
   const isEs = locale === 'es';
   const title = isEs && product.title_es ? product.title_es : product.title;
   const price = getStorefrontDisplayPrice(product, useLiveSpot(spotData), hideSoldItemPrices, locale);
@@ -278,12 +276,23 @@ export default function ProductCard({
   };
 
   const startPhotoTravel = (event: React.MouseEvent<HTMLAnchorElement>) => {
-    // A new tab or window is not a trip.
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    const photo = imageFrameRef.current?.querySelector<HTMLImageElement>('[data-card-photo] img');
-    const shown = photo?.complete && photo.naturalWidth > 0 ? photo.currentSrc : undefined;
-    if (activeImage && armPhotoOpen(product.id, shown)) setTravelling(true);
+    const frame = imageFrameRef.current?.querySelector<HTMLElement>('[data-card-photo]');
+    openPiece(event, {
+      id: product.id,
+      title,
+      image: thumb,
+      imagePadding: product.image_padding,
+      imagePaddingByImage: product.image_padding_by_image,
+      photos: images.length,
+    }, {
+      frame,
+      // The photo it is showing, not always the first (a swiped card).
+      photo: frame?.querySelectorAll('img')[mountedImageIndexes.indexOf(safeActiveImageIndex)],
+      price,
+      firstPhoto: safeActiveImageIndex === 0,
+    });
   };
+  const headStart = usePieceHeadStart(href);
 
   const imageDots = isModern ? getShopCardDots(images.length, safeActiveImageIndex) : [];
 
@@ -411,7 +420,6 @@ export default function ProductCard({
         )}
 
         {activeImage ? (
-          <ViewTransition name={travelling ? photoTravelName(product.id) : 'auto'} share={travelling ? 'card-photo' : 'none'} default="none">
           <Link
             href={href}
             prefetch={false}
@@ -420,6 +428,7 @@ export default function ProductCard({
             // The frame's own colour, so the travelling photo keeps its square.
             style={{ background: imageFrameBackground }}
             onClick={handleImageLinkClick}
+            {...headStart}
           >
             {mountedImageIndexes.map((index) => {
               const image = images[index];
@@ -444,7 +453,6 @@ export default function ProductCard({
               );
             })}
           </Link>
-          </ViewTransition>
         ) : (
           <div className="flex h-full w-full items-center justify-center text-[#735c00]/35">
             <AppIcon name="image"  style={{ fontSize: '2rem' }} aria-hidden="true" />
@@ -535,7 +543,7 @@ export default function ProductCard({
           {metalLabel}
         </span>
 
-        <Link href={href} prefetch={false} className="group/title" onClick={startPhotoTravel}>
+        <Link href={href} prefetch={false} className="group/title" onClick={startPhotoTravel} {...headStart}>
           <h3
             className="hover-underline-grow font-bold text-[0.98rem] leading-snug mt-0.5 line-clamp-3"
             style={{

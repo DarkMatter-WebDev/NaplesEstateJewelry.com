@@ -2,6 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
+import PieceLink from '@/components/shop/PieceLink';
 import { useWishlist, type WishlistItem } from '@/context/WishlistContext';
 import type { CartItem } from '@/context/CartContext';
 import CartButton from '@/components/shop/CartButton';
@@ -150,7 +151,7 @@ function DrawerItem({
   spot: SpotData | null;
   hideSoldItemPrices: boolean;
 }) {
-  const { remove } = useWishlist();
+  const { remove, closeDrawer } = useWishlist();
   const title = isEs && item.title_es ? item.title_es : item.title;
   const isSold = isProductSold(item.status);
   const lockedPrice = getProductSoldPriceLock(item);
@@ -193,10 +194,14 @@ function DrawerItem({
   };
 
   return (
-    <div className="flex gap-3 items-start pb-3 border-b" style={{ borderColor: BORDER }}>
+    <div data-piece="" className="flex gap-3 items-start pb-3 border-b" style={{ borderColor: BORDER }}>
       {/* Thumbnail */}
-      <Link
+      <PieceLink
         href={`${prefix}/shop/${item.id}`}
+        piece={{ id: item.id, title, image, imagePadding: item.image_padding }}
+        overPanel
+        onOpen={closeDrawer}
+        data-piece-photo=""
         className="relative flex-shrink-0 w-14 h-14 overflow-hidden"
         style={{ background: imageFrameBackground }}
       >
@@ -224,22 +229,25 @@ function DrawerItem({
             </span>
           </div>
         )}
-      </Link>
+      </PieceLink>
 
       {/* Info */}
       <div className="flex-1 min-w-0 flex flex-col gap-1">
-        <Link
+        <PieceLink
           href={`${prefix}/shop/${item.id}`}
+          piece={{ id: item.id, title, image, imagePadding: item.image_padding }}
+          overPanel
+          onOpen={closeDrawer}
           className="hover-underline-grow text-xs font-bold leading-snug line-clamp-2"
           style={{ color: 'var(--color-on-surface)', fontFamily: 'var(--font-headline)' }}
         >
           {title}
-        </Link>
+        </PieceLink>
         <p
           className="text-[0.6rem] font-bold uppercase tracking-wide"
           style={{ color: GOLD, fontFamily: 'var(--font-label)' }}
         >
-          <RollingPrice text={priceLabel} />
+          <span data-piece-price=""><RollingPrice text={priceLabel} /></span>
         </p>
         {drop != null && (
           <p className="text-xs font-bold" style={{ color: '#12633f' }}>

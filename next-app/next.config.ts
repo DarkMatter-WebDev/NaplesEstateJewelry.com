@@ -1,3 +1,4 @@
+import { SHOP_LIST_CDN_HEADERS, SHOP_LIST_SOURCES } from './src/lib/shop-list-cdn';
 import type { NextConfig } from 'next';
 import createNextIntlPlugin from 'next-intl/plugin';
 
@@ -83,6 +84,10 @@ const nextConfig: NextConfig = {
     // Nothing was served, but the deploy cannot pass with the cache on. The
     // dev cache (`.next/dev/…`) is unaffected and never leaves this machine.
     turbopackFileSystemCacheForBuild: false,
+    // Keep OFF (2026-12-25 (18)). On (Next's default) a server that wakes up loads
+    // the code of all 312 pages and routes before its first answer: 6 to 7 s live.
+    // Off, each page's code loads the first time that page is asked for.
+    preloadEntriesOnStart: false,
   },
   // The Instagram card renders its type with Satori, which needs the actual
   // font bytes at runtime. Nothing imports these files, so tracing cannot infer
@@ -121,6 +126,7 @@ const nextConfig: NextConfig = {
         source: '/:path*',
         headers: [...SECURITY_HEADERS],
       },
+      ...SHOP_LIST_SOURCES.map((source) => ({ source, headers: SHOP_LIST_CDN_HEADERS })),
       {
         source: '/api/metal-prices',
         headers: [

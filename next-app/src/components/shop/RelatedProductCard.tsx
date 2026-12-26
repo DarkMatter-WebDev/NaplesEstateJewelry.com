@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 import Image from 'next/image';
-import Link from 'next/link';
+import PieceLink from '@/components/shop/PieceLink';
 import { LiveItemPrice } from '@/components/shop/LivePrices';
 import { pricedFields } from '@/lib/pricing';
 import { normalizeLegacyLocalImageUrl } from '@/lib/image-url';
@@ -165,15 +165,24 @@ export function RelatedProductCard({
     });
   }
   return (
-    <Link
+    <PieceLink
       href={`${prefix}/shop/${item.id}`}
+      data-piece=""
+      piece={{
+        id: item.id,
+        title,
+        image,
+        imagePadding: item.image_padding,
+        imagePaddingByImage: item.image_padding_by_image,
+        photos: item.images?.length,
+      }}
       // `product-light-surface`: the card paints its own light background, so
       // on a dark product page it has to restore the light text tokens or it
       // inherits near-white type onto white.
       className="related-product-card product-light-surface group flex flex-col gap-2 rounded-2xl border p-3 transition-shadow hover:shadow-[0_14px_38px_rgba(38,28,6,0.10)]"
       style={{ borderColor: 'var(--color-outline-variant)', background: 'var(--color-surface-container-lowest)' }}
     >
-      <span className="relative block aspect-square w-full overflow-hidden rounded-xl" style={{ background: frameBackground }}>
+      <span data-piece-photo="" className="relative block aspect-square w-full overflow-hidden rounded-xl" style={{ background: frameBackground }}>
         <Image
           src={image}
           alt={title}
@@ -210,9 +219,9 @@ export function RelatedProductCard({
           ))}
         </span>
       </span>
-      <span className="related-product-price">
+      <span data-piece-price="" className="related-product-price">
         <LiveItemPrice product={pricedFields(item)} initialSpot={spotData} locale={locale} />
       </span>
-    </Link>
+    </PieceLink>
   );
 }

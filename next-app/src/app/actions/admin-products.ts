@@ -1,6 +1,6 @@
 'use server';
 
-import { revalidateTag, revalidatePath } from 'next/cache';
+import { refreshPieces } from '@/lib/shop-refresh';
 import { createServiceClient } from '@/lib/supabase/service';
 import { requireAdmin } from '@/lib/admin-auth';
 import { scheduleProductStatusHooks } from '@/lib/product-status-hooks';
@@ -158,11 +158,7 @@ export async function adminRevalidateProducts(ids: string[]): Promise<void> {
   const { error: authError } = await requireAdmin();
   if (authError) return;
 
-  revalidateTag('shop-catalog', { expire: 0 });
-  for (const id of ids) {
-    revalidatePath(`/shop/${id}`);
-    revalidatePath(`/es/shop/${id}`);
-  }
+  refreshPieces(ids);
   // Phase 2: auto-delist/relist piggybacks on this existing chokepoint (every
   // products-write path already calls this) rather than a new "where do
   // status changes happen" audit — see etsy-sync-plan/03-sync-lifecycle.md
@@ -183,11 +179,6 @@ export async function adminRevalidateProduct(id: string): Promise<void> {
   const { error: authError } = await requireAdmin();
   if (authError) return;
 
-  // { expire: 0 } forces immediate expiration — 'max' uses stale-while-revalidate,
-  // which would show the old status once more before ever refreshing.
-  revalidateTag('shop-catalog', { expire: 0 });
-  // localePrefix is 'as-needed': default locale (en) has no prefix.
-  revalidatePath(`/shop/${id}`);
-  revalidatePath(`/es/shop/${id}`);
+  refreshPieces([id]);
   scheduleProductStatusHooks([id], { scanOutOfDate: true });
 }

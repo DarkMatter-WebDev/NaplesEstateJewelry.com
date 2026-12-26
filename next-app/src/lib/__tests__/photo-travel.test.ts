@@ -13,6 +13,7 @@ import {
   travelBackToShop,
   wasOpenedFromShop,
 } from '@/lib/photo-travel';
+import { PHOTO_ZOOM_MS } from '@/lib/photo-opening';
 
 // Card photo ⇄ item page (owner, 2026-12-25). What matters: nothing moves unless a
 // tap armed it, and every case that cannot move still changes the page.
@@ -55,13 +56,13 @@ describe('arming', () => {
     expect(isPhotoTravelArrival('/shop')).toBe(false);
   });
 
-  it('never arms with reduce motion on, or without browser support', () => {
+  // Every tap must answer at once (2026-12-25 (13)); with reduce motion it fades instead of zooming.
+  it('opens with reduce motion on, or without view transitions', () => {
     reduceMotion = true;
-    expect(armPhotoOpen('ring-42')).toBe(false);
-    reduceMotion = false;
+    expect(armPhotoOpen('ring-42')).toBe(true);
     vi.stubGlobal('document', { documentElement: { dataset: {}, style: {} } });
-    expect(armPhotoOpen('ring-42')).toBe(false);
-    expect(isPhotoTravelArrival('/shop/ring-42')).toBe(false);
+    expect(armPhotoOpen('ring-42')).toBe(true);
+    expect(isPhotoTravelArrival('/shop/ring-42')).toBe(true);
   });
 
   it('forgets a trip whose page never came', () => {
@@ -104,9 +105,14 @@ describe('Back to Shop', () => {
   });
 });
 
-it('the approved 0.7 s, and both ends of the trip share one class', () => {
+it('the approved 0.7 s, both ways', () => {
+  const css = readFileSync(join(process.cwd(), 'src/app/globals.css'), 'utf8');
+  expect(css).toMatch(/::view-transition-group\(\.card-photo\) \{\s*animation-duration: 0\.7s;/);
+  expect(PHOTO_ZOOM_MS).toBe(700);
+});
+
+it('the zoom loads the very file the item page shows', () => {
   const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf8');
-  expect(read('src/app/globals.css')).toMatch(/::view-transition-group\(\.card-photo\) \{\s*animation-duration: 0\.7s;/);
-  expect(read('src/components/shop/ProductCard.tsx')).toContain("'card-photo' : 'none'");
-  expect(read('src/components/shop/ProductImageGallery.tsx')).toContain("'card-photo' : 'none'");
+  expect(read('src/lib/open-piece.ts')).toContain('sizes: PRODUCT_PHOTO_SIZES');
+  expect(read('src/components/shop/ProductImageGallery.tsx')).toContain('sizes={PRODUCT_PHOTO_SIZES}');
 });

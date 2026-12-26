@@ -2,6 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
+import PieceLink from '@/components/shop/PieceLink';
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import type { FormEvent, ReactNode } from 'react';
@@ -453,7 +454,7 @@ function OrderDetailsDialog({
                 const imageSnapshot = normalizeLegacyLocalImageUrl(item.image_snapshot);
                 const rowContent = (
                   <>
-                  <div className="account-order-item-image">
+                  <div data-piece-photo="" className="account-order-item-image">
                     {imageSnapshot ? (
                       <Image
                         src={imageSnapshot}
@@ -486,9 +487,17 @@ function OrderDetailsDialog({
                 );
 
                 return productHref ? (
-                  <Link key={item.id} href={productHref} className="account-order-item account-order-item-link">
+                  <PieceLink
+                    key={item.id}
+                    href={productHref}
+                    data-piece=""
+                    // No price: the order's is what was paid, not what the page says now.
+                    piece={{ id: item.product_id!, title: item.title_snapshot, image: imageSnapshot }}
+                    onOpen={onClose}
+                    className="account-order-item account-order-item-link"
+                  >
                     {rowContent}
-                  </Link>
+                  </PieceLink>
                 ) : (
                   <div key={item.id} className="account-order-item">
                     {rowContent}
@@ -818,16 +827,16 @@ function WishlistTab({ locale }: { locale: string }) {
             const title = isEs && item.title_es ? item.title_es : item.title;
             const imageFrameBackground = productImagePaddingBackground(item.image_padding);
             return (
-              <article key={item.id} className="account-wishlist-card">
-                <Link href={`${prefix}/shop/${item.id}`} className="account-wishlist-image" style={{ background: imageFrameBackground }}>
+              <article key={item.id} data-piece="" className="account-wishlist-card">
+                <PieceLink href={`${prefix}/shop/${item.id}`} piece={{ id: item.id, title, image: item.image, imagePadding: item.image_padding }} data-piece-photo="" className="account-wishlist-image" style={{ background: imageFrameBackground }}>
                   {item.image ? (
                     <Image src={item.image} alt={title} fill sizes="180px" className="object-contain" unoptimized={item.image.startsWith('/assets/')} />
                   ) : (
                     <AppIcon name="photo_camera"  aria-hidden="true" />
                   )}
-                </Link>
+                </PieceLink>
                 <div>
-                  <Link href={`${prefix}/shop/${item.id}`}>{title}</Link>
+                  <PieceLink href={`${prefix}/shop/${item.id}`} piece={{ id: item.id, title, image: item.image, imagePadding: item.image_padding }}>{title}</PieceLink>
                   <span>
                     {hideSoldItemPrices && isProductSold(item.status)
                       ? (isEs ? 'Vendido' : 'Sold')

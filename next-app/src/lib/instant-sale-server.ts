@@ -1,6 +1,6 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { revalidatePath, revalidateTag } from 'next/cache';
+import { refreshPieces } from '@/lib/shop-refresh';
 import { finalizePaidOrder } from '@/lib/order-finalize';
 import { scheduleProductStatusHooks } from '@/lib/product-status-hooks';
 import { getProductImages, getProductMetal, getProductWeight } from '@/lib/sales';
@@ -223,11 +223,7 @@ export async function recordOfflinePayment(
     .eq('id', input.orderId);
   if (stampError) console.error('instant sale stamp error:', stampError);
 
-  revalidateTag('shop-catalog', { expire: 0 });
-  for (const id of input.listedIds) {
-    revalidatePath(`/shop/${id}`);
-    revalidatePath(`/es/shop/${id}`);
-  }
+  refreshPieces(input.listedIds);
   // Ends the eBay/Etsy listings and mirrors the sold flip to Deep Field —
   // the same hook a web sale schedules.
   if (input.listedIds.length > 0) scheduleProductStatusHooks(input.listedIds);

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { revalidateTag } from 'next/cache';
+import { refreshPieces } from '@/lib/shop-refresh';
 import { createServiceClient } from '@/lib/supabase/service';
 import { verifyPayPalWebhook } from '@/lib/paypal';
 import { finalizePaidOrder, notifyItemConflict } from '@/lib/order-finalize';
@@ -440,11 +440,13 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Processing failed.' }, { status: 500 });
   }
 
-  // Capture/denial/refund all change product availability — refresh the gallery.
-  // { expire: 0 } forces immediate expiration (see capture-order/route.ts for why
-  // 'max' stale-while-revalidate semantics leave the sold item visible once more).
+  // Capture/denial/refund all change product availability: clear the pieces' saved
+  // pages and the shop lists at once, so a sold item is never shown once more.
   if (eventType.startsWith('PAYMENT.CAPTURE') || eventType.startsWith('PAYMENT.AUTHORIZATION')) {
-    revalidateTag('shop-catalog', { expire: 0 });
+    const { data: orderItems } = internalOrderId
+      ? await service.from('order_items').select('product_id').eq('order_id', internalOrderId)
+      : { data: null };
+    refreshPieces((orderItems ?? []).map((item) => item.product_id));
   }
 
   const { data: processedEvent, error: processedError } = await service

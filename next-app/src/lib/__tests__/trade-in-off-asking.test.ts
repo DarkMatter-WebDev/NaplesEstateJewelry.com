@@ -21,7 +21,7 @@ describe('trade-in off the asking price — wiring', () => {
   });
 
   it('the product page reads both new columns (and degrades without them)', () => {
-    const page = read('src', 'app', '[locale]', 'shop', '[id]', 'page.tsx');
+    const page = read('src', 'app', '[locale]', 'shop', '[id]', 'product-page.tsx');
     // In the select list AND the optional list (plus the narrow fallback's own list).
     expect(page.match(/'special_price_override_discount_percent',/g)?.length).toBeGreaterThanOrEqual(2);
     expect(page.match(/'special_price_override_discount_amount',/g)?.length).toBeGreaterThanOrEqual(2);
@@ -47,7 +47,7 @@ describe('trade-in off the asking price — wiring', () => {
   it('before the SQL runs, only the two new columns are dropped — never offers, quantity or other overrides', () => {
     const shell = read('src', 'components', 'admin', 'AdminShell.tsx');
     expect(shell.match(/isMissingOffAskingColumnError\(error\)\s*\? withoutOffAskingColumns\(payload\)/g)?.length).toBe(2);
-    const page = read('src', 'app', '[locale]', 'shop', '[id]', 'page.tsx');
+    const page = read('src', 'app', '[locale]', 'shop', '[id]', 'product-page.tsx');
     expect(page).toContain('.select(PRODUCT_DETAIL_COLUMNS_WITHOUT_OFF_ASKING)');
     expect(page.indexOf('isMissingOffAskingColumnError(result.error)')).toBeLessThan(page.indexOf('isMissingOptionalColumnError(result.error)'));
   });

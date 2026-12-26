@@ -3,6 +3,7 @@ import { createServerClient } from '@supabase/ssr';
 import { type NextRequest, NextResponse } from 'next/server';
 import { routing } from './i18n/routing';
 import { resolveDefaultLocalePrefixRedirect, resolveLegacyRedirect } from './lib/legacy-redirects';
+import { perVisitPath } from '@/lib/per-visit-pages';
 import { isMagnetPath, MAGNET_SCAN_ROUTE } from './lib/magnet-redirect';
 import { MAGNET_LANDING_LIVE, MAGNET_LANDING_PATH } from './lib/magnet-landing';
 
@@ -150,9 +151,19 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(url, 308);
   }
 
+  // `?returnTo=` on an item and `?item=` on Contact: a per-visit twin of the saved page.
+  const perVisit = perVisitPath(pathname, request.nextUrl.searchParams);
+  if (perVisit && perVisit.startsWith('/es/')) {
+    const url = request.nextUrl.clone();
+    url.pathname = perVisit;
+    const headers = new Headers(request.headers);
+    headers.set(NEXT_INTL_LOCALE_HEADER, 'es');
+    return NextResponse.rewrite(url, { request: { headers } });
+  }
+
   if (!pathname.startsWith('/en') && !pathname.startsWith('/es')) {
     const url = request.nextUrl.clone();
-    url.pathname = `/en${pathname === '/' ? '' : pathname}`;
+    url.pathname = `/en${pathname === '/' ? '' : perVisit ?? pathname}`;
 
     const headers = new Headers(request.headers);
     headers.set(INTERNAL_LOCALE_HEADER, 'en');

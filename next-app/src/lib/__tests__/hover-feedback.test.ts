@@ -50,7 +50,7 @@ describe('attached where the audit found nothing', () => {
   }
 
   it('product page trade-in line: both phone links and both "How it works" links', () => {
-    const product = read('src', 'app', '[locale]', 'shop', '[id]', 'page.tsx');
+    const product = read('src', 'app', '[locale]', 'shop', '[id]', 'product-page.tsx');
     expect(product.match(/<a href="tel:2394048505" className="hover-link"/g)?.length).toBe(2);
     expect(product.match(/'\/trade-in'\} className="hover-link"/g)?.length).toBe(2);
   });

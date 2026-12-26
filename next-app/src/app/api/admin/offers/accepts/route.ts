@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { revalidatePath, revalidateTag } from 'next/cache';
+import { refreshPieces } from '@/lib/shop-refresh';
 import { requireAdmin } from '@/lib/admin-auth';
 import { createServiceClient } from '@/lib/supabase/service';
 import { parseBulkAcceptsOffers } from '@/lib/offers';
@@ -32,10 +32,6 @@ export async function POST(req: Request) {
 
   const productIds = (data ?? []).map((row) => String(row.id));
   // The button lives on each item's page — refresh those and the shop.
-  revalidateTag('shop-catalog', { expire: 0 });
-  for (const id of productIds) {
-    revalidatePath(`/shop/${id}`);
-    revalidatePath(`/es/shop/${id}`);
-  }
+  refreshPieces(productIds);
   return NextResponse.json({ ok: true, enabled: parsed.enabled, updated: productIds.length, productIds });
 }

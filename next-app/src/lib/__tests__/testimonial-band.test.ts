@@ -16,7 +16,7 @@ describe('reviews band (homepage + product pages)', () => {
     expect(section).toContain('<TestimonialMarqueeBand durationSeconds={durationSeconds}>');
     expect(section).not.toContain('testimonial-grid');
     expect(section).not.toMatch(/variant\?:|variant ===|variant = '/);
-    expect(read('src', 'app', '[locale]', 'shop', '[id]', 'page.tsx')).toContain('<TestimonialsSection locale={locale} compact />');
+    expect(read('src', 'app', '[locale]', 'shop', '[id]', 'product-page.tsx')).toContain('<TestimonialsSection locale={locale} compact />');
     expect(read('src', 'app', '[locale]', '(home)', 'page.tsx')).toContain('<TestimonialsSection locale={locale} />');
     expect(css).not.toMatch(/\.testimonial-grid\s*\{/);
   });

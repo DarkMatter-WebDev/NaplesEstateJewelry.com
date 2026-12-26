@@ -22,6 +22,31 @@ const DISPLAY_COUNT = 4;
 // Columns and the card itself live in RelatedProductCard.tsx, shared with the
 // Recently Viewed row (2026-12-20).
 
+/**
+ * The pool for one metal category. Read fresh: the item page around it is saved
+ * (2026-12-25 (16)), and `refreshPieces` has it rebuilt after a sale, so a saved
+ * pool could only put a sold piece back in. One extra row: the piece being
+ * viewed is in the pool and drops out below.
+ */
+const loadCandidates = async (category: string): Promise<Product[]> => {
+    const supabase = createPublicClient();
+    const query = (columns: string) => supabase
+      .from('products')
+      .select(columns)
+      .eq('status', 'available')
+      .eq('category', category)
+      .order('id')
+      .limit(CANDIDATE_LIMIT + 1);
+
+    const primary = await query(RELATED_COLUMNS);
+    const missingWidthColumn = Boolean(primary.error?.message?.toLowerCase().includes('width_mm'));
+    const result = missingWidthColumn ? await query(RELATED_COLUMNS_WITHOUT_WIDTH) : primary;
+    if (result.error) throw new Error(result.error.message);
+    return ((result.data ?? []) as unknown as Product[]).map(
+      (row) => (missingWidthColumn ? { ...row, width_mm: null } : row),
+    );
+};
+
 type Props = {
   current: Product;
   spotData: SpotData | null;
@@ -31,27 +56,9 @@ type Props = {
 export default async function RelatedProductsStrip({ current, spotData, locale }: Props) {
   const isEs = locale === 'es';
 
-  const supabase = createPublicClient();
-  const query = (columns: string) => supabase
-    .from('products')
-    .select(columns)
-    .eq('status', 'available')
-    .eq('category', current.category)
-    .neq('id', current.id)
-    .order('id')
-    .limit(CANDIDATE_LIMIT);
-
-  const primary = await query(RELATED_COLUMNS);
-  const missingWidthColumn = Boolean(primary.error?.message?.toLowerCase().includes('width_mm'));
-  const fallback = missingWidthColumn ? await query(RELATED_COLUMNS_WITHOUT_WIDTH) : null;
-  const result = fallback ?? primary;
-
   // A merchandising strip must never break the product page.
-  if (result.error || !result.data || result.data.length === 0) return null;
-
-  const rows = (result.data as unknown as Product[]).map(
-    (row) => (missingWidthColumn ? { ...row, width_mm: null } : row),
-  );
+  const pool = await loadCandidates(current.category).catch(() => [] as Product[]);
+  const rows = pool.filter((row) => row.id !== current.id).slice(0, CANDIDATE_LIMIT);
   const candidates = rows.filter(hasCardImage);
 
   // Same inferred type first (a bracelet suggests bracelets), then the rest

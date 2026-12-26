@@ -3,7 +3,78 @@
 
 > Entries from 2026-12-13 on. Older ones are word for word in the monthly files listed at the end.
 
-## 2026-12-25 (12) — 💍 No flicker when a shop photo opens into its page — 🟡 STAGED, needs a push; no SQL, no env vars
+## 2026-12-25 (18) — ⚡ A server that wakes up no longer loads the whole site first — 🟡 STAGED, needs a push; no SQL, no env vars
+
+- **Owner:** "Yes, do whatever will speed it up".
+- **Before (live):** a route that does nothing took 5.9 to 6.9 s on 10 of 12 first requests, 0.1 to 0.3 s awake.
+- **Now:** `experimental.preloadEntriesOnStart: false` in `next.config.ts`; each page's code loads the first time it is asked for.
+- **Measured here** (built site started the Netlify way, 4 runs each): first answer 1.5 s → 0.72 s, memory 186 → 150 MB; first `/shop` about 50 ms more. The rest of the start is Next itself (our own code is a small part).
+- **Checks:** all 312 entries load, 25 pages opened at once on a fresh server, no 5xx, same status twice; vitest 264 files / 3162 tests, lint 0 errors, build ✅.
+- **Not checked:** the live gain (only after the push).
+- **To reverse:** remove that line.
+
+## 2026-12-25 (17) — ⚡ Shop gallery: Netlify keeps a copy of every view — 🟡 STAGED, needs a push; no SQL, no env vars
+
+- **Owner:** asked whether Home to Shop still feels slow, then "Yes" to saved gallery copies.
+- **Before (live, 2026-12-25):** 0.3 to 0.5 s with the server awake, about 7 s asleep; ten views at once: 7 of 10 took 6.7 to 7.3 s.
+- **Now:** `lib/shop-list-cdn.ts` (used by `next.config.ts`) tells Netlify to keep each `/shop` and `/es/shop` view, every `?…` combination apart, for a minute; after that the copy is still handed out at once and replaced behind (up to 7 days). The `shop-catalog` tag removes them all on a sale or edit. The page and its filters are unchanged.
+- **Also fixed:** a failed database read was saved as an empty shop for 5 minutes for everyone. Now it is never saved, and a list already known stays up.
+- **Checks:** Netlify's own header code run on these headers keeps all three; stand-in cache over 13 views, twice: 26 of 26 lists right; no other page carries the headers; pretend outage: 24 pieces before and during, a never-opened view recovers at once. vitest 264 files / 3161 tests, lint 0 errors, tsc 0, build ✅.
+- **Not checked:** Netlify itself (only possible after the push). A never-opened view opened during an outage can show empty for about a minute.
+- **To reverse:** remove the `SHOP_LIST_SOURCES` line from `next.config.ts`.
+
+## 2026-12-25 (16) — ⚡ Item pages, Contact and Free Evaluation load ready-made — 🟡 STAGED, needs a push; no SQL, no env vars
+
+- **Owner:** "dig deeper into how to speed up the item page load on those slow loads. There must be a better way than the visit timer?"
+- **Before:** built on the server for every visit (`no-store` live), because each read its own `?…` address part. Measured live 2026-12-25 with the server awake: tiny request 0.27 to 0.30 s, item page 1.2 to 2.3 s. A keep-awake visit was tested and dropped: it does not help.
+- **Now:** all three are saved pages (`force-static`; items refresh every 5 minutes at most, on a visit). `?returnTo=` (Back to Orders / Admin) goes through the proxy (`lib/per-visit-pages.ts`) to `shop/[id]/return/page.tsx`, and `/contact?item=` to `contact/item/page.tsx`, both built per visit. The address in the browser does not change. The page bodies moved to `shop/[id]/product-page.tsx` and `contact/contact-page.tsx`.
+- **Sales and edits:** `lib/shop-refresh.ts` is the one place that clears saved pages. The old `revalidatePath('/shop/<id>')` calls never matched English pages (the proxy serves `/en/shop/<id>`); replaced at every sale, hold, release, refund, edit, video and settings step, the PayPal webhook included. Other item pages (You Might Also Like) open instantly and are rebuilt behind.
+- **Old prices:** an open page asks for the current price at once when it is old. Gold/silver-priced item pages (English) are also opened twice a day (10:00 and 22:00 UTC) by the existing offers sweep (`lib/saved-price-refresh.ts`), so Google does not read an old one.
+- **A database hiccup** now keeps the last good page (or a 500 if there is none), never a saved "not found".
+- **Changed on purpose:** a hidden piece opens only from a "Back to…" link while signed in, no longer from its bare address. `?submitted=1` on the two forms was dropped (nothing linked to it).
+- **Checks:** local production build, database stand-in that refuses writes: saved pages answer in 8 to 17 ms; pretend sale shows Sold on the first open in EN and ES; hidden pieces 404 with and without `returnTo` when signed out; outage gives no 404; a page made to look 9 hours old corrected $158 to $197 in about 1.6 s. Headless Chrome 390 and 1280, EN + ES: no errors, no sideways scroll, zoom, Back and "Back to Orders" fine. vitest 263 files / 3157 tests, lint 0 errors, tsc 0, build ✅.
+- **Not checked:** the live speed and a real sale on Netlify (after the push); a hidden piece while signed in; the twice-a-day refresh itself.
+- **To reverse:** restore `searchParams` in the three `page.tsx` files and remove `force-static`; keep `lib/shop-refresh.ts`.
+
+## 2026-12-25 (15) — 👆 The photo zoom, everywhere a piece opens — 🟡 STAGED, needs a push; no SQL, no env vars
+
+- **Owner:** "Apply the zoom to all other places a piece opens somewhat slowly".
+- **Before:** only shop cards zoomed; everywhere else a tap showed only the gold bar.
+- **Now zooming too:** list view (photo and name), You Might Also Like, Recently Viewed, Just In, Saved panel, cart panel, checkout summary, account Saved list, past orders, homepage slideshow.
+- **How:** one opener `src/lib/open-piece.ts` and one link `src/components/shop/PieceLink.tsx` (row marked `data-piece`, `data-piece-photo`, `data-piece-price`); hover head start shared in `src/hooks/usePieceHeadStart.ts`. `ProductCard` uses the same opener.
+- **Also changed:** the Saved and cart panels and the past-order pop-up now CLOSE when a piece in them is tapped (they stayed open over the page). A slideshow card opens inside the site instead of a full reload. List view: Back to Shop shrinks the photo into its row.
+- **No zoom, on purpose:** the piece already on screen (its own row in the cart just closes the panel); a row with no saved photo; text links back from the offer and availability pages.
+- **Checks:** production build filmed in headless Chrome on a slowed connection at 390 and 1280 (Just In, list name at 390 only): first drawn 0.01 to 0.03 s after the tap, photo exactly on the page's own at hand-over, no page errors. Also: piece to piece three times and browser Back, Home tapped while waiting, reduce motion, list view returns to the same spot. Account Saved list checked in the owner's Chrome on localhost. vitest 262 files / 3149 tests, lint 0 errors, tsc 0, build exit 0.
+- **Not checked:** a real iPhone / Safari; a past order that has a photo (the owner's one order has none, it opened normally).
+- **To reverse:** swap `PieceLink` back to `Link` in the row concerned; for the slideshow remove `onOpen` in `HomeHero.tsx`.
+
+## 2026-12-25 (14) — ⚡ Item pages load about three times faster — 🟡 STAGED, needs a push; no SQL, no env vars
+
+- **Owner:** first loads feel slow, the second is quick; "look into if we can fix the slow loading".
+- **Found:** item pages were slow on EVERY open, first or not (live: 0.66 to 1.1 s on repeats). `shop/[id]/page.tsx` read the piece, then settings + video, then the trade-in default, then the related pieces: four database trips in a row.
+- **Now:** everything is asked for at once (`Promise.all` at the top of `ProductDetailPage`). The "You Might Also Like" pool is saved 5 minutes under the `shop-catalog` tag (`RelatedProductsStrip.tsx` `loadCandidates`), so any edit or sale that refreshes the shop grid refreshes it too. The piece itself (price, availability) is still read live every time.
+- **Measured, local production build, 18 loads of 3 pieces:** middle 624 ms before, 201 ms after (fastest 560 → 171). Expect less on the live server's own timings until checked there.
+- **Not a page fault:** a new server copy waking up. `/contact` alone 0.13 to 0.17 s, up to 0.8 s when ten requests arrive together. Home → Shop for a brand-new visitor: loading screen 0.03 to 0.36 s after the click; one 1.6 s reading was not seen again.
+- **Left alone:** Admin → Follow-ups (2.9 s, one reading): opening it runs the reconcile that queues emails.
+- **Checks:** 14 pieces (4 sold, some Spanish) word for word the same as production; unknown piece still 404; vitest 3146 pass, lint 0 errors, tsc 0, build exit 0 (642 pages).
+- **To reverse:** put the reads back one after another in `page.tsx` and the query back inside `RelatedProductsStrip`.
+
+## 2026-12-25 (13) — 👆 A tapped shop card zooms at once — 🟡 STAGED, needs a push; no SQL, no env vars
+
+- **Owner:** after a tap "there is a pause", the gold bar is hard to see, "it almost seems like the page is broken". Mockup 1, option A (zoom right away) with a head start: "Yes".
+- **Before:** nothing but the 2px gold bar moved until the item page arrived: 0.9 to 1.6 s on the live shop (three pieces, fast and slower connection), nearly all of it the server preparing the page.
+- **After:** the card's photo starts growing about 0.02 s after the tap, into its place on the item page, still 0.7 s. The name and price show with it; soft moving bars hold the rest until the page arrives. The big photo starts loading at the tap.
+- **Head start, mouse only:** a page starts loading when the cursor rests on its card for 0.12 s. Click to page on a local build: about 0.9 s with no hover, 0.2 to 0.3 s after 0.7 s of hovering, under 0.1 s after 1.5 s. A page loaded early can be up to 5 minutes old; checkout still checks price and stock. Tried on touch and dropped: no gain, and every scroll that began on a card would load a page.
+- **If the page does not come:** another link, Back, or 15 s puts the shop back. No connection at the tap = the browser's own page, as before.
+- **Reduce motion** (the owner's desk Chrome): the same screen fades in instead of zooming.
+- **Also:** a card swiped to its second photo zooms that photo (it jumped back to the first).
+- **Files:** new `lib/photo-opening.ts`, `lib/product-page-theme.ts`; changed `ProductCard.tsx`, `ProductImageGallery.tsx`, `CrossFadeImage.tsx`, `lib/photo-travel.ts` + test, `shop/[id]/page.tsx`, `globals.css` (`.photo-opening`).
+- **Checks:** production build filmed in headless Chrome at 390 and 1280 on a slowed connection: photo and name do not move at the hand-over. Also 320 in Spanish, a swiped card, Home and Back tapped while waiting, scrolling as the page lands, reduce motion, offline, Back to Shop twice (same scroll spot); no page errors. vitest 261 files / 3146 tests; tsc 0; lint 0 errors (4 old `<img>` warnings); build exit 0, 642 pages.
+- **Not checked:** Safari / a real iPhone; the 15 s limit; a dark-background piece. At tablet width a piece whose facts take two lines shows its name fading rather than still.
+- **Not included:** the shop's list view and the small rows (You Might Also Like, Recently Viewed, Just in) open as before.
+- **To reverse:** remove the `startPhotoOpening` call in `ProductCard.tsx`: the page then opens with no zoom. The older zoom (12) is in the copy pushed 12-25.
+
+## 2026-12-25 (12) — 💍 No flicker when a shop photo opens into its page — ✅ LIVE 12-25 (owner pushed; not checked by me on production)
 
 - **Owner:** opening a piece flickers between the pages; going back to the shop does not.
 - **Cause (filmed on the live site):** when the pages swapped, the big photo had not loaded, so the travelling photo faded out over an empty frame and back in (about 90 ms in). Going back lands on a card photo that is already loaded. Two smaller ones: the screen went almost blank white at about 290 ms, and the row of small photos jumped when the motion ended.

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { revalidatePath, revalidateTag } from 'next/cache';
+import { refreshAllPieces } from '@/lib/shop-refresh';
 import { requireAdmin } from '@/lib/admin-auth';
 import { createServiceClient } from '@/lib/supabase/service';
 import {
@@ -91,11 +91,8 @@ export async function PUT(req: Request) {
     }
 
     // The public storefront reads these; bust the cached shop-catalog read so
-    // list-view changes reflect immediately. Individual product pages are
-    // time-revalidated (ISR, ~5 min) like the spot-price values they show.
-    revalidateTag('shop-catalog', { expire: 0 });
-    revalidatePath('/shop/[id]', 'page');
-    revalidatePath('/es/shop/[id]', 'page');
+    // list-view changes reflect immediately, and every saved item page with it.
+    refreshAllPieces();
 
     const [visibility, specialPriceDefault] = await Promise.all([
       fetchShopVisibilitySettings(service),

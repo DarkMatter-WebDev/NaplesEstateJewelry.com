@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import Link from 'next/link';
+import PieceLink from '@/components/shop/PieceLink';
 import type { CartItem } from '@/context/CartContext';
 import { normalizeLegacyLocalImageUrl } from '@/lib/image-url';
 import {
@@ -460,27 +460,30 @@ function SummaryRow({
     : item.priceLabel;
   const lineTotal = unitPrice === null ? null : unitPrice * qty;
   return (
-    <div className={`flex gap-3 items-start ${expanded ? 'rounded-2xl border p-2 md:gap-3 md:p-2.5' : ''}`} style={expanded ? { borderColor: BORDER, background: 'rgba(255, 253, 248, 0.76)' } : undefined}>
-      <Link
+    <div data-piece="" className={`flex gap-3 items-start ${expanded ? 'rounded-2xl border p-2 md:gap-3 md:p-2.5' : ''}`} style={expanded ? { borderColor: BORDER, background: 'rgba(255, 253, 248, 0.76)' } : undefined}>
+      <PieceLink
         href={`${prefix}/shop/${item.id}`}
+        piece={{ id: item.id, title, image, imagePadding: item.image_padding }}
+        data-piece-photo=""
         className={`relative flex-shrink-0 overflow-hidden rounded-xl ${expanded ? 'h-16 w-16 md:h-20 md:w-20' : 'w-14 h-14'}`}
         style={{ background: imageFrameBackground }}
       >
         {image
           ? <Image src={image} alt={title} fill sizes={expanded ? '(max-width: 768px) 64px, 80px' : '56px'} className="object-contain" unoptimized={image.startsWith('/assets/')} />
           : <div className="w-full h-full flex items-center justify-center text-xs opacity-40">Photo</div>}
-      </Link>
+      </PieceLink>
       <div className="min-w-0 flex-1">
         <div className="min-w-0">
-          <Link
+          <PieceLink
             href={`${prefix}/shop/${item.id}`}
+            piece={{ id: item.id, title, image, imagePadding: item.image_padding }}
             className={`${expanded ? 'text-[0.8rem] md:text-sm line-clamp-2' : 'text-xs line-clamp-2'} hover-underline-grow font-bold leading-snug`}
             style={{ fontFamily: 'var(--font-headline)', color: 'var(--color-on-surface)' }}
           >
             {title}
-          </Link>
+          </PieceLink>
           <p className={`${expanded ? 'text-xs' : 'text-[0.68rem]'} flex-shrink-0 font-bold`} style={{ color: GOLD, fontFamily: 'var(--font-label)' }}>
-            {soldPriceHidden ? (isEs ? 'Vendido' : 'Sold') : unitPriceLabel}
+            <span data-piece-price="">{soldPriceHidden ? (isEs ? 'Vendido' : 'Sold') : unitPriceLabel}</span>
             {!soldPriceHidden && qty > 1 && lineTotal !== null && (
               <span style={{ color: 'var(--color-on-surface-variant)', fontWeight: 600 }}>
                 {' '}× {qty} = {formatCheckoutCurrency(lineTotal)}

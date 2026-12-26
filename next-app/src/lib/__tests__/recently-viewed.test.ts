@@ -40,7 +40,7 @@ describe('product page wiring', () => {
   const src = (file: string) => readFileSync(join(process.cwd(), 'src', file), 'utf8');
 
   it('Recently Viewed sits just above You Might Also Like and shows only pieces still for sale', () => {
-    const page = src('app/[locale]/shop/[id]/page.tsx');
+    const page = src('app/[locale]/shop/[id]/product-page.tsx');
     expect(page.indexOf('<RecentlyViewedStrip')).toBeGreaterThan(0);
     expect(page.indexOf('<RecentlyViewedStrip')).toBeLessThan(page.indexOf('<RelatedProductsStrip'));
     const strip = src('components/shop/RecentlyViewedStrip.tsx');
@@ -52,7 +52,7 @@ describe('product page wiring', () => {
     expect(src('components/shop/RelatedProductsStrip.tsx')).toContain('<RelatedProductCard');
     expect(src('components/shop/RecentlyViewedStrip.tsx')).toContain('<RelatedProductCard');
     const card = src('components/shop/RelatedProductCard.tsx');
-    expect(card).toContain('<span className="related-product-price">');
+    expect(card).toContain('className="related-product-price">');
     expect(card).not.toContain('text-xs font-bold');
     const css = src('app/globals.css');
     expect(css).toMatch(/\.related-product-price \{[^}]*margin-top: auto;[^}]*text-align: center;/);

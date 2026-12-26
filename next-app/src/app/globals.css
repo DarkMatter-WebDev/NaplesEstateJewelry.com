@@ -2314,9 +2314,9 @@ body:has([data-site-header]) .route-progress {
 }
 
 /* Card photo ⇄ item page (owner, 2026-12-25, "Build the 0.7 second one").
-   lib/photo-travel.ts decides WHEN: only a tap on a shop card, or Back to Shop,
-   ever starts a view transition on this site. The old page fades out first, the
-   new one fades in around the moving photo, the header stays still. */
+   Back to Shop is the only view transition on this site (lib/photo-travel.ts): the
+   old page fades out first, the new one fades in around the moving photo, the
+   header stays still. Opening is `.photo-opening` below. */
 [data-photo-travel] [data-site-header] { view-transition-name: site-header; }
 ::view-transition { background: #fff; pointer-events: none; }
 ::view-transition-group(.card-photo) {
@@ -2330,16 +2330,30 @@ body:has([data-site-header]) .route-progress {
 ::view-transition-new(site-header) { animation: none; }
 ::view-transition-old(root) { animation: photo-travel-out 0.32s ease both; }
 ::view-transition-new(root) { animation: photo-travel-in 0.45s ease 0.25s both; }
-/* Opening (2026-12-25 (12)): the two pages overlap, so the screen never goes blank white
-   in between; the shop is mostly gone before the item's words are readable, so they
-   never sit on top of each other. Back to Shop keeps the two steps above. */
-[data-photo-travel="open"]::view-transition-old(root) { animation: photo-travel-out 0.3s ease-out both; }
-[data-photo-travel="open"]::view-transition-new(root) { animation: photo-travel-in 0.42s ease-in-out 0.1s both; }
 @keyframes photo-travel-out { to { opacity: 0; } }
 @keyframes photo-travel-in { from { opacity: 0; } }
+/* A tapped card opens at once (owner, 2026-12-25 (13)). lib/photo-opening.ts draws this
+   over the shop until the item page arrives. Under the header (z-50) and its gold bar,
+   above everything else on the page. */
+.photo-opening { position: fixed; inset: 0; z-index: 49; overflow: hidden; touch-action: none; overscroll-behavior: contain; }
+/* The photo has a layer of its own, so it can leave a side panel (z-50) that is sliding away. */
+.photo-opening-flight { pointer-events: none; }
+.photo-opening-flight[data-over-panel] { z-index: 61; }
+.photo-opening-cover { position: absolute; inset: 0; overflow: hidden; }
+.photo-opening-photo { position: absolute; transform-origin: 0 0; will-change: transform; overflow: hidden; }
+.photo-opening-photo > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: center; }
+.photo-opening-bar {
+  max-width: 100%;
+  border-radius: 6px;
+  background: linear-gradient(100deg, #ece8dc 35%, #f8f5ec 50%, #ece8dc 65%) 0 0 / 300% 100%;
+  animation: photo-opening-shimmer 1.2s linear infinite;
+}
+.product-page-dark .photo-opening-bar { background-image: linear-gradient(100deg, #2a2a28 35%, #3a3935 50%, #2a2a28 65%); }
+@keyframes photo-opening-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .photo-opening-bar { animation: none; } }
 /* The dark title label on hover is not part of the picture the photo leaves. */
 [data-photo-travel] .modern-card-hover-title { display: none; }
-[data-photo-landing] > :not(a) { animation: photo-travel-in 0.2s ease 0.62s both; }
+[data-photo-landing]:not(.shop-list-row) > :not(a) { animation: photo-travel-in 0.2s ease 0.62s both; }
 /* The card is a moving target while off-screen cards are only estimated. */
 [data-photo-travel="back"] .shop-product-grid > article { content-visibility: visible; }
 

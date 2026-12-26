@@ -10,10 +10,39 @@
 > [`archive/DECISIONS-before-2026-11.md`](archive/DECISIONS-before-2026-11.md) and **still apply**: before changing an
 > area, find its title in the index at the end and read that entry.
 
+## The shop gallery is copied by Netlify, not saved by Next (2026-12-25 (17))
+
+- ⛔ Never split a saved `/shop` from the filtered one: Next keeps the filter panel, open drawer and card glide only while the route stays the same.
+- ⛔ `Netlify-Vary: query` stays whole; never a list of filter names (a forgotten one shows the wrong pieces). ⛔ Nothing about the visitor in the gallery's HTML.
+
+## Item pages are saved ready-made (2026-12-25 (16))
+
+- ⛔ `shop/[id]`, `/contact` and `/free-evaluation` never read `searchParams`, cookies or headers: one read rebuilds the page for every shopper. A link that needs its `?…` part gets a per-visit twin in `lib/per-visit-pages.ts`.
+- ⛔ Any code that changes a piece calls `refreshPieces([ids])` (`lib/shop-refresh.ts`), a shop-wide setting `refreshAllPieces()`. Never `revalidatePath('/shop/…')`: it does not match English pages, and a sold piece would stay for sale. Guarded by `saved-pages.test.ts`.
+- `fetchCache = 'default-no-store'` on the item page stays: without it a cleared page can be rebuilt from a saved old row.
+- ⛔ No keep-awake visits: measured, they do not make item pages faster.
+
+## Every link that opens a piece is a PieceLink (2026-12-25 (15))
+
+- A new row, strip or panel that opens a piece uses `PieceLink` (or `openPiece` for a link it does not own), never a plain `Link`, so it answers the tap the same way. In a panel or pop-up pass `onOpen` to close it, and `overPanel` for a side panel.
+- Never start the zoom for the page already open: nothing would arrive to end it (`isPieceOpen`).
+
+## Item page reads go out together (2026-12-25 (14))
+
+- A new read on `shop/[id]/page.tsx` that needs only the id joins the `Promise.all` at the top; never a lone `await` further down (each one adds a full database trip to every open). A read in that list must fall back on its own, never reject.
+- The piece itself is never saved between visitors: price and availability stay live.
+
+## A tap on a shop card answers at once (2026-12-25 (13))
+
+- The item page takes about a second, so the tap itself draws the opening screen (`lib/photo-opening.ts`): plain DOM on `<body>`, never React state, so it does not wait for the shop grid to redraw.
+- ⛔ The screen reuses the item page's own layout classes. Change the top of `shop/[id]/page.tsx` (trail, Back row, photo, thumbnails, facts, name) and `drawPage` must change with it, or the photo and name shift at the hand-over.
+- ⛔ Loading ahead is for the mouse only. On touch it gained nothing and would load a page for every scroll that starts on a card.
+- Reduce motion still gets the screen, as a fade: feedback is information, not decoration.
+
 ## A travelling photo must land on a picture that is already loaded (2026-12-25 (12))
 
 - ⛔ Never let the item page's frame be empty when the motion starts: the card's own file (`currentSrc`) is shown under the big photo until that one is decoded. Asking for any other size would be a new download, and the flicker comes back.
-- Opening overlaps the two pages; going back keeps "old out, then new in", which the owner likes.
+- (Replaced by (13): opening no longer swaps the two pages.) Going back keeps "old out, then new in", which the owner likes.
 
 ## Small touches: what each one must not do (2026-12-25 (11))
 

@@ -14,7 +14,7 @@
 // Or pass items yourself to bypass the Supabase fetch entirely:
 //   <Carousel items={myItems} showPrice bg="#ffffff" />
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import Image from "next/image";
 import styles from "./Carousel.module.css";
 import {
@@ -34,6 +34,8 @@ import {
 type Props = {
   /** Provide items directly to bypass the Supabase fetch. */
   items?: CarouselItem[];
+  /** Runs on a tap of a card's link, before the browser follows it. */
+  onOpen?: (event: MouseEvent<HTMLAnchorElement>, item: CarouselItem) => void;
   /** Force the price caption on/off. If omitted, uses the saved setting. */
   showPrice?: boolean;
   /** Force the background color. If omitted, uses the saved setting. */
@@ -127,6 +129,7 @@ const PRELOAD_ARM_DELAY_MS = 1500;
 
 export function Carousel({
   items,
+  onOpen,
   showPrice,
   bg,
   spin = 32,
@@ -595,6 +598,7 @@ export function Carousel({
               href={item.href}
               className={`${styles.card} ${styles.link}`}
               style={cardStyle}
+              onClick={onOpen ? (event) => onOpen(event, item) : undefined}
               onPointerDown={() => {
                 const ring = ringRef.current;
                 if (ring) ring.style.animationPlayState = "paused";

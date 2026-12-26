@@ -1,17 +1,16 @@
 // Card photo grows into the product page (owner, 2026-12-25, card-photo mockup 1
 // → "Build the 0.7 second one"). Tapping a card photo or title in the shop grows
 // that photo into its place on the item page; Back to Shop shrinks it back into
-// its card. The browser's own view transition does the drawing; the look and the
-// 0.7 s live in globals.css, "Card photo".
+// its card.
 //
-// Opening runs through React's <ViewTransition> (the shop stays usable until the
-// item page arrives). Going back runs here, because React never animates a step
-// back in the history; that step needs no fetch, so nothing has to wait.
+// Opening is drawn by lib/photo-opening.ts, from the tap itself; this file only
+// remembers the trip (which item, which picture). Going back runs here, through the
+// browser's own view transition (look and 0.7 s: globals.css, "Card photo"); that
+// step needs no fetch, so nothing has to wait.
 //
-// Nothing on the site moves unless one of those two taps ARMED it here: a card
-// only carries the shared name while its own trip is on. Every other page change
-// (menus, filters, the browser's Back) stays exactly as it was.
-// Reduce motion, or a browser without view transitions = never armed.
+// Nothing on the site moves unless one of those two taps ARMED it here. Every other
+// page change (menus, filters, the browser's Back) stays exactly as it was.
+// Reduce motion, or a browser without view transitions = Back is never armed.
 
 export type PhotoTravelDirection = 'open' | 'back';
 
@@ -48,12 +47,10 @@ function canTravel() {
 }
 
 function arm(productId: string, direction: PhotoTravelDirection) {
-  if (!canTravel()) return false;
+  if (typeof document === 'undefined' || (direction === 'back' && !canTravel())) return false;
   travel = { productId, direction, at: Date.now() };
   document.documentElement.dataset.photoTravel = direction;
-  // Named by hand, or React decides the page around the photo "did not change" and
-  // drops its fade (react-dom commitAfterMutationEffects).
-  document.documentElement.style.viewTransitionName = 'root';
+  if (direction === 'back') document.documentElement.style.viewTransitionName = 'root';
   return true;
 }
 

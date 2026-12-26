@@ -188,7 +188,7 @@ describe('wiring guards', () => {
   });
 
   it('the item page swaps Add to Cart for Check Availability, and its column degrades alone', () => {
-    const page = read('src/app/[locale]/shop/[id]/page.tsx');
+    const page = read('src/app/[locale]/shop/[id]/product-page.tsx');
     expect(page).toContain('const checkFirst = p.confirm_availability === true;');
     expect(page).toContain('/availability/${encodeURIComponent(p.id)}');
     expect(page).toContain('No payment needed to ask.');
@@ -230,12 +230,12 @@ describe('wiring guards', () => {
     expect(card).toContain('shop-card-status-inquire');
     const row = read('src/components/shop/ProductListRow.tsx');
     expect(row).toMatch(/product\.confirm_availability === true\s*\? \(isEs \? 'Consultar' : 'Inquire'\)/);
-    const page = read('src/app/[locale]/shop/[id]/page.tsx');
+    const page = read('src/app/[locale]/shop/[id]/product-page.tsx');
     expect(page).toContain("? checkFirst ? (isEs ? 'Consultar' : 'Inquire') : (isEs ? 'Disponible' : 'Available')");
   });
 
   it('the item page drops its separate Inquire button for a ticked piece', () => {
-    const page = read('src/app/[locale]/shop/[id]/page.tsx');
+    const page = read('src/app/[locale]/shop/[id]/product-page.tsx');
     expect(page).toContain("product-cta-grid mt-3${checkFirst ? ' product-cta-grid-check' : ''}");
     expect(page).toMatch(/\{!checkFirst && \(\s*<Link href=\{`\$\{contactHref\}\?item=/);
     const css = read('src/app/globals.css');

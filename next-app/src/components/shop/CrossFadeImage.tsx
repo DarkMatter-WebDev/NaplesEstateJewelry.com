@@ -11,6 +11,9 @@ import {
   settleCrossFadeLayers,
 } from '@/lib/cross-fade-layers';
 
+/** The item page's big photo. A tapped shop card asks for the same file (lib/photo-opening.ts). */
+export const PRODUCT_PHOTO_SIZES = '(max-width: 768px) 100vw, 50vw';
+
 /** Matches `.cross-fade-image-layer` in globals.css (plus a little slack). */
 const FADE_MS = 420;
 

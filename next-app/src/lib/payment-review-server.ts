@@ -1,5 +1,5 @@
 import 'server-only';
-import { revalidateTag } from 'next/cache';
+import { refreshPieces } from '@/lib/shop-refresh';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   authorizePayPalOrder,
@@ -565,9 +565,9 @@ export async function holdApprovedOrder(
   }).eq('id', orderId);
   await logPaymentEvent(service, orderId, 'risk_scored', SYSTEM_ACTOR, { level: risk.level, score: risk.score });
 
-  revalidateTag('shop-catalog', { expire: 0 });
   const { data: items } = await service.from('order_items').select('product_id').eq('order_id', orderId);
   const productIds = (items ?? []).map((item) => item.product_id).filter((id): id is string => Boolean(id));
+  refreshPieces(productIds);
   // The held pieces read Sold / quantity 0 now → eBay + Etsy take them down.
   scheduleProductStatusHooks(productIds);
 
@@ -709,7 +709,8 @@ export async function approveHeldOrder(service: Service, orderId: string, actor:
 
   // Today's receipt ("Order confirmed") + the owner's new-order email.
   await finalizePaidOrder(service, orderId);
-  revalidateTag('shop-catalog', { expire: 0 });
+  const { data: soldItems } = await service.from('order_items').select('product_id').eq('order_id', orderId);
+  refreshPieces((soldItems ?? []).map((item) => item.product_id));
   return { ok: true, message: `Captured ${captureId}. The receipt is on its way to the buyer.` };
 }
 
@@ -718,9 +719,9 @@ export async function approveHeldOrder(service: Service, orderId: string, actor:
 // ---------------------------------------------------------------------------
 
 async function afterRelease(service: Service, orderId: string, emailBuyer: boolean): Promise<void> {
-  revalidateTag('shop-catalog', { expire: 0 });
   const { data: items } = await service.from('order_items').select('product_id').eq('order_id', orderId);
   const productIds = (items ?? []).map((item) => item.product_id).filter((id): id is string => Boolean(id));
+  refreshPieces(productIds);
   // Back to Available → the eBay/Etsy hooks relist what THEY took down.
   scheduleProductStatusHooks(productIds);
   if (emailBuyer) await sendBuyerReviewEmail(service, orderId, 'cancelled');

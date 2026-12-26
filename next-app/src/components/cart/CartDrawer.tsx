@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import PieceLink from '@/components/shop/PieceLink';
 import RollingPrice from '@/components/shop/RollingPrice';
 import { useRouter } from 'next/navigation';
 import { startRouteProgress } from '@/components/layout/RouteProgressBar';
@@ -327,7 +328,7 @@ function CartView({
       <div className="px-4 py-4 flex flex-col gap-3">
         <StockAlertBanner alerts={stockAlerts} isEs={isEs} onDismiss={onDismissAlerts} />
         {items.map((item) => (
-          <CartItemRow key={item.id} item={item} isEs={isEs} prefix={prefix} hideSoldItemPrices={hideSoldItemPrices} onRemove={() => onRemove(item.id)} onSetQuantity={(qty) => onSetQuantity(item.id, qty)} quotedUnitPrice={quotedUnitPrice(item.id)} />
+          <CartItemRow onOpen={onClose} key={item.id} item={item} isEs={isEs} prefix={prefix} hideSoldItemPrices={hideSoldItemPrices} onRemove={() => onRemove(item.id)} onSetQuantity={(qty) => onSetQuantity(item.id, qty)} quotedUnitPrice={quotedUnitPrice(item.id)} />
         ))}
       </div>
 
@@ -433,7 +434,7 @@ function CartView({
   );
 }
 
-function CartItemRow({ item, isEs, prefix, hideSoldItemPrices, onRemove, onSetQuantity, quotedUnitPrice = null }: { item: CartItem; isEs: boolean; prefix: string; hideSoldItemPrices: boolean; onRemove: () => void; onSetQuantity: (quantity: number) => void; quotedUnitPrice?: number | null }) {
+function CartItemRow({ item, onOpen, isEs, prefix, hideSoldItemPrices, onRemove, onSetQuantity, quotedUnitPrice = null }: { item: CartItem; onOpen: () => void; isEs: boolean; prefix: string; hideSoldItemPrices: boolean; onRemove: () => void; onSetQuantity: (quantity: number) => void; quotedUnitPrice?: number | null }) {
   const title = isEs && item.title_es ? item.title_es : item.title;
   const description = (isEs && item.description_es ? item.description_es : item.description) ?? item.public_notes ?? null;
   const imageFrameBackground = productImagePaddingBackground(item.image_padding);
@@ -448,19 +449,19 @@ function CartItemRow({ item, isEs, prefix, hideSoldItemPrices, onRemove, onSetQu
   const unitPriceLabel = quotedUnitPrice != null ? formatCheckoutCurrency(quotedUnitPrice) : item.priceLabel;
   const lineTotal = unitPrice === null ? null : unitPrice * qty;
   return (
-      <div className="flex gap-3 items-start border p-3" style={{ borderColor: BORDER, background: 'rgba(255, 255, 255, 0.74)' }}>
-      <Link href={`${prefix}/shop/${item.id}`} className="relative flex-shrink-0 w-16 h-16 min-[380px]:h-20 min-[380px]:w-20 overflow-hidden" style={{ background: imageFrameBackground }}>
+      <div data-piece="" className="flex gap-3 items-start border p-3" style={{ borderColor: BORDER, background: 'rgba(255, 255, 255, 0.74)' }}>
+      <PieceLink href={`${prefix}/shop/${item.id}`} piece={{ id: item.id, title, image, imagePadding: item.image_padding }} overPanel onOpen={onOpen} data-piece-photo="" className="relative flex-shrink-0 w-16 h-16 min-[380px]:h-20 min-[380px]:w-20 overflow-hidden" style={{ background: imageFrameBackground }}>
         {image
           ? <Image src={image} alt={title} fill sizes="80px" className="object-contain" unoptimized={image.startsWith('/assets/')} />
           : <div className="w-full h-full flex items-center justify-center text-xl opacity-30">Photo</div>}
-      </Link>
+      </PieceLink>
       <div className="flex-1 min-w-0 flex flex-col gap-1">
-        <Link href={`${prefix}/shop/${item.id}`} className="hover-underline-grow text-sm font-bold leading-snug"
+        <PieceLink href={`${prefix}/shop/${item.id}`} piece={{ id: item.id, title, image, imagePadding: item.image_padding }} overPanel onOpen={onOpen} className="hover-underline-grow text-sm font-bold leading-snug"
           style={{ color: 'var(--color-on-surface)', fontFamily: 'var(--font-headline)' }}>
           {title}
-        </Link>
+        </PieceLink>
         <p className="text-xs font-bold uppercase tracking-wide" style={{ color: GOLD, fontFamily: 'var(--font-label)' }}>
-          <RollingPrice text={hidePrice ? (isEs ? 'Vendido' : 'Sold') : unitPriceLabel} />
+          <span data-piece-price=""><RollingPrice text={hidePrice ? (isEs ? 'Vendido' : 'Sold') : unitPriceLabel} /></span>
         </p>
         {itemDate && (
           <p className="text-[0.64rem] font-bold uppercase tracking-wide" style={{ color: 'var(--color-on-surface-variant)', fontFamily: 'var(--font-label)' }}>

@@ -21,7 +21,7 @@ describe('product sticky action bar (2026-12-21 (9))', () => {
   });
 
   it('the product page marks the main button grid (never the offer row) and renders the bar after the footer', () => {
-    const page = read('app/[locale]/shop/[id]/page.tsx');
+    const page = read('app/[locale]/shop/[id]/product-page.tsx');
     expect(page.match(/data-sticky-bar-anchor=""/g)?.length).toBe(2); // for-sale grid + sold pair
     expect(page).toContain('<div className="product-offer-row mt-2">');
     expect(page).toContain('<div className="product-cta-grid product-cta-grid-pair mt-3" data-sticky-bar-anchor="">');

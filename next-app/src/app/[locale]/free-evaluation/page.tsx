@@ -60,16 +60,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   });
 }
 
+/** Saved ready-made (2026-12-25 (16)). ⛔ Never read searchParams here: that rebuilt the page on every visit. */
+export const dynamic = 'force-static';
+
 interface Props {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ submitted?: string }>;
 }
 
-export default async function FreeEvaluationPage({ params, searchParams }: Props) {
+export default async function FreeEvaluationPage({ params }: Props) {
   const { locale } = await params;
-  const { submitted } = await searchParams;
   const isEs = locale === 'es';
-  const isSubmitted = submitted === '1';
   // Live showroom hours (admin-editable) — never hardcode days here.
   const hourSegments = hoursSegmentsCompact(await getStoreHours(), isEs);
   const googleReviews = await getGoogleReviews();
@@ -801,7 +801,7 @@ export default async function FreeEvaluationPage({ params, searchParams }: Props
                   : "Tell us what you have and the best time to reach you — we'll call you back. Photos are optional, and they give us a first look before you come in."}
               </p>
             </div>
-            <EvalForm locale={locale} submitted={isSubmitted} />
+            <EvalForm locale={locale} submitted={false} />
           </div>
         </section>
 

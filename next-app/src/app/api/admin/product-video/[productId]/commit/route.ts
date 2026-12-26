@@ -1,3 +1,4 @@
+import { refreshPieces } from '@/lib/shop-refresh';
 import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/admin-auth';
 import { deleteCloudflareVideo, getCloudflareVideo, normalizeCloudflareVideo } from '@/lib/cloudflare-stream';
@@ -21,6 +22,7 @@ export async function POST(request: Request, context: Context) {
       const { error } = await service.from('product_videos').delete().eq('product_id', productId);
       if (error) throw error;
       await markMarketplaceVideoOutOfDate(service, productId);
+      refreshPieces([productId]);
       return NextResponse.json({ committed: true, video: null });
     }
     if (!body.uploadId) return NextResponse.json({ error: 'uploadId is required.' }, { status: 400 });
@@ -52,6 +54,7 @@ export async function POST(request: Request, context: Context) {
     const { error: uploadError } = await service.from('product_video_uploads').update({ status: 'committed', committed_at: new Date().toISOString() }).eq('id', upload.id);
     if (uploadError) throw uploadError;
     await markMarketplaceVideoOutOfDate(service, productId);
+    refreshPieces([productId]);
     if (active && active.cloudflare_uid !== upload.cloudflare_uid) {
       try {
         await deleteCloudflareVideo(active.cloudflare_uid);

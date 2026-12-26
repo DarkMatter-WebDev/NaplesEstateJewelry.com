@@ -61,7 +61,7 @@ describe('meta checkout wiring', () => {
   it('only adds pieces that are still for sale, built like the product page', () => {
     expect(page).toContain('isProductPurchasable(product.status, product.quantity)');
     expect(page).toContain('productCartItem(product, price)');
-    expect(read('app', '[locale]', 'shop', '[id]', 'page.tsx')).toContain('productCartItem(p, price)');
+    expect(read('app', '[locale]', 'shop', '[id]', 'product-page.tsx')).toContain('productCartItem(p, price)');
   });
 
   it('never calls a piece sold when the read failed', () => {

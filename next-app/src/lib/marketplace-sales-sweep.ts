@@ -1,6 +1,6 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { revalidatePath, revalidateTag } from 'next/cache';
+import { refreshPieces } from '@/lib/shop-refresh';
 import { createServiceClient } from '@/lib/supabase/service';
 import {
   BACKFILL_DAYS,
@@ -233,9 +233,7 @@ async function backfillRecords(
 }
 
 function revalidateProduct(productId: string): void {
-  revalidateTag('shop-catalog', { expire: 0 });
-  revalidatePath(`/shop/${productId}`);
-  revalidatePath(`/es/shop/${productId}`);
+  refreshPieces([productId]);
 }
 
 /** After a product became SOLD through `channel`: close its own row, end it on the other channel, tell Deep Field. */

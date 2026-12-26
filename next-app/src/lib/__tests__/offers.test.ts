@@ -366,7 +366,7 @@ describe('PayPal: hold now, charge on accept', () => {
 
 describe('source guards', () => {
   it('the product page shows Make an Offer only on a purchasable item with the box ticked', () => {
-    const page = read('src', 'app', '[locale]', 'shop', '[id]', 'page.tsx');
+    const page = read('src', 'app', '[locale]', 'shop', '[id]', 'product-page.tsx');
     expect(page).toContain('{isPurchasable && p.accepts_offers === true && (');
     // accepts_offers stays in the optional-column list (Check Availability's
     // column joined it on 2026-11-05, with its own one-column fallback).
@@ -448,7 +448,7 @@ describe('source guards', () => {
     expect(route.indexOf('await requireAdmin()')).toBeGreaterThan(0);
     expect(route.indexOf('await requireAdmin()')).toBeLessThan(route.indexOf('createServiceClient()'));
     expect(route).toContain('.update({ accepts_offers: parsed.enabled })');
-    expect(route).toContain("revalidatePath(`/es/shop/${id}`);");
+    expect(route).toContain('refreshPieces(productIds);');
 
     const modal = read('src', 'components', 'admin', 'SelectedProductsActionsModal.tsx');
     expect(modal).toContain('title="Set all accept offers"');

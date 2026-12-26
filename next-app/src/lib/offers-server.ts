@@ -1,6 +1,6 @@
 import 'server-only';
 import { createHash, randomBytes } from 'node:crypto';
-import { revalidatePath, revalidateTag } from 'next/cache';
+import { refreshPieces } from '@/lib/shop-refresh';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { saveOrderLanguage } from '@/lib/order-language-server';
 import {
@@ -1426,9 +1426,7 @@ export async function acceptOffer(
     return { ok: true, offer: accepted, orderId, orderNumber, itemConflict: true };
   }
 
-  revalidateTag('shop-catalog', { expire: 0 });
-  revalidatePath(`/shop/${offer.product_id}`);
-  revalidatePath(`/es/shop/${offer.product_id}`);
+  refreshPieces([offer.product_id]);
   const { scheduleProductStatusHooks } = await import('@/lib/product-status-hooks');
   scheduleProductStatusHooks([offer.product_id]);
   const { finalizePaidOrder } = await import('@/lib/order-finalize');

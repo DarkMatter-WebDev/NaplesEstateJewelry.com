@@ -2,7 +2,8 @@
 
 import { useMemo } from 'react';
 import Image from 'next/image';
-import Link from 'next/link';
+import PieceLink from '@/components/shop/PieceLink';
+import type { PieceToOpen } from '@/lib/open-piece';
 import {
   formatProductItemYear,
   inferProductJewelryType,
@@ -61,6 +62,14 @@ export default function ProductListRow({ product, spotData, locale, hideSoldItem
   const thumbPadding = productImagePaddingForImage(product.image_padding, product.image_padding_by_image, thumb, 0);
   const imageFrameBackground = productImagePaddingBackground(thumbPadding);
   const href = locale === 'es' ? `/es/shop/${product.id}` : `/shop/${product.id}`;
+  const piece: PieceToOpen = {
+    id: product.id,
+    title,
+    image: thumb,
+    imagePadding: product.image_padding,
+    imagePaddingByImage: product.image_padding_by_image,
+    photos: images.length,
+  };
   const normalizedStatus = normalizeProductStatus(product.status);
   const isSold = isProductSold(product.status);
   const isSoldPriceHidden = isSold && hideSoldItemPrices;
@@ -115,8 +124,8 @@ export default function ProductListRow({ product, spotData, locale, hideSoldItem
   };
 
   return (
-    <article className="shop-list-row">
-      <Link href={href} prefetch={false} className="shop-list-thumb" style={{ background: imageFrameBackground }}>
+    <article className="shop-list-row" data-piece="">
+      <PieceLink href={href} piece={piece} prefetch={false} data-piece-photo="" data-card-photo={product.id} className="shop-list-thumb" style={{ background: imageFrameBackground }}>
         {thumb ? (
           <Image
             src={thumb}
@@ -131,7 +140,7 @@ export default function ProductListRow({ product, spotData, locale, hideSoldItem
         ) : (
           <AppIcon name="image" className="shop-list-thumb-placeholder" aria-hidden="true" />
         )}
-      </Link>
+      </PieceLink>
 
       <div className="shop-list-main">
         <div className="shop-list-metal-row">
@@ -153,9 +162,9 @@ export default function ProductListRow({ product, spotData, locale, hideSoldItem
           </span>
           <span className="shop-list-metal">{metalLabel}</span>
         </div>
-        <Link href={href} prefetch={false} className="shop-list-title-link">
+        <PieceLink href={href} piece={piece} prefetch={false} className="shop-list-title-link">
           <h3 className="shop-list-title hover-underline-grow">{title}</h3>
-        </Link>
+        </PieceLink>
         <div className="shop-list-meta">
           {(brand || linkTypeLabel) && (
             <span className={`shop-list-flag ${brand ? 'is-brand' : 'is-link'}`}>{brand || linkTypeLabel}</span>
@@ -202,7 +211,7 @@ export default function ProductListRow({ product, spotData, locale, hideSoldItem
       <div className="shop-list-aside">
         <div className="shop-list-price">
           <span className="shop-list-price-label">{isSoldPriceHidden ? (isEs ? 'Estado' : 'Status') : (isEs ? 'Tu precio' : 'Your price')}</span>
-          <span className="shop-list-price-value"><RollingPrice text={price} /></span>
+          <span className="shop-list-price-value" data-piece-price=""><RollingPrice text={price} /></span>
         </div>
         <div className="shop-list-actions">
           <WishlistButton item={wishlistItem} variant="icon" locale={locale} />

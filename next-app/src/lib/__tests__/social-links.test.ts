@@ -77,7 +77,7 @@ describe('where they appear', () => {
   it('Contact: under the showroom details, never above the message form', () => {
     const panel = read('src', 'components', 'contact', 'VisitUsPanel.tsx');
     expect(panel.indexOf('<SocialFollowTiles')).toBeGreaterThan(panel.indexOf('{phoneHoursLabel(isEs)}'));
-    const contact = read('src', 'app', '[locale]', 'contact', 'page.tsx');
+    const contact = read('src', 'app', '[locale]', 'contact', 'contact-page.tsx');
     expect(contact).not.toMatch(/SocialFollow/);
   });
 
@@ -116,6 +116,6 @@ describe('where they appear', () => {
     expect(panel).toMatch(/\{showFollow && \(\s*<SocialFollowTiles/);
     expect(panel).toContain("showFollow = true }: Props");
     expect(read('src', 'app', '[locale]', 'gold-silver-coins', 'page.tsx')).toContain('<VisitUsPanel locale={locale} showFollow={false} />');
-    expect(read('src', 'app', '[locale]', 'contact', 'page.tsx')).toContain('<VisitUsPanel locale={locale} />');
+    expect(read('src', 'app', '[locale]', 'contact', 'contact-page.tsx')).toContain('<VisitUsPanel locale={locale} />');
   });
 });

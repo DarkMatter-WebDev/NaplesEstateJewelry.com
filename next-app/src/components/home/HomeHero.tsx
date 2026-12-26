@@ -13,13 +13,16 @@
 // parallax. The overlay's light/dark text theme is derived by the stack from
 // each pane's solid color — nothing is reported outward from here anymore.
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { useRouter } from 'next/navigation';
 import { Carousel } from '../../../carousel/components/Carousel';
 import {
   type CarouselItem,
   type CarouselSettings,
 } from '../../../carousel/lib/carouselData';
 import { DEFAULT_BG } from '../../../carousel/lib/carouselConfig';
+import { startRouteProgress } from '@/components/layout/RouteProgressBar';
+import { openPiece } from '@/lib/open-piece';
 
 type Props = {
   locale: string;
@@ -69,6 +72,22 @@ export default function HomeHero({
   paused = false,
   onReady,
 }: Props) {
+  const router = useRouter();
+  // The card's photo zooms into the piece's page. That page must then open inside this
+  // one: the plain link is a full reload, which would wipe the zoom off the screen.
+  const openCard = (event: MouseEvent<HTMLAnchorElement>, item: CarouselItem) => {
+    const drawn = item.href && openPiece(event, {
+      id: item.id,
+      // The slideshow only has the English name, and a stored price that is not live.
+      title: locale === 'es' ? '' : item.name,
+      image: item.imageUrl,
+      imagePadding: item.bgColor,
+    }, { frame: event.currentTarget, photo: event.currentTarget.querySelector('img') });
+    if (!drawn || !item.href) return;
+    event.preventDefault();
+    startRouteProgress(item.href);
+    router.push(item.href);
+  };
   const sectionRef = useRef<HTMLElement>(null);
   const [heroReady, setHeroReady] = useState(false);
 
@@ -210,6 +229,7 @@ export default function HomeHero({
       <div className="home-carousel-theme">
         <Carousel
           items={localizedItems}
+          onOpen={openCard}
           showPrice={initialSettings.showPrice}
           bg={DEFAULT_BG}
           reverse={reverseSpin}

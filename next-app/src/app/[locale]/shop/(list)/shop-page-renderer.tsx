@@ -424,15 +424,21 @@ async function queryShopCatalog(filterKey: ShopCatalogFilterKey, columns: string
     errorMessage = fallback.error?.message ?? null;
   }
 
+  // Thrown, never returned: a returned failure was saved as an empty shop for 5
+  // minutes, for everyone. A throw keeps the last good list (2026-12-25 (17)).
+  if (errorMessage) throw new Error(errorMessage);
+
   return {
     products: (products ?? []) as unknown[],
-    errorMessage,
+    errorMessage: null as string | null,
     totalInventoryCount: totalInventoryResult.count ?? null,
     hideSoldItemPrices: visibility.hideSoldItemPrices,
   };
 }
 
-function loadShopCatalog(filterKey: ShopCatalogFilterKey, variant: 'full' | 'facet' = 'full') {
+type ShopCatalog = Awaited<ReturnType<typeof queryShopCatalog>>;
+
+function loadShopCatalog(filterKey: ShopCatalogFilterKey, variant: 'full' | 'facet' = 'full'): Promise<ShopCatalog> {
   const columns = variant === 'facet' ? SHOP_FACET_COLUMNS : SHOP_PRODUCT_COLUMNS;
   // The facet-only column set never includes item_year/quantity, so there is
   // nothing narrower to fall back to if a column is unexpectedly missing —
@@ -443,7 +449,12 @@ function loadShopCatalog(filterKey: ShopCatalogFilterKey, variant: 'full' | 'fac
     () => queryShopCatalog(filterKey, columns, columnsWithoutItemYear),
     ['shop-catalog', JSON.stringify(filterKey), variant],
     { revalidate: 300, tags: ['shop-catalog'] },
-  )();
+  )().catch((error: unknown): ShopCatalog => ({
+    products: [],
+    errorMessage: error instanceof Error ? error.message : 'The shop could not be read.',
+    totalInventoryCount: null,
+    hideSoldItemPrices: false,
+  }));
 }
 
 function parsePerPage(value: string | undefined): number {

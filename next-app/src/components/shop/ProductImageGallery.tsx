@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useCallback, useEffect, useLayoutEffect, useMemo, ViewTransition } from 'react';
+import { useState, useRef, useCallback, useEffect, useLayoutEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import Image from 'next/image';
 import { productImagePaddingBackground, productImagePaddingForImage, type ProductImagePaddingMap } from '@/types/product';
@@ -16,9 +16,10 @@ import {
 } from '@/lib/product-gallery-thumbnails';
 import { productThumbnailLoading } from '@/lib/storefront-image-loading';
 import { attachPhotoSwipe } from '@/lib/photo-swipe';
-import { clearPhotoTravel, markOpenedFromShop, PHOTO_TRAVEL_SETTLE_MS, photoTravelName, travellingPhoto } from '@/lib/photo-travel';
+import { clearPhotoTravel, markOpenedFromShop, PHOTO_TRAVEL_SETTLE_MS, travellingPhoto } from '@/lib/photo-travel';
 import { AppIcon } from '@/components/AppIcon';
-import CrossFadeImage from '@/components/shop/CrossFadeImage';
+import CrossFadeImage, { PRODUCT_PHOTO_SIZES } from '@/components/shop/CrossFadeImage';
+import { landPhotoOpening } from '@/lib/photo-opening';
 
 // The hover/touch magnifier was removed on 2026-08-04 (owner request) at every
 // viewport. Full-size viewing is the lightbox, which is what the main image's
@@ -563,6 +564,10 @@ export default function ProductImageGallery({ images, title, imagePadding = null
    * the region that steals a click meant for the lightbox.
    */
   const revealFrameRef = useRef<HTMLDivElement>(null);
+  // The tapped card's photo is on screen already (lib/photo-opening.ts): take it over.
+  useLayoutEffect(() => {
+    if (productId && revealFrameRef.current) landPhotoOpening(productId, revealFrameRef.current);
+  }, [productId]);
   // The card's own picture, under the big photo until that one is ready to draw.
   const [standIn, setStandIn] = useState(() => (productId ? travellingPhoto(productId) : null));
   useEffect(() => {
@@ -760,7 +765,6 @@ export default function ProductImageGallery({ images, title, imagePadding = null
       {/* The remaining pointer handlers are the MOUSE edge-bar reveal only; the
           swipe is bound natively in an effect above, because React's pointer
           events cannot preventDefault a scroll. */}
-      <ViewTransition name={productId ? photoTravelName(productId) : 'auto'} share={productId ? 'card-photo' : 'none'} default="none">
       <div
         ref={revealFrameRef}
         onPointerMove={handleFramePointerMove}
@@ -792,7 +796,7 @@ export default function ProductImageGallery({ images, title, imagePadding = null
           <CrossFadeImage
             src={current}
             alt={title}
-            sizes="(max-width: 768px) 100vw, 50vw"
+            sizes={PRODUCT_PHOTO_SIZES}
             priority
             preload={neighbourImages}
           />
@@ -826,7 +830,6 @@ export default function ProductImageGallery({ images, title, imagePadding = null
         )}
 
       </div>
-      </ViewTransition>
 
       {/* Thumbnails */}
       {hasMultipleMedia && (

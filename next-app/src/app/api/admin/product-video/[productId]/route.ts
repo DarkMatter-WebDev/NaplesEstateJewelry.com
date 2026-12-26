@@ -1,3 +1,4 @@
+import { refreshPieces } from '@/lib/shop-refresh';
 import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/admin-auth';
 import { deleteCloudflareVideo, getCloudflareVideo, normalizeCloudflareVideo } from '@/lib/cloudflare-stream';
@@ -55,6 +56,7 @@ export async function DELETE(request: Request, context: Context) {
     await deleteCloudflareVideo(active.cloudflare_uid);
     const { error } = await service.from('product_videos').delete().eq('product_id', productId);
     if (error) throw error;
+    refreshPieces([productId]);
     return NextResponse.json({ deleted: true });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : 'Cloudflare did not accept the video delete.' }, { status: 502 });

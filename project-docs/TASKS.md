@@ -19,7 +19,19 @@ Owner asked 2026-12-20 (after the (10)–(20) push) to note these for a later se
 4. **✅ built, LIVE 12-25 (10):** "Today" button on admin Products, closed at first with a red number flag; no SQL. ⛔ never starts open, no dollars for Bought. After the push: look at it once on the iPhone.
 5. **✅ built, LIVE 12-25 (11): the list is finished.** Share link, rolling counts, "lower since you saved it", no-match page, profit in the admin-only box, Mark replied.
 
-**🟡 2026-12-25 (12), needs a push:** no flicker when a shop photo opens into its page. ◻ After the push, on the iPhone: open several pieces from the shop; the photo stays solid and the page never goes white. 📅 Look again 2026-12-28 with the filter-reflow check-up.
+**🟡 2026-12-25 (17), needs a push:** ⚡ Netlify keeps a copy of each shop gallery view. ◻ Right after the push, live: second open of `/shop` is a hit in `Cache-Status`; Gold, Silver, Rings, page 2, list view and Spanish each show their own pieces; `/en/shop` still redirects; after the owner saves any item, the next `/shop` is new (the `shop-catalog` tag works). 
+
+**🟡 2026-12-25 (18), needs a push:** ⚡ `preloadEntriesOnStart: false`. ◻ After the push and a quiet spell, repeat the burst: 12 requests at once to `/api/checkout/quote` (GET, 405); before = 5.9 to 6.9 s on 10 of 12.
+
+**◻ Server locations and plans, looked up 2026-12-25, owner decides.** Supabase = us-west-2 (Oregon), compute Nano, 78% memory; the Supabase page prices Micro the same as Nano ($0.01344/hour). Netlify functions = N. Virginia (`iad`, seen in the dashboard), so every database read crosses the country; region can only be changed on Pro ($20/month, 3,000 credits; now Personal, $9, 1,000). Nothing on Netlify keeps a Next.js server awake: "Netlify Server" does not take Next.js and also stops after 5 idle minutes. ◻ A page whose piece does not exist took 11 s here while the price service could not be reached from this PC (10 s connect timeout): look at a shorter limit.
+
+**🟡 2026-12-25 (16), needs a push:** ⚡ item pages, Contact and Free Evaluation load ready-made. ◻ After the push: time first opens live (before: 1.2 to 2.3 s) and check `Cache-Status` shows a hit. ◻ At the next real sale: the item page says Sold on the very next open, in English. ◻ 2026-12-27: `offers sweep` answer after 10:00 UTC carries `pagesRefreshed`. ◻ The shop list: see (17). 📅 Netlify credits: 916 left on 2026-12-25 for the period to 2027-01-17 at about 64 a day; auto recharge off = all sites pause at 0. Look again 2027-01-02.
+
+**🟡 2026-12-25 (15), needs a push:** 👆 the zoom everywhere a piece opens. ◻ After the push, on the iPhone: tap a piece in the homepage slideshow, the cart, Saved, You Might Also Like and the list view. 📅 Look again 2026-12-28 with (13).
+
+**🟡 2026-12-25 (14), needs a push:** ⚡ item pages ask for everything at once. ◻ After the push, time a few live item pages (before: 0.66 to 1.1 s). ◻ Offered, waiting on the owner: instant placeholders in the admin menu.
+
+**🟡 2026-12-25 (13), needs a push:** a tapped shop card zooms at once. ◻ After the push, on the iPhone: tap several pieces; the photo moves right away, and the name and photo stay still when the page fills in. Also tap one, then Home straight away. 📅 Look again 2026-12-28 with the filter-reflow check-up.
 
 **✅ All LIVE 12-25, three SQL files run, checked on production.** Left for the owner on the iPhone: photo swipe (7), photo growing into the page (8), Tell me when with your own email (9), Today (10), Share and Mark replied (11).
 

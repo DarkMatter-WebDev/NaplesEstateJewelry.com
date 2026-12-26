@@ -222,14 +222,15 @@ written; the figure simply is not stable.**
 generation phase**. It is not the number of pages emitted, and it moves on its
 own:
 
-- `shop/[id]/page.tsx:187` runs `generateStaticParams()` over every product with
+- `shop/[id]/page.tsx` runs `generateStaticParams()` over every product with
   status `available` **or** `sold`, two entries per product. The generation
   phase therefore **scales with the catalog**, and adding or permanently
   removing a product shifts the counter without any code change. (Marking an
   item *sold* does not — `sold` is in that filter, which is why a 2-product
   sale once left the counter unmoved while the sitemap dropped by 2.)
-- None of those product pages are actually prerendered. `/[locale]/shop/[id]`
-  builds as **ƒ dynamic**, because the page decides visibility from the session.
+- Since 2026-12-25 (16) those product pages ARE prerendered and saved (● in the
+  build). Only `shop/[id]/return` (`?returnTo=` links) is **ƒ dynamic**. Clearing
+  them: `src/lib/shop-refresh.ts`, the single source of truth.
 
 ⛔ **Do not treat that line as an invariant, and do not "correct" it to a fixed
 number.** Measure it if you want, but a delta is not by itself a defect.

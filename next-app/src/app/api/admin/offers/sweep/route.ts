@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase/service';
 import { sweepOffers } from '@/lib/offers-server';
+import { isSavedPriceRefreshTime, refreshSavedPrices } from '@/lib/saved-price-refresh';
 
 /**
  * 15-minute offers sweep (pg_cron `nej-offers-sweep`, supabase/make-offer-2026-10.sql):
@@ -21,7 +22,15 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
   }
   try {
-    return NextResponse.json(await sweepOffers(createServiceClient()));
+    const service = createServiceClient();
+    const summary = await sweepOffers(service);
+    if (!isSavedPriceRefreshTime(new Date())) return NextResponse.json(summary);
+    // Twice a day, after the offers are done; a failure here never fails the sweep.
+    const pagesRefreshed = await refreshSavedPrices(service).catch((error) => {
+      console.error('[saved-price-refresh]', error);
+      return 0;
+    });
+    return NextResponse.json({ ...summary, pagesRefreshed });
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : 'Offers sweep failed.' },
