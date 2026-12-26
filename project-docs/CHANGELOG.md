@@ -3,8 +3,22 @@
 
 > Entries from 2026-12-13 on. Older ones are word for word in the monthly files listed at the end.
 
-## 2026-12-25 (19) — ⚡ Ready-made pages are no longer thrown away after a deploy — 🟡 STAGED, needs a push; no SQL, no env vars
+## 2026-12-25 (20) — 🌙 "Gold market closed · Price updates paused" instead of a countdown — 🟡 STAGED, SQL + push needed
 
+- **Owner:** the countdown kept running on Christmas Day; show a placeholder when the market is closed, plus "updates paused, will resume". Mockup 3 → "Yes. Build it".
+- **Before:** the countdown always ran. gold-api.com gives a new time every 30 s even when closed (20 reads in 10 minutes on 12-25: 20 times, one price).
+- **Now:** closed = the regular hours (Friday 5 PM to Sunday 6 PM ET, and 5 to 6 PM Mon-Thu), or gold AND silver unmoved for 10 minutes (holidays, early closings; no reopening time shown). `/spot-prices`: moon + "Metals market closed" and "Price updates are paused and resume Sunday at 6 PM ET." Item pages: "Gold market closed / Price updates paused · Resume Sun 6 PM" (Silver on silver pieces). Tap note: "Gold market closed · Updates paused". EN + ES. The countdown returns by itself when a price moves.
+- **While closed** open pages ask every 5 minutes, not every 30 to 60 s. Prices, checkout, eBay and Etsy: unchanged.
+- **Also fixed:** the tap note is kept inside a phone screen (the longer one was cut off on the left).
+- **Also fixed (owner, 12-26):** `/spot-prices` prices stay on one line: they shrink a little below 375 px (24 → 20.5 px at 320) and use the 30 px size only from 1024 px (upright tablets broke too). Fits up to $12,888.88. To reverse: the price `dd` was `mt-1 text-2xl … md:text-3xl`.
+- **Code:** `lib/metals-market.ts` (rules + words), `lib/metals-market-server.ts`, `/api/metal-prices` (`market`), `live-spot.ts`, `SpotCountdown.tsx`, `PriceUpdateTicker.tsx`, `LivePrices.tsx`, `SpotRefreshPill.tsx`. SQL `supabase/metals-market-closed-2026-12.sql` adds `spot_last_known.changed_at`.
+- **Checks:** built site with a pretend feed, in a browser at 320, 375, 390 and 1280, EN + ES: closed, reopening today, holiday, price moves → countdown back; nothing clipped, no console errors. vitest 265 files / 3175 tests, lint 0 errors (4 old warnings), build ✅.
+- **Not checked:** the SQL itself (no local Postgres); the real feed on an open market (does gold or silver always move within 10 minutes?); the regular hours are general knowledge, not looked up.
+- **To reverse:** remove the two `withMetalsMarket` calls on the pages and the one in `/api/metal-prices`; the column can stay.
+
+## 2026-12-25 (19) — ⚡ Ready-made pages are no longer thrown away after a deploy — ✅ LIVE (checked 2026-12-25)
+
+- **Live result:** 30 of 30 unopened pieces (EN + ES) came from the saved copy, middle time about 0.3 s, slowest 1.1 s (before: 14 of 16 rebuilt, 0.9 to 1.7 s). Wake burst of 12: 0.2 to 1.2 s.
 - **Found while checking (13) to (18) live:** 14 of 16 pieces nobody had opened since the deploy took 0.9 to 1.7 s; a saved one took about 0.15 to 0.2 s from the server.
 - **Cause:** Netlify stamps every page it stores at a deploy as exactly one year old (`prerendered.js`, `Date.now() - 31536e6`); Next discards a saved page older than `expireTime`, one year by default. All 418 timed pages (pieces, Contact, Free Evaluation, homepage, guides) were rebuilt for their first visitor.
 - **Now:** `expireTime` = two years in `next.config.ts`. The first visitor gets the saved page at once and it is refreshed behind.

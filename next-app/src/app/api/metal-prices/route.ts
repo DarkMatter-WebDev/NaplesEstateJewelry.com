@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { withMetalsMarket } from '@/lib/metals-market-server';
 import { rememberSpotPrices } from '@/lib/spot-last-known-server';
 import { fetchMetalSpotPrices, fetchSpotData } from '@/lib/spot-price';
 
@@ -12,11 +13,13 @@ export async function GET() {
     fetchMetalSpotPrices({ live: true }),
   ]);
   await rememberSpotPrices(metals);
+  const { market } = await withMetalsMarket(spot, { live: true });
   return NextResponse.json({
     ...spot,
     platinumPerTroyOz: metals.platinum,
     palladiumPerTroyOz: metals.palladium,
     quotedAt: metals.quotedAt.gold,
+    market,
     // Both reads carry their own saved prices; this one covers all four metals.
     ...(metals.lastKnown ? { lastKnown: { ...metals.lastKnown, ...spot.lastKnown } } : {}),
     goldPerGram: spot.goldPerTroyOz == null ? null : spot.goldPerTroyOz / GRAMS_PER_TROY_OZ,

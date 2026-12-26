@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useSyncExternalStore } from 'react';
+import { closedMarket } from '@/lib/metals-market';
 import type { LiveSpot } from '@/lib/spot-figures';
 import type { SpotData } from '@/types/product';
 
@@ -17,6 +18,9 @@ import type { SpotData } from '@/types/product';
  * feed (gold-api.com) moves every 30 seconds, so once the store knows a quote's
  * time it lands each check just after the feed's next quote ("in step", owner's
  * pick) — every 0:00 can bring a real change.
+ *
+ * Market closed (2026-12-25 (20)): the answer says so, and pages ask every 5
+ * minutes instead until the price moves again.
  *
  * ⛔ Checkout never reads this: its totals come from /api/checkout/quote only,
  * so a total cannot move while someone is paying.
@@ -122,7 +126,8 @@ export function checkSpot(again = false): Promise<boolean> {
     }
     const now = Date.now();
     const quoted = latest?.quotedAt ? Date.parse(latest.quotedAt) : null;
-    setNextCheck(ok ? nextCheckTime(now, spotCheckInterval(), quoted) : now + Math.max(RETRY_AFTER_FAILURE_MS, spotCheckInterval()), now);
+    const shut = closedMarket(latest);
+    setNextCheck(ok ? (shut ? now + shut.checkAgainMs : nextCheckTime(now, spotCheckInterval(), quoted)) : now + Math.max(RETRY_AFTER_FAILURE_MS, spotCheckInterval()), now);
     inFlight = null;
     emit();
     schedule();
@@ -225,7 +230,7 @@ export function useSpotCheckInterval(ms?: number): number {
     intervalRequests.push(ms);
     // Already waiting longer than the new cycle: bring the next check forward.
     const now = Date.now();
-    if (nextCheckAt != null && nextCheckAt - now > ms) {
+    if (nextCheckAt != null && nextCheckAt - now > ms && !closedMarket(latest)) {
       const quoted = latest?.quotedAt ? Date.parse(latest.quotedAt) : null;
       setNextCheck(nextCheckTime(now, ms, quoted), now);
       schedule();

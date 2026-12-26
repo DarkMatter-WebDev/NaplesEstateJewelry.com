@@ -259,6 +259,8 @@ export interface SpotData {
   quotedAt?: string | null;
   /** The last real quote we saved, only for a metal the feed did not answer for. `at` = when it was quoted. */
   lastKnown?: Partial<Record<'gold' | 'silver' | 'platinum' | 'palladium', { price: number; at: number }>>;
+  /** Whether the metals market was open when this was read (lib/metals-market.ts). Only where a countdown shows. */
+  market?: import('@/lib/metals-market').MetalsMarket;
 }
 
 // The year the physical jewelry item was made (e.g. 1930), not the date the

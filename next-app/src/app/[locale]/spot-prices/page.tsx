@@ -5,6 +5,7 @@ import { jsonLdHtml } from '@/lib/json-ld';
 import { phoneHoursLabel } from '@/lib/business-location';
 import { shownSpot } from '@/lib/spot-figures';
 import { LiveSpotFigure, LiveSpotUpdatedLine } from '@/components/shop/LivePrices';
+import { withMetalsMarket } from '@/lib/metals-market-server';
 import { SpotHeroCountdown } from '@/components/shop/SpotCountdown';
 import { fetchMetalSpotPrices, toLiveSpot, GRAMS_PER_TROY_OZ, GRAMS_PER_PENNYWEIGHT } from '@/lib/spot-price';
 import SiteHeader from '@/components/layout/SiteHeader';
@@ -77,7 +78,7 @@ export default async function SpotPricesPage({ params }: Props) {
   const isEs = locale === 'es';
   const p = (path: string) => (isEs ? `/es${path}` : path);
   const spot = await fetchMetalSpotPrices();
-  const initialSpot = toLiveSpot(spot);
+  const initialSpot = await withMetalsMarket(toLiveSpot(spot));
 
   const breadcrumbLd = {
     '@context': 'https://schema.org',
@@ -123,7 +124,7 @@ export default async function SpotPricesPage({ params }: Props) {
                     <dt className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#d7d0c3]" style={{ fontFamily: 'var(--font-label)' }}>
                       {isEs ? m.es : m.en}
                     </dt>
-                    <dd className="mt-1 text-2xl text-[#e9c349] md:text-3xl" style={{ fontFamily: 'var(--font-headline)' }}>
+                    <dd className="mt-1 whitespace-nowrap text-[clamp(1.125rem,6.4vw,1.5rem)] leading-8 text-[#e9c349] lg:text-3xl lg:leading-9" style={{ fontFamily: 'var(--font-headline)' }}>
                       <LiveSpotFigure metal={m.key} initialSpot={initialSpot} />
                     </dd>
                     <dd className="text-[11px] text-[#9a917c]">{isEs ? 'por onza troy · USD' : 'per troy oz · USD'}</dd>
@@ -134,7 +135,7 @@ export default async function SpotPricesPage({ params }: Props) {
             {/* Countdown to the next price (owner, 2026-12-21, mockup 2 option A): the
                 bar fills up, every 30 s in step with the feed; at 0:00 the changed
                 digits roll. */}
-            <SpotHeroCountdown isEs={isEs} />
+            <SpotHeroCountdown initialSpot={initialSpot} isEs={isEs} />
             <p className="mb-8 text-xs text-[#9a917c]">
               <LiveSpotUpdatedLine initialSpot={initialSpot} isEs={isEs} />
             </p>

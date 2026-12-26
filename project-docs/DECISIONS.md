@@ -10,6 +10,13 @@
 > [`archive/DECISIONS-before-2026-11.md`](archive/DECISIONS-before-2026-11.md) and **still apply**: before changing an
 > area, find its title in the index at the end and read that entry.
 
+## A closed metals market is told by the price, not by the feed's time (2026-12-25 (20))
+
+- ⛔ Never use the feed's `updatedAt` to decide: it is new every 30 s even when closed. Rules live only in `lib/metals-market.ts`: regular hours, else gold AND silver unmoved for 10 minutes. No holiday list.
+- ⛔ Always name the metal ("Gold market closed"): "Market closed" alone reads as the STORE being closed. Say "paused", not "frozen".
+- ⛔ Never guess a reopening time on a weekday holiday.
+- A feed that is down keeps its own words (last known price); checkout does not read any of this.
+
 ## `expireTime` stays above one year (2026-12-25 (19))
 
 - ⛔ Never one year or less while Netlify stamps stored pages as one year old: every ready-made page would be rebuilt for its first visitor.

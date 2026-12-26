@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import RollingPrice from '@/components/shop/RollingPrice';
 import { checkSpot, currentSpot, useLiveSpot } from '@/lib/live-spot';
+import { closedMarket, marketClosedLabel } from '@/lib/metals-market';
 import { formatLastKnownTime, formatSpotFigure, lastKnownSpot, shownSpot, type SpotMetal } from '@/lib/spot-figures';
 import type { SpotData } from '@/types/product';
 
@@ -31,6 +32,14 @@ function formatRefreshTime(ms: number, isEs: boolean): string {
     second: '2-digit',
     timeZone: BUSINESS_TIME_ZONE,
   }).format(new Date(ms));
+}
+
+/** Keeps the note 8px inside the screen: it is wider than a phone's half-width price box. */
+function keepOnScreen(note: HTMLSpanElement | null) {
+  if (!note) return;
+  const half = note.offsetWidth / 2 + 8;
+  const left = Number.parseFloat(note.style.left);
+  note.style.left = `${Math.max(half, Math.min(left, document.documentElement.clientWidth - half))}px`;
 }
 
 /**
@@ -65,6 +74,7 @@ export default function SpotRefreshPill({
   const spot = useLiveSpot(initialSpot);
   const value = shownSpot(spot, metal);
   const savedNoteFor = (from: typeof spot) => {
+    if (closedMarket(from)) return `${marketClosedLabel(metal, isEs)} · ${isEs ? 'Precios en pausa' : 'Updates paused'}`;
     const saved = lastKnownSpot(from, metal);
     return saved && `${isEs ? 'Último precio conocido' : 'Last known price'} · ${formatLastKnownTime(saved.at, isEs)}`;
   };
@@ -113,6 +123,7 @@ export default function SpotRefreshPill({
       />
       {note && createPortal(
         <span
+          ref={keepOnScreen}
           role="status"
           className="spot-refresh-note"
           style={{ left: note.left, top: note.top }}
@@ -126,7 +137,7 @@ export default function SpotRefreshPill({
           position: fixed;
           transform: translate(-50%, -100%);
           padding: 0.28rem 0.6rem;
-          border-radius: 999px;
+          border-radius: 0.9rem;
           border: 1px solid rgba(115, 92, 0, 0.35);
           background: rgba(255, 253, 248, 0.98);
           box-shadow: 0 8px 22px rgba(42, 34, 12, 0.22);
@@ -136,7 +147,10 @@ export default function SpotRefreshPill({
           font-weight: 700;
           letter-spacing: 0.08em;
           text-transform: uppercase;
-          white-space: nowrap;
+          width: max-content;
+          max-width: calc(100vw - 16px);
+          text-align: center;
+          text-wrap: balance;
           pointer-events: none;
           z-index: 9999;
           animation: spot-refresh-note-in 180ms ease;

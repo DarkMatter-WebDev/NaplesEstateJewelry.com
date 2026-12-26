@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { SPOT_PAGE_CHECK_INTERVAL_MS, useNextSpotCheckAt, useSpotCheckInterval, useSpotCycleStartAt } from '@/lib/live-spot';
+import { SPOT_PAGE_CHECK_INTERVAL_MS, useLiveSpot, useNextSpotCheckAt, useSpotCheckInterval, useSpotCycleStartAt } from '@/lib/live-spot';
+import { closedMarket, marketClosedLabel } from '@/lib/metals-market';
+import type { SpotData } from '@/types/product';
 
 /**
  * Live-price countdown (owner, 2026-12-21, mockup 2 — hero option A + product P1).
@@ -89,8 +91,33 @@ export function SpotCountdownBar({ nextAt, progress, height = 3, onDark = false,
   );
 }
 
+/** The still sign shown in place of a countdown while the metals market is closed. */
+export function MarketClosedMoon({ color }: { color: string }) {
+  return (
+    <svg width="11" height="11" viewBox="0 0 24 24" fill={color} aria-hidden="true" className="flex-none">
+      <path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a8.6 8.6 0 1 0 10.7 10.7z" />
+    </svg>
+  );
+}
+
+/** /spot-prices hero: the countdown, or "Metals market closed" (the sentence under it is LiveSpotUpdatedLine). */
+export function SpotHeroCountdown({ initialSpot, isEs }: { initialSpot: SpotData; isEs: boolean }) {
+  if (!closedMarket(useLiveSpot(initialSpot))) return <SpotHeroTicking isEs={isEs} />;
+  return (
+    <div className="mx-auto mb-3 max-w-4xl">
+      <span
+        className="inline-flex max-w-full items-center gap-2 rounded-full border border-[#d7d0c3]/30 bg-[#d7d0c3]/[0.06] px-3.5 py-[7px] text-[11px] font-bold uppercase leading-none tracking-[0.05em] text-[#d7d0c3] md:text-[11.5px] md:tracking-[0.14em]"
+        style={{ fontFamily: 'var(--font-label)' }}
+      >
+        <MarketClosedMoon color="#b9ae95" />
+        {marketClosedLabel('all', isEs)}
+      </span>
+    </div>
+  );
+}
+
 /** /spot-prices hero: one gold bar under the four cards + "● Live · Next update in 0:12". Asks every 30 s, in step with the feed. */
-export function SpotHeroCountdown({ isEs }: { isEs: boolean }) {
+function SpotHeroTicking({ isEs }: { isEs: boolean }) {
   const { nextAt, remaining, updating, progress } = useSpotCountdown(SPOT_PAGE_CHECK_INTERVAL_MS);
   const seconds = updating
     ? (isEs ? 'Actualizando…' : 'Updating…')

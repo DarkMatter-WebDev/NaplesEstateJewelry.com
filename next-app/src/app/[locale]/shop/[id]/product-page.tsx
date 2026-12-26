@@ -25,6 +25,7 @@ import {
   shouldShowSpotPrice,
   type Product,
 } from '@/types/product';
+import { withMetalsMarket } from '@/lib/metals-market-server';
 import { fetchSpotData } from '@/lib/spot-price';
 import { fetchShopVisibilitySettings, fetchSpecialPriceDefault } from '@/lib/shop-settings';
 import { jsonLdHtml } from '@/lib/json-ld';
@@ -415,7 +416,7 @@ export async function ProductPageView({ locale, id, viewer, returnTo }: ViewProp
   const [{ data: product }, storeHours, spotData, productVideo, visibility, siteTradeInDefault] = await Promise.all([
     fetchPublicProduct(id),
     getStoreHours(),
-    fetchSpotData(),
+    fetchSpotData().then((spot) => withMetalsMarket(spot)),
     fetchPublicProductVideo(id),
     fetchShopVisibilitySettings(publicSettingsClient),
     fetchSpecialPriceDefault(publicSettingsClient),

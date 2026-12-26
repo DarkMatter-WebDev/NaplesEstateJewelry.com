@@ -238,7 +238,7 @@ describe('where it is allowed', () => {
     expect(read('app/globals.css')).toMatch(/prefers-reduced-motion: reduce\) \{\s*\.spot-live-dot \{ animation: none; \}\s*\.spot-countdown-bar \{ display: none !important; \}/);
   });
   it('wires the countdown: hero on /spot-prices, a filling bar on the product line (2026-12-21)', () => {
-    expect(read('app/[locale]/spot-prices/page.tsx')).toContain('<SpotHeroCountdown isEs={isEs} />');
+    expect(read('app/[locale]/spot-prices/page.tsx')).toContain('<SpotHeroCountdown initialSpot={initialSpot} isEs={isEs} />');
     const ticker = read('components/shop/PriceUpdateTicker.tsx');
     expect(ticker).toContain('<SpotCountdownBar');
     expect(ticker).toContain('useSpotCountdown()');

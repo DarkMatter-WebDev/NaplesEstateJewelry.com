@@ -1,8 +1,9 @@
 'use client';
 
 import { useMemo } from 'react';
-import { SpotCountdownBar, formatRemaining, useSpotCountdown } from '@/components/shop/SpotCountdown';
+import { MarketClosedMoon, SpotCountdownBar, formatRemaining, useSpotCountdown } from '@/components/shop/SpotCountdown';
 import { useLiveSpot } from '@/lib/live-spot';
+import { closedMarket, marketClosedLabel, marketPausedShort } from '@/lib/metals-market';
 import { formatLastKnownTime, lastKnownSpot, liveSpot, type SpotMetal } from '@/lib/spot-figures';
 import type { SpotData } from '@/types/product';
 
@@ -34,7 +35,31 @@ export function formatUpdateTime(nextUpdateAt: number, locale: string): string {
  * Was "· Updates in 4:54 · 11:00 AM" on a 5-minute cycle; the clock time is gone
  * because a one-minute countdown needs none.
  */
-export default function PriceUpdateTicker({ initialSpot, metal, locale, onDark = false }: Props) {
+export default function PriceUpdateTicker(props: Props) {
+  const shut = closedMarket(useLiveSpot(props.initialSpot));
+  if (!shut) return <TickingLine {...props} />;
+  const { metal, onDark } = props;
+  const isEs = props.locale === 'es';
+  return (
+    <div
+      className="mt-2 border-t pb-0.5 pt-2"
+      style={{ borderColor: onDark ? 'rgba(255,255,255,0.16)' : '#e2e6ec', fontFamily: 'var(--font-label)', lineHeight: 1.35 }}
+    >
+      <p
+        className="flex items-center gap-[5px] font-semibold uppercase"
+        style={{ color: onDark ? '#fff' : '#1a1c1c', fontSize: 'clamp(0.5rem, 2.5vw, 0.6875rem)', letterSpacing: '0.1em' }}
+      >
+        <MarketClosedMoon color={onDark ? '#b9ae95' : '#8a7634'} />
+        {marketClosedLabel(metal, isEs)}
+      </p>
+      <p className="mt-[3px] pl-4 text-xs font-medium" style={{ color: onDark ? 'rgba(255,255,255,0.72)' : '#6b7280' }}>
+        {marketPausedShort(shut, isEs)}
+      </p>
+    </div>
+  );
+}
+
+function TickingLine({ initialSpot, metal, locale, onDark = false }: Props) {
   const { interval, nextAt, remaining, updating, progress } = useSpotCountdown();
   const spot = useLiveSpot(initialSpot);
   // A last known price carries its own time; no quote at all → no claim.

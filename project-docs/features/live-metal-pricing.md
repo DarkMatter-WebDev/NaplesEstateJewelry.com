@@ -41,6 +41,7 @@ Current surfaces:
 - `components/shop/RollingPrice.tsx` + `lib/rolling-digits.ts` - only changed digits roll; plain text at rest. The timing is in both the component and `globals.css` (`.rolling-price-strip`).
 - `lib/spot-figures.ts` - `liveSpot()` (feed only), `shownSpot()` (live, else last known), `sellableSpot()` (last known only up to 2 hours). No built-in numbers exist.
 - `lib/spot-last-known-server.ts` + `supabase/spot-last-known-2026-12.sql` - save the live quotes (price check + 30-minute eBay job). `lib/spot-price.ts` reads them only for a metal the feed did not answer for, into `SpotData.lastKnown`.
+- **Closed market (2026-12-25 (20)):** `lib/metals-market.ts` decides (regular hours, else gold and silver unmoved 10 minutes) and holds all the words; `lib/metals-market-server.ts` adds `market` to the price from `spot_last_known.changed_at` (`supabase/metals-market-closed-2026-12.sql`). While closed, pages check every 5 minutes.
 - ⛔ Checkout does not use any of this.
 - Guard: `lib/__tests__/live-rolling-prices.test.ts`.
 

@@ -2,6 +2,7 @@
 
 import RollingPrice from '@/components/shop/RollingPrice';
 import { useLiveSpot } from '@/lib/live-spot';
+import { closedMarket, marketPausedSentence } from '@/lib/metals-market';
 import { formatLastKnownTime, formatSpotFigure, lastKnownSpot, shownSpot, type LiveSpot, type SpotMetal } from '@/lib/spot-figures';
 import {
   calcSpotMeltValue,
@@ -103,6 +104,16 @@ export function LiveSpotUpdatedLine({ initialSpot, isEs }: { initialSpot: LiveSp
     return isEs
       ? 'El feed de precios no está disponible en este momento — los gráficos de abajo siguen en vivo desde TradingView.'
       : 'The price feed is temporarily unavailable — the charts below are still live from TradingView.';
+  }
+  // Closed: the feed still gives a new time every 30 s, so no "Updated" time then.
+  const shut = closedMarket(spot);
+  if (shut) {
+    return (
+      <>
+        <span className="mb-1 block text-balance text-sm font-semibold leading-snug text-[#d7d0c3]">{marketPausedSentence(shut, isEs)}</span>
+        {isEs ? 'Último precio del mercado · fuente: gold-api.com' : 'Last market price · source: gold-api.com'}
+      </>
+    );
   }
   const updated = formatQuoteTime(spot.quotedAt, isEs);
   return (
