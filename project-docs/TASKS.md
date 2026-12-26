@@ -19,7 +19,7 @@ Owner asked 2026-12-20 (after the (10)–(20) push) to note these for a later se
 4. **✅ built, LIVE 12-25 (10):** "Today" button on admin Products, closed at first with a red number flag; no SQL. ⛔ never starts open, no dollars for Bought. After the push: look at it once on the iPhone.
 5. **✅ built, LIVE 12-25 (11): the list is finished.** Share link, rolling counts, "lower since you saved it", no-match page, profit in the admin-only box, Mark replied.
 
-**🟡 2026-12-25 (20), staged:** 🌙 market-closed notes. ◻ Owner: run `supabase/metals-market-closed-2026-12.sql` (expect 4 | true | false), then push. ◻ After the push: `/api/metal-prices` has `market.closed: true`, and an item page says "Gold market closed". ◻ 📅 Sunday 2026-12-27 after 6 PM ET: the countdown is back. ◻ 📅 Monday 2026-12-28, market open: watch the feed about 20 minutes; if gold and silver ever both stand still near 10 minutes, raise `FROZEN_MS`.
+**🟡 2026-12-26 (1), staged:** shop tap note fix; ◻ owner pushes, then tap Gold and Silver on `/shop`: "market closed · Updates paused". **✅ 2026-12-25 (20), LIVE, SQL run:** 🌙 market-closed notes. ◻ 📅 Sunday 2026-12-27 after 6 PM ET: the countdown is back. ◻ 📅 Monday 2026-12-28, market open: watch the feed about 20 minutes; if gold and silver ever both stand still near 10 minutes, raise `FROZEN_MS`.
 
 **✅ 2026-12-25 (19), LIVE:** ⚡ `expireTime` two years; 30 of 30 unopened pieces came saved, about 0.3 s. ◻ (17) still owed: the owner saves any item, then `/shop` must be new. Speed, filters, Spanish, `/en/shop` redirect were checked live 2026-12-25.
 

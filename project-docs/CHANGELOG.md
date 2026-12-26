@@ -3,7 +3,16 @@
 
 > Entries from 2026-12-13 on. Older ones are word for word in the monthly files listed at the end.
 
-## 2026-12-25 (20) — 🌙 "Gold market closed · Price updates paused" instead of a countdown — 🟡 STAGED, SQL + push needed
+## 2026-12-26 (1) — 🌙 Shop tap note could say "Price is current" while the market is closed — 🟡 STAGED, push needed
+
+- **Found in the live check of 2026-12-25 (20):** once, on `/es/shop`. When the shop page is built after the price answer, it shows its own price, and only item pages and `/spot-prices` carried `market`.
+- **Now:** `shop-page-renderer.tsx` reads its price through `withMetalsMarket` too. No SQL.
+- **Checks:** with the price answer made older than the page, live said "Price is current" 6 of 6, the fixed build 0 of 6. vitest 265 files / 3176 tests, lint 0 errors, build ✅.
+- **To reverse:** remove that `withMetalsMarket` call.
+
+## 2026-12-25 (20) — 🌙 "Gold market closed · Price updates paused" instead of a countdown — ✅ LIVE (checked 2026-12-26), SQL run
+
+- **Live result (12-26, Saturday):** `/spot-prices` and two pieces, EN + ES, say closed and "resume Sunday 6 PM"; the saved price's `changed_at` holds while `quoted_at` moves, so the SQL works; prices on one line at 320 to 1280.
 
 - **Owner:** the countdown kept running on Christmas Day; show a placeholder when the market is closed, plus "updates paused, will resume". Mockup 3 → "Yes. Build it".
 - **Before:** the countdown always ran. gold-api.com gives a new time every 30 s even when closed (20 reads in 10 minutes on 12-25: 20 times, one price).
@@ -13,7 +22,7 @@
 - **Also fixed (owner, 12-26):** `/spot-prices` prices stay on one line: they shrink a little below 375 px (24 → 20.5 px at 320) and use the 30 px size only from 1024 px (upright tablets broke too). Fits up to $12,888.88. To reverse: the price `dd` was `mt-1 text-2xl … md:text-3xl`.
 - **Code:** `lib/metals-market.ts` (rules + words), `lib/metals-market-server.ts`, `/api/metal-prices` (`market`), `live-spot.ts`, `SpotCountdown.tsx`, `PriceUpdateTicker.tsx`, `LivePrices.tsx`, `SpotRefreshPill.tsx`. SQL `supabase/metals-market-closed-2026-12.sql` adds `spot_last_known.changed_at`.
 - **Checks:** built site with a pretend feed, in a browser at 320, 375, 390 and 1280, EN + ES: closed, reopening today, holiday, price moves → countdown back; nothing clipped, no console errors. vitest 265 files / 3175 tests, lint 0 errors (4 old warnings), build ✅.
-- **Not checked:** the SQL itself (no local Postgres); the real feed on an open market (does gold or silver always move within 10 minutes?); the regular hours are general knowledge, not looked up.
+- **Not checked:** the real feed on an open market (does gold or silver always move within 10 minutes?); the regular hours are general knowledge, not looked up.
 - **To reverse:** remove the two `withMetalsMarket` calls on the pages and the one in `/api/metal-prices`; the column can stay.
 
 ## 2026-12-25 (19) — ⚡ Ready-made pages are no longer thrown away after a deploy — ✅ LIVE (checked 2026-12-25)

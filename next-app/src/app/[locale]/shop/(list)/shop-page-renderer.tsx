@@ -19,6 +19,7 @@ import {
   type Product,
   type ProductStatus,
 } from '@/types/product';
+import { withMetalsMarket } from '@/lib/metals-market-server';
 import { fetchSpotData } from '@/lib/spot-price';
 import { fetchShopVisibilitySettings } from '@/lib/shop-settings';
 import { getProductPriceValue } from '@/lib/pricing';
@@ -527,7 +528,7 @@ export async function renderShopPage({
   const [catalog, facetCatalog, spotData] = await Promise.all([
     loadShopCatalog(catalogFilterKey),
     catalogIsUnfiltered ? Promise.resolve(null) : loadShopCatalog(unfilteredCatalogKey, 'facet'),
-    fetchSpotData(),
+    fetchSpotData().then((spot) => withMetalsMarket(spot)),
   ]);
 
   const error = catalog.errorMessage;

@@ -79,6 +79,12 @@ describe('the words (mockup 3)', () => {
     expect(marketPausedShort(shut('today'), false)).toBe('Price updates paused \u00b7 Resume today 6 PM');
     expect(marketPausedShort(shut('sunday'), true)).toBe('Precios en pausa \u00b7 Se reanudan dom. 6 p. m.');
   });
+  it('every page with a tap note is built knowing whether the market is closed', () => {
+    // A page newer than the last price answer shows its own price, so it must carry `market` itself.
+    for (const file of ['shop/(list)/shop-page-renderer.tsx', 'shop/[id]/product-page.tsx', 'spot-prices/page.tsx']) {
+      expect(readFileSync(join(process.cwd(), 'src/app/[locale]', file), 'utf8')).toContain('withMetalsMarket(');
+    }
+  });
   it('the tap note stays on a phone screen', () => {
     expect(readFileSync(join(process.cwd(), 'src/components/shop/SpotRefreshPill.tsx'), 'utf8')).toContain('ref={keepOnScreen}');
   });
