@@ -3,11 +3,22 @@
 
 > Entries from 2026-12-13 on. Older ones are word for word in the monthly files listed at the end.
 
-## 2026-12-26 (1) — 🌙 Shop tap note could say "Price is current" while the market is closed — 🟡 STAGED, push needed
+## 2026-12-26 (2) — 🌙 Weekend: the site flipped between "market closed" and the countdown — 🟡 STAGED, needs a push; no SQL, no env vars
+
+- **Owner, Saturday 12-26:** the first piece said closed, later the live site acted open, then closed again.
+- **Cause:** the feed wobbles on a closed market. Watched 9:46 to 9:51 AM ET: silver bounced between 42.622 and 42.75, gold went from 3636.99 to 3638.10. The rule had an exception inside the regular closed hours: a price that moved in the last 2 minutes = open.
+- **Before:** `if (still != null && still < STILL_MS) return OPEN;` (`STILL_MS` = 2 minutes) in `lib/metals-market.ts`.
+- **Now (owner: "Clock alone decides in regular closed hours; weekday holidays stay as they are"):** that line is gone. Friday 5 PM to Sunday 6 PM ET and 5 to 6 PM Mon-Thu always say closed.
+- **Not changed:** weekday holidays still go by the price (10 minutes still), so a wobble can say "open" there; prices still follow the feed's latest number.
+- **Checks:** vitest 265 files / 3176 tests, lint 0 errors (4 old warnings), tsc 0, build ✅ 644 pages. Built site with a pretend feed bouncing silver, 10 reads in about a minute: closed 10 of 10; live in the same minute: "open" 10 of 10.
+- **To reverse:** put the line and `STILL_MS` back.
+
+## 2026-12-26 (1) — 🌙 Shop tap note could say "Price is current" while the market is closed — ✅ LIVE (checked 2026-12-26)
 
 - **Found in the live check of 2026-12-25 (20):** once, on `/es/shop`. When the shop page is built after the price answer, it shows its own price, and only item pages and `/spot-prices` carried `market`.
 - **Now:** `shop-page-renderer.tsx` reads its price through `withMetalsMarket` too. No SQL.
 - **Checks:** with the price answer made older than the page, live said "Price is current" 6 of 6, the fixed build 0 of 6. vitest 265 files / 3176 tests, lint 0 errors, build ✅.
+- **Live result (12-26, Saturday, about 9:08 AM ET):** same forced test on live, 6 of 6 right (`/shop`, `/es/shop`, `/shop?category=Gold`; 390, 320, 1280 px); Gold and Silver also right in the owner's Chrome.
 - **To reverse:** remove that `withMetalsMarket` call.
 
 ## 2026-12-25 (20) — 🌙 "Gold market closed · Price updates paused" instead of a countdown — ✅ LIVE (checked 2026-12-26), SQL run

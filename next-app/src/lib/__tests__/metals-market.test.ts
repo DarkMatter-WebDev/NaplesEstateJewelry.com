@@ -27,8 +27,12 @@ describe('is the metals market open (2026-12-25 (20))', () => {
     expect(market('2026-12-25T22:41:00-05:00', 1900)).toMatchObject({ closed: true, resumes: 'sunday' });
   });
 
-  it('never says closed while the price is moving, even inside the closed hours', () => {
-    expect(market('2027-01-08T17:01:00-05:00', 0.5).closed).toBe(false);
+  it('in the regular closed hours the clock alone decides: a wobbling feed is not trading (2026-12-26 (2))', () => {
+    expect(market('2026-12-26T09:46:00-05:00', 0)).toMatchObject({ closed: true, resumes: 'sunday' }); // Saturday
+    expect(market('2027-01-08T17:00:00-05:00', 0)).toMatchObject({ closed: true, resumes: 'sunday' }); // Friday
+    expect(market('2027-01-10T17:59:00-05:00', 0)).toMatchObject({ closed: true, resumes: 'today' }); // Sunday
+    expect(market('2027-01-12T17:30:00-05:00', 0)).toMatchObject({ closed: true, resumes: 'today' }); // Tuesday
+    expect(market('2027-01-12T16:59:00-05:00', 0).closed).toBe(false);
   });
 
   it('after the usual reopening it stays closed until a price moves, asking every minute', () => {

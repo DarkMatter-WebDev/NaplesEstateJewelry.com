@@ -6,9 +6,11 @@ import type { SpotMetal } from '@/lib/spot-figures';
  *
  * gold-api.com never says: on Christmas it kept stamping a new time every 30 s on a
  * price that did not move (20 reads in 10 minutes). So two things decide:
- * - the regular hours: closed Friday 5 PM to Sunday 6 PM ET, and 5 to 6 PM Mon-Thu;
- * - the price itself: gold AND silver unmoved for 10 minutes = closed. That covers
- *   holidays and early closings with no list of dates to keep.
+ * - the regular hours: closed Friday 5 PM to Sunday 6 PM ET, and 5 to 6 PM Mon-Thu.
+ *   The clock alone decides then: the feed still wobbles on a closed market
+ *   (Saturday 2026-12-26: silver between 42.622 and 42.75), which is not trading;
+ * - outside them, the price: gold AND silver unmoved for 10 minutes = closed. That
+ *   covers holidays and early closings with no list of dates to keep.
  */
 export interface MetalsMarket {
   closed: boolean;
@@ -20,8 +22,6 @@ export interface MetalsMarket {
 
 const MINUTE = 60 * 1000;
 export const FROZEN_MS = 10 * MINUTE;
-/** Inside the regular closed hours a price this still is enough. */
-const STILL_MS = 2 * MINUTE;
 /** An older quote means the feed is stuck, which says nothing about the market. */
 const FRESH_QUOTE_MS = 6 * MINUTE;
 const CLOSED_CHECK_MS = 5 * MINUTE;
@@ -47,7 +47,6 @@ export function metalsMarket(now: number, movedAt: number | null, quotedAt: numb
       : day !== 'Fri' && minutes >= CLOSE_MIN && minutes < REOPEN_MIN ? 'today' : null;
 
   if (resumes) {
-    if (still != null && still < STILL_MS) return OPEN;
     const untilReopen = resumes === 'today' ? (REOPEN_MIN - minutes) * MINUTE : CLOSED_CHECK_MS;
     return { closed: true, resumes, checkAgainMs: Math.min(CLOSED_CHECK_MS, untilReopen) };
   }
