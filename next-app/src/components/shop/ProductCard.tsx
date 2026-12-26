@@ -280,7 +280,9 @@ export default function ProductCard({
   const startPhotoTravel = (event: React.MouseEvent<HTMLAnchorElement>) => {
     // A new tab or window is not a trip.
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    if (activeImage && armPhotoOpen(product.id)) setTravelling(true);
+    const photo = imageFrameRef.current?.querySelector<HTMLImageElement>('[data-card-photo] img');
+    const shown = photo?.complete && photo.naturalWidth > 0 ? photo.currentSrc : undefined;
+    if (activeImage && armPhotoOpen(product.id, shown)) setTravelling(true);
   };
 
   const imageDots = isModern ? getShopCardDots(images.length, safeActiveImageIndex) : [];

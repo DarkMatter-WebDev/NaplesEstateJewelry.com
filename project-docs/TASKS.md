@@ -13,13 +13,15 @@ Owner asked 2026-12-20 (after the (10)–(20) push) to note these for a later se
 
 **Site sweep list (owner 2026-12-25: "Let's start working through all those- how you recommend").** One batch at a time: mockup → yes → build → checks → docs → staging.
 
-1. **Batch 1 — ✅ built and STAGED 12-25 (7). Owner 12-25: finish the whole list first, then run the SQL and push once:** In-store sale "Pick up where you left off?" (kept in the browser only, 24 h, no photos, never ID pictures) · swipe in the full-screen photo viewer (reuse `lib/photo-swipe.ts`) · grey "Off eBay" tag for pieces kept off eBay on purpose (⛔ never when the listing is still live).
-2. **✅ built and STAGED 12-25 (8), 0.7 s; the owner's iPhone check comes after the push:** card photo grows into the product page (React `ViewTransition`; owner iPhone check needed).
-3. **✅ built and STAGED 12-25 (9):** "Tell me when one like this comes in" on sold pieces. 🔴 SQL at the end: `supabase/piece-requests-2026-12.sql` (one row, every value true). After the push + SQL: sign up once from a sold piece with your own email, see it on Subscribers → Waiting for a piece, then Remove it.
-4. **✅ built and STAGED 12-25 (10):** "Today" button on admin Products, closed at first with a red number flag; no SQL. ⛔ never starts open, no dollars for Bought. After the push: look at it once on the iPhone.
-5. **✅ built and STAGED 12-25 (11): the list is finished.** Share link, rolling counts, "lower since you saved it", no-match page, profit in the admin-only box, Mark replied.
+1. **Batch 1 — ✅ built, LIVE 12-25 (7). Owner 12-25: finish the whole list first, then run the SQL and push once:** In-store sale "Pick up where you left off?" (kept in the browser only, 24 h, no photos, never ID pictures) · swipe in the full-screen photo viewer (reuse `lib/photo-swipe.ts`) · grey "Off eBay" tag for pieces kept off eBay on purpose (⛔ never when the listing is still live).
+2. **✅ built, LIVE 12-25 (8), 0.7 s; the owner's iPhone check comes after the push:** card photo grows into the product page (React `ViewTransition`; owner iPhone check needed).
+3. **✅ built, LIVE 12-25 (9):** "Tell me when one like this comes in" on sold pieces. SQL run. After the push + SQL: sign up once from a sold piece with your own email, see it on Subscribers → Waiting for a piece, then Remove it.
+4. **✅ built, LIVE 12-25 (10):** "Today" button on admin Products, closed at first with a red number flag; no SQL. ⛔ never starts open, no dollars for Bought. After the push: look at it once on the iPhone.
+5. **✅ built, LIVE 12-25 (11): the list is finished.** Share link, rolling counts, "lower since you saved it", no-match page, profit in the admin-only box, Mark replied.
 
-**🔴 Owner, once, in this order:** (1) run in Supabase: `supabase/customer-id-files-2026-12.sql`, `supabase/piece-requests-2026-12.sql`, `supabase/admin-messages-replied-2026-12.sql` (each ends in one row, every value true); (2) push. Then on the iPhone: pick-up bar and photo swipe (7), photo growing into the page (8), Tell me when with your own email (9), Today (10), Share and Mark replied (11).
+**🟡 2026-12-25 (12), needs a push:** no flicker when a shop photo opens into its page. ◻ After the push, on the iPhone: open several pieces from the shop; the photo stays solid and the page never goes white. 📅 Look again 2026-12-28 with the filter-reflow check-up.
+
+**✅ All LIVE 12-25, three SQL files run, checked on production.** Left for the owner on the iPhone: photo swipe (7), photo growing into the page (8), Tell me when with your own email (9), Today (10), Share and Mark replied (11).
 
 ## 📅 Coming up
 
@@ -87,73 +89,73 @@ Owner asked 2026-12-20 (after the (10)–(20) push) to note these for a later se
 | 2027-01-10 | eBay 20% markup: earnings against site price | block 12-10 (1) |
 
 
-## 🟡 2026-12-25 (9) — 🔔 "Tell me when one like this comes in" — STAGED, needs a push + 🔴 SQL
+## ✅ 2026-12-25 (9) — 🔔 "Tell me when one like this comes in" — LIVE 12-25, checked
 
 Record `CHANGELOG.md` 2026-12-25 (9).
 
-1. ◻ 🔴 **Owner: run `supabase/piece-requests-2026-12.sql`** together with `customer-id-files-2026-12.sql`, before the push. The last result is one row, every value true.
-2. ◻ **Owner: push** (goes with the rest of the sweep list).
+1. ✅ 🔴 **Owner: run `supabase/piece-requests-2026-12.sql`** together with `customer-id-files-2026-12.sql`, before the push. The last result is one row, every value true.
+2. ✅ **Owner: push** (goes with the rest of the sweep list).
 3. ◻ After both: ask from a sold piece with your own email, see it on Subscribers → "Waiting for a piece". On the next matching piece press Email them, check the email, then its stop link.
 4. ◻ 📅 2027-01-25: how many asked, how many were emailed, any sale? Any wrong match in the bar?
 
-## 🟡 2026-12-25 (8) — 💍 Card photo grows into the product page — STAGED, needs a push; no SQL, no env vars
+## ✅ 2026-12-25 (8) — 💍 Card photo grows into the product page — LIVE 12-25, checked
 
 Record `CHANGELOG.md` 2026-12-25 (8).
 
-1. ◻ **Owner: push** (goes with the rest of the sweep list).
+1. ✅ **Owner: push** (goes with the rest of the sweep list).
 2. ◻ Owner's iPhone after the push: tap a card photo, then Back to Shop. Smooth? Lands on the right card? Then swipe back from the edge: only Safari's own slide should play.
 3. ◻ 📅 2027-01-08: still liked at 0.7 s? Any report of a flash or of the shop losing its place?
 
-## 🟡 2026-12-25 (7) — 🧾 Sale pick-up bar · 👆 photo swipe · 🩶 "Off eBay" tag — STAGED, needs a push; no SQL, no env vars
+## ✅ 2026-12-25 (7) — 🧾 Sale pick-up bar · 👆 photo swipe · 🩶 "Off eBay" tag — LIVE 12-25, checked
 
 Record `CHANGELOG.md` 2026-12-25 (7).
 
-1. ◻ **Owner: push** (goes with (1) to (6)).
+1. ✅ **Owner: push** (goes with (1) to (6)).
 2. ◻ Owner's iPhone after the push: open a photo full screen, swipe both ways, pinch in and move around the photo, pinch out and swipe again.
 3. ◻ 📅 2027-01-08: has the pick-up bar helped, or shown when it should not? Any piece reading "Off eBay" that should be listed?
 
-## 🟡 2026-12-25 (5) — 🪪 ID on file: sale forms, order page, kept on delete — STAGED, needs a push + 🔴 SQL
+## ✅ 2026-12-25 (5) — 🪪 ID on file: sale forms, order page, kept on delete — LIVE 12-25, checked
 
 Record `CHANGELOG.md` 2026-12-25 (5).
 
-1. ◻ 🔴 **Owner: run `supabase/customer-id-files-2026-12.sql`** in the Supabase SQL Editor (before or after the push). The last result is one row, every value true.
-2. ◻ **Owner: push** (goes with (1) to (4) and (6)).
+1. ✅ 🔴 **Owner: run `supabase/customer-id-files-2026-12.sql`** in the Supabase SQL Editor (before or after the push). The last result is one row, every value true.
+2. ✅ **Owner: push** (goes with (1) to (4) and (6)).
 3. ◻ After both: the next time a receipt is really deleted, leave the box ticked, then search that person on a sale: "ID on file" still shows.
 4. ◻ 📅 2027-01-08: any person listed twice in the picker (same name, two phones)? Any wrong ID on an order? Look at the iPhone view of the order page.
 5. ◻ After both ((6), erase link): the first time a kept ID really should go, View larger → Erase; it should be gone after a refresh too.
 
-## 🟡 2026-12-25 (4) — 📝 Sale "Note" box wraps and grows — STAGED, needs a push; no SQL, no env vars
+## ✅ 2026-12-25 (4) — 📝 Sale "Note" box wraps and grows — LIVE 12-25, checked
 
 Record `CHANGELOG.md` 2026-12-25 (4).
 
-1. ◻ **Owner: push** (goes with (1), (2) and (3)).
+1. ✅ **Owner: push** (goes with (1), (2) and (3)).
 2. ◻ After the push: Instant Sale → In-store, type a long note; the box grows and the whole note shows. Same on Trade-in.
 
-## 🟡 2026-12-25 (3) — 🏷️ Listing assistant: brand and color rules — STAGED, needs a push; no SQL, no env vars
+## ✅ 2026-12-25 (3) — 🏷️ Listing assistant: brand and color rules — LIVE 12-25, checked
 
 Record `CHANGELOG.md` 2026-12-25 (3); rule `DECISIONS.md` "Brand = who made it". The nine record corrections are already live.
 
-1. ◻ **Owner: push** (goes with (1) and (2)).
+1. ✅ **Owner: push** (goes with (1) and (2)).
 2. ◻ After the push: the next Taxco, Native American or two-tone piece listed with the assistant has the right Brand and Metal Color.
 3. ◻ 📅 2027-01-08: read the Brand list in the shop filter; no places or materials in it.
 
-## 🟡 2026-12-25 (2) — 🔎 Shop search by whole words + records to correct — STAGED, needs a push; no SQL, no env vars
+## ✅ 2026-12-25 (2) — 🔎 Shop search by whole words + records to correct — LIVE 12-25, checked
 
 Record `CHANGELOG.md` 2026-12-25 (2); rule `DECISIONS.md` "Shop search".
 
-1. ◻ **Owner: push** (goes with (1)).
-2. ◻ After the push: /shop, search "rings" shows rings and no earrings; "cartier ring" shows #144.
+1. ✅ **Owner: push** (goes with (1)).
+2. ✅ checked live 12-25. After the push: /shop, search "rings" shows rings and no earrings; "cartier ring" shows #144.
 3. ◻ **Owner decides, item records** (the brands and #12 / #27 were corrected 12-25, see (3)):
    - #157: marked Yellow Gold, description has "white-tone gold" frames.
    - ✅ #157 quantity 0: owner set it to 1 on 12-25; live page and shop show Add to Cart, $8,100.
 4. ◻ **Owner decides, choices that miss pieces (results are right, but some pieces cannot be picked):** bracelet Length is exact (7, 7.5, 8), so 6 of 9 for sale match no button (6.5, 7.125, 7.13, 7.25 twice, 7.75); Purity has no 900 or 950 silver (#125, #118).
 
-## 🟡 2026-12-25 (1) — 🔎 Shop filters: gold no longer under Silver — STAGED, needs a push; no SQL, no env vars
+## ✅ 2026-12-25 (1) — 🔎 Shop filters: gold no longer under Silver — LIVE 12-25, checked
 
 Record `CHANGELOG.md` 2026-12-25 (1); rule `DECISIONS.md` "Shop Metal filter".
 
-1. ◻ **Owner: push.**
-2. ◻ After the push: naplesestatejewelry.com/shop, Metal = Silver shows no gold pieces (26 for sale on 12-25; was 30).
+1. ✅ **Owner: push.**
+2. ✅ checked live 12-25. After the push: naplesestatejewelry.com/shop, Metal = Silver shows no gold pieces (26 for sale on 12-25; was 30).
 
 ## 2026-12-23 (3) — 📦 Orders: one row per order — ✅ live 12-23; iPhone / iPad check left; no SQL, no env vars
 

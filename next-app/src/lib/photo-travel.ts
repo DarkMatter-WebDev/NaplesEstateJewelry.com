@@ -19,6 +19,8 @@ interface PhotoTravel {
   productId: string;
   direction: PhotoTravelDirection;
   at: number;
+  /** Opening only: the picture file the card was showing. */
+  photo?: string;
 }
 
 /** How long after arriving the trip counts as over: the 0.7 s and the entrance sweep. */
@@ -55,10 +57,21 @@ function arm(productId: string, direction: PhotoTravelDirection) {
   return true;
 }
 
-/** A plain tap on a shop card. */
-export function armPhotoOpen(productId: string) {
+/** A plain tap on a shop card. `photo` = the file its picture is drawn from. */
+export function armPhotoOpen(productId: string, photo?: string) {
   openedFrom = { productId, href: window.location.pathname + window.location.search };
-  return arm(productId, 'open');
+  if (!arm(productId, 'open')) return false;
+  if (travel && photo) travel.photo = photo;
+  return true;
+}
+
+/**
+ * The card's own picture, already in the browser, for the item page to show in the
+ * frame until the big photo has loaded. Without it the travelling photo faded out
+ * over an empty frame and back in (owner, 2026-12-25 (12): "a flicker").
+ */
+export function travellingPhoto(productId: string): string | null {
+  return currentPhotoTravel('open') === productId ? travel?.photo ?? null : null;
 }
 
 /** The shop list is in the page and at its spot (ShopScrollRestoration). */

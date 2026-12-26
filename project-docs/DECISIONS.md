@@ -10,6 +10,11 @@
 > [`archive/DECISIONS-before-2026-11.md`](archive/DECISIONS-before-2026-11.md) and **still apply**: before changing an
 > area, find its title in the index at the end and read that entry.
 
+## A travelling photo must land on a picture that is already loaded (2026-12-25 (12))
+
+- ⛔ Never let the item page's frame be empty when the motion starts: the card's own file (`currentSrc`) is shown under the big photo until that one is decoded. Asking for any other size would be a new download, and the flicker comes back.
+- Opening overlaps the two pages; going back keeps "old out, then new in", which the owner likes.
+
 ## Small touches: what each one must not do (2026-12-25 (11))
 
 - ⛔ Profit shows only inside the admin-only box in Edit item, never on the product list: a customer may see the screen. eBay / Etsy always say "before fees".

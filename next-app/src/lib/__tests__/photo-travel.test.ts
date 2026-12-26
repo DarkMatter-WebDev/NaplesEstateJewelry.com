@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   armPhotoOpen,
+  travellingPhoto,
   clearPhotoTravel,
   currentPhotoTravel,
   isPhotoTravelArrival,
@@ -67,6 +68,16 @@ describe('arming', () => {
     armPhotoOpen('ring-42');
     vi.advanceTimersByTime(PHOTO_TRAVEL_MAX_AGE_MS + 1);
     expect(isPhotoTravelArrival('/shop/ring-42')).toBe(false);
+  });
+
+  it('carries the card picture to that item only, until the trip is over', () => {
+    armPhotoOpen('ring-42', '/ring.webp');
+    expect(travellingPhoto('ring-42')).toBe('/ring.webp');
+    expect(travellingPhoto('ring-43')).toBeNull();
+    clearPhotoTravel('open');
+    expect(travellingPhoto('ring-42')).toBeNull();
+    armPhotoOpen('ring-42');
+    expect(travellingPhoto('ring-42')).toBeNull();
   });
 
   it('makes a safe CSS name out of any id', () => {

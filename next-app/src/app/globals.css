@@ -2330,6 +2330,11 @@ body:has([data-site-header]) .route-progress {
 ::view-transition-new(site-header) { animation: none; }
 ::view-transition-old(root) { animation: photo-travel-out 0.32s ease both; }
 ::view-transition-new(root) { animation: photo-travel-in 0.45s ease 0.25s both; }
+/* Opening (2026-12-25 (12)): the two pages overlap, so the screen never goes blank white
+   in between; the shop is mostly gone before the item's words are readable, so they
+   never sit on top of each other. Back to Shop keeps the two steps above. */
+[data-photo-travel="open"]::view-transition-old(root) { animation: photo-travel-out 0.3s ease-out both; }
+[data-photo-travel="open"]::view-transition-new(root) { animation: photo-travel-in 0.42s ease-in-out 0.1s both; }
 @keyframes photo-travel-out { to { opacity: 0; } }
 @keyframes photo-travel-in { from { opacity: 0; } }
 /* The dark title label on hover is not part of the picture the photo leaves. */

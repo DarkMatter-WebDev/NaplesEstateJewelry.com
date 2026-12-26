@@ -3,7 +3,17 @@
 
 > Entries from 2026-12-13 on. Older ones are word for word in the monthly files listed at the end.
 
-## 2026-12-25 (11) — ✨ Six small touches (last of the site sweep) — 🟡 STAGED, needs a push and 🔴 `supabase/admin-messages-replied-2026-12.sql`; no env vars
+## 2026-12-25 (12) — 💍 No flicker when a shop photo opens into its page — 🟡 STAGED, needs a push; no SQL, no env vars
+
+- **Owner:** opening a piece flickers between the pages; going back to the shop does not.
+- **Cause (filmed on the live site):** when the pages swapped, the big photo had not loaded, so the travelling photo faded out over an empty frame and back in (about 90 ms in). Going back lands on a card photo that is already loaded. Two smaller ones: the screen went almost blank white at about 290 ms, and the row of small photos jumped when the motion ended.
+- **After:** the card's own picture sits in the frame until the big one is ready; on opening, the two pages overlap instead of one after the other; the row of small photos is fitted before the page is first drawn. Still 0.7 s. Back to Shop unchanged.
+- **Files:** `lib/photo-travel.ts` (`travellingPhoto`) + test, `ProductCard.tsx`, `ProductImageGallery.tsx`, `globals.css` ("Card photo").
+- **Checks:** production build filmed frame by frame in headless Chrome at 390 on a slow connection and 1280: the photo stays solid, no blank screen, no jump. Also a card swiped to its second photo, Next tapped at once, Back to Shop, reduce motion; no page errors. vitest 261 files / 3145 tests; tsc 0; lint 0 errors (4 old `<img>` warnings); build exit 0, 642 pages.
+- **Not checked:** Safari / a real iPhone.
+- **To reverse:** remove the `standIn` block and `<img>` in `ProductImageGallery.tsx` and the two `[data-photo-travel="open"]` rules in `globals.css`.
+
+## 2026-12-25 (11) — ✨ Six small touches (last of the site sweep) — ✅ LIVE 12-25 (pushed, SQL run)
 
 - **Owner:** site sweep item 5, mockup 1, "Yes" to all six as drawn.
 - **Share:** across from Back to Shop on every product page. Phone or tablet: its own share menu. Computer: copies the link and says "Link copied". Before: no share link.
@@ -15,10 +25,11 @@
 - **Messages:** "Mark replied" on customer messages → "✓ Replied Dec 25", press again to undo; also marks read. Without its SQL the button is hidden and Messages works as before.
 - **Files:** new `lib/saved-price.ts`, `lib/piece-profit.ts`, `lib/shop-active-filters.ts`, a test, `ShareLink.tsx`, `ShopNoMatch.tsx`, `JustInRow.tsx`, the SQL; changed `shop-page-renderer.tsx`, `ShopFilters.tsx`, `shop-filter-state.ts`, `shop/[id]/page.tsx`, `AppIcon.tsx`, `ListTotal.tsx`, `WishlistContext.tsx`, `WishlistDrawer.tsx`, `AdminShell.tsx`, `MessagesPanel.tsx`, `admin/messages/page.tsx`, `api/admin/messages/route.ts`.
 - **Checks:** dev site: Share on a phone size (stubbed share menu) and a computer (link copied); no-match page at 390 and 1280, and 320 in Spanish, no sideways scroll; one filter taken off, the count rolled; a piece saved at its live price, then shown $46 lower. Owner's Chrome: both admin totals rolled; profit, loss and blank on a sold piece (not saved); Mark replied, undo and a failed save with saves stubbed. vitest 261 files / 3144 tests; tsc 0; lint 0 errors (4 old `<img>` warnings); build exit 0, 642 pages (the first try failed on the known Google Fonts download hiccup).
+- **Live check 12-25, production, after the push (covers (1) to (11)):** no-match page, chip taken off, rolling count; Share copies the link; Tell me when window opens on a sold piece; a saved piece shows $46 lower (separate test browser); "rings" shows no earrings, Silver shows no gold; Messages 10 × Mark replied; Today closed, opens, nothing waiting; 3 grey Off eBay, no red; Waiting for a piece (0); Total sales changes by period; sale form: Note box, ID on file picture, pick-up bar after a reload, Start fresh clears it. The three SQL files' tables and column answer, closed to the public. Nothing recorded, sent or marked. Not checked: the photo growing (the owner's desk Chrome has motion turned off), swipe and share menu on a phone, a real Mark replied, sign-up or keep-on-delete, the ID box on an order whose customer has an ID.
 - **Not checked:** a real phone's share menu; the SQL and a real Mark replied; a typed price change reaching a saved list.
 - **To reverse:** each touch stands alone: remove `<ShareLink>`; put plain text back for `<RollingPrice>`; remove the `drop` line in `WishlistDrawer.tsx`; put the one-line message back for `<ShopNoMatch>`; remove the `editingProfit` block; the SQL file names its own undo.
 
-## 2026-12-25 (10) — 📌 "Today" button on admin Products — 🟡 STAGED, needs a push; no SQL, no env vars
+## 2026-12-25 (10) — 📌 "Today" button on admin Products — ✅ LIVE 12-25 (pushed, SQL run)
 
 - **Owner:** site sweep item 4. Mockup 1 (an open strip) was "way too big on mobile"; mockup 2, "start collapsed and show a small notification flag", approved.
 - **Before:** what needed the owner was spread over Orders, Offers and Messages. **After:** a Today button beside Filters, always closed at first, with a red number for everything waiting. No flag = nothing waiting; "!" = it could not check.
@@ -33,7 +44,7 @@
 - **Not checked:** a real phone; a real waiting order (there is none now).
 - **To reverse:** remove `<AdminTodayButton>` from `AdminShell.tsx` and the `admin-tool-button` block at the end of `globals.css`.
 
-## 2026-12-25 (9) — 🔔 "Tell me when one like this comes in" on sold pieces — 🟡 STAGED, needs a push and 🔴 `supabase/piece-requests-2026-12.sql`; no env vars
+## 2026-12-25 (9) — 🔔 "Tell me when one like this comes in" on sold pieces — ✅ LIVE 12-25 (pushed, SQL run)
 
 - **Owner:** site sweep item 3, mockup 1. Email wording: "Combo of 3 and 1. 3 remind them that we are emailing since they asked us, and 1 says what it is" → "You asked us to watch for this" above "A gold bracelet just came in" (also the subject).
 - **Before:** a sold piece offered Inquire and Call only. **After:** a gold button above them opens a window: a close match ("Gold Cuban link bracelets", or the maker's name) or any ("Any gold bracelet"), email required, first name and cell optional. English and Spanish.
@@ -48,7 +59,7 @@
 - **Not checked:** a real sign-up, a real email and the stop link end to end (need the SQL); a real phone.
 - **To reverse:** remove `<TellMeWhenButton>` from `shop/[id]/page.tsx` and `<PieceWaitingBar>` from `AdminShell.tsx`. The table can stay.
 
-## 2026-12-25 (8) — 💍 Card photo grows into the product page, shrinks back on Back to Shop — 🟡 STAGED, needs a push; no SQL, no env vars
+## 2026-12-25 (8) — 💍 Card photo grows into the product page, shrinks back on Back to Shop — ✅ LIVE 12-25 (pushed, SQL run)
 
 - **Owner:** site sweep item 2, mockup 1 (A 0.5 / B 0.7 / C 1.0 s): "Build the 0.7 second one".
 - **Before:** the shop vanished, then the product page faded in (0.62 s). **After:** the tapped card's photo grows into its place in 0.7 s while the shop fades out and the page fades in around it; the header stays still. Back to Shop shrinks it into its card, at the same spot.
@@ -59,7 +70,7 @@
 - **Not checked:** Safari / a real iPhone.
 - **To reverse:** in `lib/photo-travel.ts` make `canTravel()` return false (motion off everywhere). The history step is the `wasOpenedFromShop` branch in `ProductBackLink.tsx`.
 
-## 2026-12-25 (7) — 🧾 Sale "Pick up where you left off?" · 👆 full-screen photo swipe · 🩶 "Off eBay" tag — 🟡 STAGED, needs a push; no SQL, no env vars
+## 2026-12-25 (7) — 🧾 Sale "Pick up where you left off?" · 👆 full-screen photo swipe · 🩶 "Off eBay" tag — ✅ LIVE 12-25 (pushed, SQL run)
 
 - **Owner:** site sweep batch 1, mockup 1: "Yes, build all three as drawn".
 - **In-store sale. Before:** a refresh or wrong click lost everything typed. **After:** the form saves itself in that browser; coming back shows a gold bar with Start fresh / Pick up. Gone when the sale is recorded, on Clear, Start fresh, sign-out, or after 24 hours. Not used by ✎ Edit order, Remote or Trade-in.
@@ -72,7 +83,7 @@
 - **Not checked:** a real phone (swipe, pinch), a Remote draft reopened in Chrome after the shared code moved.
 - **To reverse:** remove `<KeptSaleBar>` and the two keep effects from `InStoreSaleForm.tsx`; the lightbox effect in `ProductImageGallery.tsx`; the two `isKeptOffEbay` branches in `AdminShell.tsx`.
 
-## 2026-12-25 (6) — 🗑️ Erase an ID kept from a deleted receipt — 🟡 STAGED, needs a push; uses (5)'s SQL file, no new SQL
+## 2026-12-25 (6) — 🗑️ Erase an ID kept from a deleted receipt — ✅ LIVE 12-25 (pushed, SQL run)
 
 - **Owner:** mockup 3 approved, "Builds the erase link and confirmation as drawn on all three screens, then stages it".
 - **Before:** an ID kept from a deleted receipt could only be erased in Supabase. **After:** "View larger" on the In-store sale, Remote sale and order page has a red "Erase this photo" / "Erase this fingerprint" link; it asks first in the same window, erases that one picture for good, says so, and shows what is left (an older one takes its place if there is one).
@@ -83,7 +94,7 @@
 - **Not checked:** a real erase (needs the SQL and a kept ID), a phone.
 - **To reverse:** remove the `kept` branch under the picture in `IdOnFileBox.tsx` and the route folder.
 
-## 2026-12-25 (5) — 🪪 ID photo + fingerprint on the sale forms and the order page; kept when a receipt is deleted — 🟡 STAGED, needs a push + 🔴 ONE SQL file
+## 2026-12-25 (5) — 🪪 ID photo + fingerprint on the sale forms and the order page; kept when a receipt is deleted — ✅ LIVE 12-25 (pushed, SQL run)
 
 - **Owner:** one list for sellers and buyers, their ID photo and fingerprint shown on the order form and on the reopened order, never on a customer's copy. Mockups 1 and 2 approved: "Build both. Sale form, order page, search tag and keep-on-delete, all as drawn".
 - **🔴 SQL:** `supabase/customer-id-files-2026-12.sql` (new admin-only table `customer_id_files`). Before it runs everything works except keeping an ID on a delete: that shows a message and deletes nothing.
@@ -95,7 +106,7 @@
 - **Not checked:** a real keep-on-delete and copying a kept picture to a new receipt (both need the SQL and a real receipt; covered by tests with a stand-in database only).
 - **To reverse:** remove `<IdOnFileBox>` from the three screens and the tick box from `BuyReceiptLog.tsx`; the table can stay.
 
-## 2026-12-25 (4) — 📝 Sale "Note" box wraps and grows — 🟡 STAGED, needs a push; no SQL, no env vars
+## 2026-12-25 (4) — 📝 Sale "Note" box wraps and grows — ✅ LIVE 12-25 (pushed, SQL run)
 
 - **Owner:** the Note (optional) box under "Paid by" should wrap and get bigger when the text does not fit.
 - **Before:** a single-line box; a long note ran out of sight. **After:** one line tall like the other boxes, grows with the text, shrinks back. Still 300 characters.
@@ -104,7 +115,7 @@
 - **Checks:** In-store form on the dev site in Chrome, nothing recorded: 44px empty and short (same as the Email box), 65px at 229 characters, 149px when 300px wide, back to 44px when cleared, never clipped. Trade-in screen not opened. vitest 253 files / 3079 tests; tsc 0; lint 0 errors (4 old `<img>` warnings); build exit 0, 638 pages.
 - **To reverse:** put `<input className="form-field" … maxLength={300} />` back in both forms and delete the new file.
 
-## 2026-12-25 (3) — 🏷️ Nine item records corrected (LIVE) + listing assistant learns brand and color — 🟡 code STAGED, needs a push; no SQL, no env vars
+## 2026-12-25 (3) — 🏷️ Nine item records corrected (LIVE) + listing assistant learns brand and color — ✅ LIVE 12-25 (pushed, SQL run)
 
 - **Owner:** "correct all of them, and amend the AI assistant prompt to educate it on how to better handle these inputs in the future."
 - **Records, live since 12-25** (through `PUT /api/admin/products/fields`; before → after): brand #15 Navajo → Len Adakai; #62, #63, #64 Taxco → blank; #85 Peru → blank; #91 Roman glass → blank; #120 Thailand → blank; color #12, #27 Yellow Gold → Bicolor Gold. A before / after comparison of every public record shows only these nine fields changed. Blank brand reads "Unbranded" on eBay.
@@ -117,7 +128,7 @@
 - **Known:** "a sapphire in a white gold head" gave Bicolor Gold; the note names two golds.
 - **To reverse:** put the old brand / color back on the items (listed above); prompt = v20's `brand`, `metal_variant`, `chain_type`, `gender` lines.
 
-## 2026-12-25 (2) — 🔎 Shop search matches whole words; every filter walked through — 🟡 STAGED, needs a push; no SQL, no env vars
+## 2026-12-25 (2) — 🔎 Shop search matches whole words; every filter walked through — ✅ LIVE 12-25 (pushed, SQL run)
 
 - **Owner:** "walk through all the filters and make sure nothing else is misrepresented like that and all the filter results are accurate."
 - **Fixed, the search box.** It looked for the typed letters anywhere, as one phrase. **Before (for sale):** "rings" = 6 earrings and no rings; "ring" included every pair of earrings; "pin" = a pineapple pendant; "cartier ring", "14k bracelet", "sterling spoon" = nothing. **After:** every word must be there, in any order, as a whole word; plurals and accents do not matter; a part-typed word matches word starts. It also reads the item type in both languages, and "pin" finds brooches.
@@ -129,7 +140,7 @@
 - **Not checked:** dragging the price handles (the Min / Max boxes were used), a phone, production.
 - **To reverse:** in `shop-page-renderer.tsx` replace the `searchHits` lines with a plain "text includes query" test.
 
-## 2026-12-25 (1) — 🔎 Shop filters: gold no longer shows under Silver — 🟡 STAGED, needs a push; no SQL, no env vars
+## 2026-12-25 (1) — 🔎 Shop filters: gold no longer shows under Silver — ✅ LIVE 12-25 (pushed, SQL run)
 
 - **Owner:** "sorted the items to only show silver, and several gold items showed up near the end of the list … check our filters … let's fix it."
 - **Cause:** a June 2026 rule put every Bicolor Gold piece under both Gold and Silver. Bicolor gold is white + yellow gold, no silver in it. Four pieces for sale: #89, #131, #147, #149.

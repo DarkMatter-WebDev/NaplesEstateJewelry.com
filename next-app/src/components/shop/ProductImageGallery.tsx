@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useCallback, useEffect, useMemo, ViewTransition } from 'react';
+import { useState, useRef, useCallback, useEffect, useLayoutEffect, useMemo, ViewTransition } from 'react';
 import { createPortal } from 'react-dom';
 import Image from 'next/image';
 import { productImagePaddingBackground, productImagePaddingForImage, type ProductImagePaddingMap } from '@/types/product';
@@ -16,7 +16,7 @@ import {
 } from '@/lib/product-gallery-thumbnails';
 import { productThumbnailLoading } from '@/lib/storefront-image-loading';
 import { attachPhotoSwipe } from '@/lib/photo-swipe';
-import { clearPhotoTravel, markOpenedFromShop, PHOTO_TRAVEL_SETTLE_MS, photoTravelName } from '@/lib/photo-travel';
+import { clearPhotoTravel, markOpenedFromShop, PHOTO_TRAVEL_SETTLE_MS, photoTravelName, travellingPhoto } from '@/lib/photo-travel';
 import { AppIcon } from '@/components/AppIcon';
 import CrossFadeImage from '@/components/shop/CrossFadeImage';
 
@@ -260,7 +260,9 @@ function useCircularThumbnailTrack(
     loopDirectionRef.current = direction;
   }, []);
 
-  useEffect(() => {
+  // Before the first paint, not after: an arriving photo's page is drawn once and held
+  // for 0.7 s, so a strip fitted later jumped at the end (2026-12-25 (12)).
+  useLayoutEffect(() => {
     const track = trackRef.current;
     if (!enabled || !track || itemCount < 2) return;
 
@@ -561,6 +563,20 @@ export default function ProductImageGallery({ images, title, imagePadding = null
    * the region that steals a click meant for the lightbox.
    */
   const revealFrameRef = useRef<HTMLDivElement>(null);
+  // The card's own picture, under the big photo until that one is ready to draw.
+  const [standIn, setStandIn] = useState(() => (productId ? travellingPhoto(productId) : null));
+  useEffect(() => {
+    if (!standIn) return;
+    let gone = false;
+    const samePhoto = [images[0], encodeURIComponent(images[0])].some((src) => standIn.includes(src));
+    const big = revealFrameRef.current?.querySelector<HTMLImageElement>('[data-layer="0"]');
+    void Promise.all([
+      big?.decode().catch(() => undefined),
+      // The same picture may stay until everything is still; another one (a swiped card) goes at once.
+      new Promise((resolve) => window.setTimeout(resolve, samePhoto ? PHOTO_TRAVEL_SETTLE_MS : 0)),
+    ]).then(() => { if (!gone) setStandIn(null); });
+    return () => { gone = true; };
+  }, [standIn, images]);
   const revealFrameId = useRef<number | null>(null);
 
   const paintEdgeReveal = useCallback((clientX: number | null) => {
@@ -767,6 +783,12 @@ export default function ProductImageGallery({ images, title, imagePadding = null
             allowFullScreen
           />
         ) : (
+          <>
+          {standIn && active === 0 && (
+            // Plain <img>: it must ask for the very file the card already holds.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={standIn} alt="" aria-hidden="true" decoding="sync" className="absolute inset-0 h-full w-full object-contain object-center" />
+          )}
           <CrossFadeImage
             src={current}
             alt={title}
@@ -774,6 +796,7 @@ export default function ProductImageGallery({ images, title, imagePadding = null
             priority
             preload={neighbourImages}
           />
+          </>
         )}
 
         {hasMultipleMedia && (
