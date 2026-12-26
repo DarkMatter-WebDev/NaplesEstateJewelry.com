@@ -10,6 +10,10 @@
 > [`archive/DECISIONS-before-2026-11.md`](archive/DECISIONS-before-2026-11.md) and **still apply**: before changing an
 > area, find its title in the index at the end and read that entry.
 
+## `expireTime` stays above one year (2026-12-25 (19))
+
+- ⛔ Never one year or less while Netlify stamps stored pages as one year old: every ready-made page would be rebuilt for its first visitor.
+
 ## The shop gallery is copied by Netlify, not saved by Next (2026-12-25 (17))
 
 - ⛔ Never split a saved `/shop` from the filtered one: Next keeps the filter panel, open drawer and card glide only while the route stays the same.

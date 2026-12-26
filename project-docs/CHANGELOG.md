@@ -3,8 +3,18 @@
 
 > Entries from 2026-12-13 on. Older ones are word for word in the monthly files listed at the end.
 
-## 2026-12-25 (18) — ⚡ A server that wakes up no longer loads the whole site first — 🟡 STAGED, needs a push; no SQL, no env vars
+## 2026-12-25 (19) — ⚡ Ready-made pages are no longer thrown away after a deploy — 🟡 STAGED, needs a push; no SQL, no env vars
 
+- **Found while checking (13) to (18) live:** 14 of 16 pieces nobody had opened since the deploy took 0.9 to 1.7 s; a saved one took about 0.15 to 0.2 s from the server.
+- **Cause:** Netlify stamps every page it stores at a deploy as exactly one year old (`prerendered.js`, `Date.now() - 31536e6`); Next discards a saved page older than `expireTime`, one year by default. All 418 timed pages (pieces, Contact, Free Evaluation, homepage, guides) were rebuilt for their first visitor.
+- **Now:** `expireTime` = two years in `next.config.ts`. The first visitor gets the saved page at once and it is refreshed behind.
+- **Checks:** real saved pages aged to 366 days: before, pieces 1.9 and 2.4 s, Contact 0.5 s (`REVALIDATED`); after, 0.02 to 0.11 s (`STALE`, then `HIT`). vitest 264 files / 3163 tests, lint 0 errors, build ✅.
+- **Small trade:** a piece that sells while a deploy is building can show as for sale to the first visitor of its page on the new deploy.
+- **To reverse:** remove the `expireTime` line.
+
+## 2026-12-25 (18) — ⚡ A server that wakes up no longer loads the whole site first — ✅ LIVE (checked 2026-12-25)
+
+- **Live result:** 12 first requests at once: 0.6 to 1.0 s for six, 3.0 to 3.3 s for six (was 5.9 to 6.9 s on 10 of 12).
 - **Owner:** "Yes, do whatever will speed it up".
 - **Before (live):** a route that does nothing took 5.9 to 6.9 s on 10 of 12 first requests, 0.1 to 0.3 s awake.
 - **Now:** `experimental.preloadEntriesOnStart: false` in `next.config.ts`; each page's code loads the first time it is asked for.
@@ -13,8 +23,9 @@
 - **Not checked:** the live gain (only after the push).
 - **To reverse:** remove that line.
 
-## 2026-12-25 (17) — ⚡ Shop gallery: Netlify keeps a copy of every view — 🟡 STAGED, needs a push; no SQL, no env vars
+## 2026-12-25 (17) — ⚡ Shop gallery: Netlify keeps a copy of every view — ✅ LIVE (checked 2026-12-25)
 
+- **Live result:** saved views open in 0.07 to 0.12 s; 9 of 9 views match a fresh build; 5 of 5 filter switches right card by card in Chrome; Home to Shop 0.66 s; Back 0.08 s with the scroll place kept.
 - **Owner:** asked whether Home to Shop still feels slow, then "Yes" to saved gallery copies.
 - **Before (live, 2026-12-25):** 0.3 to 0.5 s with the server awake, about 7 s asleep; ten views at once: 7 of 10 took 6.7 to 7.3 s.
 - **Now:** `lib/shop-list-cdn.ts` (used by `next.config.ts`) tells Netlify to keep each `/shop` and `/es/shop` view, every `?…` combination apart, for a minute; after that the copy is still handed out at once and replaced behind (up to 7 days). The `shop-catalog` tag removes them all on a sale or edit. The page and its filters are unchanged.

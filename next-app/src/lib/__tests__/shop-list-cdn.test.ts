@@ -32,3 +32,13 @@ describe('a server that wakes up (2026-12-25 (18))', () => {
     expect(read('next.config.ts')).toMatch(/^\s*preloadEntriesOnStart: false,/m);
   });
 });
+
+describe('ready-made pages survive a deploy (2026-12-25 (19))', () => {
+  it('Next keeps a saved page longer than the age Netlify stamps on it', async () => {
+    const { default: config } = await import('../../../next.config');
+    const resolved = config as { expireTime?: number };
+    expect(resolved.expireTime).toBeGreaterThan(31_536_000);
+    // The stamp itself: if Netlify changes it, this rule can be looked at again.
+    expect(read('node_modules/@netlify/plugin-nextjs/dist/build/content/prerendered.js')).toContain('Date.now() - 31536e6');
+  });
+});

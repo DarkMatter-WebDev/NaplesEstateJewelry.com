@@ -74,6 +74,11 @@ const SECURITY_HEADERS = [
 const nextConfig: NextConfig = {
   compress: true,
   poweredByHeader: false,
+  // Two years, and never one year or less (2026-12-25 (19)). Netlify stamps every page
+  // it stores at a deploy as exactly one year old, so it refreshes on first use; Next
+  // throws away a saved page older than this (one year by default). So all 418
+  // ready-made pages were rebuilt, about 1.3 s, for the first visitor after a deploy.
+  expireTime: 2 * 365 * 24 * 60 * 60,
   experimental: {
     // ⛔ Keep this OFF. Next 16.3 turned the Turbopack persistent BUILD cache
     // on by default, and that cache (`.next/cache/turbopack/*.sst`) stores a
