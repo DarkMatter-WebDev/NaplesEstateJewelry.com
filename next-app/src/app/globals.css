@@ -1921,21 +1921,21 @@ button:not(:disabled):not(.gold-button):not(.outline-button):active {
   0% { box-shadow: 0 0 0 4px rgba(220, 179, 54, 0.55); opacity: 1; }
   100% { box-shadow: 0 0 0 4px rgba(220, 179, 54, 0); opacity: 0; }
 }
-:is(.gold-button, .outline-button, .dark-button, .nav-cta, .hero-cta, .home-subscriber-join, .mobile-contact-bar a)[data-pulse-pos] {
+:is(.gold-button, .outline-button, .dark-button, .nav-cta, .hero-cta, .home-subscriber-join, .shop-clear-button, .mobile-contact-bar a)[data-pulse-pos] {
   position: relative;
 }
-:is(.gold-button, .outline-button, .dark-button, .nav-cta, .hero-cta, .home-subscriber-join, .mobile-contact-bar a)[data-pulse] {
+:is(.gold-button, .outline-button, .dark-button, .nav-cta, .hero-cta, .home-subscriber-join, .shop-clear-button, .mobile-contact-bar a)[data-pulse] {
   animation: button-pulse-pop 420ms cubic-bezier(0.3, 1.6, 0.5, 1) backwards;
 }
-:is(.gold-button, .outline-button, .dark-button, .nav-cta, .hero-cta, .home-subscriber-join, .mobile-contact-bar a)[data-pulse]:active {
+:is(.gold-button, .outline-button, .dark-button, .nav-cta, .hero-cta, .home-subscriber-join, .shop-clear-button, .mobile-contact-bar a)[data-pulse]:active {
   animation: none;
 }
 /* Homepage Buy / Sell (2026-12-21, "Build P1"): their pulse starts on the
    press itself, so the spring must keep playing while the finger is down. */
-:is(.gold-button, .outline-button, .dark-button, .nav-cta, .hero-cta, .home-subscriber-join, .mobile-contact-bar a)[data-pulse][data-pulse-early]:active {
+:is(.gold-button, .outline-button, .dark-button, .nav-cta, .hero-cta, .home-subscriber-join, .shop-clear-button, .mobile-contact-bar a)[data-pulse][data-pulse-early]:active {
   animation: button-pulse-pop 420ms cubic-bezier(0.3, 1.6, 0.5, 1) backwards;
 }
-:is(.gold-button, .outline-button, .dark-button, .nav-cta, .hero-cta, .home-subscriber-join, .mobile-contact-bar a)[data-pulse]::after {
+:is(.gold-button, .outline-button, .dark-button, .nav-cta, .hero-cta, .home-subscriber-join, .shop-clear-button, .mobile-contact-bar a)[data-pulse]::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -1944,11 +1944,11 @@ button:not(:disabled):not(.gold-button):not(.outline-button):active {
   animation: button-pulse-ring 550ms ease-out both;
 }
 @media (prefers-reduced-motion: reduce) {
-  :is(.gold-button, .outline-button, .dark-button, .nav-cta, .hero-cta, .home-subscriber-join, .mobile-contact-bar a)[data-pulse],
-  :is(.gold-button, .outline-button, .dark-button, .nav-cta, .hero-cta, .home-subscriber-join, .mobile-contact-bar a)[data-pulse][data-pulse-early]:active {
+  :is(.gold-button, .outline-button, .dark-button, .nav-cta, .hero-cta, .home-subscriber-join, .shop-clear-button, .mobile-contact-bar a)[data-pulse],
+  :is(.gold-button, .outline-button, .dark-button, .nav-cta, .hero-cta, .home-subscriber-join, .shop-clear-button, .mobile-contact-bar a)[data-pulse][data-pulse-early]:active {
     animation: none;
   }
-  :is(.gold-button, .outline-button, .dark-button, .nav-cta, .hero-cta, .home-subscriber-join, .mobile-contact-bar a)[data-pulse]::after {
+  :is(.gold-button, .outline-button, .dark-button, .nav-cta, .hero-cta, .home-subscriber-join, .shop-clear-button, .mobile-contact-bar a)[data-pulse]::after {
     animation: button-pulse-glow 450ms ease-out both;
   }
 }

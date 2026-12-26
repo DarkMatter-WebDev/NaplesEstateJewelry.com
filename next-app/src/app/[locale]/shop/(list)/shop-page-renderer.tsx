@@ -35,7 +35,9 @@ import ShopViewToggle from '@/components/shop/ShopViewToggle';
 import ShopYearFilter from '@/components/shop/ShopYearFilter';
 import ShopPagination from '@/components/shop/ShopPagination';
 import SpotRefreshPill from '@/components/shop/SpotRefreshPill';
+import { correctShopSearch } from '@/lib/shop-search-spelling';
 import { ShopNavigationProvider, ShopLoadingOverlay, ShopScrollRestoration } from '@/components/shop/ShopNavigationProgress';
+import ShopResultsLanding from '@/components/shop/ShopResultsLanding';
 import ScriptTagWarningGuard from '@/components/shop/ScriptTagWarningGuard';
 import { JEWELRY_ERA_MIN_YEAR, jewelryEraMaxYear, parseYearFilter } from '@/lib/jewelry-eras';
 import SiteHeader from '@/components/layout/SiteHeader';
@@ -600,12 +602,10 @@ export async function renderShopPage({
   const yearUpperLimit = effectiveYearMax != null && effectiveYearMax < yearMaxBound ? effectiveYearMax : null;
   const isYearFilterActive = yearLowerLimit != null || yearUpperLimit != null;
 
-  const searchHits = filters.q
-    ? matchShopSearch(
-        collectionProducts.map(getShopSearchText),
-        filters.q,
-      )
-    : null;
+  // A misspelled search ("neckless") uses the closest words from our own listings.
+  const searchTexts = filters.q ? collectionProducts.map(getShopSearchText) : [];
+  const correctedSearch = filters.q ? correctShopSearch(searchTexts, filters.q) : null;
+  const searchHits = filters.q ? matchShopSearch(searchTexts, correctedSearch ?? filters.q) : null;
 
   const filtered = collectionProducts.filter((p, index) => {
     if (filters.metal) {
@@ -1011,6 +1011,7 @@ export async function renderShopPage({
               {/* -- Grid --------------------------------------------- */}
               <section className={isModern ? 'min-w-0 shop-results-panel shop-entry-reveal shop-entry-reveal-results' : 'min-w-0 shop-results-panel'}>
                 <ShopLoadingOverlay />
+                <ShopResultsLanding listKey={JSON.stringify(filters)} />
                 <div className="shop-gallery-toolbar">
                   <div className="shop-toolbar-left">
                     <Suspense fallback={<div style={{ minHeight: '2.26rem', width: '4.4rem' }} aria-hidden="true" />}>
@@ -1028,6 +1029,12 @@ export async function renderShopPage({
                   </ShopNoMatch>
                 ) : (
                   <>
+                    {correctedSearch && (
+                      <p className="shop-search-corrected" role="status">
+                        {isEs ? 'Mostrando resultados de' : 'Showing results for'} <strong>{correctedSearch}</strong>{' '}
+                        <span>{isEs ? 'en lugar de' : 'instead of'} {`\u201c${filters.q}\u201d`}</span>
+                      </p>
+                    )}
                     <ShopProductGrid
                       products={paginatedProducts}
                       spotData={spotData}
@@ -1258,6 +1265,27 @@ export async function renderShopPage({
               gap: 0.6rem;
               margin-bottom: 0.8rem;
             }
+            /* "Showing results for necklace instead of “neckless”" */
+            .shop-search-corrected {
+              margin: 0 0 0.9rem;
+              padding: 0.6rem 0.9rem;
+              border: 1px solid rgba(181, 137, 12, 0.45);
+              border-radius: 10px;
+              background: #fbf3da;
+              color: #4a3b00;
+              font-family: var(--font-label);
+              font-size: 0.9rem;
+              font-weight: 500;
+              line-height: 1.35;
+              overflow-wrap: anywhere;
+              text-wrap: balance;
+            }
+            .shop-search-corrected strong {
+              font-weight: 800;
+            }
+            .shop-search-corrected span {
+              color: rgba(74, 59, 0, 0.72);
+            }
             .shop-toolbar-left {
               display: inline-flex;
               align-items: center;
@@ -1431,6 +1459,8 @@ export async function renderShopPage({
                 max-height: calc(100svh - 7.5rem);
                 overflow-y: auto;
                 scrollbar-color: rgba(115, 92, 0, 0.34) transparent;
+                /* Keyboard focus never lands under the Clear filters bar. */
+                scroll-padding-top: 4.25rem;
                 scrollbar-gutter: stable;
                 scrollbar-width: thin;
               }

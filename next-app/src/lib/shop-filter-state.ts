@@ -160,13 +160,13 @@ export function normalizeShopSearchQuery(value: string | undefined): string {
 }
 
 /** Words that join a phrase but say nothing about the piece. */
-const SHOP_SEARCH_JOINING_WORDS = new Set([
+export const SHOP_SEARCH_JOINING_WORDS = new Set([
   'a', 'and', 'by', 'for', 'in', 'of', 'the', 'with',
   'con', 'de', 'del', 'el', 'en', 'la', 'para', 'y',
 ]);
 
 /** Lower-case words without accents. Numbers keep their decimals ("7.5"). */
-function shopSearchWords(value: string): string[] {
+export function shopSearchWords(value: string): string[] {
   return value
     .normalize('NFD')
     .replace(/[\u0300-\u036f'\u2019]/g, '')
@@ -175,7 +175,7 @@ function shopSearchWords(value: string): string[] {
 }
 
 /** A word plus what it could be the plural of: "watches" -> "watch". */
-function withSingulars(word: string): string[] {
+export function withSingulars(word: string): string[] {
   const forms = [word];
   if (word.length > 3 && word.endsWith('s')) forms.push(word.slice(0, -1));
   if (word.length > 4 && word.endsWith('es')) forms.push(word.slice(0, -2));

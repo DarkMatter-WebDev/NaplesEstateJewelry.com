@@ -22,7 +22,7 @@ function fakeTarget(opts: { button: boolean; states?: string[]; insideNoPulse?: 
 
 describe('which clicks pulse', () => {
   it('a gold or outlined button does', () => {
-    for (const cls of ['.gold-button', '.outline-button', '.dark-button', '.nav-cta', '.hero-cta', '.home-subscriber-join', '.mobile-contact-bar a']) {
+    for (const cls of ['.gold-button', '.outline-button', '.dark-button', '.nav-cta', '.hero-cta', '.home-subscriber-join', '.shop-clear-button', '.mobile-contact-bar a']) {
       expect(PULSE_SELECTOR).toContain(cls);
     }
     expect(pulseTarget(fakeTarget({ button: true }))).not.toBeNull();

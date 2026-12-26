@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname, useSearchParams } from 'next/navigation';
-import { useCallback, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { PRODUCT_METAL_VARIANTS, type SpotData } from '@/types/product';
 import RollingPrice from '@/components/shop/RollingPrice';
@@ -20,6 +20,7 @@ import {
   shopCountRest,
   shopItemTypeSupportsLinkType,
 } from '@/lib/shop-filter-state';
+import { scrollToShopCatalog } from '@/lib/shop-landing';
 import { AppIcon } from '@/components/AppIcon';
 
 const GOLD = '#735c00';
@@ -102,6 +103,8 @@ interface Props {
     perPage?: string;
     priceMin?: string;
     priceMax?: string;
+    yearMin?: string;
+    yearMax?: string;
     itemGroup?: string;
   };
   brandOptions: string[];
@@ -311,10 +314,17 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
     [liveSearchParams, pathname, push]
   );
 
+  const rootRef = useRef<HTMLDivElement>(null);
+  const lastTypedAt = useRef(0);
+
   function clearAll() {
+    // Now, not when the page answers: Safari leaves the box focused after a button press.
+    lastTypedAt.current = 0;
+    rootRef.current?.querySelectorAll<HTMLInputElement>('input[type="search"]').forEach((box) => { box.value = ''; });
     push(pathname, { scroll: false });
   }
 
+  const yearFilterActive = !!(currentFilters.yearMin || currentFilters.yearMax);
   const hasFilters = !!(
     currentFilters.metal ||
     visibleMetalColor ||
@@ -328,6 +338,7 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
     currentFilters.brand ||
     currentFilters.q ||
     priceFilterActive ||
+    yearFilterActive ||
     currentFilters.sort ||
     currentFilters.itemGroup
   );
@@ -344,9 +355,29 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
     currentFilters.gender,
     currentFilters.brand,
     priceFilterActive ? 'price' : undefined,
+    yearFilterActive ? 'year' : undefined,
     currentFilters.sort,
     currentFilters.itemGroup,
   ].filter(Boolean).length;
+  // The computer panel's count also names a search (the phone badge does not: its
+  // search box is always in view).
+  const activeFilterCount = activeDrawerFilterCount + (currentFilters.q ? 1 : 0);
+  // One button, two places (computer: the bar on top of the panel; phones: beside
+  // Filters). Grey, not hidden, when nothing is picked, so nothing jumps. aria-disabled
+  // rather than disabled keeps the keyboard's place after clearing.
+  const clearFiltersButton = (
+    <button
+      type="button"
+      className="shop-clear-button"
+      aria-disabled={!hasFilters}
+      onClick={() => {
+        if (hasFilters) clearAll();
+      }}
+    >
+      <AppIcon name="close" aria-hidden="true" />
+      {isEs ? 'Limpiar filtros' : 'Clear filters'}
+    </button>
+  );
   const isModern = variant === 'modern';
   const visibleItemType = currentFilters.itemType ?? '';
   const allItemTypeOptions = (() => {
@@ -466,16 +497,39 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
     },
     [liveSearchParams, pathname, priceCeiling, priceFloor, priceRange, push],
   );
+  // Phones: the panel is taller than the screen, so folding it away would leave the
+  // visitor far down the page. Land on the start of the results instead.
+  const appliedRef = useRef(false);
+  useLayoutEffect(() => {
+    if (filtersOpen || !appliedRef.current) return;
+    appliedRef.current = false;
+    scrollToShopCatalog();
+  }, [filtersOpen]);
   const applyAndCloseFilters = useCallback(() => {
     if (priceRange) commitPriceRange(draftPriceMin, draftPriceMax);
+    appliedRef.current = true;
     setFiltersOpen(false);
   }, [commitPriceRange, draftPriceMax, draftPriceMin, priceRange]);
+  // The search boxes keep what was typed on their own, so Clear filters (or removing the
+  // search chip, or Back) has to bring them in line. Never while someone is typing.
+  const appliedSearch = currentFilters.q ?? '';
+  useLayoutEffect(() => {
+    const typing = performance.now() - lastTypedAt.current < 1500;
+    rootRef.current?.querySelectorAll<HTMLInputElement>('input[type="search"]').forEach((box) => {
+      if (box === document.activeElement && (appliedSearch || typing)) return;
+      if (box.value !== appliedSearch) box.value = appliedSearch;
+    });
+  }, [appliedSearch]);
+  const typeSearch = (value: string) => {
+    lastTypedAt.current = performance.now();
+    updateFilter('q', value);
+  };
   const priceTrackSpan = priceRange && priceCeiling > priceFloor ? priceCeiling - priceFloor : 1;
   const priceTrackLeft = ((draftPriceMin - priceFloor) / priceTrackSpan) * 100;
   const priceTrackRight = 100 - ((draftPriceMax - priceFloor) / priceTrackSpan) * 100;
 
   return (
-    <div className={`shop-filters${isModern ? ' shop-filters-modern' : ''}`} style={{ marginBottom: '1.5rem' }} data-filters-open={filtersOpen ? 'true' : 'false'}>
+    <div ref={rootRef} className={`shop-filters${isModern ? ' shop-filters-modern' : ''}`} style={{ marginBottom: '1.5rem' }} data-filters-open={filtersOpen ? 'true' : 'false'}>
 
       {/* Filters toggle — always visible on mobile/tablet, hidden on desktop */}
       <div className="shop-filter-toggle-row" style={{ display: 'flex', justifyContent: 'center', marginBottom: filtersOpen ? '0.85rem' : '0.5rem' }}>
@@ -514,17 +568,17 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
             </span>
           )}
         </button>
+        {clearFiltersButton}
       </div>
 
       <div id="shop-filter-panel" className={`shop-filter-panel${filtersOpen ? ' is-open' : ''}`}>
-        {hasFilters && (
-          <div className="shop-clear-filters-top">
-            <button type="button" onClick={clearAll}>
-              <AppIcon name="close"  aria-hidden="true" />
-              {isEs ? 'Limpiar filtros' : 'Clear filters'}
-            </button>
-          </div>
-        )}
+        <div className="shop-clear-bar">
+          <span className="shop-clear-bar-title">
+            {isEs ? 'Filtros' : 'Filters'}
+            {activeFilterCount > 0 && ` (${activeFilterCount})`}
+          </span>
+          {clearFiltersButton}
+        </div>
 
         {/* Search + live metal prices */}
         <div className="shop-search-spot-row">
@@ -547,7 +601,7 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
                 ? 'Buscar oro, cadena, pulsera, collar, anillo…'
                 : 'Search gold, chain, bracelet, necklace, ring…'}
               aria-label={isEs ? 'Buscar productos' : 'Search products'}
-              onChange={(e) => updateFilter('q', e.target.value)}
+              onChange={(e) => typeSearch(e.target.value)}
               style={{
                 width: '100%',
                 padding: '0.45rem 0.8rem',
@@ -1060,7 +1114,7 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
             placeholder={isEs
               ? 'Buscar oro, cadena, pulsera, collar, anillo…'
               : 'Search gold, chain, bracelet, necklace, ring…'}
-            onChange={(e) => updateFilter('q', e.target.value)}
+            onChange={(e) => typeSearch(e.target.value)}
             aria-label={isEs ? 'Buscar productos' : 'Search products'}
           />
         </div>
@@ -1130,6 +1184,12 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
           padding: 0;
           font-family: var(--font-label);
         }
+        /* Phones and tablets have the button beside Filters instead. */
+        @media (max-width: 1023.98px) {
+          .shop-filters-meta-clear {
+            display: none;
+          }
+        }
         @media (min-width: 1024px) {
           .shop-filters-meta {
             gap: 0.75rem 1.25rem;
@@ -1145,42 +1205,107 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
             display: none;
           }
         }
-        .shop-clear-filters-top {
-          display: flex;
-          justify-content: flex-end;
-          margin-bottom: 0.75rem;
+        .shop-filter-toggle-row {
+          flex-wrap: wrap;
+          gap: 0.6rem;
         }
-        .shop-clear-filters-top button {
-          min-height: 2.15rem;
+        .shop-clear-bar {
+          display: none;
+        }
+        .shop-clear-bar-title {
+          color: ${GOLD};
+          font-family: var(--font-label);
+          font-size: 0.68rem;
+          font-weight: 800;
+          letter-spacing: 0.14em;
+          line-height: 1;
+          text-transform: uppercase;
+          white-space: nowrap;
+        }
+        .shop-clear-button {
+          min-height: 2.25rem;
           display: inline-flex;
           align-items: center;
           justify-content: center;
-          gap: 0.35rem;
-          border: 1px solid rgba(115, 92, 0, 0.18);
-          border-radius: 7px;
-          background: #ffffff;
-          box-shadow: 0 8px 18px rgba(42, 34, 12, 0.05);
-          color: ${GOLD};
+          gap: 0.4rem;
+          border: 1.5px solid #b5890c;
+          border-radius: 999px;
+          background: #fbf3da;
+          color: #4a3b00;
           cursor: pointer;
           font-family: var(--font-label);
-          font-size: 0.64rem;
+          font-size: 0.7rem;
           font-weight: 800;
-          letter-spacing: 0.12em;
+          letter-spacing: 0.1em;
           line-height: 1;
-          padding: 0.35rem 0.7rem;
+          padding: 0.4rem 0.9rem;
           text-transform: uppercase;
+          white-space: nowrap;
+          transition: transform 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
         }
-        .shop-clear-filters-top .app-icon {
+        .shop-clear-button .app-icon {
           font-size: 1rem;
           line-height: 1;
         }
-        .shop-clear-filters-top button,
+        .shop-clear-button:focus-visible {
+          outline: 2px solid ${GOLD};
+          outline-offset: 2px;
+        }
+        .shop-clear-button[aria-disabled='true'] {
+          border-color: rgba(115, 92, 0, 0.18);
+          background: #ffffff;
+          color: rgba(80, 70, 40, 0.45);
+          cursor: default;
+          filter: none;
+        }
+        .shop-clear-button[aria-disabled='false']:active {
+          transform: scale(0.95);
+          transition-duration: 0.05s;
+        }
+        @media (hover: hover) {
+          .shop-clear-button[aria-disabled='false']:hover:not(:active) {
+            transform: translateY(-1px);
+            background: #f6e6b4;
+            box-shadow: 0 6px 16px rgba(115, 92, 0, 0.2);
+          }
+        }
+        /* Smallest phones: shrink in place so it stays beside Filters. */
+        @media (max-width: 359.98px) {
+          .shop-clear-button {
+            letter-spacing: 0.04em;
+            padding-inline: 0.65rem;
+          }
+          .shop-clear-button .app-icon {
+            display: none;
+          }
+        }
+        /* Computer: stays in view while the panel scrolls inside itself. */
+        @media (min-width: 1024px) {
+          .shop-clear-bar {
+            position: sticky;
+            top: 0;
+            z-index: 5;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            margin-bottom: 0.75rem;
+            padding: 0.7rem 0;
+            border-bottom: 1px solid rgba(115, 92, 0, 0.14);
+            background: #fffefb;
+          }
+          /* Out to the edges of the white panel (its padding is 1rem). */
+          .shop-filters-modern .shop-clear-bar {
+            top: -1rem;
+            margin: -1rem -1rem 0.75rem;
+            padding: 0.7rem 1rem;
+          }
+        }
         .shop-filters-meta-clear,
         .shop-length-button,
         .shop-price-filter-header button {
           transition: transform 100ms ease, opacity 100ms ease;
         }
-        .shop-clear-filters-top button:active,
         .shop-filters-meta-clear:active,
         .shop-length-button:active,
         .shop-price-filter-header button:active {
@@ -1600,7 +1725,7 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
         }
         @media (prefers-reduced-motion: reduce) {
           .modern-sidebar-gender-button,
-          .shop-clear-filters-top button,
+          .shop-clear-button,
           .shop-filters-meta-clear,
           .shop-length-button,
           .shop-price-filter-header button,
@@ -1609,7 +1734,8 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
           }
           .modern-sidebar-gender-button:hover,
           .modern-sidebar-gender-button:active,
-          .shop-clear-filters-top button:active,
+          .shop-clear-button[aria-disabled='false']:hover:not(:active),
+          .shop-clear-button[aria-disabled='false']:active,
           .shop-filters-meta-clear:active,
           .shop-length-button:active,
           .shop-price-filter-header button:active,

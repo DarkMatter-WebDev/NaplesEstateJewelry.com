@@ -47,6 +47,7 @@ interface GridSnapshot {
   href: string;
   view: string;
   gridHeight: number;
+  scrollY: number;
   cards: Map<string, CardSnapshot>;
 }
 
@@ -100,8 +101,17 @@ export function snapshotShopGrid(href: string): void {
     href: normaliseHref(href),
     view: container.dataset.shopReflow ?? '',
     gridHeight: container.getBoundingClientRect().height,
+    scrollY: sy,
     cards,
   };
+}
+
+/** The page was moved to the start of the new list: cards still set off from where they were SEEN. */
+export function shiftShopGridSnapshot(newScrollY: number): void {
+  if (!pending) return;
+  const by = newScrollY - pending.scrollY;
+  for (const card of pending.cards.values()) card.top += by;
+  pending.scrollY = newScrollY;
 }
 
 /** Hands over the snapshot once, only for the page it was taken for. */

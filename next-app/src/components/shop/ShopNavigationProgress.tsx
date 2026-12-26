@@ -29,6 +29,7 @@ import { useRouter } from 'next/navigation';
 import { useLinkStatus } from 'next/link';
 import { startRouteProgress } from '@/components/layout/RouteProgressBar';
 import { currentPhotoTravel, photoBackLanded } from '@/lib/photo-travel';
+import { askShopLanding } from '@/lib/shop-landing';
 import { snapshotShopGrid } from '@/lib/shop-reflow';
 import {
   clearHistoryShopReturn,
@@ -75,6 +76,8 @@ export function ShopNavigationProvider({ children }: { children: ReactNode }) {
       // grid can glide them to their new places once the new list arrives.
       // Paging passes reflow: false (it jumps to the top of the results).
       if (href !== currentHref && options?.reflow !== false) snapshotShopGrid(href);
+      // A shorter list must not leave the visitor at the footer (lib/shop-landing.ts).
+      if (href !== currentHref && options?.reflow !== false) askShopLanding(href);
       // Every shop control reaches the router through here, and none of them is
       // an anchor the global click listener could see — so this is the one place
       // the top progress bar can learn that a filter/sort/view/pagination

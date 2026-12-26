@@ -5,6 +5,7 @@ import {
   SHOP_REFLOW_TIMING,
   clearShopGridSnapshot,
   readReflowCards,
+  shiftShopGridSnapshot,
   snapshotShopGrid,
   takeShopGridSnapshot,
 } from '@/lib/shop-reflow';
@@ -63,6 +64,12 @@ describe('shop reflow snapshot', () => {
     expect(snap?.cards.get('a')).toMatchObject({ left: 10, top: 120, width: 238, height: 337 });
     expect(snap?.gridHeight).toBe(694);
     expect(takeShopGridSnapshot('gallery', '/shop?itemType=brooch')).toBeNull();
+  });
+
+  it('page moved to the start of the new list: cards set off from where they were seen', () => {
+    snapshotShopGrid('/shop?metal=gold');
+    shiftShopGridSnapshot(40); // was 100
+    expect(takeShopGridSnapshot('gallery', '/shop?metal=gold')?.cards.get('a')?.top).toBe(60);
   });
 
   it('waits for its own page: another URL gets nothing and leaves it in place', () => {

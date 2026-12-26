@@ -3,7 +3,50 @@
 
 > Entries from 2026-12-13 on. Older ones are word for word in the monthly files listed at the end.
 
-## 2026-12-26 (2) — 🌙 Weekend: the site flipped between "market closed" and the countdown — 🟡 STAGED, needs a push; no SQL, no env vars
+## 2026-12-26 (6) — 🔎 Shop search forgives spelling mistakes — 🟡 STAGED, needs a push; no SQL, no env vars
+
+- **Owner:** "does our custom search field … forgive spelling mistakes?" It did not; mockup 1 → "Build it as shown".
+- **Before:** neckless, braclet, earings, pendent, dimond, saphire = 0 pieces and "Nothing like that right now".
+- **Now:** a typed word found nowhere in the shop becomes the closest word from our own listings, with a light gold line over the results: "Showing results for **necklace** instead of “neckless”" (ES: "Mostrando resultados de … en lugar de …"). The search box keeps what was typed. Correct searches: same counts as before.
+- **Not guessed:** anything with a number, words under 4 letters (4 letters: only two swapped ones), a different first letter, and real words we have no piece for (opal, platinum, gucci, scrap…). No close word = the "Nothing like that" page as before.
+- **Also fixed:** Clear filters, or removing the search chip, left the typed word in the search box; both boxes now empty. ((5) said they did; that check had not really typed.)
+- **Files:** new `lib/shop-search-spelling.ts` + test; `shop-filter-state.ts` (three exports), `shop-page-renderer.tsx`, `ShopFilters.tsx`, `shop-landing.test.ts`.
+- **Checks:** vitest 267 files / 3204 tests, lint 0 errors (4 old warnings), build ✅ 644 pages. About 45 misspellings and 130 real words against the 162 live listings; built site by really typing (computer, phone, slow connection, Clear, chip) and at 320 to 1280 px, EN + ES. Not checked on a real iPhone.
+- **To reverse:** in `shop-page-renderer.tsx` set `correctedSearch` to `null`.
+
+## 2026-12-26 (5) — ✨ Shop: a gold "Clear filters" button that stays in view — 🟡 STAGED, needs a push; no SQL, no env vars
+
+- **Owner:** the Clear button is "hard to see at the bottom"; mockup 2 → "Build it as shown. Gold button on computer and phone, grey when nothing is picked".
+- **Before:** a small white button at the top of the panel, drawn only once a filter was on (the panel jumped about 47 px on the first pick) and scrolled out of sight on computers; a small underlined link at the bottom.
+- **Now:** computer = a bar fixed on top of the filter panel, "Filters (2)" + gold button (bottom link kept). Phone/tablet = the button beside "Filters", panel open or closed (small link removed there). Nothing picked = grey, so nothing jumps.
+- **Files:** `ShopFilters.tsx` (`clearFiltersButton`, `.shop-clear-bar`, `.shop-clear-button`), `shop-page-renderer.tsx` (`scroll-padding-top`), pulse lists in `lib/button-pulse.ts` + `globals.css`, tests `shop-landing.test.ts`, `button-pulse.test.ts`.
+- **Checks:** vitest 266 files / 3186 tests, lint 0 errors (4 old warnings), build ✅ 644 pages. Built site at 320, 375, 430, 768, 1024, 1440 px, EN + ES: one button showing, nothing wider than the screen; pressing it clears everything (search box too) and pulses; first pick moves the Gender box 0 px; scrolled-down sweep still 0 of 108 bad.
+- **Known:** Spanish on a 320 px phone: the button sits on its own line under "Filtros". Not checked on a real iPhone.
+- **To reverse:** restore the `hasFilters && .shop-clear-filters-top` block in `ShopFilters.tsx` and drop `.shop-clear-button` from both pulse lists.
+
+## 2026-12-26 (4) — 🎯 Shop filters: the page always lands on the results, never the footer — 🟡 STAGED, needs a push; no SQL, no env vars
+
+- **Owner:** after a filter "sometimes the user is brought to the bottom of the page, under where it tells them there are no items"; asked for a sweep of all the filters.
+- **Cause:** every filter keeps the scroll position; when the new list is much shorter that position is gone, and the browser slides to the footer. On phones, "Save and Apply" folds away a panel taller than the screen.
+- **Before (measured, every option, computer 1440x900, starting 2,600 px down):** 101 of 108 choices left the first result off screen; the footer filled over half the screen on 81. From the top of the results: 0 of 115 bad.
+- **Now:** when the new list is in and its start has scrolled away under the header, the page goes to the start of the results, level with the sticky filters; if the start is on screen or still below (a phone with the filters open), nothing moves. "Save and Apply" lands at the start of the catalog. Cards still glide, from where they were seen.
+- **After, same sweep:** computer, scrolled down 0 of 108 bad; computer, from the top 0 of 115 and the page never moved; phone 390 px, filters open: 111 choices, the page never moved. Save and Apply: 8 cases, same spot every time, with and without the browser's own scroll correction (Safari-like).
+- **Also:** picking only an era now counts as a filter (badge number, Clear filters).
+- **Files:** new `lib/shop-landing.ts`, `components/shop/ShopResultsLanding.tsx`, `lib/__tests__/shop-landing.test.ts`; `ShopNavigationProgress.tsx` (`push`), `ShopFilters.tsx`, `lib/shop-reflow.ts` (`shiftShopGridSnapshot`), `shop-page-renderer.tsx`.
+- **Checks:** vitest 266 files / 3183 tests, lint 0 errors (4 old warnings), build ✅ 644 pages.
+- **Not checked:** a real iPhone; four era buttons on the phone sweep (short labels; same code as the rest).
+- **To reverse:** remove `<ShopResultsLanding>` from the shop page and the `appliedRef` effect in `ShopFilters.tsx`.
+
+## 2026-12-26 (3) — 🛍️ Merchant Center check: the 38 warnings are gone — docs only, nothing changed
+
+- **Owner:** "check the Merchant Center warnings in my Chrome". Read-only, 1:30 PM ET.
+- **57 Approved · 0 Limited · 0 Not approved · 0 Under review;** "What needs attention (0)"; setup and policy: "No issues for you to fix". Before (12-23): 38 items missing age group / color / gender.
+- **Google has the values:** #86 shows White Gold / Unisex / Adult (the one item opened). Live feed: 57 items, 38 with all three. Last pickup 12-26 12:00 AM.
+- **Harmless:** #86's own tab still lists "Invalid product condition for Discover" (used items cannot run in Demand Gen ads on Discover); its details page says "already resolved, 0 products impacted". ⛔ Never change the condition to "new" for it.
+
+## 2026-12-26 (2) — 🌙 Weekend: the site flipped between "market closed" and the countdown — ✅ pushed + deployed 2026-12-26 (wobble not yet seen live); no SQL, no env vars
+
+- **Live result (12-26, Saturday, 12:57 to 1:08 PM ET):** owner says deployed; the pushed file on GitHub (commit `71286cd7`) is identical to staging. `/api/metal-prices` closed on 63 of 63 reads; `/spot-prices` EN + ES and piece #155 say closed in the owner's Chrome; `/shop` and `/es/shop` carry closed. **Not proven:** the feed stood still the whole time (last move about 10 AM), and the old rule says closed then too.
 
 - **Owner, Saturday 12-26:** the first piece said closed, later the live site acted open, then closed again.
 - **Cause:** the feed wobbles on a closed market. Watched 9:46 to 9:51 AM ET: silver bounced between 42.622 and 42.75, gold went from 3636.99 to 3638.10. The rule had an exception inside the regular closed hours: a price that moved in the last 2 minutes = open.

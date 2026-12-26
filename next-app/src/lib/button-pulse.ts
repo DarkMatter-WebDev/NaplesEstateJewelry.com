@@ -11,7 +11,7 @@
 // Join the List, and the phones' bottom call bar. Keep in step with the
 // `:is(...)` list in globals.css.
 export const PULSE_SELECTOR =
-  '.gold-button, .outline-button, .dark-button, .nav-cta, .hero-cta, .home-subscriber-join, .mobile-contact-bar a';
+  '.gold-button, .outline-button, .dark-button, .nav-cta, .hero-cta, .home-subscriber-join, .shop-clear-button, .mobile-contact-bar a';
 /** Longer than the longest pulse animation, so the marks come off after it. */
 export const PULSE_CLEAR_MS = 700;
 
