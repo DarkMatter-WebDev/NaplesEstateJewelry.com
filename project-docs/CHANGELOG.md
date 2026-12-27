@@ -3,7 +3,19 @@
 
 > Entries from 2026-12-13 on. Older ones are word for word in the monthly files listed at the end.
 
-## 2026-12-27 (8) — 🏠 Billing address saved on every order + two payment review checks fixed — 🟡 needs the SQL and a push
+## 2026-12-27 (9) — 🚨 PayPal disputes: alert, order page box, locks — ⏳ built, NOT live: needs the SQL + a push
+
+- **Owner:** "Build with extra locks. I build it as drawn and also lock Cancel, Delete and Restore during a dispute" (dispute mockup 1).
+- **Before:** a dispute was only a note on the order. Every PayPal update added the same note again and overwrote `payment_response`; nobody was told; the site could still refund, cancel, delete or restock the order.
+- **Now:** a text to the owner's phone and an email to the shop when a dispute opens, needs an answer or closes. The order shows a dispute box (what to do, amount, reason, case number, history) and Orders shows a red "Dispute" tag. While it is open both refund buttons, Cancel, Delete and Restore to inventory are locked. One dated note per dispute; `payment_response` is left alone.
+- **On the server too:** the refund route asks PayPal itself before any money moves and refuses if it cannot ask; the database refuses Cancel, Delete and Delete Forever.
+- **🗄️ SQL to run:** `supabase/paypal-disputes-2026-12.sql` (safe to re-run). It copies the dispute updates PayPal already sent, so the open case gets its box and locks. It changes no order.
+- **Files:** new `lib/paypal-disputes.ts`, `paypal-disputes-server.ts`, `paypal-dispute-lock.ts`, `components/admin/OrderDisputes.tsx`, `paypal-disputes.test.ts`, `features/paypal-disputes.md`; changed `lib/paypal.ts`, `payment-review-server.ts` (two helpers shared), `order-line.ts`, `OrderLines.tsx`, `OrdersPanel.tsx`, `OrderDetailPanel.tsx`, both admin order pages, the PayPal webhook and the refund route.
+- **Verified:** vitest 273 files / 3265 tests; tsc 0; lint 0 errors (4 old warnings); build ✅ 644 pages. The SQL file ran twice in a throwaway database: 16 checks pass (no order changed, one note, locks, late and repeated updates, nobody but admins can read it). The real order page, box in six states and the tag drawn with made-up data at 1280 and 390.
+- **⚠️ Not checked:** a real alert (none was sent), a real refused refund, and the signed-in admin pages with the live table.
+- **To reverse:** restore the changed files; then in Supabase `drop trigger guard_disputed_order on public.orders;`. The table can stay.
+
+## 2026-12-27 (8) — 🏠 Billing address saved on every order + two payment review checks fixed — ✅ LIVE 2026-12-27 (checked), SQL run
 
 - **Owner:** "Approve and build. I build it as drawn, plus the two broken payment review checks" (billing mockup 1).
 - **Before:** the billing address went to PayPal for the card check and was then lost (`billing_address` null on every order). Pickup asked for the ZIP only. The admin page showed no billing address, AVS or CVV.
@@ -11,6 +23,7 @@
 - **Payment review:** (1) billing against shipping now uses our saved copy, since PayPal does not send it back; (2) card country is read from `bin_country_code`, the name PayPal really uses. Both checks never ran before, so scores can come out higher: another state +3 (gifts too), another ZIP +1, foreign card +2.
 - **Files:** new `lib/order-billing.ts`, `components/admin/OrderAddresses.tsx`, `order-billing.test.ts`, `features/billing-address.md`, `supabase/offer-billing-address-2026-12.sql`; changed `card-billing.ts`, `CardBillingInputs.tsx`, `PayPalCheckoutButton.tsx`, `PayPalOfferButton.tsx`, the checkout, pay-link, offers, in-store, trade-in and remote-sale routes, `offers-server.ts`, `order-edit-server.ts`, `payment-review.ts`, `payment-review-server.ts`, `OrdersPanel.tsx`, `OrderDetailPanel.tsx`, admin order page.
 - **Verified:** vitest 272 files / 3250 tests; tsc 0; lint 0 errors (4 old warnings); build ✅ 644 pages. Test browser with PayPal faked and the order request blocked, EN + ES at 390 and EN at 1280: ticked, unticked empty (refused), typed and pickup each send the right address to us and to PayPal. Admin box drawn in seven states at three widths, and one real older order opened (view only).
+- **Checked live 2026-12-27:** the SQL column exists; checkout on the live site, phone width, EN + ES, all four cases, PayPal faked and the order request blocked (no order made); one older order opened, view only.
 - **⚠️ Not checked:** a real card payment, Apple Pay, Google Pay, a real offer.
 - **To reverse:** restore the changed files above from the copy before this push; the SQL column can stay.
 
@@ -40,14 +53,14 @@
 - **Also cleared (owner's yes):** the same hidden `user_id` on that customer's `buyers` row; name, order count and $900 total unchanged.
 - **To reverse:** set `user_id` on all three rows back to `f4bb3ae2-d783-4f3c-8729-35eb39b9dafd`.
 
-## 2026-12-27 (4) — 🧹 Style warning cleared (leftover "·" with Larger Text) — 🟡 needs a push, goes with (3); no SQL, no env vars
+## 2026-12-27 (4) — 🧹 Style warning cleared (leftover "·" with Larger Text) — ✅ LIVE 2026-12-27; no SQL, no env vars
 
 - **Before:** the build's CSS reader did not know `::highlight()` and warned on every page. **Now:** `PhoneTextSize.tsx` adds that one rule itself, only when it finds a leftover dot. Nothing looks different.
 - **Files:** `PhoneTextSize.tsx`, `phone-larger-text.css`, `phone-larger-text.test.ts`.
 - **Verified:** dev log clean after the change; Chromium with Larger Text faked: leftover dots found and see-through, gone again at normal size. vitest 271 files / 3235 tests; tsc 0; lint 0 errors (4 old warnings); build 0, no style warning. Not checked on a real iPhone.
 - **To reverse:** put `::highlight(stray-dot){color:transparent}` back under `@media screen {` in `phone-larger-text.css` and remove `addStrayDotRule`.
 
-## 2026-12-27 (3) — 🌙 "Gold market closed" note grows with Larger Text — 🟡 needs a push; no SQL, no env vars
+## 2026-12-27 (3) — 🌙 "Gold market closed" note grows with Larger Text — ✅ LIVE 2026-12-27; no SQL, no env vars
 
 - **Before:** on item pages with Larger Text the heading stayed 8 to 11px, and the two lines under it started at different places. **Now:** heading 15.7 to 21px, moon to match, all lines start at the same edge. Normal text size looks the same.
 - **Files:** `PriceUpdateTicker.tsx` (class `market-closed-note`, the line split in two spans), `phone-larger-text.css`.

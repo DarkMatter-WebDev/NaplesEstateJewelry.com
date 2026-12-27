@@ -8,13 +8,15 @@ import { easternDayKey } from '@/lib/buy-receipts';
  */
 export interface OrderLineTag {
   label: string;
-  tone: 'todo' | 'alert' | 'muted';
+  tone: 'todo' | 'alert' | 'muted' | 'dispute';
 }
 
 type TagOrder = Pick<Order, 'payment_status' | 'order_status' | 'fulfillment_status' | 'shipping_method'>;
 
 /** ⛔ Never read `order_status: 'completed'` as "nothing left to do": the site sets it the moment an order is paid. */
-export function orderLineTag(order: TagOrder): OrderLineTag | null {
+export function orderLineTag(order: TagOrder, disputeOpen = false): OrderLineTag | null {
+  // First: PayPal can mark a disputed order refunded while the case is still open.
+  if (disputeOpen) return { label: 'Dispute', tone: 'dispute' };
   const { payment_status: payment, order_status: status, fulfillment_status: fulfillment } = order;
   if (payment === 'refunded' || status === 'refunded') return { label: 'Refunded', tone: 'muted' };
   if (status === 'cancelled' || fulfillment === 'cancelled') return { label: 'Cancelled', tone: 'muted' };

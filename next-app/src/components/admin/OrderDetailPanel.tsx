@@ -28,6 +28,9 @@ import OrderLabelPurchase, { type BoughtLabel } from '@/components/admin/OrderLa
 import OrderAddresses from '@/components/admin/OrderAddresses';
 import PaymentReviewCard from '@/components/admin/PaymentReviewCard';
 import type { PaymentChecks } from '@/lib/payment-review';
+import OrderDisputes from '@/components/admin/OrderDisputes';
+import { openDisputeLock } from '@/lib/paypal-dispute-lock';
+import { isDisputeOpen, refundLock, type PayPalDispute } from '@/lib/paypal-disputes';
 import type { OrderLabelRow } from '@/lib/order-labels';
 import type { OrderTrackingRow } from '@/lib/shipment-tracking';
 import { DEFAULT_DELIVERY_EMAIL_SETTING, type DeliveryEmailSetting } from '@/lib/order-delivery-emails';
@@ -55,6 +58,8 @@ function emailInitiatorLabel(value: string | null) {
   if (!value) return 'Automatic send';
   return /^Automatic(?:\s|$)/i.test(value) ? value : `Initiated by ${value}`;
 }
+
+const DISPUTE_LOCKED = 'Locked while the PayPal dispute is open';
 
 interface Invoice {
   id: string;
@@ -138,6 +143,8 @@ interface Props {
   idFile?: IdFile;
   /** What PayPal reported about the card (`orders.payment_checks`), for AVS / CVV beside the billing address. */
   paymentChecks?: PaymentChecks | null;
+  /** PayPal disputes on this order, newest first (2026-12-27). */
+  disputes?: PayPalDispute[];
 }
 
 export default function OrderDetailPanel({
@@ -168,6 +175,7 @@ export default function OrderDetailPanel({
   thankYouNote,
   idFile,
   paymentChecks = null,
+  disputes = [],
 }: Props) {
   const hasId = hasIdFile(idFile);
   const router = useRouter();
@@ -253,6 +261,8 @@ export default function OrderDetailPanel({
   const paymentReleased = order.payment_status === 'voided';
   const refundedAmount = Number(order.refund_amount ?? 0);
   const remainingRefundAmount = Math.max(Number(order.total) - refundedAmount, 0);
+  const disputeOpen = disputes.some(isDisputeOpen);
+  const refundsLocked = refundLock(disputes);
   const invoiceDocLabel = orderIsPaid ? 'Receipt' : 'Invoice';
   const productIds = order.order_items.map((item) => item.product_id).filter(Boolean) as string[];
   const latestInvoice = invoices[0] ?? null;
@@ -338,9 +348,20 @@ export default function OrderDetailPanel({
     return true;
   }
 
+  /** Asked at the click: a dispute may have opened since the page loaded. True = refused, with the reason shown. */
+  async function lockedByDispute(): Promise<boolean> {
+    const locked = await openDisputeLock(supabase, order.id);
+    if (locked) {
+      setMessage({ text: locked, ok: false });
+      setSaving(null);
+    }
+    return Boolean(locked);
+  }
+
   async function restoreProductsToInventory() {
     setSaving('restore-inventory');
     setMessage(null);
+    if (await lockedByDispute()) return;
     const ok = await updateProducts('available');
     setSaving(null);
     if (ok) {
@@ -598,6 +619,8 @@ export default function OrderDetailPanel({
   }
 
   async function cancelOrder() {
+    setSaving('cancelled');
+    if (await lockedByDispute()) return;
     const updates: Partial<Order> = {
       order_status: 'cancelled' as OrderStatus,
       fulfillment_status: 'cancelled',
@@ -638,6 +661,7 @@ export default function OrderDetailPanel({
     }
     setSaving('delete');
     setMessage(null);
+    if (await lockedByDispute()) return;
 
     if (options.returnToInventory && productIds.length > 0) {
       const restored = await updateProducts('available');
@@ -885,7 +909,8 @@ export default function OrderDetailPanel({
               <button
                 type="button"
                 onClick={restoreProductsToInventory}
-                disabled={saving === 'restore-inventory' || productIds.length === 0 || paymentHeld}
+                disabled={saving === 'restore-inventory' || productIds.length === 0 || paymentHeld || disputeOpen}
+                title={disputeOpen ? DISPUTE_LOCKED : undefined}
                 className="outline-button text-sm disabled:opacity-50"
               >
                 {saving === 'restore-inventory' ? 'Restoring...' : 'Restore item to inventory'}
@@ -900,7 +925,8 @@ export default function OrderDetailPanel({
                   setShowPartialRefund(false);
                   setMessage(null);
                 }}
-                disabled={saving === 'refunded' || order.payment_status === 'refunded' || remainingRefundAmount <= 0 || paymentHeld || paymentReleased}
+                disabled={saving === 'refunded' || order.payment_status === 'refunded' || remainingRefundAmount <= 0 || paymentHeld || paymentReleased || Boolean(refundsLocked)}
+                title={refundsLocked?.title}
                 className="outline-button text-sm disabled:opacity-50"
               >
                 {isPayPalOrder ? 'Refund in PayPal' : 'Mark Refunded'}
@@ -913,7 +939,8 @@ export default function OrderDetailPanel({
                   setPartialRefundAmount('');
                   setMessage(null);
                 }}
-                disabled={saving === 'partial-refund' || remainingRefundAmount <= 0 || paymentHeld || paymentReleased}
+                disabled={saving === 'partial-refund' || remainingRefundAmount <= 0 || paymentHeld || paymentReleased || Boolean(refundsLocked)}
+                title={refundsLocked?.title}
                 className="outline-button text-sm disabled:opacity-50"
               >
                 {isPayPalOrder ? 'Partial PayPal Refund' : 'Mark Partially Refunded'}
@@ -932,8 +959,8 @@ export default function OrderDetailPanel({
               <button
                 type="button"
                 onClick={() => { setShowCancelConfirm(true); setShowDeleteConfirm(false); setMessage(null); }}
-                disabled={saving === 'cancelled' || order.order_status === 'cancelled' || order.fulfillment_status === 'cancelled' || paymentHeld}
-                title={paymentHeld ? 'Use Reject & release in Payment review' : undefined}
+                disabled={saving === 'cancelled' || order.order_status === 'cancelled' || order.fulfillment_status === 'cancelled' || paymentHeld || disputeOpen}
+                title={paymentHeld ? 'Use Reject & release in Payment review' : disputeOpen ? DISPUTE_LOCKED : undefined}
                 className="outline-button text-sm disabled:opacity-50"
               >
                 Cancel Order
@@ -941,13 +968,20 @@ export default function OrderDetailPanel({
               <button
                 type="button"
                 onClick={() => { setShowDeleteConfirm(true); setShowCancelConfirm(false); setMessage(null); }}
-                disabled={saving === 'delete' || paymentHeld}
+                disabled={saving === 'delete' || paymentHeld || disputeOpen}
+                title={disputeOpen ? DISPUTE_LOCKED : undefined}
                 className="outline-button text-sm disabled:opacity-50"
                 style={{ borderColor: 'var(--color-error)', color: 'var(--color-error)' }}
               >
                 Delete Order
               </button>
             </div>
+            {refundsLocked && (
+              <p className="mt-1 text-pretty text-[0.94rem]" style={{ color: 'var(--color-on-surface-variant)' }}>
+                <b style={{ color: 'var(--color-on-surface)' }}>🔒 {disputeOpen ? 'Refunds, Cancel, Delete and Restore are locked while the dispute is open.' : refundsLocked.title}</b> {refundsLocked.detail}
+              </p>
+            )}
+            <OrderDisputes disputes={disputes} order={order} />
             {showCancelConfirm && (
               <div className="flex flex-wrap items-center gap-3 border px-4 py-3" style={{ borderColor: 'var(--color-error)', background: 'white' }}>
                 <span className="text-sm" style={{ color: 'var(--color-on-surface)' }}>

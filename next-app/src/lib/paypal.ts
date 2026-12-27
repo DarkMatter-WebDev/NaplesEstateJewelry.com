@@ -373,6 +373,29 @@ export async function getPayPalOrder(paypalOrderId: string): Promise<Record<stri
   return data;
 }
 
+async function getDisputes(path: string): Promise<Record<string, unknown>> {
+  const token = await getAccessToken();
+  const res = await fetch(`${paypalApiBase()}/v1/customer/disputes${path}`, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: 'no-store',
+  });
+  const data = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!res.ok || !data) throw new Error(`PayPal dispute lookup failed (${res.status}).`);
+  return data;
+}
+
+/** Every dispute on a capture, open or closed. Read only. An answer without a list throws. */
+export async function listPayPalDisputes(captureId: string): Promise<unknown[]> {
+  const { items } = await getDisputes(`?disputed_transaction_id=${encodeURIComponent(captureId)}`);
+  if (!Array.isArray(items)) throw new Error('PayPal dispute lookup gave no list.');
+  return items;
+}
+
+/** One dispute in full, with how it ended. Read only. */
+export async function getPayPalDispute(disputeId: string): Promise<Record<string, unknown>> {
+  return getDisputes(`/${encodeURIComponent(disputeId)}`);
+}
+
 export async function getPayPalOrderCapture(paypalOrderId: string): Promise<PayPalCaptureResult> {
   return parsePayPalCaptureResponse(await getPayPalOrder(paypalOrderId));
 }

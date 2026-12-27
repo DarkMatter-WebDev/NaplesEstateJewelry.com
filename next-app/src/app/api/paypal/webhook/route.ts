@@ -3,6 +3,7 @@ import { refreshPieces } from '@/lib/shop-refresh';
 import { createServiceClient } from '@/lib/supabase/service';
 import { verifyPayPalWebhook } from '@/lib/paypal';
 import { finalizePaidOrder, notifyItemConflict } from '@/lib/order-finalize';
+import { recordDisputeEvent } from '@/lib/paypal-disputes-server';
 import { payPalCumulativeRefund, relatedPayPalCaptureId } from '@/lib/paypal-webhook';
 import { scheduleProductStatusHooks } from '@/lib/product-status-hooks';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
@@ -147,6 +148,16 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Could not resolve event capture.' }, { status: 500 });
     }
     internalOrderId = data?.id ?? null;
+  }
+
+  // A dispute also carries our order id as the payment's `custom` value. Looked
+  // up, not trusted: an order deleted forever must not stop the alert.
+  if (!internalOrderId && eventType.startsWith('CUSTOMER.DISPUTE')) {
+    const custom = (resource.disputed_transactions as { custom?: unknown }[] | undefined)?.[0]?.custom;
+    if (uuidLike(custom)) {
+      const { data } = await service.from('orders').select('id').eq('id', custom).maybeSingle();
+      internalOrderId = data?.id ?? null;
+    }
   }
 
   // Authorization events (payment review): the resource IS the authorization.
@@ -427,12 +438,8 @@ export async function POST(req: Request) {
       });
       if (reversalError) throw reversalError;
     } else if (eventType.startsWith('CUSTOMER.DISPUTE')) {
-      const { error: disputeError } = await service.rpc('apply_paypal_order_event', {
-        p_order_id: internalOrderId,
-        p_event: 'dispute',
-        p_payment_response: event as object,
-      });
-      if (disputeError) throw disputeError;
+      // Saved in paypal_disputes; the order gets one note and keeps its payment record (2026-12-27).
+      await recordDisputeEvent(service, internalOrderId, eventId, resource);
     }
   } catch (err) {
     console.error('PayPal webhook processing error:', err);

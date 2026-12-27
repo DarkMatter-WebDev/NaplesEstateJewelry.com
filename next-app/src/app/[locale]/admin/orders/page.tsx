@@ -95,7 +95,7 @@ export default async function AdminOrdersPage({ params, searchParams }: Props) {
     return isTrash ? query.not('deleted_at', 'is', null) : query.is('deleted_at', null);
   });
 
-  const [ordersResult, { count: unreadMessagesCount }, trashCountResult, marketplace] = await Promise.all([
+  const [ordersResult, { count: unreadMessagesCount }, trashCountResult, marketplace, openDisputes] = await Promise.all([
     loadOrders(),
     supabase
       .from('admin_notifications')
@@ -108,6 +108,9 @@ export default async function AdminOrdersPage({ params, searchParams }: Props) {
     // eBay / Etsy sale records, mixed into the list (2026-11-16); deleted ones
     // sit in the Recycle Bin (2026-11-18), "deleted forever" ones nowhere.
     loadMarketplaceSaleRecords(),
+    // Open PayPal disputes: the red tag and the Delete lock. None before its SQL.
+    supabase.from('paypal_disputes').select('order_id').neq('status', 'RESOLVED')
+      .then(({ data }) => (data ?? []).flatMap((row) => (row.order_id ? [row.order_id as string] : []))),
   ]);
   let orders = ordersResult.data;
   let recycleBinSupported = !ordersResult.error;
@@ -159,6 +162,7 @@ export default async function AdminOrdersPage({ params, searchParams }: Props) {
         recycleBinSupported={recycleBinSupported}
         marketplaceRecords={isTrash ? marketplace.trash : marketplace.active}
         marketplaceHideSupported={marketplace.hideSupported}
+        disputedOrderIds={openDisputes}
       />
     </div>
   );

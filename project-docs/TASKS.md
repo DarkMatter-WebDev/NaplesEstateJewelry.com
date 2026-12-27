@@ -19,13 +19,13 @@ Owner asked 2026-12-20 (after the (10)–(20) push) to note these for a later se
 4. **✅ built, LIVE 12-25 (10):** "Today" button on admin Products, closed at first with a red number flag; no SQL. ⛔ never starts open, no dollars for Bought. After the push: look at it once on the iPhone.
 5. **✅ built, LIVE 12-25 (11): the list is finished.** Share link, rolling counts, "lower since you saved it", no-match page, profit in the admin-only box, Mark replied.
 
-**🔴 2026-12-27 (8), needs SQL + a push:** 🏠 billing address on every order (`features/billing-address.md`). ◻ Owner: run `supabase/offer-billing-address-2026-12.sql` (check row says true). ◻ Owner: push, together with (3) and (4). ◻ After the next real card order: its page shows Billing address and AVS / CVV; same after the next accepted offer. 📅 2027-01-10: does every order since the push have a billing address or a reason, are payment review scores sensible, did pickup card orders drop?
+**✅ 2026-12-27 (8), LIVE, SQL run:** 🏠 billing address on every order (`features/billing-address.md`). ◻ After the next real card order: its page shows Billing address and AVS / CVV; same after the next accepted offer. 📅 2027-01-10: does every order since the push have a billing address or a reason, are payment review scores sensible, did pickup card orders drop?
 
-**🛡️ 2026-12-27 (7), waiting for the owner's go-ahead:** UPS times, dispute alert + refund guard, single dispute note, 3-D Secure on offers, actual carrier (`CHANGELOG.md` 2026-12-27 (7)). ⛔ Order NEJ-20261211-F24TE is evidence: never edit, refund, cancel, delete, restock or re-send its emails.
+**⏳ 2026-12-27 (9), built, NOT live:** 🚨 PayPal dispute alert, order box and locks (`features/paypal-disputes.md`). ◻ **Owner: run `supabase/paypal-disputes-2026-12.sql` in Supabase** (expect ready = true, disputes = 1), then push. ◻ After both: open the disputed order (look only) → amber or red box, locked buttons; Orders shows the red tag. ◻ When that case closes: did the text and email arrive, and is the result right? 📅 2027-01-10: any dispute missed, any refund wrongly refused?
 
-**🟡 2026-12-27 (4), needs a push with (3):** style warning cleared; nothing to look at.
+**🛡️ 2026-12-27 (7), waiting for the owner's go-ahead:** UPS times, 3-D Secure on offers, actual carrier (`CHANGELOG.md` 2026-12-27 (7)). ⛔ Order NEJ-20261211-F24TE is evidence: never edit, refund, cancel, delete, restock or re-send its emails.
 
-**🟡 2026-12-27 (3), needs a push:** "Gold market closed" note with Larger Text. ◻ Owner: push. ◻ Look at an item page with Larger Text on while the market is closed (Fri 5 PM to Sun 6 PM, or 5 to 6 PM). 📅 Check-up 2027-01-10.
+**✅ 2026-12-27 (3), LIVE:** "Gold market closed" note with Larger Text. ◻ Look at an item page with Larger Text on while the market is closed (Fri 5 PM to Sun 6 PM, or 5 to 6 PM). 📅 Check-up 2027-01-10.
 
 **✅ 2026-12-27 (2), LIVE:** phone Larger Text across the site + new specs layout (`features/PHONE_LARGER_TEXT.md`). ◻ Owner: on the iPhone turn on Settings → Accessibility → Display & Text Size → Larger Text and look at the homepage, shop, an item, the truck page and checkout. ◻ 📅 2027-01-10: ask whether any customer mentioned it; check calls and orders did not drop.
 

@@ -227,7 +227,7 @@ The cart drawer shows a Shipping drop-down (prices for the cart's value band), F
   the event is marked processed. The handler then
   applies `PAYMENT.CAPTURE.COMPLETED` (backstop capture), `.DECLINED`/`.DENIED`
   (mark failed), `.REFUNDED`/`.REVERSED` (refund), `PAYMENT.REFUND.PENDING`/
-  `.FAILED` (ledger state), and `CUSTOMER.DISPUTE.*` (note). Capture-refunded
+  `.FAILED` (ledger state), and `CUSTOMER.DISPUTE.*` (see `paypal-disputes.md`). Capture-refunded
   payloads describe the capture, so the handler derives the incremental refund
   from `seller_receivable_breakdown.total_refunded_amount`; it never mistakes
   the original capture `amount` for a refund amount. Refund and dispute events
@@ -331,6 +331,9 @@ draft then carries `tax: 0` and `taxExempted` (noted on the order as
 when its tax differs. Counter-offer links stay taxed. Runbook `features/tax-exempt.md`.
 
 ## Admin refunds
+
+> 2026-12-27: the route first asks PayPal whether the payment is disputed and
+> refuses if it is, or if PayPal cannot be asked (`paypal-disputes.md`).
 
 `POST /api/admin/orders/[id]/refund` is the only path that moves money for an
 admin refund. It requires an authenticated admin and checks

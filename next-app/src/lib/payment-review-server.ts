@@ -149,7 +149,7 @@ export async function logPaymentEvent(
 // Email + text helpers
 // ---------------------------------------------------------------------------
 
-async function sendEmail(input: { to: string; subject: string; html: string; text: string; idempotencyKey: string; replyTo?: string }): Promise<boolean> {
+export async function sendEmail(input: { to: string; subject: string; html: string; text: string; idempotencyKey: string; replyTo?: string }): Promise<boolean> {
   const resendKey = process.env.RESEND_API_KEY;
   if (!resendKey) return false;
   try {
@@ -177,14 +177,17 @@ async function sendEmail(input: { to: string; subject: string; html: string; tex
   }
 }
 
-async function textOwner(body: string): Promise<void> {
+/** True when the text went out. */
+export async function textOwner(body: string): Promise<boolean> {
   try {
     const { twilioConfigured, DEFAULT_FORWARD_TO } = await import('@/lib/text-alerts/config');
-    if (!twilioConfigured()) return;
+    if (!twilioConfigured()) return false;
     const { sendTwilioMessage } = await import('@/lib/text-alerts/twilio');
     await sendTwilioMessage({ to: process.env.TWILIO_FORWARD_TO?.trim() || DEFAULT_FORWARD_TO, body });
+    return true;
   } catch (error) {
     console.error('[payment-review] owner text error:', error);
+    return false;
   }
 }
 

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/admin-auth';
 import { refundPayPalCapture } from '@/lib/paypal';
+import { refundBlockedByDispute } from '@/lib/paypal-disputes-server';
 import { buildPayPalRefundPlan } from '@/lib/paypal-refunds';
 import { createServiceClient } from '@/lib/supabase/service';
 
@@ -100,6 +101,10 @@ export async function POST(req: Request, { params }: Props) {
       { status: 409 },
     );
   }
+
+  // Last step before money moves: never refund what a dispute may also take back.
+  const blocked = await refundBlockedByDispute(service, id, captureId);
+  if (blocked) return NextResponse.json({ error: blocked.error }, { status: blocked.status });
 
   try {
     const refund = await refundPayPalCapture({

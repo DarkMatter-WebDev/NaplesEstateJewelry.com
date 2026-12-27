@@ -10,6 +10,13 @@
 > [`archive/DECISIONS-before-2026-11.md`](archive/DECISIONS-before-2026-11.md) and **still apply**: before changing an
 > area, find its title in the index at the end and read that entry.
 
+## Disputes: locked when unsure (2026-12-27 (9), owner's yes on dispute mockup 1 + extra locks)
+
+- While a PayPal dispute is open: no refund, Cancel, Delete or Restore to inventory. Only a dispute the shop won unlocks refunds; a lost or unclear result keeps them locked (`RESOLVED_WITH_PAYOUT` can mean the customer was paid).
+- ⛔ If PayPal cannot be asked, the refund is refused, never sent.
+- ⛔ A dispute writes one note on the order and nothing else. `payment_response` is the payment's own record and evidence.
+- Alerts go out only when a case opens, needs an answer or closes.
+
 ## Billing address: saved as given, never guessed (2026-12-27 (8), owner's yes on mockup 1)
 
 - Every order keeps the address sent to PayPal and where it came from. "Same as shipping" saves a full copy. No address from the payment method = "Not provided"; older orders = "Not recorded". ⛔ Never fill either from shipping. ⛔ Never save a card number or security code.

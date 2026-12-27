@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { startRouteProgress } from '@/components/layout/RouteProgressBar';
 import { createClient } from '@/lib/supabase/client';
 import { billingNotProvided } from '@/lib/order-billing';
+import { openDisputeLock } from '@/lib/paypal-dispute-lock';
 import type { Product } from '@/types/product';
 import { isProductPurchasable, normalizeProductQuantity, productStatusLabel } from '@/types/product';
 import type { Order, PaymentStatus, FulfillmentStatus, OrderStatus, ShippingMethod } from '@/types/sales';
@@ -81,6 +82,8 @@ interface Props {
   marketplaceRecords?: MarketplaceSaleRecord[];
   /** Delete / Restore / Delete Forever on eBay / Etsy rows (2026-11-18) — false until supabase/marketplace-sale-hide-2026-11.sql runs. */
   marketplaceHideSupported?: boolean;
+  /** Orders with an open PayPal dispute (2026-12-27): red tag, no Delete. The database refuses it too. */
+  disputedOrderIds?: string[];
 }
 
 type OrdersView = 'active' | 'trash';
@@ -133,6 +136,7 @@ export default function OrdersPanel({
   recycleBinSupported = true,
   marketplaceRecords = [],
   marketplaceHideSupported = false,
+  disputedOrderIds = [],
 }: Props) {
   const router = useRouter();
   const supabase = createClient();
@@ -461,6 +465,15 @@ export default function OrdersPanel({
     if (!recycleBinSupported) {
       setConfirmDelete(null);
       setMessage({ text: 'Run supabase/orders-recycle-bin.sql before using the orders Recycle Bin.', ok: false });
+      setDeleting(false);
+      return;
+    }
+
+    // Before any stock moves: a dispute may have opened since this page loaded.
+    const locked = await openDisputeLock(supabase, order.id);
+    if (locked) {
+      setConfirmDelete(null);
+      setMessage({ text: locked, ok: false });
       setDeleting(false);
       return;
     }
@@ -874,7 +887,7 @@ export default function OrdersPanel({
                 key={order.id}
                 date={orderLineDate(order.created_at, today)}
                 name={order.customer_name || 'No customer name'}
-                tag={orderLineTag(order)}
+                tag={orderLineTag(order, disputedOrderIds.includes(order.id))}
                 item={first}
                 more={more}
                 total={order.total}
@@ -954,7 +967,8 @@ export default function OrdersPanel({
                   <button
                     type="button"
                     onClick={() => purgeOrder(order)}
-                    disabled={actingOrderId === order.id}
+                    disabled={actingOrderId === order.id || disputedOrderIds.includes(order.id)}
+                    title={disputedOrderIds.includes(order.id) ? 'Locked while the PayPal dispute is open' : undefined}
                     className="outline-button social-danger-button w-full justify-center text-sm md:w-auto disabled:opacity-50"
                   >
                     Delete Forever
@@ -968,7 +982,9 @@ export default function OrdersPanel({
                   <button
                     type="button"
                     onClick={() => { setReturnToInventory(true); setConfirmDelete(order); }}
-                    className="outline-button social-danger-button w-full justify-center text-sm md:w-auto"
+                    disabled={disputedOrderIds.includes(order.id)}
+                    title={disputedOrderIds.includes(order.id) ? 'Locked while the PayPal dispute is open' : undefined}
+                    className="outline-button social-danger-button w-full justify-center text-sm md:w-auto disabled:opacity-50"
                   >
                     Delete Order
                   </button>

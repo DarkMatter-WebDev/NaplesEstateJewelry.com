@@ -85,6 +85,7 @@ const CSS = `
 .order-line-tag{flex:none;padding:1px 6px;border-radius:999px;font-family:var(--font-label);font-size:.6rem;font-weight:800;line-height:.8rem;white-space:nowrap}
 .order-line-tag.is-todo{background:#f6edcf;color:#5c4900}
 .order-line-tag.is-alert{background:#fbe4e1;color:#a3261b}
+.order-line-tag.is-dispute{background:#a3261c;color:#fff}
 .order-line-tag.is-muted{background:#ecebe8;color:#55504a}
 .order-line-total{flex:none;font-size:.9rem;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--color-primary)}
 .order-line-arrow{flex:none;font-size:1.1rem;color:var(--color-primary);transition:transform .2s ease}
