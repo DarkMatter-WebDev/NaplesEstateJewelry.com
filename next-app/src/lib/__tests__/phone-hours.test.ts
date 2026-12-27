@@ -15,8 +15,8 @@ describe('phone hours — one constant, every surface', () => {
   it('formats the compact (card) and long (table) English forms and the Spanish form', () => {
     expect(PHONE_HOURS).toEqual({ opens: '09:00', closes: '18:00' });
     expect(phoneHoursLabel(false, 'compact')).toBe('Calls answered 9am–6pm, every day');
-    expect(phoneHoursLabel(false, 'long')).toBe('Calls answered 9 AM – 6 PM, every day');
-    expect(phoneHoursLabel(true)).toBe('Llamadas 9 a.m. – 6 p.m., todos los días');
+    expect(phoneHoursLabel(false, 'long')).toBe('Calls answered 9\u00a0AM\u00a0–\u00a06\u00a0PM, every day');
+    expect(phoneHoursLabel(true)).toBe('Llamadas 9\u00a0a.m.\u00a0–\u00a06\u00a0p.m., todos los días');
     expect(phoneHours(false, 'compact').time).toBe('9am–6pm');
   });
 

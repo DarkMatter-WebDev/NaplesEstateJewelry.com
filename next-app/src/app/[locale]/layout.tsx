@@ -14,8 +14,10 @@ import SocialBackgroundPublishProvider from '@/components/admin/SocialBackground
 import RouteProgressBar from '@/components/layout/RouteProgressBar';
 import ViewportHeightToken from '@/components/layout/ViewportHeightToken';
 import ButtonPulse from '@/components/layout/ButtonPulse';
+import PhoneTextSize from '@/components/layout/PhoneTextSize';
 import ScriptTagWarningGuard from '@/components/shop/ScriptTagWarningGuard';
 import { jsonLdHtml } from '@/lib/json-ld';
+import { PHONE_TEXT_SCRIPT } from '@/lib/phone-text-size';
 import { BUSINESS_ENTITY_ID } from '@/lib/site-ld';
 import {
   GEO,
@@ -189,6 +191,9 @@ export default async function LocaleLayout({ children, params }: Props) {
             __html: `try{document.documentElement.style.setProperty('--app-vh',window.innerHeight+'px')}catch(e){}`,
           }}
         />
+        {/* The phone's own Larger Text setting, read before first paint
+            (lib/phone-text-size.ts). Does nothing at the normal size. */}
+        <script dangerouslySetInnerHTML={{ __html: PHONE_TEXT_SCRIPT }} />
         {/* Cookie-notice gate, same inline-and-synchronous rationale as above:
             the banner is server-rendered visible (it is otherwise the mobile
             LCP element — see CookieNotice.tsx), so returning visitors need it
@@ -284,6 +289,8 @@ export default async function LocaleLayout({ children, params }: Props) {
           <ViewportHeightToken />
           {/* Gold / outlined buttons pulse when clicked (2026-12-20). Renders nothing. */}
           <ButtonPulse />
+          {/* Follows the phone's Larger Text setting (2026-12-27). Renders nothing. */}
+          <PhoneTextSize />
           {/* Google Ads conversion measurement. Renders nothing, and loads
               Google's script ONLY for a visit that came from an ad click —
               everyone else gets the site exactly as before

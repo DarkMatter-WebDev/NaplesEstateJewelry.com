@@ -51,7 +51,7 @@ export default async function GoldMarksGuidePage({ params }: Props) {
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdHtml(breadcrumbLd) }} />
       <SiteHeader />
-      <main className="site-header-offset">
+      <main data-keep-left="" className="site-header-offset">
 
         {/* Hero — same layout as the silver guide: the photo is a right-hand
             panel from lg (58% wide) so the stamp stays clear of the text

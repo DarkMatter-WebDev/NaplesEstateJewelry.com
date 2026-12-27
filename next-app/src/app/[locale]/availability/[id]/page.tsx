@@ -46,7 +46,7 @@ export default async function AvailabilityPage({ params }: Props) {
   return (
     <>
       <SiteHeader />
-      <main className="site-header-offset">
+      <main data-keep-left="" className="site-header-offset">
         {ready && loaded ? (
           <AvailabilityRequestClient
             locale={locale}

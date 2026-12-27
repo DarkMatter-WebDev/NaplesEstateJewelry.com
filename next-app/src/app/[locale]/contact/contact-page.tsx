@@ -19,7 +19,7 @@ export default async function ContactPageView({ locale, inquiryItem = null }: { 
     <>
       <BreadcrumbJsonLd locale={locale} crumbs={crumbs} />
       <SiteHeader />
-      <main className="site-header-offset">
+      <main data-keep-left="" className="site-header-offset">
         <div className="max-w-4xl mx-auto px-6 md:px-8 pt-8">
           <BreadcrumbTrail locale={locale} crumbs={crumbs} tone="light" align="center" />
         </div>

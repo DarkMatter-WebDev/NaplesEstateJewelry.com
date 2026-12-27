@@ -45,7 +45,7 @@ export default async function OfferPage({ params }: Props) {
   return (
     <>
       <SiteHeader />
-      <main className="site-header-offset">
+      <main data-keep-left="" className="site-header-offset">
         {loaded && loaded.acceptsOffers && loaded.purchasable && loaded.listedPrice ? (
           <OfferCheckoutClient
             mode="offer"

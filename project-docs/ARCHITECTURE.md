@@ -217,7 +217,9 @@ route; hardcoded products are used only when the server query fails or the
 selection is empty. Setup SQL: `next-app/carousel/sql/setup.sql` (+
 `add-per-item-bg.sql`, `add-visible-count.sql`, `add-visible-count-mobile.sql`,
 `add-second-lineup.sql`, `add-third-lineup.sql`, `add-random-lineup-modes.sql`,
-`add-slideshow-bg-colors.sql` — all run in production as of 2026-08-09).
+`add-slideshow-bg-colors.sql` — all run in production as of 2026-08-09;
+`add-slideshow-visibility.sql`, Slideshow 2/3 on/off, added 2026-12-26 and not
+run yet).
 Full detail: `project-docs/features/carousel-hero.md`.
 
 ## Customer-Facing Reveal Motion

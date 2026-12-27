@@ -629,7 +629,7 @@ export async function ProductPageView({ locale, id, viewer, returnTo }: ViewProp
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdHtml(breadcrumbLd) }} />
       {videoLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdHtml(videoLd) }} />}
       <SiteHeader />
-      <main className={`pt-24 md:pt-28 pb-20${isDarkPage ? ' product-page-dark' : ''}`} style={mainStyle}>
+      <main data-keep-left="" className={`pt-24 md:pt-28 pb-20${isDarkPage ? ' product-page-dark' : ''}`} style={mainStyle}>
 
         {/* Back to shop. Shares the product band's ultrawide tier so their left
             edges stay aligned — change both together or the back link detaches
@@ -803,7 +803,7 @@ export async function ProductPageView({ locale, id, viewer, returnTo }: ViewProp
                 {isPurchasable ? (
                   <p
                     className="flex items-center gap-1 mt-1.5"
-                    style={{ fontSize: '0.6875rem', fontWeight: 700, letterSpacing: '0.16em', textTransform: 'uppercase', color: 'var(--color-on-surface-variant)', fontFamily: 'var(--font-label)' }}
+                    style={{ fontSize: 'var(--larger-filter-label, 0.6875rem)', fontWeight: 700, letterSpacing: '0.16em', textTransform: 'uppercase', color: 'var(--color-on-surface-variant)', fontFamily: 'var(--font-label)' }}
                   >
                     <AppIcon name="check_circle" className="text-sm" style={{ color: 'var(--color-primary)' }} aria-hidden="true" />
                     {isEs ? 'Este es su precio' : 'This is your price'}
@@ -812,7 +812,7 @@ export async function ProductPageView({ locale, id, viewer, returnTo }: ViewProp
                 {isPurchasable && stockQuantity > 1 && (
                   <p
                     className="mt-1"
-                    style={{ fontSize: '0.6875rem', fontWeight: 700, letterSpacing: '0.16em', textTransform: 'uppercase', color: 'var(--color-primary)', fontFamily: 'var(--font-label)' }}
+                    style={{ fontSize: 'var(--larger-filter-label, 0.6875rem)', fontWeight: 700, letterSpacing: '0.16em', textTransform: 'uppercase', color: 'var(--color-primary)', fontFamily: 'var(--font-label)' }}
                   >
                     {isEs ? `${stockQuantity} unidades disponibles` : `${stockQuantity} units in stock`}
                   </p>
@@ -820,7 +820,7 @@ export async function ProductPageView({ locale, id, viewer, returnTo }: ViewProp
                 {!isPurchasable && (
                   <p
                     className="mt-1.5"
-                    style={{ fontSize: '0.6875rem', fontWeight: 700, letterSpacing: '0.16em', textTransform: 'uppercase', color: 'var(--color-on-surface-variant)', fontFamily: 'var(--font-label)' }}
+                    style={{ fontSize: 'var(--larger-filter-label, 0.6875rem)', fontWeight: 700, letterSpacing: '0.16em', textTransform: 'uppercase', color: 'var(--color-on-surface-variant)', fontFamily: 'var(--font-label)' }}
                   >
                     {isSold ? (isEs ? 'Vendido — pieza única' : 'Sold — one of a kind') : productStatusLabel(p.status)}
                   </p>
@@ -1048,7 +1048,7 @@ export async function ProductPageView({ locale, id, viewer, returnTo }: ViewProp
                   }}
                 >
                   <span style={{ fontSize: '1rem', lineHeight: 1, flexShrink: 0 }}>⬡</span>
-                  <p style={{ fontSize: '0.8125rem', color: '#374151', margin: 0, lineHeight: 1.4 }}>
+                  <p style={{ fontSize: 'var(--larger-note, 0.8125rem)', color: '#374151', margin: 0, lineHeight: 1.4 }}>
                     {/* Explicit tel: link (not plain text) — format-detection is
                         disabled site-wide for hydration safety, so tappable
                         numbers must be real anchors. */}
@@ -1080,11 +1080,11 @@ export async function ProductPageView({ locale, id, viewer, returnTo }: ViewProp
                 >
                   {isEs ? 'Especificaciones' : 'Specifications'}
                 </p>
-                <dl className="flex flex-col gap-2">
+                <dl className="product-spec-list">
                   {visibleSpecs.map(({ label, value }) => (
-                    <div key={label} className="flex gap-3 text-sm">
+                    <div key={label} className="text-sm">
                       <dt
-                        className="w-20 flex-shrink-0 font-semibold text-xs normal-case tracking-wide pt-px"
+                        className="font-semibold text-xs normal-case tracking-wide"
                         style={{ color: 'var(--color-primary)', fontFamily: 'var(--font-label)' }}
                       >
                         {label}

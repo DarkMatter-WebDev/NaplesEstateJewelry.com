@@ -65,11 +65,11 @@ describe('compact hero', () => {
 
   it('keeps the measured hero-height limits, one table per headline language', () => {
     expect(overlay).toContain('(isEs ? COMPACT_BANDS_ES : COMPACT_BANDS_EN).map(compactBandCss)');
-    // Re-measured 2026-09-15 for the one-button sign-up block (CHANGELOG 2026-09-15).
-    for (const limit of [393, 373, 353, 318, 328, 388, 392]) {
+    // Raised 2026-12-27 for the larger buttons (CHANGELOG 2026-12-27).
+    for (const limit of [441, 387, 356, 442, 411, 361, 415, 412]) {
       expect(overlay).toContain(`maxHeroHeight: ${limit},`);
     }
-    for (const old of [600, 580, 560, 540, 520, 498, 478, 398, 460]) {
+    for (const old of [600, 580, 560, 540, 520, 498, 478, 398, 460, 393, 373, 353, 318, 328, 388, 392]) {
       expect(overlay).not.toContain(`maxHeroHeight: ${old},`);
     }
   });

@@ -39,6 +39,8 @@ export default function CardJoinListButton({
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
         aria-expanded={open}
+        data-join-label=""
+        data-cue-avoid="box"
         className={className}
         style={style}
       >

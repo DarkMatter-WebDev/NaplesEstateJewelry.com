@@ -204,7 +204,8 @@ export function phoneHours(isEs: boolean, format: 'compact' | 'long' = 'long'): 
 
 export function phoneHoursLabel(isEs: boolean, format: 'compact' | 'long' = 'long'): string {
   const parts = phoneHours(isEs, format);
-  return `${parts.before}${parts.time}${parts.after}`;
+  // No-break spaces: "9 AM – 6 PM" never splits over two lines.
+  return `${parts.before}${parts.time.replace(/ /g, '\u00a0')}${parts.after}`;
 }
 
 /**

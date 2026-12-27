@@ -126,7 +126,7 @@ export default async function EstateJewelryPage({ params }: Props) {
                 <Link
                   href={isEs ? '/es/free-evaluation' : '/free-evaluation'}
                   className="outline-button"
-                  style={{ borderColor: 'rgba(255,255,255,0.4)', color: 'white' }}
+                  style={{ background: 'rgba(255,255,255,0.08)', borderColor: 'rgba(255,255,255,0.4)', color: 'white' }}
                 >
                   {isEs ? 'Tasación Gratuita' : 'Free Appraisal'}
                 </Link>

@@ -77,9 +77,15 @@ const COMPACT_PHONE_ROOM = `
 
 /** Phones: a slimmer Join the List button; Buy / Sell / Visit Us on one row. */
 const COMPACT_PHONE_CONTROLS = `
+            .home-hero-bottom {
+              --hero-cta-size: min(4vw, 0.875rem);
+              --hero-cta-track: 0.02em;
+              --hero-cta-min: 2.1rem;
+              --hero-newest-size: 0.875rem;
+            }
             .home-subscriber-label { margin-bottom: 0.3rem; }
             .home-subscriber-join {
-              height: 1.9rem;
+              height: 2.1rem;
               padding-inline: 0.9rem;
               font-size: 0.62rem;
             }
@@ -115,6 +121,10 @@ const COMPACT_DESKTOP_ROOM = `
 
 /** Laptops: a shorter Join the List button, slimmer buttons. */
 const COMPACT_DESKTOP_CONTROLS = `
+            .home-hero-bottom {
+              --hero-cta-size: 1rem;
+              --hero-cta-min: 2.25rem;
+            }
             .home-subscriber-join { height: 2.25rem; }
             .home-hero-actions .hero-cta {
               padding-block: 0.4rem;
@@ -136,6 +146,11 @@ type CompactBand = {
 };
 
 /**
+ * Limits raised 2026-12-27 for the larger buttons and labels (larger-text.css),
+ * measured with compact OFF: 23 widths 320-1280, EN + ES, every 6px of height;
+ * each limit is the tallest hero with under 10px between headline and sign-up
+ * block, plus up to one step. The history of the method:
+ *
  * Limits re-measured 2026-09-15 after the sign-up block became the caption +
  * ONE "Join the List" button (the three stacked phone fields are gone, so the
  * block is ~80px shorter and every limit fell). Same method as 09-13: a
@@ -151,25 +166,25 @@ type CompactBand = {
 /** From 640px up the English and Spanish headlines behave the same. */
 const COMPACT_BANDS_SHARED: CompactBand[] = [
   // Exactly 640: the phone layout (max-width: 640px) with the sm-sized button.
-  { minWidth: 640, maxWidth: 640, maxHeroHeight: 328, rules: COMPACT_PHONE },
-  { minWidth: 641, maxWidth: 767, maxHeroHeight: 388, rules: COMPACT_DESKTOP_ROOM + COMPACT_DESKTOP_CONTROLS },
-  { minWidth: 768, maxHeroHeight: 392, rules: COMPACT_DESKTOP_ROOM + COMPACT_DESKTOP_CONTROLS },
+  { minWidth: 640, maxWidth: 640, maxHeroHeight: 361, rules: COMPACT_PHONE },
+  { minWidth: 641, maxWidth: 767, maxHeroHeight: 415, rules: COMPACT_DESKTOP_ROOM + COMPACT_DESKTOP_CONTROLS },
+  { minWidth: 768, maxHeroHeight: 412, rules: COMPACT_DESKTOP_ROOM + COMPACT_DESKTOP_CONTROLS },
 ];
 
 /** English headline. */
 const COMPACT_BANDS_EN: CompactBand[] = [
-  { maxWidth: 349, maxHeroHeight: 393, rules: COMPACT_PHONE },
-  { minWidth: 350, maxWidth: 618, maxHeroHeight: 353, rules: COMPACT_PHONE },
-  { minWidth: 619, maxWidth: 639, maxHeroHeight: 318, rules: COMPACT_PHONE },
+  { maxWidth: 351, maxHeroHeight: 441, rules: COMPACT_PHONE },
+  { minWidth: 352, maxWidth: 620, maxHeroHeight: 387, rules: COMPACT_PHONE },
+  { minWidth: 621, maxWidth: 639, maxHeroHeight: 356, rules: COMPACT_PHONE },
   ...COMPACT_BANDS_SHARED,
 ];
 
 /** Spanish headline (wraps differently on narrow phones, so its edges differ). */
 const COMPACT_BANDS_ES: CompactBand[] = [
-  { maxWidth: 336, maxHeroHeight: 393, rules: COMPACT_PHONE },
-  { minWidth: 337, maxWidth: 365, maxHeroHeight: 373, rules: COMPACT_PHONE },
-  { minWidth: 366, maxWidth: 612, maxHeroHeight: 353, rules: COMPACT_PHONE },
-  { minWidth: 613, maxWidth: 639, maxHeroHeight: 318, rules: COMPACT_PHONE },
+  { maxWidth: 336, maxHeroHeight: 442, rules: COMPACT_PHONE },
+  { minWidth: 337, maxWidth: 372, maxHeroHeight: 411, rules: COMPACT_PHONE },
+  { minWidth: 373, maxWidth: 612, maxHeroHeight: 387, rules: COMPACT_PHONE },
+  { minWidth: 613, maxWidth: 639, maxHeroHeight: 356, rules: COMPACT_PHONE },
   ...COMPACT_BANDS_SHARED,
 ];
 

@@ -39,6 +39,8 @@ const settings: CarouselSettings = {
   selectionModePrimary: 'manual',
   selectionModeAlt: 'random_gold_jewelry',
   selectionModeThird: 'manual',
+  showSlideshowAlt: true,
+  showSlideshowThird: true,
 };
 
 const altCurated: CarouselItem[] = [

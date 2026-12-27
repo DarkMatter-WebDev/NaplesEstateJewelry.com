@@ -72,6 +72,19 @@ export const HOME_BANNER_LINK_OPTIONS: ReadonlyArray<{ path: string; labelEn: st
 export const BANNER_SAFE_CHARS = 48;
 export const BANNER_MAX_CHARS = 53;
 
+/**
+ * Phone text size for the strip, in vw (owner, 2026-12-27, banner option B):
+ * as large as the wording allows, never above 3.2. A character of the strip's
+ * capitals averages 0.62em with the separator, gaps and arrow included, so
+ * `151 / characters` leaves about 3% of the screen clear on each side. Measured
+ * 280-430px, EN + ES: at the 53-character limit 9px or more stays clear.
+ * Read by `app/larger-text.css` as `--banner-fit`.
+ */
+export function bannerPhoneFit(fragments: string[]): number {
+  const characters = fragments.reduce((sum, fragment) => sum + fragment.length, 0);
+  return Math.min(3.2, Math.round((151 / Math.max(characters, 1)) * 1000) / 1000);
+}
+
 /** Combined visible length for one locale, as the budget counts it. */
 export function bannerLength(eyebrow: string, message: string): number {
   return eyebrow.trim().length + message.trim().length;

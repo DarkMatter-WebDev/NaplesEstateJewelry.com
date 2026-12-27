@@ -4118,7 +4118,10 @@ html[data-nej-magnet] body:has(main[data-magnet-landing]) [data-cookie-notice] {
 /* Shorter phones: the corner, where the centred hours lines leave room. */
 .scroll-cue[data-pos='right'] {
   left: auto;
-  right: 0.75rem;
+  right: 4px;
+  bottom: calc(6px + env(safe-area-inset-bottom));
+  width: 32px;
+  height: 32px;
   margin-left: 0;
 }
 .scroll-cue[data-state='hidden'],
@@ -4477,4 +4480,27 @@ main a.underline {
     letter-spacing: 0.07em;
     white-space: nowrap;
   }
+}
+
+/* Item page specs, every size of screen and text (owner, 2026-12-27): name on
+   the left, value on the right, a thin line between rows. */
+.product-spec-list > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 0.375rem 0;
+}
+.product-spec-list > div + div {
+  border-top: 1px solid var(--spec-line, #e6dfd0);
+}
+.product-page-dark { --spec-line: rgba(255, 255, 255, 0.2); }
+.product-spec-list dt {
+  flex: none;
+  white-space: nowrap;
+}
+.product-spec-list dd {
+  text-align: right;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }

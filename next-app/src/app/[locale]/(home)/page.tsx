@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { hasLocale } from 'next-intl';
@@ -24,7 +25,7 @@ import TestimonialsSection from '@/components/home/TestimonialsSection';
 import { SocialFollowTiles } from '@/components/SocialFollow';
 import { getHomeCarouselPayload } from '@/lib/home-carousel-server';
 import { getHomeBanner } from '@/lib/home-banner-server';
-import { resolveHomeBanner } from '@/lib/home-banner';
+import { bannerPhoneFit, resolveHomeBanner } from '@/lib/home-banner';
 import TextUsLink from '@/components/cta/TextUsLink';
 import type { CarouselItem } from '../../../../carousel/lib/carouselData';
 
@@ -142,6 +143,12 @@ export default async function HomePage({ params }: Props) {
               // "tappable", so leaving it on a static strip would lie. The
               // hover/focus styling is scoped to `a.home-announcement` in
               // globals.css for the same reason.
+              // `--banner-fit`: the phone text size follows the wording's length
+              // (larger-text.css), so longer or Spanish copy still clears the edges.
+              const stripStyle = {
+                background: '#1a1c1c',
+                '--banner-fit': bannerPhoneFit(banner.fragments),
+              } as CSSProperties;
               const inner = (
                 <>
                   {banner.fragments.map((item, index) => (
@@ -189,7 +196,7 @@ export default async function HomePage({ params }: Props) {
                   // sentence pause now comes from an sr-only ". " emitted with the
                   // visual "·" separator below, which keeps the accessible name
                   // equal to the content and the rule satisfied by construction.
-                  style={{ background: '#1a1c1c' }}
+                  style={stripStyle}
                 >
                   {inner}
                 </Link>
@@ -197,7 +204,7 @@ export default async function HomePage({ params }: Props) {
                 <div
                   data-customer-reveal-skip
                   className="home-announcement"
-                  style={{ background: '#1a1c1c' }}
+                  style={stripStyle}
                 >
                   {inner}
                 </div>

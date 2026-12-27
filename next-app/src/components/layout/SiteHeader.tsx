@@ -847,7 +847,7 @@ export default function SiteHeader() {
                   position: 'absolute',
                   top: 'calc(100% + 10px)',
                   right: 0,
-                  width: 'min(220px, calc(100vw - 1.5rem))',
+                  width: 'min(var(--cart-notice-width, 220px), calc(100vw - 1.5rem))',
                   background: 'white',
                   border: '1px solid rgba(115,92,0,0.15)',
                   borderRadius: '8px',
@@ -878,17 +878,17 @@ export default function SiteHeader() {
                 >
                   ✕
                 </button>
-                <p style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: GOLD, fontFamily: 'var(--font-label)', marginBottom: '0.2rem', paddingRight: '1.4rem' }}>
+                <p style={{ fontSize: 'var(--larger-cart-notice, 0.7rem)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: GOLD, fontFamily: 'var(--font-label)', marginBottom: '0.2rem', paddingRight: '1.4rem' }}>
                   {locale === 'es' ? 'Agregado al carrito' : 'Item added'}
                 </p>
-                <p style={{ fontSize: '0.75rem', color: '#555', marginBottom: '0.6rem', lineHeight: 1.3 }} className="line-clamp-2">
+                <p style={{ fontSize: 'var(--larger-cart-notice, 0.75rem)', color: '#555', marginBottom: '0.6rem', lineHeight: 1.3 }} className="line-clamp-2">
                   {recentlyAdded}
                 </p>
                 <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
                   <button
                     type="button"
                     onClick={() => { dismissAdded(); openCart(); }}
-                    style={{ flex: 1, fontSize: '0.7rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', padding: '0.45rem 0.5rem', background: 'linear-gradient(135deg, #dcb336, #b5890c)', color: '#fffdf7', border: 'none', borderRadius: '6px', cursor: 'pointer', fontFamily: 'var(--font-label)', boxShadow: '0 8px 18px rgba(181,137,12,0.18)' }}
+                    style={{ flex: 1, fontSize: 'var(--larger-cart-notice, 0.7rem)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', padding: '0.45rem 0.5rem', background: 'linear-gradient(135deg, #dcb336, #b5890c)', color: '#fffdf7', border: 'none', borderRadius: '6px', cursor: 'pointer', fontFamily: 'var(--font-label)', boxShadow: '0 8px 18px rgba(181,137,12,0.18)' }}
                   >
                     {locale === 'es' ? 'Ver carrito' : 'Go to cart'}
                   </button>
@@ -896,7 +896,7 @@ export default function SiteHeader() {
                     <button
                       type="button"
                       onClick={() => { clearCart(); dismissAdded(); }}
-                      style={{ flex: '1 1 100%', fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', padding: '0.4rem 0.5rem', background: 'rgba(186,26,26,0.06)', border: '1px solid rgba(186,26,26,0.32)', color: 'var(--color-error)', borderRadius: '6px', cursor: 'pointer', fontFamily: 'var(--font-label)' }}
+                      style={{ flex: '1 1 100%', fontSize: 'var(--larger-cart-notice, 0.68rem)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', padding: '0.4rem 0.5rem', background: 'rgba(186,26,26,0.06)', border: '1px solid rgba(186,26,26,0.32)', color: 'var(--color-error)', borderRadius: '6px', cursor: 'pointer', fontFamily: 'var(--font-label)' }}
                     >
                       {locale === 'es' ? 'Vaciar carrito' : 'Clear Cart'}
                     </button>

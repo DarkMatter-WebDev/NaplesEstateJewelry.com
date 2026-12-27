@@ -39,7 +39,7 @@ export default async function OrderLookupPage({ params, searchParams }: Props) {
   return (
     <>
       <SiteHeader />
-      <main className="site-header-offset">
+      <main data-keep-left="" className="site-header-offset">
         <div className="mx-auto max-w-2xl px-6 pb-20 pt-10 md:px-8">
           <div className="mb-8 text-center">
             <span className="text-xs font-bold uppercase tracking-[0.4em]" style={{ color: 'var(--color-primary)', fontFamily: 'var(--font-label)' }}>

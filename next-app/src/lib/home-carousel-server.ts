@@ -52,6 +52,8 @@ type SettingsRow = {
   selection_mode?: string | null;
   selection_mode_alt?: string | null;
   selection_mode_third?: string | null;
+  show_slideshow_alt?: boolean | null;
+  show_slideshow_third?: boolean | null;
 };
 
 function productSelect(): string {
@@ -156,13 +158,18 @@ async function fetchSettings(): Promise<CarouselSettings> {
     supabase.from(SETTINGS_TABLE).select(columns).eq('id', 1).maybeSingle();
 
   let data: SettingsRow | null = null;
-  // Newest tier first (per-slideshow backgrounds, add-slideshow-bg-colors.sql);
-  // each earlier tier drops the youngest columns. Kept in step with the same
+  // Newest tier first (slideshow on/off, add-slideshow-visibility.sql; then
+  // per-slideshow backgrounds, add-slideshow-bg-colors.sql); each earlier tier drops the youngest columns. Kept in step with the same
   // tiers in carousel/lib/carouselData.ts — the admin panel and the storefront
   // must not disagree about the settings shape.
-  const withBgColors = await read(
-    'show_price, bg_color, bg_color_alt, bg_color_third, visible_count, visible_count_mobile, selection_mode, selection_mode_alt, selection_mode_third',
+  const withVisibility = await read(
+    'show_price, bg_color, bg_color_alt, bg_color_third, visible_count, visible_count_mobile, selection_mode, selection_mode_alt, selection_mode_third, show_slideshow_alt, show_slideshow_third',
   );
+  const withBgColors = withVisibility.error
+    ? await read(
+        'show_price, bg_color, bg_color_alt, bg_color_third, visible_count, visible_count_mobile, selection_mode, selection_mode_alt, selection_mode_third',
+      )
+    : withVisibility;
   const withThird = withBgColors.error
     ? await read(
         'show_price, bg_color, visible_count, visible_count_mobile, selection_mode, selection_mode_alt, selection_mode_third',
@@ -204,6 +211,8 @@ async function fetchSettings(): Promise<CarouselSettings> {
     selectionModePrimary: normalizeSelectionMode(data?.selection_mode),
     selectionModeAlt: normalizeSelectionMode(data?.selection_mode_alt),
     selectionModeThird: normalizeSelectionMode(data?.selection_mode_third),
+    showSlideshowAlt: data?.show_slideshow_alt !== false,
+    showSlideshowThird: data?.show_slideshow_third !== false,
   };
 }
 
@@ -297,14 +306,15 @@ const fetchCachedHomeCarousel = unstable_cache(
     const settings = await fetchSettings();
     const [items, altItems, thirdItems] = await Promise.all([
       fetchLineupItems(settings.selectionModePrimary, SELECTION_TABLE),
-      fetchLineupItems(settings.selectionModeAlt, ALT_SELECTION_TABLE),
-      fetchLineupItems(settings.selectionModeThird, THIRD_SELECTION_TABLE),
+      // A slideshow switched off in the admin is not read, sent or drawn.
+      settings.showSlideshowAlt ? fetchLineupItems(settings.selectionModeAlt, ALT_SELECTION_TABLE) : [],
+      settings.showSlideshowThird ? fetchLineupItems(settings.selectionModeThird, THIRD_SELECTION_TABLE) : [],
     ]);
     return { items, altItems, thirdItems, settings };
   },
-  // v5: CarouselSettings gained bgColorAlt/bgColorThird — a cached v4 payload
-  // would deserialize without them and paint undefined backgrounds.
-  ['home-carousel-payload-v5'],
+  // v6: CarouselSettings gained showSlideshowAlt/showSlideshowThird — a cached
+  // v5 payload would deserialize without them and hide both slideshows.
+  ['home-carousel-payload-v6'],
   {
     tags: [HOME_CAROUSEL_CACHE_TAG],
     revalidate: 300,

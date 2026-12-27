@@ -6,7 +6,8 @@ export type HomeCarouselQueryResult = {
   /**
    * Curated lineup for the SECOND slideshow revealed by the scroll parallax.
    * Empty (unmigrated table, no curation yet, or fallback) means the second
-   * slideshow reuses `items`.
+   * slideshow reuses `items`. Whether it is SHOWN is a separate question,
+   * answered only by `settings.showSlideshowAlt` / `showSlideshowThird`.
    */
   altItems: CarouselItem[];
   /** Same contract as `altItems`, for the THIRD slideshow. */
@@ -28,6 +29,8 @@ export const HOME_CAROUSEL_FALLBACK_SETTINGS: CarouselSettings = {
   selectionModePrimary: 'manual',
   selectionModeAlt: 'manual',
   selectionModeThird: 'manual',
+  showSlideshowAlt: true,
+  showSlideshowThird: true,
 };
 
 /**

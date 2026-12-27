@@ -19,7 +19,13 @@ Owner asked 2026-12-20 (after the (10)–(20) push) to note these for a later se
 4. **✅ built, LIVE 12-25 (10):** "Today" button on admin Products, closed at first with a red number flag; no SQL. ⛔ never starts open, no dollars for Bought. After the push: look at it once on the iPhone.
 5. **✅ built, LIVE 12-25 (11): the list is finished.** Share link, rolling counts, "lower since you saved it", no-match page, profit in the admin-only box, Mark replied.
 
-**🟡 2026-12-26 (7), needs a push:** 📌 filter taps keep your place. ◻ On the iPhone, open the shop and its filters BEFORE a deploy; after the deploy tap Sold → a short reload, then the same spot with the filters open (the push that carries (7) itself still jumps once in an old tab). 📅 2027-01-09: any jump left?
+**🟡 2026-12-27 (2), built and staged:** phone Larger Text across the site + new specs layout (`features/PHONE_LARGER_TEXT.md`). ◻ Owner: push, then on the iPhone turn on Settings → Accessibility → Display & Text Size → Larger Text and look at the homepage, shop, an item, the truck page and checkout. ◻ 📅 2027-01-10: ask whether any customer mentioned it; check calls and orders did not drop.
+
+**🟡 2026-12-27, built and staged:** larger customer text, Version 4 (`features/LARGER_TEXT_VERSIONS.md`). ◻ Owner: push, then look at the homepage, magnet and card pages, shop and a piece on the iPhone. ◻ Owner, optional: shorter Spanish banner wording ("Especial de fiestas · Evaluación gratuita hoy") so it shows larger. ◻ **Check-up 2027-01-10:** did customers still mention small text? Calls and form leads in Insights/Ads against the two weeks before.
+
+**🔴 2026-12-26 (8), needs a push (SQL run 12-27):** 🎞️ homepage slideshows 2 and 3 on/off. ✅ SQL run by the owner 2026-12-27. ◻ Owner: push. ◻ After: Admin → Settings → Store Carousel Hero, untick one, Save All Slideshows, look at the homepage on the computer and the iPhone, tick it back. 📅 2027-01-09: are the boxes used, does the homepage feel right?
+
+**✅ 2026-12-26 (7), live, checked at phone and computer size:** 📌 filter taps keep your place. ◻ On the iPhone, open the shop and its filters BEFORE a deploy; after the deploy tap Sold → a short reload, then the same spot with the filters open (only a tab opened after the 12-26 (7) push shows this). 📅 2027-01-09: any jump left?
 
 **✅ 2026-12-26 (4) + (5) + (6), live, checked on a computer:** iPhone checks left: ◻ 🔎 On the iPhone, search "neckless" → necklaces and the gold line; Clear filters empties the box. 📅 2027-01-09: any wrong guess seen in the shop search?
  🎯 shop filters land on the results. ◻ After the push, on the iPhone: open Filters, pick two, Save and Apply → the results start is on screen. On the computer: scroll far down, pick a filter → first row on screen. ◻ Same iPhone check: the gold Clear filters button beside Filters clears everything, then goes grey. 📅 2027-01-09: any odd landing left?
@@ -38,11 +44,11 @@ Owner asked 2026-12-20 (after the (10)–(20) push) to note these for a later se
 
 **✅ 2026-12-25 (16), LIVE:** ⚡ item pages, Contact and Free Evaluation load ready-made. ◻ After the push: time first opens live (before: 1.2 to 2.3 s) and check `Cache-Status` shows a hit. ◻ At the next real sale: the item page says Sold on the very next open, in English. ◻ 2026-12-27: `offers sweep` answer after 10:00 UTC carries `pagesRefreshed`. ◻ The shop list: see (17). 📅 Netlify credits: 916 left on 2026-12-25 for the period to 2027-01-17 at about 64 a day; auto recharge off = all sites pause at 0. Look again 2027-01-02.
 
-**🟡 2026-12-25 (15), needs a push:** 👆 the zoom everywhere a piece opens. ◻ After the push, on the iPhone: tap a piece in the homepage slideshow, the cart, Saved, You Might Also Like and the list view. 📅 Look again 2026-12-28 with (13).
+**✅ 2026-12-25 (15), LIVE:** 👆 the zoom everywhere a piece opens. ◻ After the push, on the iPhone: tap a piece in the homepage slideshow, the cart, Saved, You Might Also Like and the list view. 📅 Look again 2026-12-28 with (13).
 
-**🟡 2026-12-25 (14), needs a push:** ⚡ item pages ask for everything at once. ◻ After the push, time a few live item pages (before: 0.66 to 1.1 s). ◻ Offered, waiting on the owner: instant placeholders in the admin menu.
+**✅ 2026-12-25 (14), LIVE:** ⚡ item pages ask for everything at once. ◻ After the push, time a few live item pages (before: 0.66 to 1.1 s). ◻ Offered, waiting on the owner: instant placeholders in the admin menu.
 
-**🟡 2026-12-25 (13), needs a push:** a tapped shop card zooms at once. ◻ After the push, on the iPhone: tap several pieces; the photo moves right away, and the name and photo stay still when the page fills in. Also tap one, then Home straight away. 📅 Look again 2026-12-28 with the filter-reflow check-up.
+**✅ 2026-12-25 (13), LIVE:** a tapped shop card zooms at once. ◻ After the push, on the iPhone: tap several pieces; the photo moves right away, and the name and photo stay still when the page fills in. Also tap one, then Home straight away. 📅 Look again 2026-12-28 with the filter-reflow check-up.
 
 **✅ All LIVE 12-25, three SQL files run, checked on production.** Left for the owner on the iPhone: photo swipe (7), photo growing into the page (8), Tell me when with your own email (9), Today (10), Share and Mark replied (11).
 

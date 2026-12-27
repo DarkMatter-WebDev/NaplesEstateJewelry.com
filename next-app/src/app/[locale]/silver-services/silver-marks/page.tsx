@@ -54,7 +54,7 @@ export default async function SilverMarksGuidePage({ params }: Props) {
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdHtml(breadcrumbLd) }} />
       <SiteHeader />
-      <main className="site-header-offset">
+      <main data-keep-left="" className="site-header-offset">
 
         {/* Hero. The photo is the London 1824 mug base from the guide itself —
             its hallmark row is at about 44% across and 50% down the frame.

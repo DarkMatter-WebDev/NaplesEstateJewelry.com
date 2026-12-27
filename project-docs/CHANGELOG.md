@@ -3,14 +3,52 @@
 
 > Entries from 2026-12-13 on. Older ones are word for word in the monthly files listed at the end.
 
-## 2026-12-26 (7) — 📌 Shop filters: a tap never throws you back to the top — 🟡 STAGED, needs a push; no SQL, no env vars
+## 2026-12-27 (2) — 🔎 The whole site follows the phone's Larger Text setting + new item page specs — 🟡 needs a push; no SQL, no env vars
+
+- **Owner:** "adapt the entire site to respond to the larger text… for normal users it stays the same… much larger and most importantly: graceful". Eight picture rounds → "build it all now".
+- **Before:** the site ignored the phone's text setting. **Now:** iPhone (Larger Text) and Android (font size) are read before first paint; from one step up, small text grows the most (up to 1.8×), headings and big buttons a little. Tablets stop at 1.4×, very narrow phones at 1.5×. The shop shows one piece per row, buttons and cards stack.
+- **Centered when it wraps:** header name, homepage, selling pages, free evaluation, sign-up window. **Left:** item page, contact, silver and gold marks, checkout, account, offer and pay pages, all form labels.
+- **Everyone sees (normal size too):** item page specs = name left, value right, thin line between rows. The phone-hours line ("9 AM – 6 PM") no longer splits over two lines.
+- **Fixed before the push (owner's catch):** the item page bottom bar's Add to Cart text was 14.5px at Larger Text and 16.5px at normal; now 16.5 to 19px. A sweep of text on about 40 pages plus cart, checkout, sign-up and menu fixed the same fault in the homepage buttons, shop $ amounts and some headings. Also fixed: phones 430px and wider squeezed the word MENU (now the three-line icon), a phone held sideways showed the name twice and the homepage title ran into the buttons. Reviews are one column and the shop's Sort box has its own row on wide phones.
+- **Only exception:** the homepage title on a tablet held sideways eases down (91 → 83px) so it clears the buttons.
+- **Truck page:** the "more below" arrow is hidden for Larger Text customers (it covered words).
+- **Files:** new `lib/phone-text-size.ts`, `components/layout/PhoneTextSize.tsx`, `app/phone-larger-text.css`, `phone-larger-text.test.ts`, `features/PHONE_LARGER_TEXT.md`; `[locale]/layout.tsx`, `app/layout.tsx`, `globals.css` (`.product-spec-list`), `product-page.tsx`, `ShopFilters.tsx` (short search hint), `SiteHeader.tsx` ("Item added" box width), `business-location.ts`, `data-keep-left` on the left-aligned pages.
+- **Checks:** vitest 271 files / 3235 tests · lint 0 errors (4 old warnings) · tsc 0 · build ✅ 644 pages; looked at again on the finished build. Chrome pretending to be an iPhone, about 60 pages at 320, 390, 768 and 1024px, EN + ES, plus the cart and checkout with an item (nothing submitted): no sideways scroll left on the pages rechecked, no heading smaller than normal on phones.
+- **⚠️ Not checked:** a real iPhone or Android with the setting on, signed-in account pages, real offer and pay links.
+- **To reverse:** Larger Text: delete the `PHONE_TEXT_SCRIPT` line and `<PhoneTextSize />` in `[locale]/layout.tsx`. Specs: in `product-page.tsx` put back `flex flex-col gap-2` on the `<dl>`, `flex gap-3 text-sm` on each row and `w-20 flex-shrink-0 … pt-px` on each `<dt>`.
+
+## 2026-12-27 — 🔎 Larger, easier-to-read text on customer pages (Version 4) — 🟡 needs a push; no SQL, no env vars
+
+- **Owner:** a customer found the phone buttons hard to read. Four versions mocked up → "Let's go with version 4", banner option B.
+- **Before → now (phone):** magnet/card main buttons 11–13px → about 19px; magnet tiles about 11 → 14–17px; homepage buttons → up to 20px; small print 9–12px → 12–14.5px; body text 14 → 16px. Tablets and computers get the same treatment, a little smaller. Gold buttons have dark words. Pages are about 3–10% longer.
+- **Banner:** always one line; the phone size follows the wording's length, EN and ES.
+- **Magnet arrow:** hides, or moves to the corner (now 32px), instead of covering a button.
+- **Homepage on very short screens:** the compact layout starts earlier (`COMPACT_BANDS_*`), because the buttons are larger.
+- **Fixed before the push:** the wider button padding had squeezed the phone icon out of the round Call button in the item page's bottom bar (1px wide). `.product-sticky-bar-call-icon` now has no side padding; test added; icon seen at 320, 390 and 768px, EN + ES.
+- **Also fixed before the push:** on tablets (768 to 900px) the same bar's four wider buttons covered the price, worse in Spanish. From 768 to 1023px they are now 14px with less side padding and the small photo is hidden (also hidden below 375px). Checked with $34,999, 320 to 1280px, EN + ES; test added.
+- **Unchanged:** admin screens, printed receipts, the computer menu words, sizes set inside some checkout and account components.
+- **Files:** new `app/larger-text.css`, `[locale]/admin/layout.tsx`, `larger-text.test.ts`; `app/layout.tsx`, `globals.css` (corner arrow), `(home)/page.tsx`, `lib/home-banner.ts`, `HomeHeroOverlay.tsx`, `CardLanding.tsx`, `MagnetLanding.tsx`, `ScrollCue.tsx`, `CardJoinListButton.tsx`, `SiteHeader.tsx`, `ShopFilters.tsx`, `shop-page-renderer.tsx`, `product-page.tsx`, `EvalForm.tsx`, `estate-jewelry/page.tsx`, `hero-short-screens.test.ts`.
+- **Checks:** vitest 270 files / 3223 tests · lint 0 errors (4 old warnings) · tsc 0 · build ✅ 644 pages. Chrome, 320–1280px, main pages EN + ES: no sideways scroll; banner 280–430px. Not checked: a real iPhone, a signed-in admin screen, checkout past the empty cart.
+- **To reverse:** delete `import './larger-text.css';` in `next-app/src/app/layout.tsx`. Versions 2 and 3: `features/LARGER_TEXT_VERSIONS.md`.
+
+## 2026-12-26 (8) — 🎞️ Homepage slideshows 2 and 3 can each be turned off — 🟡 needs a push (SQL run 2026-12-27); no env vars
+
+- **Owner:** a checkbox on the second and third slideshow; unchecked = left off the homepage; both off = only the first, which scrolls away with the page. Mockup → "Build it as shown".
+- **Now:** Admin → Settings → Store Carousel Hero: "Show on homepage" under the Slideshow 2 and 3 tabs (Slideshow 1 says "Always shown"). Saved with Save All Slideshows. Off keeps its pieces, order and colors, and its photos are not loaded on the homepage.
+- **Homepage:** both on = as before. One on = one handover, 0.61 of the scroll distance (same speed), slideshow 3 follows 1 directly when 2 is off. Both off = no pinning.
+- **🔴 SQL:** `next-app/carousel/sql/add-slideshow-visibility.sql` (two columns, default true: running it changes nothing by itself). Before it runs, all three show and the admin says the boxes were not saved.
+- **Files:** `HomeHeroStack.tsx`, `AdminCarouselSettingsPanel.tsx`, `home-carousel-server.ts` (cache key v6), `home-carousel-payload.ts`, `carousel/lib/carouselData.ts`, `carousel/sql/setup.sql`, new SQL file, new `slideshow-visibility.test.ts`.
+- **Checks:** vitest 269 files / 3213 tests · lint 0 errors (4 old `<img>` warnings) · build ✅ 644 pages · tsc 0. Chrome, 1280 and 390 px, all four combinations: no gap before the next section, no errors, one phone flick = one slideshow. Admin panel at 1200 and 375 px against a stand-in database: save, reload and the missing-SQL warning. Not checked: the signed-in admin (Chrome was not connected), a real iPhone.
+- **To reverse:** tick both boxes and save.
+
+## 2026-12-26 (7) — 📌 Shop filters: a tap never throws you back to the top — ✅ LIVE (checked 2026-12-26); no SQL, no env vars
 
 - **Owner:** on the iPhone, choosing Sold near the bottom of the open filters "jumped back up to the top instead of just staying where I was"; asked for the same check on every filter.
 - **Cause 1 (reproduced, the likely one):** a tab opened before the last deploy, or a request that fails, makes Next.js reload the whole page on the next filter tap: scroll 0, filters shut. Any filter, not only Sold. An ordinary tap on a fresh page held its place, locally and on the live site, which is why the (4) sweep missed it.
 - **Cause 2 (found in the sweep):** when a filter had no matching pieces, the site's page-entrance effect (`CustomerReveal`) replayed over the whole shop: blank, blurred, 27 px lower, then a fade back in. It skips the shop only while a product grid is there.
 - **Now:** 1. the spot and the open panel are carried over the reload (`lib/shop-resume.ts`, tab storage, 30 s, that one address, used once). 2. `data-customer-reveal-skip` on the shop wrapper.
 - **Files:** new `lib/shop-resume.ts` + test; `ShopNavigationProgress.tsx`, `ShopResultsLanding.tsx`, `ShopFilters.tsx`, `lib/shop-landing.ts` (`landPassedResults`), `shop-page-renderer.tsx`.
-- **Checks:** vitest 268 files / 3210 tests, lint 0 errors (4 old warnings), tsc 0, build ✅ 644 pages. Built site: 13 forced reloads (Safari engine and Chrome, phone and computer, EN + ES): same spot within 2 px, filters open; far down on a computer = start of the results. Phone sweep 111 options: control moves at most 1 px (4 era names are not shown on phones). Real-tap sequences through every kind of filter: no jump from the site. Computer sweep 108 of 108 still land on the results. Not checked on a real iPhone.
+- **Checks:** vitest 268 files / 3210 tests, lint 0 errors (4 old warnings), tsc 0, build ✅ 644 pages. Built site: 13 forced reloads (Safari engine and Chrome, phone and computer, EN + ES): same spot within 2 px, filters open; far down on a computer = start of the results. Phone sweep 111 options: control moves at most 1 px (4 era names are not shown on phones). Real-tap sequences through every kind of filter: no jump from the site. Live site after the push: 5 forced reloads kept the place (EN + ES, phone and computer), 19 ordinary taps moved at most 1 px, a no-match filter no longer blanks the shop. Computer sweep 108 of 108 still land on the results. Not checked on a real iPhone.
 - **Known:** the reload itself is still a reload (a brief flash) before the place comes back; it cannot be avoided after a deploy.
 - **To reverse:** remove the `expectShopList(href)` line in `ShopNavigationProgress.tsx` (1) and `data-customer-reveal-skip` in `shop-page-renderer.tsx` (2).
 

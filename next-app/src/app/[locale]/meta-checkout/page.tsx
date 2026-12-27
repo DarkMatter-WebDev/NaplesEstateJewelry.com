@@ -112,7 +112,7 @@ export default async function MetaCheckoutPage({ params, searchParams }: Props) 
   return (
     <>
       <SiteHeader />
-      <main className="site-header-offset">
+      <main data-keep-left="" className="site-header-offset">
         <MetaCheckoutHandoff locale={locale} lines={lines} unavailable={unavailable} checkFirst={checkFirst} />
       </main>
       <SiteFooter locale={locale} />

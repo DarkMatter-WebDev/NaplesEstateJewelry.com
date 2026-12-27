@@ -92,11 +92,12 @@ export default async function MagnetLanding({ locale, truck }: { locale: string;
     fontFamily: 'var(--font-label)',
   };
   const tileIconStyle: CSSProperties = { color: 'var(--color-primary)' };
+  // `long`: these labels get their own size in larger-text.css, to stay on one line.
   const tiles = [
-    { href: `${prefix}/sell`, icon: 'diamond', label: isEs ? 'Qué Compramos' : 'What We Buy' },
-    { href: `${prefix}/spot-prices`, icon: 'monitoring', label: isEs ? 'Precio del Oro Hoy' : 'Today’s Gold Price' },
-    { href: `${prefix}/reviews`, icon: 'forum', label: isEs ? 'Nuestras Reseñas' : 'Our Reviews' },
-    { href: `${prefix}/shop`, icon: 'shopping_bag', label: isEs ? 'Tienda' : 'Shop' },
+    { href: `${prefix}/sell`, icon: 'diamond', label: isEs ? 'Qué Compramos' : 'What We Buy', long: isEs },
+    { href: `${prefix}/spot-prices`, icon: 'monitoring', label: isEs ? 'Precio del Oro Hoy' : 'Today’s Gold Price', long: true },
+    { href: `${prefix}/reviews`, icon: 'forum', label: isEs ? 'Nuestras Reseñas' : 'Our Reviews', long: isEs },
+    { href: `${prefix}/shop`, icon: 'shopping_bag', label: isEs ? 'Tienda' : 'Shop', long: false },
   ] as const;
 
   return (
@@ -202,7 +203,7 @@ export default async function MagnetLanding({ locale, truck }: { locale: string;
             <h1 className="text-[1.25rem] leading-tight" style={{ color: 'var(--color-on-surface)', fontFamily: 'var(--font-headline)' }}>
               {isEs ? 'Hola, soy Chris — acaba de escanear mi camioneta.' : 'Hi, I’m Chris — you just scanned my truck.'}
             </h1>
-            <p className="mt-1.5 px-1.5 text-[0.84rem] leading-snug" style={{ color: 'var(--color-on-surface-variant)' }}>
+            <p className="mt-1.5 text-[0.84rem] leading-snug" style={{ color: 'var(--color-on-surface-variant)' }}>
               {isEs
                 ? 'Más de 15 años tasando joyería de patrimonio en el suroeste de Florida. Oro, plata, diamantes, relojes, monedas o una colección completa — sin obligación de vender.'
                 : '15+ years appraising estate jewelry across Southwest Florida. Gold, silver, diamonds, watches, coins or a whole collection — no obligation to sell.'}
@@ -269,7 +270,7 @@ export default async function MagnetLanding({ locale, truck }: { locale: string;
           {/* The directory — where the "more below" arrow glides to. */}
           <div id={MAGNET_DIRECTORY_ID} className="mt-3 grid scroll-mt-3 grid-cols-2 gap-2.5">
             {tiles.map((tile) => (
-              <Link key={tile.href} href={tile.href} prefetch={false} className={tileClass} style={tileStyle}>
+              <Link key={tile.href} href={tile.href} prefetch={false} data-long-label={tile.long ? '' : undefined} data-cue-avoid="box" className={tileClass} style={tileStyle}>
                 <AppIcon name={tile.icon} className="flex-shrink-0 text-[1.25rem]" style={tileIconStyle} />
                 {tile.label}
               </Link>
@@ -292,6 +293,7 @@ export default async function MagnetLanding({ locale, truck }: { locale: string;
               href={mapsUrl()}
               target="_blank"
               rel="noopener noreferrer"
+              data-landing-button="foot"
               className="outline-button mt-3"
               style={{ width: '100%', minHeight: '2.6rem', fontSize: '0.72rem', gap: '0.5rem' }}
             >
@@ -303,6 +305,7 @@ export default async function MagnetLanding({ locale, truck }: { locale: string;
           <Link
             href={prefix || '/'}
             prefetch={false}
+            data-landing-button="foot"
             className="outline-button mt-2.5"
             style={{ width: '100%', minHeight: '2.6rem', fontSize: '0.72rem', gap: '0.5rem' }}
           >

@@ -398,6 +398,12 @@ export type CarouselSettings = {
   selectionModeAlt: CarouselSelectionMode;
   /** How Slideshow 3 picks its items. */
   selectionModeThird: CarouselSelectionMode;
+  /**
+   * Whether Slideshow 2 / 3 appear on the homepage at all (Slideshow 1 always
+   * does). Reads as true until add-slideshow-visibility.sql has been run.
+   */
+  showSlideshowAlt: boolean;
+  showSlideshowThird: boolean;
 };
 
 type SettingsRow = {
@@ -410,6 +416,8 @@ type SettingsRow = {
   selection_mode?: string | null;
   selection_mode_alt?: string | null;
   selection_mode_third?: string | null;
+  show_slideshow_alt?: boolean | null;
+  show_slideshow_third?: boolean | null;
 };
 
 /**
@@ -422,12 +430,18 @@ export async function fetchSettings(): Promise<CarouselSettings> {
     supabase.from(SETTINGS_TABLE).select(cols).eq("id", 1).maybeSingle();
 
   let data: SettingsRow | null = null;
-  // Newest tier first: the per-slideshow background columns
+  // Newest tier first: the slideshow on/off columns
+  // (add-slideshow-visibility.sql), then the per-slideshow backgrounds
   // (add-slideshow-bg-colors.sql). Each earlier tier drops the youngest
   // columns, so the read succeeds at whatever migration level the DB is at.
-  const withBgColors = await read(
-    "show_price, bg_color, bg_color_alt, bg_color_third, visible_count, visible_count_mobile, selection_mode, selection_mode_alt, selection_mode_third",
+  const withVisibility = await read(
+    "show_price, bg_color, bg_color_alt, bg_color_third, visible_count, visible_count_mobile, selection_mode, selection_mode_alt, selection_mode_third, show_slideshow_alt, show_slideshow_third",
   );
+  const withBgColors = withVisibility.error
+    ? await read(
+        "show_price, bg_color, bg_color_alt, bg_color_third, visible_count, visible_count_mobile, selection_mode, selection_mode_alt, selection_mode_third",
+      )
+    : withVisibility;
   const withThird = withBgColors.error
     ? await read(
         "show_price, bg_color, visible_count, visible_count_mobile, selection_mode, selection_mode_alt, selection_mode_third",
@@ -470,6 +484,8 @@ export async function fetchSettings(): Promise<CarouselSettings> {
     selectionModePrimary: normalizeSelectionMode(data?.selection_mode),
     selectionModeAlt: normalizeSelectionMode(data?.selection_mode_alt),
     selectionModeThird: normalizeSelectionMode(data?.selection_mode_third),
+    showSlideshowAlt: data?.show_slideshow_alt !== false,
+    showSlideshowThird: data?.show_slideshow_third !== false,
   };
 }
 
@@ -482,7 +498,12 @@ export async function fetchSettings(): Promise<CarouselSettings> {
  */
 export async function saveSettings(
   settings: CarouselSettings,
-): Promise<{ modesPersisted: boolean; thirdModePersisted: boolean; bgColorsPersisted: boolean }> {
+): Promise<{
+  modesPersisted: boolean;
+  thirdModePersisted: boolean;
+  bgColorsPersisted: boolean;
+  visibilityPersisted: boolean;
+}> {
   const base = {
     show_price: settings.showPrice,
     bg_color: normalizeSlideshowBg(settings.bgColor, DEFAULT_BG),
@@ -503,20 +524,34 @@ export async function saveSettings(
     selection_mode_third: normalizeSelectionMode(settings.selectionModeThird),
   };
 
-  // Newest tier: the per-slideshow background columns. When they are missing
+  const withBgColumns = {
+    ...withThirdColumns,
+    bg_color_alt: normalizeSlideshowBg(settings.bgColorAlt, base.bg_color),
+    bg_color_third: normalizeSlideshowBg(settings.bgColorThird, base.bg_color),
+  };
+
+  // Newest tier: the Slideshow 2/3 on/off columns. Missing
+  // (add-slideshow-visibility.sql not run yet) = everything else still saves
+  // and the panel names the SQL file.
+  const withVisibility = await write({
+    ...withBgColumns,
+    show_slideshow_alt: settings.showSlideshowAlt,
+    show_slideshow_third: settings.showSlideshowThird,
+  });
+  if (!withVisibility.error) {
+    return { modesPersisted: true, thirdModePersisted: true, bgColorsPersisted: true, visibilityPersisted: true };
+  }
+
+  // Next tier: the per-slideshow background columns. When they are missing
   // (add-slideshow-bg-colors.sql not run yet) the save still succeeds one tier
   // down and reports bgColorsPersisted: false so the panel can say which SQL to
   // run — Slideshow 1's color always lands, since bg_color has existed from the
   // start.
-  const withBgColors = await write({
-    ...withThirdColumns,
-    bg_color_alt: normalizeSlideshowBg(settings.bgColorAlt, base.bg_color),
-    bg_color_third: normalizeSlideshowBg(settings.bgColorThird, base.bg_color),
-  });
-  if (!withBgColors.error) return { modesPersisted: true, thirdModePersisted: true, bgColorsPersisted: true };
+  const withBgColors = await write(withBgColumns);
+  if (!withBgColors.error) return { modesPersisted: true, thirdModePersisted: true, bgColorsPersisted: true, visibilityPersisted: false };
 
   const withThird = await write(withThirdColumns);
-  if (!withThird.error) return { modesPersisted: true, thirdModePersisted: true, bgColorsPersisted: false };
+  if (!withThird.error) return { modesPersisted: true, thirdModePersisted: true, bgColorsPersisted: false, visibilityPersisted: false };
 
   const withModes = await write({
     ...base,
@@ -524,15 +559,15 @@ export async function saveSettings(
     visible_count_mobile: mobile,
     ...modeColumns,
   });
-  if (!withModes.error) return { modesPersisted: true, thirdModePersisted: false, bgColorsPersisted: false };
+  if (!withModes.error) return { modesPersisted: true, thirdModePersisted: false, bgColorsPersisted: false, visibilityPersisted: false };
 
   const full = await write({ ...base, visible_count: desktop, visible_count_mobile: mobile });
-  if (!full.error) return { modesPersisted: false, thirdModePersisted: false, bgColorsPersisted: false };
+  if (!full.error) return { modesPersisted: false, thirdModePersisted: false, bgColorsPersisted: false, visibilityPersisted: false };
 
   const desktopOnly = await write({ ...base, visible_count: desktop });
-  if (!desktopOnly.error) return { modesPersisted: false, thirdModePersisted: false, bgColorsPersisted: false };
+  if (!desktopOnly.error) return { modesPersisted: false, thirdModePersisted: false, bgColorsPersisted: false, visibilityPersisted: false };
 
   const legacy = await write(base);
   if (legacy.error) throw legacy.error;
-  return { modesPersisted: false, thirdModePersisted: false, bgColorsPersisted: false };
+  return { modesPersisted: false, thirdModePersisted: false, bgColorsPersisted: false, visibilityPersisted: false };
 }

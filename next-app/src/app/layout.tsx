@@ -1,6 +1,10 @@
 import type { Metadata } from 'next';
 import { OG_IMAGE, SITE_NAME, TITLE_SUFFIX } from '@/lib/seo';
 import './globals.css';
+// After globals.css: larger text on customer pages (Version 4, 2026-12-27).
+import './larger-text.css';
+// Last: only for phones whose own text size setting is turned up (2026-12-27).
+import './phone-larger-text.css';
 
 // The <html>/<body> shell lives in [locale]/layout.tsx so `lang` can reflect the
 // locale (en/es). This root layout is a passthrough that only owns global metadata

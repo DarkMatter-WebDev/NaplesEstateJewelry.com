@@ -14,12 +14,11 @@ const hits = (a: Box, b: Box, pad: number) =>
 /**
  * Where the arrow can sit without covering anything that matters on the first
  * screen: the page marks those with `data-cue-avoid` — "box" for the buttons
- * (their whole area), "text" for the hours (only the inked width; the lines
- * are centred, so a corner is usually free). On a tall phone the arrow sits
- * bottom-centre over the half-visible tiles (the approved look); on a shorter
- * one it moves to the bottom-right corner; if even that would cover a button
- * (an iPhone SE shows the buttons cut off at the bottom — itself a sign there
- * is more), it does not show at all.
+ * and the directory tiles (their whole area), "text" for the hours (only the inked width; the lines
+ * are centred, so a corner is usually free). It sits bottom-centre where that
+ * is clear, else in the bottom-right corner. If even that would cover a button
+ * it does not show at all: the tiles it leads to are then already on screen, or
+ * a button is cut off at the bottom, itself a sign there is more.
  */
 function clearSpot(button: HTMLElement): CuePos | null {
   const avoid: Box[] = [];
@@ -45,11 +44,23 @@ function clearSpot(button: HTMLElement): CuePos | null {
   const size = button.offsetWidth;
   const top = window.innerHeight - parseFloat(getComputedStyle(button).bottom) - size;
   const bob = 6; // the bob moves it this far down
-  const at = (left: number): Box => ({ left, right: left + size, top, bottom: top + size + bob });
-  const center = at(window.innerWidth / 2 - size / 2);
-  const right = at(window.innerWidth - size - 12);
+  const left = window.innerWidth / 2 - size / 2;
+  const center: Box = { left, right: left + size, top, bottom: top + size + bob };
+  // The corner arrow is smaller and closer to the edge (`.scroll-cue
+  // [data-pos='right']` in globals.css; keep these three in step with it): the
+  // larger text of 2026-12-27 left a 38px arrow no room beside the hours.
+  const cornerSize = 32;
+  const cornerRight = 4;
+  const cornerBottom = parseFloat(getComputedStyle(button).bottom) - 12 + 6;
+  const cornerTop = window.innerHeight - cornerBottom - cornerSize;
+  const right: Box = {
+    left: window.innerWidth - cornerRight - cornerSize,
+    right: window.innerWidth - cornerRight,
+    top: cornerTop,
+    bottom: cornerTop + cornerSize + bob,
+  };
   if (!avoid.some((box) => hits(center, box, 4))) return 'center';
-  if (!avoid.some((box) => hits(right, box, 4))) return 'right';
+  if (!avoid.some((box) => hits(right, box, 2))) return 'right';
   return null;
 }
 

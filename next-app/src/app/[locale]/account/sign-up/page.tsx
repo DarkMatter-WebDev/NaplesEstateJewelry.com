@@ -244,7 +244,7 @@ export default function SignUpPage() {
     return (
       <>
         <SiteHeader />
-        <main className="modern-auth-page min-h-svh flex items-start justify-center px-4 pt-20 pb-10 md:items-center md:pt-24 md:pb-20">
+        <main data-keep-left="" className="modern-auth-page min-h-svh flex items-start justify-center px-4 pt-20 pb-10 md:items-center md:pt-24 md:pb-20">
           <div className="modern-auth-card w-full max-w-sm text-center">
             <AppIcon name="mark_email_unread"
               className="modern-auth-icon"
@@ -271,7 +271,7 @@ export default function SignUpPage() {
   return (
     <>
       <SiteHeader />
-      <main className="modern-auth-page min-h-svh flex items-start justify-center px-4 pt-20 pb-10 md:items-center md:pt-24 md:pb-20">
+      <main data-keep-left="" className="modern-auth-page min-h-svh flex items-start justify-center px-4 pt-20 pb-10 md:items-center md:pt-24 md:pb-20">
         <div className="modern-auth-card w-full max-w-sm">
 
           <AppIcon name="person_add" className="modern-auth-icon" aria-hidden="true" />

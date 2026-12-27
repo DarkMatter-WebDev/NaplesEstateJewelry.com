@@ -148,7 +148,7 @@ export default async function PayInvoicePage({ params }: Props) {
   return (
     <>
       <SiteHeader />
-      <main className="site-header-offset">{content}</main>
+      <main data-keep-left="" className="site-header-offset">{content}</main>
       <SiteFooter locale={locale} />
     </>
   );

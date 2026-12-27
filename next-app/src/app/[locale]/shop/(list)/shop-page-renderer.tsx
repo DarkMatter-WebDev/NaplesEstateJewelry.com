@@ -939,8 +939,8 @@ export async function renderShopPage({
                   boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.88), 0 8px 22px rgba(95,105,113,0.08)',
                   borderRadius: 'var(--radius-xl)',
                 }}
-                labelStyle={{ display: 'block', color: '#58626a', fontSize: '0.52rem', fontWeight: 700, letterSpacing: '0.14em', lineHeight: 1, marginBottom: '0.22rem', textTransform: 'uppercase' }}
-                priceStyle={{ display: 'block', color: '#3f4a52', fontSize: '0.86rem', fontWeight: 800, lineHeight: 1.05 }}
+                labelStyle={{ display: 'block', color: '#58626a', fontSize: 'var(--larger-spot-label, 0.52rem)', fontWeight: 700, letterSpacing: '0.14em', lineHeight: 1, marginBottom: '0.22rem', textTransform: 'uppercase' }}
+                priceStyle={{ display: 'block', color: '#3f4a52', fontSize: 'var(--larger-spot-price, 0.86rem)', fontWeight: 800, lineHeight: 1.05 }}
               />
               <SpotRefreshPill
                 isEs={isEs}
@@ -957,8 +957,8 @@ export async function renderShopPage({
                   boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.9), 0 8px 22px rgba(143,108,6,0.1)',
                   borderRadius: 'var(--radius-xl)',
                 }}
-                labelStyle={{ display: 'block', color: '#735c00', fontSize: '0.52rem', fontWeight: 700, letterSpacing: '0.14em', lineHeight: 1, marginBottom: '0.22rem', textTransform: 'uppercase' }}
-                priceStyle={{ display: 'block', color: '#735c00', fontSize: '0.86rem', fontWeight: 800, lineHeight: 1.05 }}
+                labelStyle={{ display: 'block', color: '#735c00', fontSize: 'var(--larger-spot-label, 0.52rem)', fontWeight: 700, letterSpacing: '0.14em', lineHeight: 1, marginBottom: '0.22rem', textTransform: 'uppercase' }}
+                priceStyle={{ display: 'block', color: '#735c00', fontSize: 'var(--larger-spot-price, 0.86rem)', fontWeight: 800, lineHeight: 1.05 }}
               />
             </div>
           )}

@@ -130,7 +130,7 @@ export default async function CounterOfferPage({ params }: Props) {
   return (
     <>
       <SiteHeader />
-      <main className="site-header-offset">{content}</main>
+      <main data-keep-left="" className="site-header-offset">{content}</main>
       <SiteFooter locale={locale} />
     </>
   );

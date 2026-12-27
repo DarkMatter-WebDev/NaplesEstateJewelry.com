@@ -86,6 +86,11 @@ alter table public.carousel_settings
   add column if not exists visible_count int not null default 6;
 alter table public.carousel_settings
   add column if not exists visible_count_mobile int not null default 4;
+-- Slideshow 2 / 3 on the homepage: on or off (add-slideshow-visibility.sql).
+alter table public.carousel_settings
+  add column if not exists show_slideshow_alt boolean not null default true;
+alter table public.carousel_settings
+  add column if not exists show_slideshow_third boolean not null default true;
 
 insert into public.carousel_settings (id, show_price, bg_color, visible_count, visible_count_mobile)
 values (1, false, '#ffffff', 6, 4)

@@ -297,7 +297,7 @@ export default async function CardLanding({ locale, holder }: CardLandingProps) 
             <AppIcon name="sms" className="text-[1.15rem]" />
             {isEs ? 'Mensaje de Texto' : `Text ${holder.firstName}`}
           </a>
-          <a href={GOOGLE_REVIEW_URL} target="_blank" rel="noopener noreferrer" className="gold-button" style={BIG_BUTTON}>
+          <a href={GOOGLE_REVIEW_URL} target="_blank" rel="noopener noreferrer" data-landing-button="review" className="gold-button" style={BIG_BUTTON}>
             {/* Star and pill raised 1.4px: flex centring sits them on the
                 line box, 1.4px below the middle of the capitals (measured;
                 owner, 2026-11-01: stars + Google logo must sit level). */}
@@ -319,7 +319,7 @@ export default async function CardLanding({ locale, holder }: CardLandingProps) 
 
         {/* Secondary links */}
         <div className="mt-3 grid grid-cols-2 gap-2.5">
-          <Link href={`${prefix}/sell`} prefetch={false} className={tileClass} style={tileStyle}>
+          <Link href={`${prefix}/sell`} prefetch={false} data-long-label={isEs ? '' : undefined} className={tileClass} style={tileStyle}>
             <AppIcon name="diamond" className="text-[1.25rem]" style={tileIconStyle} />
             {isEs ? 'Qué Compramos' : 'What We Buy'}
           </Link>
@@ -374,6 +374,7 @@ export default async function CardLanding({ locale, holder }: CardLandingProps) 
             href={mapsUrl()}
             target="_blank"
             rel="noopener noreferrer"
+            data-landing-button="foot"
             className="outline-button mt-3"
             style={{ width: '100%', minHeight: '2.6rem', fontSize: '0.72rem', gap: '0.5rem' }}
           >
@@ -389,6 +390,7 @@ export default async function CardLanding({ locale, holder }: CardLandingProps) 
         <Link
           href={prefix || '/'}
           prefetch={false}
+          data-landing-button="foot"
           className="outline-button mt-2.5"
           style={{ width: '100%', minHeight: '2.6rem', fontSize: '0.72rem', gap: '0.5rem' }}
         >

@@ -29,8 +29,14 @@
 // dominates the frame. prefers-reduced-motion collapses the runway to the frame
 // height via CSS — no travel, no pin, panes B and C hidden — restoring the
 // original static hero.
+//
+// Slideshows 2 and 3 can each be switched off in the admin (2026-12-26). Panes
+// B and C are POSITIONS, not slideshow numbers: whatever is left on fills B
+// first, then C. Two on = the choreography above. One on = a single A -> B
+// crossing over a proportionally shorter runway, B holding at the end. None on
+// = no runway, so nothing pins and the hero scrolls away with the page.
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import HomeHero from './HomeHero';
 import HomeHeroOverlay from './HomeHeroOverlay';
 import {
@@ -151,6 +157,13 @@ const PHASE_2_END = 1;
 // then. Frame coverage is verified across the whole runway after every change to
 // this constant, never assumed.
 const PANE_A_TRAVEL = 85;
+
+/**
+ * Share of the full runway used when only ONE later slideshow is on. One
+ * crossing spans PHASE_1_END of the two-crossing runway, so this share gives it
+ * exactly the same scroll distance, i.e. the same speed under a finger or wheel.
+ */
+const ONE_CROSSING_RUNWAY_SHARE = PHASE_1_END;
 
 /**
  * Smoothstep. Scroll progress is linear, so a pane driven by raw `t` moves at a
@@ -384,9 +397,22 @@ export default function HomeHeroStack({
   const paneBRef = useRef<HTMLDivElement>(null);
   const paneCRef = useRef<HTMLDivElement>(null);
 
-  // Each later slideshow's own curated lineup; an empty lineup mirrors A.
-  const altItems = initialAltItems && initialAltItems.length > 0 ? initialAltItems : initialItems;
-  const thirdItems = initialThirdItems && initialThirdItems.length > 0 ? initialThirdItems : initialItems;
+  // The later slideshows that are switched on, in order. The first takes pane B,
+  // the second pane C. An empty lineup mirrors A (a slideshow that is ON but
+  // empty is not the same as one that is OFF).
+  const baseColor = initialSettings.bgColor || DEFAULT_BG;
+  const laterSlideshows = [
+    { on: initialSettings.showSlideshowAlt, items: initialAltItems, color: initialSettings.bgColorAlt },
+    { on: initialSettings.showSlideshowThird, items: initialThirdItems, color: initialSettings.bgColorThird },
+  ]
+    .filter((slideshow) => slideshow.on)
+    .map(({ items, color }) => ({
+      items: items && items.length > 0 ? items : initialItems,
+      color: color || baseColor,
+    }));
+  const [slideshowB, slideshowC] = laterSlideshows;
+  const crossings = laterSlideshows.length;
+  const runwayShare = crossings === 0 ? 0 : crossings === 1 ? ONE_CROSSING_RUNWAY_SHARE : 1;
 
   // One solid admin-chosen background per slideshow (2026-08-09, replacing the
   // per-photo sweep). These are STATIC for the life of the page, which is what
@@ -395,9 +421,9 @@ export default function HomeHeroStack({
   // still uses its own slideshow's color — the color belongs to the slideshow
   // slot, not the lineup (pre-migration all three read the same value anyway).
   const paneColors = {
-    a: initialSettings.bgColor || DEFAULT_BG,
-    b: initialSettings.bgColorAlt || initialSettings.bgColor || DEFAULT_BG,
-    c: initialSettings.bgColorThird || initialSettings.bgColor || DEFAULT_BG,
+    a: baseColor,
+    b: slideshowB?.color ?? baseColor,
+    c: slideshowC?.color ?? baseColor,
   } as const;
   const paneDark = {
     a: isDarkHex(paneColors.a),
@@ -454,7 +480,7 @@ export default function HomeHeroStack({
   // Reduced motion never arms — pane B is display:none there and mounting it
   // would only waste memory.
   useEffect(() => {
-    if (armed) return;
+    if (armed || crossings === 0) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
     let idleHandle = 0;
@@ -486,7 +512,7 @@ export default function HomeHeroStack({
       if (idleHandle) window.cancelIdleCallback?.(idleHandle);
       if (timerHandle) window.clearTimeout(timerHandle);
     };
-  }, [armed, paneAReady]);
+  }, [armed, paneAReady, crossings]);
 
   // Arm slideshow C off the scroll path too, one idle beat after B.
   //
@@ -502,7 +528,7 @@ export default function HomeHeroStack({
   // idle callback after B keeps the two mounts out of the same frame, so neither
   // lands on the scroll.
   useEffect(() => {
-    if (!armed || armedC) return;
+    if (!armed || armedC || crossings < 2) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     let idleHandle = 0;
     let timerHandle = 0;
@@ -521,7 +547,7 @@ export default function HomeHeroStack({
       if (idleHandle) window.cancelIdleCallback?.(idleHandle);
       if (timerHandle) window.clearTimeout(timerHandle);
     };
-  }, [armed, armedC]);
+  }, [armed, armedC, crossings]);
 
   useEffect(() => {
     const runway = runwayRef.current;
@@ -529,7 +555,11 @@ export default function HomeHeroStack({
     const paneA = paneARef.current;
     const paneB = paneBRef.current;
     const paneC = paneCRef.current;
-    if (!runway || !frame || !paneA || !paneB || !paneC) return;
+    // B and C are absent when their slideshow is switched off in the admin.
+    if (!runway || !frame || !paneA) return;
+    // With one crossing it runs the whole runway; there is no second to overlap.
+    const firstCrossingEnd = crossings === 1 ? 1 : PHASE_1_END;
+    travelRef.current = null;
 
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     // `pointer: coarse` is the finger-scrolling signal, which is what the
@@ -566,16 +596,16 @@ export default function HomeHeroStack({
       // CSS has collapsed the runway to the plain hero; clear any transforms
       // left over from before the preference flipped or the window shrank.
       paneA.style.transform = '';
-      paneB.style.transform = '';
-      paneC.style.transform = '';
-      setRingPull(paneA, 0);
-      setRingPull(paneB, 0);
-      setRingPull(paneC, 0);
       paneA.style.opacity = '';
-      paneB.style.opacity = '';
+      for (const pane of [paneB, paneC]) {
+        if (!pane) continue;
+        pane.style.transform = '';
+        pane.style.opacity = '';
+        setRingPull(pane, 0);
+        setPaneMask(pane, 0, 0);
+      }
+      setRingPull(paneA, 0);
       setPaneMask(paneA, 0, 0);
-      setPaneMask(paneB, 0, 0);
-      setPaneMask(paneC, 0, 0);
       paneA.inert = false;
       // Only pane A shows: B and C are display:none under reduced motion and
       // parked below the frame (their resting transform) with no travel.
@@ -633,8 +663,10 @@ export default function HomeHeroStack({
       // finishes, so B is being pulled away by the second crossing while the
       // first is still seating it. B therefore sweeps THROUGH flush rather than
       // resting there, and no frame of the hero is motionless.
-      const t1 = Math.min(Math.max(p / PHASE_1_END, 0), 1);
-      const t2 = Math.min(Math.max((p - PHASE_2_START) / (PHASE_2_END - PHASE_2_START), 0), 1);
+      const t1 = Math.min(Math.max(p / firstCrossingEnd, 0), 1);
+      const t2 = crossings < 2
+        ? 0
+        : Math.min(Math.max((p - PHASE_2_START) / (PHASE_2_END - PHASE_2_START), 0), 1);
       // Eased copies drive everything VISUAL (transforms, feathers) so a pane
       // decelerates into its lock rather than stopping dead. The raw values keep
       // driving the LOGIC below — inert/live thresholds and the dominant-pane
@@ -659,21 +691,21 @@ export default function HomeHeroStack({
       // small overlap is what closes the join: the feather then blends one photo
       // into another instead of fading both out to backdrop.
       paneA.style.transform = `translate3d(0, ${(-e1 * PANE_A_TRAVEL).toFixed(3)}%, 0)`;
-      paneB.style.transform = `translate3d(0, ${((1 - e1) * 100 - e2 * PANE_A_TRAVEL).toFixed(3)}%, 0)`;
-      paneC.style.transform = `translate3d(0, ${((1 - e2) * 100).toFixed(3)}%, 0)`;
+      if (paneB) paneB.style.transform = `translate3d(0, ${((1 - e1) * 100 - e2 * PANE_A_TRAVEL).toFixed(3)}%, 0)`;
+      if (paneC) paneC.style.transform = `translate3d(0, ${((1 - e2) * 100).toFixed(3)}%, 0)`;
 
       // Lean the rings toward each other while a crossing is running. The
       // DEPARTING pane's ring trails (pulled down, staying nearer the pane
       // arriving beneath it); the ARRIVING pane's ring leads (pulled up). B is
       // both in turn, so it carries one term from each crossing.
       setRingPull(paneA, ringPull(e1));
-      setRingPull(paneB, -ringPull(e1) + ringPull(e2));
-      setRingPull(paneC, -ringPull(e2));
+      if (paneB) setRingPull(paneB, -ringPull(e1) + ringPull(e2));
+      if (paneC) setRingPull(paneC, -ringPull(e2));
 
       // Each pane fades only while IT is the one leaving: A during crossing one,
       // B during crossing two, C never (it is the last and simply locks).
       paneA.style.opacity = String(exitOpacity(e1));
-      paneB.style.opacity = String(exitOpacity(e2));
+      if (paneB) paneB.style.opacity = String(exitOpacity(e2));
 
       // Now that arriving panes rise from below, the two sides of a crossing
       // feather DIFFERENT edges — they are the two halves of one seam:
@@ -700,14 +732,14 @@ export default function HomeHeroStack({
       // overlap clamp (0.7 x a 15% overlap) can never span. Arriving edges use
       // the mid-crossing-peaked feather.
       setPaneMask(paneA, 0, exitDissolve(e1));
-      setPaneMask(paneB, arriveFeather(e1), exitDissolve(e2));
-      setPaneMask(paneC, arriveFeather(e2), 0);
+      if (paneB) setPaneMask(paneB, arriveFeather(e1), exitDissolve(e2));
+      if (paneC) setPaneMask(paneC, arriveFeather(e2), 0);
 
       // Only a fully offscreen pane is inert; mid-crossing both live layers stay
       // interactive. B is offscreen before it arrives and again after it leaves.
       paneA.inert = t1 > 0.999;
-      paneB.inert = t1 < 0.001 || t2 > 0.999;
-      paneC.inert = t2 < 0.001;
+      if (paneB) paneB.inert = t1 < 0.001 || t2 > 0.999;
+      if (paneC) paneC.inert = t2 < 0.001;
 
       // Same conditions, inverted: a pane that is inert is offscreen, and an
       // offscreen slideshow must not spin or run its per-frame sampler.
@@ -789,7 +821,7 @@ export default function HomeHeroStack({
       reduceMotion.removeEventListener('change', remeasure);
       coarsePointer.removeEventListener('change', remeasure);
     };
-  }, []);
+  }, [crossings]);
 
   // TOUCH SNAP. Two owner requests (2026-08-09), one mechanism: each slideshow
   // should settle into place more firmly, and starting a scroll should carry the
@@ -813,19 +845,23 @@ export default function HomeHeroStack({
   useEffect(() => {
     const runway = runwayRef.current;
     const frame = frameRef.current;
-    if (!runway || !frame) return;
+    if (!runway || !frame || crossings === 0) return;
 
     const coarsePointer = window.matchMedia('(pointer: coarse)');
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     // easeSnap, not ease: the snap only ever runs on touch, and B's flush point
     // genuinely differs between the two curves.
-    const snapPoints = resolveHeroSnapPoints({
-      phase1End: PHASE_1_END,
-      phase2Start: PHASE_2_START,
-      phase2End: PHASE_2_END,
-      paneATravel: PANE_A_TRAVEL,
-      ease: easeSnap,
-    });
+    // One crossing needs no solving: A is flush at 0 and B at 1.
+    const snapPoints = crossings === 1
+      ? [0, 1]
+      : resolveHeroSnapPoints({
+        phase1End: PHASE_1_END,
+        phase2Start: PHASE_2_START,
+        phase2End: PHASE_2_END,
+        paneATravel: PANE_A_TRAVEL,
+        ease: easeSnap,
+      });
+    const stepProgress = crossings === 1 ? 1 : FULL_STEP_PROGRESS;
 
     let animation = 0;
     let startProgress: number | null = null;
@@ -863,7 +899,7 @@ export default function HomeHeroStack({
       // the same wall-clock speed on any device.
       const duration = Math.min(
         SNAP_STEP_MS * 1.6,
-        Math.max(320, (progressDelta / FULL_STEP_PROGRESS) * SNAP_STEP_MS),
+        Math.max(320, (progressDelta / stepProgress) * SNAP_STEP_MS),
       );
       const started = performance.now();
       const step = (now: number) => {
@@ -927,10 +963,15 @@ export default function HomeHeroStack({
       window.removeEventListener('wheel', releaseToUser);
       window.removeEventListener('keydown', releaseToUser);
     };
-  }, []);
+  }, [crossings]);
 
   return (
-    <div ref={runwayRef} className="home-hero-stack" data-customer-reveal-skip>
+    <div
+      ref={runwayRef}
+      className="home-hero-stack"
+      style={{ '--hero-runway-share': runwayShare } as CSSProperties}
+      data-customer-reveal-skip
+    >
       <div ref={frameRef} className="home-hero-stack-frame" data-customer-reveal-skip>
         {banner}
         {/* Everything below the banner. The panes and the overlay are
@@ -952,39 +993,43 @@ export default function HomeHeroStack({
             onReady={markPaneAReady}
         />
         </div>
-        <div
-          ref={paneBRef}
-          className="home-hero-stack-pane home-hero-stack-pane--b"
-          data-customer-reveal-skip
-          inert
-        >
-          {armed && (
-            <HomeHero
-              locale={locale}
-              initialItems={altItems}
-              initialSettings={initialSettings}
-              backgroundColor={paneColors.b}
-              reverseSpin
-              paused={!liveB}
-        />
-          )}
-        </div>
-        <div
-          ref={paneCRef}
-          className="home-hero-stack-pane home-hero-stack-pane--c"
-          data-customer-reveal-skip
-          inert
-        >
-          {armedC && (
-            <HomeHero
-              locale={locale}
-              initialItems={thirdItems}
-              initialSettings={initialSettings}
-              backgroundColor={paneColors.c}
-              paused={!liveC}
-        />
-          )}
-        </div>
+        {slideshowB && (
+          <div
+            ref={paneBRef}
+            className="home-hero-stack-pane home-hero-stack-pane--b"
+            data-customer-reveal-skip
+            inert
+          >
+            {armed && (
+              <HomeHero
+                locale={locale}
+                initialItems={slideshowB.items}
+                initialSettings={initialSettings}
+                backgroundColor={paneColors.b}
+                reverseSpin
+                paused={!liveB}
+              />
+            )}
+          </div>
+        )}
+        {slideshowC && (
+          <div
+            ref={paneCRef}
+            className="home-hero-stack-pane home-hero-stack-pane--c"
+            data-customer-reveal-skip
+            inert
+          >
+            {armedC && (
+              <HomeHero
+                locale={locale}
+                initialItems={slideshowC.items}
+                initialSettings={initialSettings}
+                backgroundColor={paneColors.c}
+                paused={!liveC}
+              />
+            )}
+          </div>
+        )}
 
         {/* Static layer: headline, sign-up, CTAs, and the legibility halo stay
             pinned while the slideshows swap underneath. */}
@@ -1036,8 +1081,12 @@ export default function HomeHeroStack({
              The min() / max() wrapper is a 0-or-1 switch: on a window shorter
              than --hero-min-vh the extra runway is 0, so nothing pins and the
              page scrolls normally (the reduced-motion layout, in CSS alone);
-             at or above it the term is exactly the runway above. */
-          height: calc((var(--app-vh) - var(--site-header-height)) + min(var(--app-vh) * 2.4, max(0px, (var(--app-vh-page) - var(--hero-min-vh) + 1px) * 100000)));
+             at or above it the term is exactly the runway above.
+
+             --hero-runway-share (inline, set above) scales the runway to the
+             number of slideshows switched on: 1 for all three, 0.61 for two,
+             0 for one, which collapses it the same way. */
+          height: calc((var(--app-vh) - var(--site-header-height)) + var(--hero-runway-share, 1) * min(var(--app-vh) * 2.4, max(0px, (var(--app-vh-page) - var(--hero-min-vh) + 1px) * 100000)));
         }
 
         /* DESKTOP ONLY: a slightly shorter runway, i.e. a slightly faster hero
@@ -1069,7 +1118,7 @@ export default function HomeHeroStack({
            only. */
         @media not all and (pointer: coarse) {
           .home-hero-stack {
-            height: calc((var(--app-vh) - var(--site-header-height)) + min(var(--app-vh) * 2.1, max(0px, (var(--app-vh-page) - var(--hero-min-vh) + 1px) * 100000)));
+            height: calc((var(--app-vh) - var(--site-header-height)) + var(--hero-runway-share, 1) * min(var(--app-vh) * 2.1, max(0px, (var(--app-vh-page) - var(--hero-min-vh) + 1px) * 100000)));
           }
         }
 

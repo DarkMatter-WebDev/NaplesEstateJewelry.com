@@ -158,7 +158,7 @@ export default function EvalForm({ locale, submitted, variant = 'free-evaluation
                 </svg>
               </span>
               <span>
-                <strong className="font-bold" style={{ fontFamily: 'var(--font-headline)', fontSize: '0.95rem' }}>
+                <strong className="font-bold" style={{ fontFamily: 'var(--font-headline)', fontSize: 'var(--larger-note, 0.95rem)' }}>
                   {isEs ? 'Las fotos son un primer vistazo' : 'Photos are a first look'}
                 </strong>
                 {isEs

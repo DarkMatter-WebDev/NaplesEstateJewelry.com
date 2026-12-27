@@ -1,0 +1,426 @@
+/*
+  LARGER CUSTOMER TEXT: Version 4 (owner, 2026-12-27: a customer could not read
+  the small buttons).
+
+  ⚠️ These rules WIN over the sizes written in the components. A label whose
+  class says `text-[0.6rem]` renders at 13.5px on customer pages because of this
+  file. To change a customer text size, change it HERE.
+
+  Why one file: the owner wants to be able to go back. Versions 2 and 3, and how
+  to switch, are in project-docs/features/LARGER_TEXT_VERSIONS.md. Deleting the
+  import in app/layout.tsx puts back the sizes from before.
+
+  Where it applies: customer pages on a screen. NOT admin (app/[locale]/admin/
+  layout.tsx carries `data-admin-text`, windows opened over admin included) and
+  NOT print (receipts are fitted to one page).
+
+  Guard: src/lib/__tests__/larger-text.test.ts.
+*/
+@media screen {
+  html:not(:has([data-admin-text])) {
+    /* ── 1. OTHER SMALL TEXT, BY CLASS (Version 4 only; delete sections 1 and
+       4 for Version 3) ──────────────────────────────────────────────── */
+
+    /* Tailwind's text-xs (12 → 14.5px) and text-sm (14 → 16px). */
+    --text-xs: 0.90625rem;
+    --text-sm: 1rem;
+    /* Unchanged: the computer menu words, icons and what is typed in a field. */
+    .nav-link,
+    .app-icon,
+    input,
+    select,
+    textarea {
+      --text-xs: 0.75rem;
+      --text-sm: 0.875rem;
+    }
+    header {
+      --text-xs: 0.8125rem;
+    }
+
+    /* Fixed small sizes, by class. Capitals look bigger than small letters, so
+       they grow a little less. */
+    .text-\[0\.5rem\]:where(:not(.app-icon)) { font-size: 0.8125rem; } .text-\[0\.5rem\]:where(.uppercase) { font-size: 0.7812rem; }
+    .text-\[0\.52rem\]:where(:not(.app-icon)) { font-size: 0.8125rem; } .text-\[0\.52rem\]:where(.uppercase) { font-size: 0.7812rem; }
+    .text-\[0\.55rem\]:where(:not(.app-icon)) { font-size: 0.8125rem; } .text-\[0\.55rem\]:where(.uppercase) { font-size: 0.7812rem; }
+    .text-\[0\.56rem\]:where(:not(.app-icon)) { font-size: 0.8125rem; } .text-\[0\.56rem\]:where(.uppercase) { font-size: 0.7812rem; }
+    .text-\[9px\]:where(:not(.app-icon)) { font-size: 0.8125rem; } .text-\[9px\]:where(.uppercase) { font-size: 0.7812rem; }
+    .text-\[0\.58rem\]:where(:not(.app-icon)) { font-size: 0.8125rem; } .text-\[0\.58rem\]:where(.uppercase) { font-size: 0.8438rem; }
+    .text-\[0\.6rem\]:where(:not(.app-icon)) { font-size: 0.8125rem; } .text-\[0\.6rem\]:where(.uppercase) { font-size: 0.8438rem; }
+    .text-\[0\.62rem\]:where(:not(.app-icon)) { font-size: 0.8125rem; } .text-\[0\.62rem\]:where(.uppercase) { font-size: 0.8438rem; }
+    .text-\[10px\]:where(:not(.app-icon)) { font-size: 0.9062rem; } .text-\[10px\]:where(.uppercase) { font-size: 0.8438rem; }
+    .text-\[0\.64rem\]:where(:not(.app-icon)) { font-size: 0.9062rem; } .text-\[0\.64rem\]:where(.uppercase) { font-size: 0.8438rem; }
+    .text-\[0\.65rem\]:where(:not(.app-icon)) { font-size: 0.9062rem; } .text-\[0\.65rem\]:where(.uppercase) { font-size: 0.8438rem; }
+    .text-\[0\.66rem\]:where(:not(.app-icon)) { font-size: 0.9062rem; } .text-\[0\.66rem\]:where(.uppercase) { font-size: 0.8438rem; }
+    .text-\[0\.68rem\]:where(:not(.app-icon)) { font-size: 0.9062rem; } .text-\[0\.68rem\]:where(.uppercase) { font-size: 0.8438rem; }
+    .text-\[11px\]:where(:not(.app-icon)) { font-size: 0.9062rem; } .text-\[11px\]:where(.uppercase) { font-size: 0.8438rem; }
+    .text-\[0\.6875rem\]:where(:not(.app-icon)) { font-size: 0.9062rem; } .text-\[0\.6875rem\]:where(.uppercase) { font-size: 0.8438rem; }
+    .text-\[0\.7rem\]:where(:not(.app-icon)) { font-size: 0.9062rem; } .text-\[0\.7rem\]:where(.uppercase) { font-size: 0.8438rem; }
+    .text-\[11\.5px\]:where(:not(.app-icon)) { font-size: 0.9062rem; } .text-\[11\.5px\]:where(.uppercase) { font-size: 0.8438rem; }
+    .text-\[0\.72rem\]:where(:not(.app-icon)) { font-size: 0.9062rem; } .text-\[0\.72rem\]:where(.uppercase) { font-size: 0.8438rem; }
+    .text-\[0\.75rem\]:where(:not(.app-icon)) { font-size: 0.9062rem; }
+    .text-\[0\.78rem\]:where(:not(.app-icon)) { font-size: 0.9062rem; }
+    .text-\[0\.8rem\]:where(:not(.app-icon)) { font-size: 0.9062rem; } .text-\[0\.8rem\]:where(.uppercase) { font-size: 0.9688rem; }
+    .text-\[0\.8125rem\]:where(:not(.app-icon)) { font-size: 1rem; } .text-\[0\.8125rem\]:where(.uppercase) { font-size: 0.9688rem; }
+    .text-\[13px\]:where(:not(.app-icon)) { font-size: 1rem; } .text-\[13px\]:where(.uppercase) { font-size: 0.9688rem; }
+    .text-\[0\.82rem\]:where(:not(.app-icon)) { font-size: 1rem; } .text-\[0\.82rem\]:where(.uppercase) { font-size: 0.9688rem; }
+    .text-\[0\.84rem\]:where(:not(.app-icon)) { font-size: 1rem; } .text-\[0\.84rem\]:where(.uppercase) { font-size: 0.9688rem; }
+    .text-\[0\.85rem\]:where(:not(.app-icon)) { font-size: 1rem; } .text-\[0\.85rem\]:where(.uppercase) { font-size: 0.9688rem; }
+    .text-\[14px\]:where(:not(.app-icon)) { font-size: 1rem; } .text-\[14px\]:where(.uppercase) { font-size: 0.9688rem; }
+    .text-\[0\.9rem\]:where(:not(.app-icon)) { font-size: 1rem; } .text-\[0\.9rem\]:where(.uppercase) { font-size: 0.9688rem; }
+    .text-\[0\.93rem\]:where(:not(.app-icon)) { font-size: 1.0312rem; } .text-\[0\.93rem\]:where(.uppercase) { font-size: 0.93rem; }
+    .text-\[0\.9375rem\]:where(:not(.app-icon)) { font-size: 1.0312rem; } .text-\[0\.9375rem\]:where(.uppercase) { font-size: 0.9375rem; }
+    .text-\[15px\]:where(:not(.app-icon)) { font-size: 1.0312rem; } .text-\[15px\]:where(.uppercase) { font-size: 0.9375rem; }
+    .text-\[0\.95rem\]:where(:not(.app-icon)) { font-size: 1.0312rem; } .text-\[0\.95rem\]:where(.uppercase) { font-size: 0.95rem; }
+    .text-\[0\.98rem\]:where(:not(.app-icon)) { font-size: 1.0312rem; } .text-\[0\.98rem\]:where(.uppercase) { font-size: 0.98rem; }
+    @media (min-width: 40rem) {
+    .sm\:text-\[0\.68rem\]:where(:not(.app-icon)) { font-size: 0.9062rem; } .sm\:text-\[0\.68rem\]:where(.uppercase) { font-size: 0.8438rem; }
+    }
+    @media (min-width: 48rem) {
+    .md\:text-\[8px\]:where(:not(.app-icon)) { font-size: 0.8125rem; } .md\:text-\[8px\]:where(.uppercase) { font-size: 0.7812rem; }
+    .md\:text-\[8\.5px\]:where(:not(.app-icon)) { font-size: 0.8125rem; } .md\:text-\[8\.5px\]:where(.uppercase) { font-size: 0.7812rem; }
+    .md\:text-\[0\.65rem\]:where(:not(.app-icon)) { font-size: 0.9062rem; } .md\:text-\[0\.65rem\]:where(.uppercase) { font-size: 0.8438rem; }
+    .md\:text-\[0\.66rem\]:where(:not(.app-icon)) { font-size: 0.9062rem; } .md\:text-\[0\.66rem\]:where(.uppercase) { font-size: 0.8438rem; }
+    .md\:text-\[0\.68rem\]:where(:not(.app-icon)) { font-size: 0.9062rem; } .md\:text-\[0\.68rem\]:where(.uppercase) { font-size: 0.8438rem; }
+    .md\:text-\[11px\]:where(:not(.app-icon)) { font-size: 0.9062rem; } .md\:text-\[11px\]:where(.uppercase) { font-size: 0.8438rem; }
+    .md\:text-\[11\.5px\]:where(:not(.app-icon)) { font-size: 0.9062rem; } .md\:text-\[11\.5px\]:where(.uppercase) { font-size: 0.8438rem; }
+    .md\:text-\[0\.72rem\]:where(:not(.app-icon)) { font-size: 0.9062rem; } .md\:text-\[0\.72rem\]:where(.uppercase) { font-size: 0.8438rem; }
+    .md\:text-\[0\.76rem\]:where(:not(.app-icon)) { font-size: 0.9062rem; }
+    .md\:text-\[15px\]:where(:not(.app-icon)) { font-size: 1.0312rem; } .md\:text-\[15px\]:where(.uppercase) { font-size: 0.9375rem; }
+    .md\:text-\[0\.95rem\]:where(:not(.app-icon)) { font-size: 1.0312rem; } .md\:text-\[0\.95rem\]:where(.uppercase) { font-size: 0.95rem; }
+      .md\:text-sm:where(:not(.app-icon)) { font-size: var(--text-sm); }
+      .md\:text-sm:where(.uppercase) { font-size: 0.96875rem; }
+    }
+    .text-sm:where(.uppercase) { font-size: 0.96875rem; }
+    /* Wide-spaced capitals close up a little, so the larger size still fits. */
+    :is(.text-xs, .text-sm, [class*='text-[0.'], [class*='text-[1']).uppercase:is(.tracking-\[0\.18em\], .tracking-\[0\.2em\], .tracking-\[0\.22em\], .tracking-\[0\.24em\], .tracking-\[0\.28em\], .tracking-\[0\.3em\], .tracking-\[0\.32em\], .tracking-\[0\.35em\], .tracking-\[0\.4em\]) {
+      letter-spacing: 0.16em;
+    }
+
+    /* ── 2. BUTTONS (Versions 3 and 4) ─────────────────────────────────── */
+
+    .gold-button,
+    .outline-button,
+    .dark-button {
+      font-size: 0.9375rem;
+      letter-spacing: 0.04em;
+      line-height: 1.1;
+      padding-inline: 1.15rem;
+    }
+    /* Dark words on gold: white on this gold is only about 3:1. */
+    .gold-button:not(.cart-in-gold),
+    .nav-cta,
+    .mobile-contact-bar a.mobile-contact-bar-call {
+      color: #1a1c1c;
+    }
+    .nav-cta {
+      font-size: 1rem;
+      letter-spacing: 0.04em;
+      line-height: 1.1;
+      padding-inline: 1.15rem;
+    }
+    .detail-cart-button {
+      padding-inline: 0.6rem;
+    }
+    /* Round Call icon in the item page's bottom bar: no side padding, or the
+       padding above squeezes the phone icon to nothing. */
+    .product-sticky-bar-call-icon {
+      padding-inline: 0;
+    }
+    /* Same bar, where the wider buttons would cover the price: tablets (four
+       buttons in a row) and the narrowest phones. Checked with $34,999, EN + ES. */
+    @media (min-width: 48rem) and (max-width: 63.99rem) {
+      .product-sticky-bar-actions :is(.outline-button, .gold-button) {
+        font-size: 0.875rem;
+        letter-spacing: 0.02em;
+        padding-inline: 0.7rem;
+      }
+      .product-sticky-bar-photo { display: none; }
+    }
+    @media (max-width: 374.98px) {
+      .product-sticky-bar-photo { display: none; }
+    }
+    &:lang(es) .detail-cart-button {
+      font-size: 0.875rem;
+    }
+    .shop-clear-button {
+      font-size: 0.9375rem;
+      letter-spacing: 0.04em;
+    }
+    .lift-tile {
+      font-size: 0.97rem;
+      line-height: 1.1;
+    }
+
+    /* Homepage hero. The compact (short screen) mode in HomeHeroOverlay.tsx
+       sets the --hero-* values to keep its smaller controls. */
+    .home-hero-actions .hero-cta,
+    .home-subscriber-join {
+      align-items: center;
+      font-size: var(--hero-cta-size, 1.125rem);
+      letter-spacing: var(--hero-cta-track, 0.06em);
+      line-height: 1.1;
+    }
+
+    /* ── 3. HOMEPAGE BANNER ──────────────────────────────────────────────
+       One line at every width. On phones the size follows the length of the
+       wording: --banner-fit is worked out in lib/home-banner.ts
+       (`bannerPhoneFit`), so long or Spanish copy keeps clear of the edges. */
+    .home-announcement-item,
+    .home-announcement-arrow {
+      font-size: 0.9375rem;
+      letter-spacing: 0.1em;
+    }
+
+    @media (max-width: 1279.98px) {
+      .gold-button,
+      .outline-button,
+      .dark-button {
+        font-size: 1.03rem;
+        letter-spacing: 0.01em;
+        min-height: 2.75rem;
+      }
+      .home-hero-actions .hero-cta,
+      .home-subscriber-join {
+        font-size: var(--hero-cta-size, min(5.1vw, 1.25rem));
+        letter-spacing: var(--hero-cta-track, 0.04em);
+        min-height: var(--hero-cta-min, 2.75rem);
+      }
+      .home-announcement {
+        gap: 0 0.35rem;
+        padding-inline: 0.4rem;
+      }
+      .home-announcement-separator {
+        margin-right: 0.4em;
+      }
+      .home-announcement-item,
+      .home-announcement-arrow {
+        font-size: min(var(--banner-fit, 2.8) * 1vw, 1rem);
+        letter-spacing: 0;
+      }
+      .mobile-contact-bar a {
+        font-size: min(4.1vw, 1rem);
+        letter-spacing: 0;
+      }
+      &:not(:lang(es)) .mobile-contact-bar a:last-child {
+        font-size: min(3.6vw, 0.875rem);
+        gap: 0.25rem;
+      }
+      .shop-card-cart-button {
+        font-size: 1rem;
+        letter-spacing: 0.03em;
+        min-height: 1.9rem;
+      }
+      .shop-clear-button {
+        font-size: 1.0625rem;
+        letter-spacing: 0.02em;
+        min-height: 2.75rem;
+      }
+      .mobile-nav-link {
+        font-size: 1.1875rem;
+        letter-spacing: 0.03em;
+        line-height: 1.2;
+      }
+      .mobile-nav-link span {
+        font-size: inherit;
+        letter-spacing: inherit;
+      }
+      .mobile-sub-link {
+        font-size: 1.0625rem;
+      }
+      .menu-toggle {
+        font-size: 1rem;
+        letter-spacing: 0.06em;
+      }
+    }
+    @media (max-width: 767.98px) {
+      .lift-tile {
+        font-size: 1.0625rem;
+      }
+      /* The long form buttons ("Solicitar Mi Tasación Gratuita"): one line. */
+      .gold-button[type='submit'] {
+        padding-inline: 0.4rem;
+      }
+    }
+    @media (max-width: 374.98px) {
+      .gold-button,
+      .outline-button,
+      .dark-button {
+        font-size: 0.9rem;
+        letter-spacing: 0;
+      }
+      &:not(:lang(es)) .mobile-contact-bar a:last-child {
+        font-size: 3.45vw;
+      }
+    }
+
+    /* Landing pages (/card, /kittcard, /magnet): sizes follow the phone's width
+       so every label stays on one line. `!important` beats the inline sizes. */
+    main[data-no-cookie-notice] {
+      .gold-button,
+      .outline-button,
+      .dark-button {
+        min-height: 3.1rem !important;
+        padding-inline: 0.3rem;
+        font-size: min(4.85vw, 1.1875rem) !important;
+        letter-spacing: 0;
+      }
+      [data-landing-button='review'] {
+        font-size: min(4.5vw, 1.125rem) !important;
+      }
+      [data-landing-button='foot'] {
+        min-height: 2.9rem !important;
+        font-size: min(4.7vw, 1.1875rem) !important;
+        letter-spacing: 0.01em;
+      }
+      .lift-tile {
+        min-height: 3rem;
+        gap: 0.4rem;
+        padding: 0.2rem 0.3rem;
+        text-wrap: balance;
+        font-size: min(4.4vw, 1.0625rem);
+        letter-spacing: 0;
+      }
+      .lift-tile[data-long-label] {
+        font-size: min(4.4vw, 0.93rem);
+      }
+      .uppercase.text-\[0\.7rem\]:not(.lift-tile, nav a),
+      .uppercase > .text-\[0\.7rem\] {
+        font-size: clamp(0.7rem, 3.4vw, 0.84375rem);
+        letter-spacing: 0.05em;
+      }
+      .uppercase.text-\[0\.8125rem\] {
+        letter-spacing: 0.08em;
+      }
+      /* The address: one line from 375px up. */
+      .text-\[0\.9rem\] {
+        font-size: clamp(0.9rem, 4.05vw, 1rem);
+      }
+      nav a {
+        display: inline-flex;
+        align-items: center;
+        font-size: 1.0625rem;
+        letter-spacing: 0.06em;
+        line-height: 1.1;
+      }
+    }
+    @media (max-width: 414.98px) {
+      main[data-no-cookie-notice] .lift-tile[data-long-label] {
+        font-size: 4.4vw;
+      }
+    }
+    @media (max-width: 374.98px) {
+      main[data-no-cookie-notice] .lift-tile {
+        font-size: 4.05vw;
+      }
+    }
+    &:lang(es) main[data-no-cookie-notice] {
+      .uppercase.text-\[0\.7rem\]:not(.lift-tile, nav a) {
+        font-size: clamp(0.7rem, 3.3vw, 0.84375rem);
+        letter-spacing: 0.02em;
+      }
+      .lift-tile[data-long-label] {
+        font-size: min(3.72vw, 0.9rem);
+      }
+      .lift-tile[data-join-label] {
+        font-size: min(4vw, 1.0625rem);
+      }
+    }
+
+    /* ── 4. OTHER SMALL TEXT, NAMED (Version 4 only) ────────────────────── */
+
+    /* Copyright, website and built-by lines stay the quietest. */
+    footer .text-\[0\.6rem\]:not(.uppercase) { font-size: 0.75rem; }
+    @media (min-width: 48rem) {
+      footer .text-\[0\.6rem\]:not(.uppercase) { font-size: 0.90625rem; }
+    }
+    /* Notes set in `em` beside the hours: the same size as the hours. */
+    .text-\[0\.9em\] { font-size: 1em; }
+
+    @media (max-width: 47.99rem) {
+      /* Phone footer links: "Consultar mi pedido" stays on one line. */
+      footer .text-\[0\.68rem\]:not(.uppercase) { font-size: min(3.6vw, 0.90625rem); }
+      &:lang(es) footer .text-\[0\.68rem\]:not(.uppercase) { font-size: min(3.4vw, 0.90625rem); }
+    }
+    @media (min-width: 48rem) and (max-width: 63.99rem) {
+      footer { --text-sm: 0.9375rem; }
+    }
+    /* A short label that needs a second line splits evenly, never one word alone. */
+    .uppercase, .form-label, .leading-snug, .font-semibold, .testimonial-card figcaption { text-wrap: balance; }
+
+    /* Price tables: figures and their names stay on one line. */
+    table { --text-sm: 0.9375rem; }
+    th { font-size: 0.78125rem; letter-spacing: 0.04em; }
+    /* Outlined capital tags are one line. */
+    .rounded-full.border.uppercase:where(:not(a, button)) { font-size: min(3.1vw, 0.84375rem); letter-spacing: 0.06em; }
+    .modern-auth-submit { font-size: 0.9375rem; }
+
+    /* The three choices in the sign-up window; the product page's fact names. */
+    .home-subscribe-modal .text-\[0\.55rem\] { font-size: 0.71875rem; }
+    .w-20.flex-shrink-0.text-xs { width: 6rem; }
+
+    /* Named styles. */
+    .form-label, .fe-hero-kicker, .fe-reviews-label, .fe-metal-term { font-size: 0.84375rem; }
+    .fe-review-by { font-size: 0.90625rem; }
+    .fe-reviews-link, .fe-hero-note { font-size: 1rem; }
+    .fe-metal-detail { font-size: 1.03125rem; }
+    .responsive-copy { font-size: clamp(1.03125rem, 1.4vw, 1.15rem); }
+    .nav-dropdown-link { font-size: 1rem; }
+    .nav-dropdown { min-width: 250px; }
+    .home-hero-newest { font-size: var(--hero-newest-size, 1rem); }
+    @media (max-width: 640px) {
+      .home-hero-newest { font-size: var(--hero-newest-size, 0.90625rem); }
+    }
+    .text-photo-num, .text-photo-qr p, .text-photo-qr p strong { font-size: 0.90625rem; }
+    @media (max-width: 767.98px) {
+      .fe-review-quote { font-size: 1.03125rem; }
+    }
+
+    .testimonial-card blockquote,
+    .testimonial-card .testimonial-stars { font-size: 1rem; }
+    .testimonial-card figcaption,
+    .testimonial-google-link { font-size: min(4vw, 0.90625rem); }
+    .reviews-grid .testimonial-card blockquote { font-size: 1.03125rem; }
+
+    /* Shop: filters, sorting and page numbers. */
+    .modern-sidebar-gender-button, .modern-sidebar-label, .shop-clear-bar-title,
+    .shop-gallery-sort-label, .shop-price-input-row label, .shop-year-reset,
+    .shop-year-title { font-size: 0.84375rem; }
+    .shop-gallery-sort-control, .shop-page-control, .shop-pagination-count,
+    .shop-pagination-size, .shop-pagination-mobile-status,
+    .shop-toolbar-count { font-size: 0.90625rem; }
+    .shop-filters-meta, .shop-pagination-size-control, .shop-price-filter-header strong,
+    .shop-status-option { font-size: 1rem; }
+    .shop-year-readout { font-size: 0.9375rem; white-space: nowrap; }
+    .shop-year-era-full, .shop-year-era-short { font-size: 0.75rem; letter-spacing: 0.05em; }
+    .shop-year-tick-label { font-size: 0.8125rem; }
+    /* Two-word choices that must stay on one line in a narrow box. */
+    .modern-sidebar-gender-button { font-size: 0.78125rem; letter-spacing: 0.03em; }
+    /* Read by inline styles: `var(--larger-…, <size before>)`. */
+    --larger-filter-label: 0.84375rem;
+    --larger-spot-label: 0.71875rem;
+    --larger-spot-price: 1rem;
+    --larger-note: 1rem;
+    --larger-cart-notice: 0.84375rem;
+
+    /* The three points beside the shop headline. */
+    .modern-shop-proof-point strong { font-size: 0.8125rem; letter-spacing: 0.06em; }
+    @media (min-width: 641px) and (max-width: 1023.98px) {
+      .modern-shop-proof-point strong { font-size: 0.71875rem; }
+      .modern-shop-proof-point div span { font-size: 0.8125rem; }
+    }
+
+    /* Shop cards: three tags share a row, so they grow the least. */
+    .modern-product-card {
+      --text-xs: 0.78125rem;
+      --text-sm: 0.875rem;
+      .modern-card-hover-title, .modern-card-width, .text-\[0\.66rem\], .text-\[0\.68rem\] { font-size: 0.78125rem; }
+      .shop-card-brand-tag { max-width: 80% !important; font-size: 0.625rem !important; }
+      .shop-card-status-tag { font-size: 0.6875rem !important; }
+    }
+    @media (max-width: 640px) {
+      .modern-product-card .shop-card-brand-tag-fit-medium { font-size: 0.5625rem !important; }
+      .modern-product-card .shop-card-brand-tag-fit-long { font-size: 0.5rem !important; }
+      .modern-product-card .modern-card-body > .grid { font-size: clamp(0.58rem, 2.82vw, 0.6875rem); }
+    }
+  }
+}

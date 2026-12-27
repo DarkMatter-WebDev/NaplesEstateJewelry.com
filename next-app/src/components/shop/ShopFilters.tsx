@@ -23,6 +23,7 @@ import {
 import { scrollToShopCatalog } from '@/lib/shop-landing';
 import { shopResume } from '@/lib/shop-resume';
 import { AppIcon } from '@/components/AppIcon';
+import { usePhoneLargerText } from '@/components/layout/PhoneTextSize';
 
 const GOLD = '#735c00';
 const BORDER = 'rgba(115, 92, 0, 0.35)';
@@ -149,6 +150,11 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const isEs = locale === 'es';
+  // The full examples are cut off mid-word when the phone's text is set larger.
+  const largerText = usePhoneLargerText();
+  const searchHint = isEs
+    ? (largerText ? 'Buscar' : 'Buscar oro, cadena, pulsera, collar, anillo…')
+    : (largerText ? 'Search' : 'Search gold, chain, bracelet, necklace, ring…');
   const priceFloor = priceRange?.min ?? 0;
   const priceCeiling = priceRange?.max ?? 0;
   const parsedPriceMin = parseFilterPrice(currentFilters.priceMin);
@@ -398,7 +404,7 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
   const labelStyle = {
     color: GOLD,
     fontFamily: 'var(--font-label)',
-    fontSize: '0.58rem',
+    fontSize: 'var(--larger-filter-label, 0.58rem)',
     fontWeight: 700,
     letterSpacing: '0.14em',
     textTransform: 'uppercase' as const,
@@ -444,7 +450,7 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
   const silverLabelStyle: CSSProperties = {
     display: 'block',
     color: '#58626a',
-    fontSize: '0.52rem',
+    fontSize: 'var(--larger-spot-label, 0.52rem)',
     fontWeight: 700,
     letterSpacing: '0.14em',
     lineHeight: 1,
@@ -460,7 +466,7 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
   const silverPriceStyle: CSSProperties = {
     display: 'block',
     color: '#3f4a52',
-    fontSize: '0.86rem',
+    fontSize: 'var(--larger-spot-price, 0.86rem)',
     fontWeight: 800,
     lineHeight: 1.05,
   };
@@ -603,9 +609,7 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
             <input
               type="search"
               defaultValue={currentFilters.q ?? ''}
-              placeholder={isEs
-                ? 'Buscar oro, cadena, pulsera, collar, anillo…'
-                : 'Search gold, chain, bracelet, necklace, ring…'}
+              placeholder={searchHint}
               aria-label={isEs ? 'Buscar productos' : 'Search products'}
               onChange={(e) => typeSearch(e.target.value)}
               style={{
@@ -1117,9 +1121,7 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
           <input
             type="search"
             defaultValue={currentFilters.q ?? ''}
-            placeholder={isEs
-              ? 'Buscar oro, cadena, pulsera, collar, anillo…'
-              : 'Search gold, chain, bracelet, necklace, ring…'}
+            placeholder={searchHint}
             onChange={(e) => typeSearch(e.target.value)}
             aria-label={isEs ? 'Buscar productos' : 'Search products'}
           />

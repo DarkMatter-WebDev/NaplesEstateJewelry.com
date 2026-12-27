@@ -37,7 +37,7 @@ export default async function CheckoutPage({ params }: Props) {
   return (
     <>
       <SiteHeader />
-      <main className="site-header-offset">
+      <main data-keep-left="" className="site-header-offset">
         <CheckoutClient locale={locale} paypalClientId={paypalClientId} pickupHoursLine={pickupHoursLine} />
       </main>
       <SiteFooter locale={locale} />

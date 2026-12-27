@@ -149,6 +149,12 @@ export default function AdminCarouselSettingsPanel() {
     alt: DEFAULT_BG,
     third: DEFAULT_BG,
   });
+  // Whether Slideshow 2 / 3 appear on the homepage. Slideshow 1 always does.
+  // Switching one off never touches its pieces, order or colors.
+  const [shownLineups, setShownLineups] = useState<Record<'alt' | 'third', boolean>>({
+    alt: true,
+    third: true,
+  });
   const selectedIds = selections[activeLineup];
   const itemBg = itemBgs[activeLineup];
   const activeLineupBg = lineupBgs[activeLineup];
@@ -349,6 +355,10 @@ export default function AdminCarouselSettingsPanel() {
             alt: settingsResult.value.bgColorAlt,
             third: settingsResult.value.bgColorThird,
           });
+          setShownLineups({
+            alt: settingsResult.value.showSlideshowAlt,
+            third: settingsResult.value.showSlideshowThird,
+          });
           // Selection modes are no longer surfaced: random draws seed the
           // editable lineup instead of acting as a live source, so every save
           // writes 'manual'. A legacy random value simply converts on next save.
@@ -444,7 +454,16 @@ export default function AdminCarouselSettingsPanel() {
         selectionModePrimary: 'manual',
         selectionModeAlt: 'manual',
         selectionModeThird: 'manual',
+        showSlideshowAlt: shownLineups.alt,
+        showSlideshowThird: shownLineups.third,
       });
+      if (!settingsResult.visibilityPersisted && !(shownLineups.alt && shownLineups.third)) {
+        warnings.push(
+          'The "Show on homepage" boxes were NOT saved: their columns are missing. '
+            + 'Run carousel/sql/add-slideshow-visibility.sql in Supabase, then save again. '
+            + '(All three slideshows stay on the homepage until then.)',
+        );
+      }
       if (!settingsResult.bgColorsPersisted) {
         warnings.push(
           'Slideshow 2/3 background colors were NOT saved: their columns are missing. '
@@ -519,36 +538,77 @@ export default function AdminCarouselSettingsPanel() {
           <div className="grid gap-6">
             {/* Lineup tabs: which slideshow the picker/order/preview act on. */}
             <div>
-              <div className="flex flex-wrap gap-2" role="tablist" aria-label="Slideshow lineup">
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Slideshow lineup">
                 {LINEUPS.map((lineup) => {
-                  const active = activeLineup === lineup.key;
+                  const { key } = lineup;
+                  const active = activeLineup === key;
+                  const shown = key === 'primary' || shownLineups[key];
                   return (
-                    <button
-                      key={lineup.key}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => setActiveLineup(lineup.key)}
-                      className="border px-4 py-2 text-sm font-semibold transition-colors"
+                    <div
+                      key={key}
+                      className="w-full border transition-colors sm:w-auto"
                       style={{
                         borderColor: active ? 'var(--color-primary)' : 'var(--color-outline-variant)',
                         background: active
                           ? 'color-mix(in srgb, var(--color-primary) 10%, transparent)'
                           : 'var(--color-surface-container-lowest)',
-                        color: active ? 'var(--color-primary)' : 'var(--color-on-surface)',
                         fontFamily: 'var(--font-label)',
                       }}
                     >
-                      {lineup.label}
-                      <span className="ml-2 text-xs font-normal" style={{ color: 'var(--color-on-surface-variant)' }}>
-                        {selections[lineup.key].length} selected
-                      </span>
-                    </button>
+                      <button
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setActiveLineup(key)}
+                        className="block w-full px-4 py-2 text-left text-sm font-semibold"
+                        style={{
+                          color: !shown
+                            ? 'var(--color-outline)'
+                            : active ? 'var(--color-primary)' : 'var(--color-on-surface)',
+                        }}
+                      >
+                        {lineup.label}
+                        <span className="ml-2 text-xs font-normal" style={{ color: 'var(--color-on-surface-variant)' }}>
+                          {selections[key].length} selected
+                        </span>
+                      </button>
+                      {key === 'primary' ? (
+                        <div
+                          className="flex min-h-10 items-center border-t px-4 py-2 text-sm"
+                          style={{ borderColor: 'var(--color-outline-variant)', color: 'var(--color-on-surface-variant)' }}
+                        >
+                          Always shown
+                        </div>
+                      ) : (
+                        <label
+                          className="flex min-h-10 cursor-pointer items-center gap-2 border-t px-4 py-2 text-sm"
+                          style={{
+                            borderColor: 'var(--color-outline-variant)',
+                            color: shown ? 'var(--color-on-surface)' : 'var(--color-error)',
+                          }}
+                        >
+                          <input
+                            type="checkbox"
+                            className="h-4 w-4"
+                            style={{ accentColor: 'var(--color-primary)' }}
+                            checked={shown}
+                            aria-label={`Show ${lineup.label} on homepage`}
+                            onChange={(event) => {
+                              const { checked } = event.target;
+                              setShownLineups((current) => ({ ...current, [key]: checked }));
+                            }}
+                          />
+                          {shown ? 'Show on homepage' : 'Off: not on homepage'}
+                        </label>
+                      )}
+                    </div>
                   );
                 })}
               </div>
               <p className="mt-2 text-xs" style={{ color: 'var(--color-on-surface-variant)' }}>
                 {LINEUPS.find((lineup) => lineup.key === activeLineup)?.hint}
+              </p>
+              <p className="mt-1 text-xs" style={{ color: 'var(--color-on-surface-variant)' }}>
+                Changes go live when you press Save All Slideshows. A slideshow that is off keeps its pieces, order and colors.
               </p>
             </div>
 

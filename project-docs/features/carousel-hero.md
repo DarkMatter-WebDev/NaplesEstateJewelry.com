@@ -136,6 +136,7 @@ curated selection is empty.
 
 ## Admin Controls (`/admin/settings` → Store Carousel Hero)
 
+- **"Show on homepage"** under the Slideshow 2 and 3 tabs (2026-12-26): off = left off the homepage, lineup kept. Slideshow 1 is always shown.
 - Slideshow 1/2/3 tabs; per-tab: search + add/remove products; reorder with
   ↑/↓; per-row **White/Black** card-padding swatch; remove (✕); random FILL
   buttons (gold jewelry / silver jewelry / non-jewelry) seeding the editable
@@ -161,10 +162,12 @@ re-runnable source of truth; the deltas exist for incremental installs:
 - `next-app/carousel/sql/add-second-lineup.sql` / `add-third-lineup.sql` —
   `carousel_selection_alt` / `carousel_selection_third`.
 - `next-app/carousel/sql/add-random-lineup-modes.sql` — `selection_mode*`.
+- `next-app/carousel/sql/add-slideshow-visibility.sql` — `show_slideshow_alt` /
+  `show_slideshow_third`, default true (2026-12-26, 🔴 not run yet).
 - `next-app/carousel/sql/add-slideshow-bg-colors.sql` — `bg_color_alt` /
   `bg_color_third` (run + verified 2026-08-09).
 
-**All of the above have been run in production.** Until a column is migrated,
+**All of the above except `add-slideshow-visibility.sql` have been run in production.** Until a column is migrated,
 its feature degrades quietly (per-photo colors don't persist; mobile count
 mirrors desktop; later slideshows inherit Slideshow 1's background), but
 nothing breaks.
