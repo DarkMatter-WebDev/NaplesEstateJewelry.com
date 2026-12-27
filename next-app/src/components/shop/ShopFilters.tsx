@@ -21,6 +21,7 @@ import {
   shopItemTypeSupportsLinkType,
 } from '@/lib/shop-filter-state';
 import { scrollToShopCatalog } from '@/lib/shop-landing';
+import { shopResume } from '@/lib/shop-resume';
 import { AppIcon } from '@/components/AppIcon';
 
 const GOLD = '#735c00';
@@ -500,6 +501,11 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
   // Phones: the panel is taller than the screen, so folding it away would leave the
   // visitor far down the page. Land on the start of the results instead.
   const appliedRef = useRef(false);
+  // A filter tap that reloaded the page: the panel comes back open, as it was.
+  useLayoutEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the server cannot know this
+    if (shopResume()?.filtersOpen) setFiltersOpen(true);
+  }, []);
   useLayoutEffect(() => {
     if (filtersOpen || !appliedRef.current) return;
     appliedRef.current = false;

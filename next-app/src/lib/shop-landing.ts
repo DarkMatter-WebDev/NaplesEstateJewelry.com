@@ -37,10 +37,15 @@ export function landShopResults(): void {
   if (Date.now() - asked.at > MAX_AGE_MS) asked = null;
   if (asked?.href !== currentShopHref()) return;
   asked = null;
+  if (landPassedResults()) shiftShopGridSnapshot(window.scrollY);
+}
+
+/** Brings the start of the results back when it has scrolled away under the header. */
+export function landPassedResults(): boolean {
   const results = document.querySelector<HTMLElement>('.shop-gallery-toolbar');
-  if (!results || results.getBoundingClientRect().top >= headerBottom() - 1) return;
+  if (!results || results.getBoundingClientRect().top >= headerBottom() - 1) return false;
   scrollToShopCatalog();
-  shiftShopGridSnapshot(window.scrollY);
+  return true;
 }
 
 function headerBottom(): number {

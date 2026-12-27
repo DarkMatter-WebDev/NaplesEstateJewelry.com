@@ -19,7 +19,9 @@ Owner asked 2026-12-20 (after the (10)–(20) push) to note these for a later se
 4. **✅ built, LIVE 12-25 (10):** "Today" button on admin Products, closed at first with a red number flag; no SQL. ⛔ never starts open, no dollars for Bought. After the push: look at it once on the iPhone.
 5. **✅ built, LIVE 12-25 (11): the list is finished.** Share link, rolling counts, "lower since you saved it", no-match page, profit in the admin-only box, Mark replied.
 
-**🟡 2026-12-26 (4) + (5) + (6), needs a push:** ◻ 🔎 On the iPhone, search "neckless" → necklaces and the gold line; Clear filters empties the box. 📅 2027-01-09: any wrong guess seen in the shop search?
+**🟡 2026-12-26 (7), needs a push:** 📌 filter taps keep your place. ◻ On the iPhone, open the shop and its filters BEFORE a deploy; after the deploy tap Sold → a short reload, then the same spot with the filters open (the push that carries (7) itself still jumps once in an old tab). 📅 2027-01-09: any jump left?
+
+**✅ 2026-12-26 (4) + (5) + (6), live, checked on a computer:** iPhone checks left: ◻ 🔎 On the iPhone, search "neckless" → necklaces and the gold line; Clear filters empties the box. 📅 2027-01-09: any wrong guess seen in the shop search?
  🎯 shop filters land on the results. ◻ After the push, on the iPhone: open Filters, pick two, Save and Apply → the results start is on screen. On the computer: scroll far down, pick a filter → first row on screen. ◻ Same iPhone check: the gold Clear filters button beside Filters clears everything, then goes grey. 📅 2027-01-09: any odd landing left?
 
 **✅ 2026-12-26 (2), pushed + deployed:** 🌙 in the regular closed hours the clock alone decides. Live said closed 63 of 63. ◻ Still to see live, before Sunday 6 PM ET: gold or silver moves (`spot_last_known.changed_at` under 2 minutes old) and `/api/metal-prices` still says `closed: true`. ◻ 📅 Next weekday holiday, 2027-01-01 (Friday): does the wobble flip it to "open"? Then ask the owner.

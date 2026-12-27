@@ -847,7 +847,9 @@ export async function renderShopPage({
         <h1 className="sr-only">
           {locale === 'es' ? 'Comprar Joyería de Patrimonio en Naples, FL' : 'Shop Estate Jewelry in Naples, FL'}
         </h1>
-        <div className="mx-auto w-full max-w-[2400px] px-[clamp(1rem,3vw,3rem)]">
+        {/* The shop has its own entrance. Without this, a filter with no pieces (no grid) made
+            CustomerReveal blank and fade the whole page, filters included. */}
+        <div data-customer-reveal-skip className="mx-auto w-full max-w-[2400px] px-[clamp(1rem,3vw,3rem)]">
           <BreadcrumbTrail locale={locale} crumbs={crumbs} tone="light" />
 
           {/* Investment transparency note */}

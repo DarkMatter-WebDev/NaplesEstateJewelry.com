@@ -3,7 +3,18 @@
 
 > Entries from 2026-12-13 on. Older ones are word for word in the monthly files listed at the end.
 
-## 2026-12-26 (6) — 🔎 Shop search forgives spelling mistakes — 🟡 STAGED, needs a push; no SQL, no env vars
+## 2026-12-26 (7) — 📌 Shop filters: a tap never throws you back to the top — 🟡 STAGED, needs a push; no SQL, no env vars
+
+- **Owner:** on the iPhone, choosing Sold near the bottom of the open filters "jumped back up to the top instead of just staying where I was"; asked for the same check on every filter.
+- **Cause 1 (reproduced, the likely one):** a tab opened before the last deploy, or a request that fails, makes Next.js reload the whole page on the next filter tap: scroll 0, filters shut. Any filter, not only Sold. An ordinary tap on a fresh page held its place, locally and on the live site, which is why the (4) sweep missed it.
+- **Cause 2 (found in the sweep):** when a filter had no matching pieces, the site's page-entrance effect (`CustomerReveal`) replayed over the whole shop: blank, blurred, 27 px lower, then a fade back in. It skips the shop only while a product grid is there.
+- **Now:** 1. the spot and the open panel are carried over the reload (`lib/shop-resume.ts`, tab storage, 30 s, that one address, used once). 2. `data-customer-reveal-skip` on the shop wrapper.
+- **Files:** new `lib/shop-resume.ts` + test; `ShopNavigationProgress.tsx`, `ShopResultsLanding.tsx`, `ShopFilters.tsx`, `lib/shop-landing.ts` (`landPassedResults`), `shop-page-renderer.tsx`.
+- **Checks:** vitest 268 files / 3210 tests, lint 0 errors (4 old warnings), tsc 0, build ✅ 644 pages. Built site: 13 forced reloads (Safari engine and Chrome, phone and computer, EN + ES): same spot within 2 px, filters open; far down on a computer = start of the results. Phone sweep 111 options: control moves at most 1 px (4 era names are not shown on phones). Real-tap sequences through every kind of filter: no jump from the site. Computer sweep 108 of 108 still land on the results. Not checked on a real iPhone.
+- **Known:** the reload itself is still a reload (a brief flash) before the place comes back; it cannot be avoided after a deploy.
+- **To reverse:** remove the `expectShopList(href)` line in `ShopNavigationProgress.tsx` (1) and `data-customer-reveal-skip` in `shop-page-renderer.tsx` (2).
+
+## 2026-12-26 (6) — 🔎 Shop search forgives spelling mistakes — ✅ LIVE (checked 2026-12-26); no SQL, no env vars
 
 - **Owner:** "does our custom search field … forgive spelling mistakes?" It did not; mockup 1 → "Build it as shown".
 - **Before:** neckless, braclet, earings, pendent, dimond, saphire = 0 pieces and "Nothing like that right now".
@@ -14,7 +25,7 @@
 - **Checks:** vitest 267 files / 3204 tests, lint 0 errors (4 old warnings), build ✅ 644 pages. About 45 misspellings and 130 real words against the 162 live listings; built site by really typing (computer, phone, slow connection, Clear, chip) and at 320 to 1280 px, EN + ES. Not checked on a real iPhone.
 - **To reverse:** in `shop-page-renderer.tsx` set `correctedSearch` to `null`.
 
-## 2026-12-26 (5) — ✨ Shop: a gold "Clear filters" button that stays in view — 🟡 STAGED, needs a push; no SQL, no env vars
+## 2026-12-26 (5) — ✨ Shop: a gold "Clear filters" button that stays in view — ✅ LIVE (checked 2026-12-26); no SQL, no env vars
 
 - **Owner:** the Clear button is "hard to see at the bottom"; mockup 2 → "Build it as shown. Gold button on computer and phone, grey when nothing is picked".
 - **Before:** a small white button at the top of the panel, drawn only once a filter was on (the panel jumped about 47 px on the first pick) and scrolled out of sight on computers; a small underlined link at the bottom.
@@ -24,7 +35,7 @@
 - **Known:** Spanish on a 320 px phone: the button sits on its own line under "Filtros". Not checked on a real iPhone.
 - **To reverse:** restore the `hasFilters && .shop-clear-filters-top` block in `ShopFilters.tsx` and drop `.shop-clear-button` from both pulse lists.
 
-## 2026-12-26 (4) — 🎯 Shop filters: the page always lands on the results, never the footer — 🟡 STAGED, needs a push; no SQL, no env vars
+## 2026-12-26 (4) — 🎯 Shop filters: the page always lands on the results, never the footer — ✅ LIVE (checked 2026-12-26); no SQL, no env vars
 
 - **Owner:** after a filter "sometimes the user is brought to the bottom of the page, under where it tells them there are no items"; asked for a sweep of all the filters.
 - **Cause:** every filter keeps the scroll position; when the new list is much shorter that position is gone, and the browser slides to the footer. On phones, "Save and Apply" folds away a panel taller than the screen.

@@ -29,8 +29,9 @@ import { useRouter } from 'next/navigation';
 import { useLinkStatus } from 'next/link';
 import { startRouteProgress } from '@/components/layout/RouteProgressBar';
 import { currentPhotoTravel, photoBackLanded } from '@/lib/photo-travel';
-import { askShopLanding } from '@/lib/shop-landing';
+import { askShopLanding, landPassedResults } from '@/lib/shop-landing';
 import { snapshotShopGrid } from '@/lib/shop-reflow';
+import { expectShopList, finishShopResume, rememberShopResume, shopResume, shopResumeSettled } from '@/lib/shop-resume';
 import {
   clearHistoryShopReturn,
   clearRequestedShopReturn,
@@ -78,6 +79,8 @@ export function ShopNavigationProvider({ children }: { children: ReactNode }) {
       if (href !== currentHref && options?.reflow !== false) snapshotShopGrid(href);
       // A shorter list must not leave the visitor at the footer (lib/shop-landing.ts).
       if (href !== currentHref && options?.reflow !== false) askShopLanding(href);
+      // If this turns into a full page load, the place is carried over (lib/shop-resume.ts).
+      if (href !== currentHref && options?.reflow !== false) expectShopList(href);
       // Every shop control reaches the router through here, and none of them is
       // an anchor the global click listener could see — so this is the one place
       // the top progress bar can learn that a filter/sort/view/pagination
@@ -159,10 +162,12 @@ export function ShopScrollRestoration() {
     };
     document.addEventListener('click', onClick, true);
     window.addEventListener('pagehide', rememberShopUnload); // refresh, or leaving the site
+    window.addEventListener('pagehide', rememberShopResume); // a filter that reloads the page
     window.addEventListener('pageshow', onPageShow);
     return () => {
       document.removeEventListener('click', onClick, true);
       window.removeEventListener('pagehide', rememberShopUnload);
+      window.removeEventListener('pagehide', rememberShopResume);
       window.removeEventListener('pageshow', onPageShow);
     };
   }, []);
@@ -178,14 +183,26 @@ export function ShopScrollRestoration() {
     photoBackLanded();
   }, []);
 
+  // A filter tap reloaded the page: straight back to the spot, without the entrance.
+  useLayoutEffect(() => {
+    const resume = shopResume();
+    if (!resume) return;
+    document.querySelector('.shop-entry-reveal')?.closest('main')?.classList.add('shop-repeat-visit');
+    window.scrollTo({ top: resume.scrollY, behavior: 'instant' });
+  }, []);
+
   useEffect(() => {
     const unloadY = takeShopUnload();
-    const scrollY = readRequestedShopReturn() ?? readHistoryShopReturn() ?? unloadY;
+    const resume = shopResume();
+    const scrollY = resume?.scrollY ?? readRequestedShopReturn() ?? readHistoryShopReturn() ?? unloadY;
     if (scrollY == null) return;
 
     // The list settles just after it appears (on phones the filter placeholder
     // collapses by about 400px), so hold the spot briefly, or until the visitor moves.
-    const restore = () => window.scrollTo({ top: scrollY, behavior: 'instant' });
+    const restore = () => {
+      window.scrollTo({ top: scrollY, behavior: 'instant' });
+      if (resume && shopResumeSettled(resume)) landPassedResults();
+    };
     const settling = new ResizeObserver(restore);
     const release = () => {
       settling.disconnect();
@@ -207,6 +224,7 @@ export function ShopScrollRestoration() {
 
     return () => {
       release();
+      finishShopResume();
       window.cancelAnimationFrame(firstFrame);
       if (secondFrame) window.cancelAnimationFrame(secondFrame);
     };
