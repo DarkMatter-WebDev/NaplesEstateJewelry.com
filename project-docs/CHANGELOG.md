@@ -3,7 +3,58 @@
 
 > Entries from 2026-12-13 on. Older ones are word for word in the monthly files listed at the end.
 
-## 2026-12-27 (2) — 🔎 The whole site follows the phone's Larger Text setting + new item page specs — 🟡 needs a push; no SQL, no env vars
+## 2026-12-27 (8) — 🏠 Billing address saved on every order + two payment review checks fixed — 🟡 needs the SQL and a push
+
+- **Owner:** "Approve and build. I build it as drawn, plus the two broken payment review checks" (billing mockup 1).
+- **Before:** the billing address went to PayPal for the card check and was then lost (`billing_address` null on every order). Pickup asked for the ZIP only. The admin page showed no billing address, AVS or CVV.
+- **Now:** every new order keeps it, with where it came from. "Same as shipping" shows and saves the full address; pickup card buyers type the full address; PayPal, Venmo and in-store say "Not provided"; older orders say "Not recorded". Admin → order shows shipping, billing and card check side by side, with a warning when they differ (calm note on gifts).
+- **Payment review:** (1) billing against shipping now uses our saved copy, since PayPal does not send it back; (2) card country is read from `bin_country_code`, the name PayPal really uses. Both checks never ran before, so scores can come out higher: another state +3 (gifts too), another ZIP +1, foreign card +2.
+- **Files:** new `lib/order-billing.ts`, `components/admin/OrderAddresses.tsx`, `order-billing.test.ts`, `features/billing-address.md`, `supabase/offer-billing-address-2026-12.sql`; changed `card-billing.ts`, `CardBillingInputs.tsx`, `PayPalCheckoutButton.tsx`, `PayPalOfferButton.tsx`, the checkout, pay-link, offers, in-store, trade-in and remote-sale routes, `offers-server.ts`, `order-edit-server.ts`, `payment-review.ts`, `payment-review-server.ts`, `OrdersPanel.tsx`, `OrderDetailPanel.tsx`, admin order page.
+- **Verified:** vitest 272 files / 3250 tests; tsc 0; lint 0 errors (4 old warnings); build ✅ 644 pages. Test browser with PayPal faked and the order request blocked, EN + ES at 390 and EN at 1280: ticked, unticked empty (refused), typed and pickup each send the right address to us and to PayPal. Admin box drawn in seven states at three widths, and one real older order opened (view only).
+- **⚠️ Not checked:** a real card payment, Apple Pay, Google Pay, a real offer.
+- **To reverse:** restore the changed files above from the copy before this push; the SQL column can stay.
+
+## 2026-12-27 (7) — 🛡️ Chargeback on NEJ-20261211-F24TE: read-only check, plan given — docs only, nothing built
+
+- ⛔ **That order is evidence:** do not edit, refund, cancel, delete, restock or re-send its emails. Copies of the records are kept outside the project (they hold customer details).
+- **Found, not fixed (waiting for the owner's go-ahead):**
+  - Checkout never saves the billing address (`api/paypal/create-order/route.ts` writes null), and PayPal does not send it back, so the billing/shipping mismatch check in `lib/payment-review.ts` probably never has data.
+  - `lib/payment-review.ts` reads the card country from `issuing_country_code`; the real PayPal reply calls it `bin_country_code`.
+  - UPS scan times arrive as local time marked "Z", so `formatScanTime` shows them 5 h early (4 h in summer). USPS stamps are true UTC.
+  - Every PayPal dispute event adds another "PayPal dispute opened." note and overwrites `payment_response`; nobody is alerted; the refund route does not check for a dispute.
+  - Make an Offer holds do not ask for 3-D Secure "Always" or save the internet address.
+- No live order has gone through payment review yet (0 rows with `authorized_at`).
+
+## 2026-12-27 (6) — 🧮 Owner's Buyers entry and 7 test invoices removed — ✅ LIVE data change; no code, no push
+
+- **Owner:** "I didn't make any real orders. They were all test orders." No orders exist under that email; the `buyers` count only ever goes up, deleted test orders stay counted.
+- **Before → now:** 12 orders / $18,299.87 → entry deleted (owner's yes). The user account and admin access are untouched.
+- **Also deleted (owner ran the SQL):** test invoices INV-20260704-VPBG0, INV-20260705-SPWIC, INV-20261217-3U5HD, -6MDNL, -MT7ZC, -AV8PK ($855.91). None had an order any more; permanent. The server key may not delete invoices.
+- **Then also deleted (owner ran the SQL):** INV-20260705-DC4HC, $815.97, a guest checkout with the owner's email and no order left. No invoice remains under that email.
+- **To reverse:** the Buyers entry needs nothing; the next paid order under that email makes a new entry.
+
+## 2026-12-27 (5) — 🔗 One customer's order unlinked from the owner's account — ✅ LIVE data change; no code, no push
+
+- **Before:** order NEJ-20260916-OFM07 and invoice INV-20260916-OFM07 sat under the owner's user account. **Why:** the sale went through the website checkout while the owner was signed in; `api/paypal/create-order` saves the signed-in user's id. Instant Sale saves none, so it is not affected.
+- **Now:** `user_id` is empty on both. Only `user_id` and `updated_at` changed; the owner's account shows 0 orders, 6 invoices, $855.91. It was the only account-linked order with a different email.
+- **Also cleared (owner's yes):** the same hidden `user_id` on that customer's `buyers` row; name, order count and $900 total unchanged.
+- **To reverse:** set `user_id` on all three rows back to `f4bb3ae2-d783-4f3c-8729-35eb39b9dafd`.
+
+## 2026-12-27 (4) — 🧹 Style warning cleared (leftover "·" with Larger Text) — 🟡 needs a push, goes with (3); no SQL, no env vars
+
+- **Before:** the build's CSS reader did not know `::highlight()` and warned on every page. **Now:** `PhoneTextSize.tsx` adds that one rule itself, only when it finds a leftover dot. Nothing looks different.
+- **Files:** `PhoneTextSize.tsx`, `phone-larger-text.css`, `phone-larger-text.test.ts`.
+- **Verified:** dev log clean after the change; Chromium with Larger Text faked: leftover dots found and see-through, gone again at normal size. vitest 271 files / 3235 tests; tsc 0; lint 0 errors (4 old warnings); build 0, no style warning. Not checked on a real iPhone.
+- **To reverse:** put `::highlight(stray-dot){color:transparent}` back under `@media screen {` in `phone-larger-text.css` and remove `addStrayDotRule`.
+
+## 2026-12-27 (3) — 🌙 "Gold market closed" note grows with Larger Text — 🟡 needs a push; no SQL, no env vars
+
+- **Before:** on item pages with Larger Text the heading stayed 8 to 11px, and the two lines under it started at different places. **Now:** heading 15.7 to 21px, moon to match, all lines start at the same edge. Normal text size looks the same.
+- **Files:** `PriceUpdateTicker.tsx` (class `market-closed-note`, the line split in two spans), `phone-larger-text.css`.
+- **Verified:** EN + ES at 320, 390, 820px and four text sizes, with the live site's "closed" answer fed to the test browser (the local feed was down). tsc 0; lint 0 errors; vitest 3235 pass; build 0.
+- **To reverse:** remove the `.market-closed-note` block from `phone-larger-text.css`.
+
+## 2026-12-27 (2) — 🔎 The whole site follows the phone's Larger Text setting + new item page specs — ✅ LIVE 2026-12-27 (checked)
 
 - **Owner:** "adapt the entire site to respond to the larger text… for normal users it stays the same… much larger and most importantly: graceful". Eight picture rounds → "build it all now".
 - **Before:** the site ignored the phone's text setting. **Now:** iPhone (Larger Text) and Android (font size) are read before first paint; from one step up, small text grows the most (up to 1.8×), headings and big buttons a little. Tablets stop at 1.4×, very narrow phones at 1.5×. The shop shows one piece per row, buttons and cards stack.
@@ -17,7 +68,7 @@
 - **⚠️ Not checked:** a real iPhone or Android with the setting on, signed-in account pages, real offer and pay links.
 - **To reverse:** Larger Text: delete the `PHONE_TEXT_SCRIPT` line and `<PhoneTextSize />` in `[locale]/layout.tsx`. Specs: in `product-page.tsx` put back `flex flex-col gap-2` on the `<dl>`, `flex gap-3 text-sm` on each row and `w-20 flex-shrink-0 … pt-px` on each `<dt>`.
 
-## 2026-12-27 — 🔎 Larger, easier-to-read text on customer pages (Version 4) — 🟡 needs a push; no SQL, no env vars
+## 2026-12-27 — 🔎 Larger, easier-to-read text on customer pages (Version 4) — ✅ LIVE 2026-12-27 (checked)
 
 - **Owner:** a customer found the phone buttons hard to read. Four versions mocked up → "Let's go with version 4", banner option B.
 - **Before → now (phone):** magnet/card main buttons 11–13px → about 19px; magnet tiles about 11 → 14–17px; homepage buttons → up to 20px; small print 9–12px → 12–14.5px; body text 14 → 16px. Tablets and computers get the same treatment, a little smaller. Gold buttons have dark words. Pages are about 3–10% longer.

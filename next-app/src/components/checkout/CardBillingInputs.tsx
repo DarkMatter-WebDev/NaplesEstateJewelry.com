@@ -2,13 +2,22 @@
 
 import { useState } from 'react';
 import type { BillingForm } from '@/lib/card-billing';
+import { normalizeUsState } from '@/lib/us-address';
 import type { AddressPick } from '@/lib/address-autocomplete';
 import AddressAutocompleteInput, { AutofilledBox, AutofilledNote } from '@/components/checkout/AddressAutocompleteInput';
 
+/** "1200 Sample Ave, Unit 4" + "Naples, FL 34102"; empty until the address is complete. */
+function sameAddressLines(address: Record<string, unknown> | undefined): string[] {
+  const get = (key: string) => (typeof address?.[key] === 'string' ? (address[key] as string).trim() : '');
+  const [line1, line2, city, state, zip] = [get('address_line1'), get('address_line2'), get('city'), get('state'), get('postal_code')];
+  if (!line1 || !city || !state || !zip) return [];
+  return [[line1, line2].filter(Boolean).join(', '), `${city}, ${normalizeUsState(state) ?? state} ${zip}`];
+}
+
 /**
- * The billing boxes under the card form — the billing ZIP for Local Pickup, or
- * "Billing address same as shipping" (unticked = street / apt / city / state /
- * ZIP). Shared by the checkout pay box and the Make an Offer hold box; the
+ * The billing boxes under the card form: "Billing address same as shipping"
+ * (unticked = street / apt / city / state / ZIP). Local Pickup and a shipped
+ * gift always show the boxes. Shared by the checkout pay box and the Make an Offer hold box; the
  * address itself is built by `buildCardBillingAddress` (lib/card-billing.ts).
  */
 export default function CardBillingInputs({
@@ -20,7 +29,11 @@ export default function CardBillingInputs({
   onBillingChange,
   isEs,
   separateOnly = false,
+  shippingAddress,
 }: {
+  /** The address typed above, shown under a ticked "same as shipping" so the
+   *  buyer sees what the card is checked against (billing mockup 1, 2026-12-27). */
+  shippingAddress?: Record<string, unknown>;
   /** A shipped gift: no "same as shipping" box (that address is the
    *  recipient's) — the billing boxes always show. */
   separateOnly?: boolean;
@@ -37,25 +50,18 @@ export default function CardBillingInputs({
   const [pick, setPick] = useState<AddressPick | null>(null);
   const set = (key: keyof BillingForm) => (e: { target: { value: string } }) => onBillingChange({ ...billing, [key]: e.target.value });
 
-  if (pickup) {
-    return (
-      <div className="mt-2">
-        <label className="form-label" htmlFor={`${idPrefix}-zip`}>{isEs ? 'Código postal de facturación' : 'Billing ZIP code'}</label>
-        <input
-          id={`${idPrefix}-zip`}
-          className="form-field"
-          inputMode="numeric"
-          autoComplete="billing postal-code"
-          value={billing.zip}
-          onChange={set('zip')}
-        />
-      </div>
-    );
-  }
+  const showBoxes = pickup || !billingSame;
+  const same = billingSame && !pickup ? sameAddressLines(shippingAddress) : [];
 
   return (
     <>
-      {separateOnly ? (
+      {pickup ? (
+        <p className="mt-3 text-pretty text-sm" style={{ color: 'var(--color-on-surface-variant)' }}>
+          {isEs
+            ? 'Escriba la dirección de facturación que aparece en su estado de cuenta.'
+            : 'Enter the billing address on your card statement.'}
+        </p>
+      ) : separateOnly ? (
         <p className="mt-2 text-sm" style={{ color: 'var(--color-on-surface-variant)' }}>
           {isEs
             ? 'Su dirección de facturación (la de la tarjeta, no la de quien recibe el regalo):'
@@ -69,10 +75,19 @@ export default function CardBillingInputs({
             onChange={(e) => onBillingSameChange(e.target.checked)}
             style={{ accentColor: 'var(--color-primary)', width: '1.05rem', height: '1.05rem', flexShrink: 0, cursor: 'pointer' }}
           />
-          {isEs ? 'Dirección de facturación igual a la de envío' : 'Billing address same as shipping'}
+          <span className="text-balance">{isEs ? 'Dirección de facturación igual a la de envío' : 'Billing address same as shipping'}</span>
         </label>
       )}
-      {!billingSame && (
+      {same.length > 0 && (
+        <div
+          className="mt-2 text-sm"
+          style={{ marginLeft: '1.55rem', padding: '0.5rem 0.75rem', borderLeft: '3px solid var(--color-primary-container)', background: '#fbf6e6', color: 'var(--color-on-surface)', overflowWrap: 'anywhere' }}
+        >
+          {isEs ? 'Facturación de la tarjeta:' : 'Card billing address:'}
+          {same.map((line) => <span key={line} className="block">{line}</span>)}
+        </div>
+      )}
+      {showBoxes && (
         <div className="mt-2 grid gap-2">
           <div>
             <label className="form-label" htmlFor={`${idPrefix}-line1`}>{isEs ? 'Dirección de facturación' : 'Billing street address'}</label>

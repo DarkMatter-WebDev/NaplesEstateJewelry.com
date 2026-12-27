@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/server';
 import { getVerifiedUser } from '@/lib/auth-claims';
 import OrderDetailPanel from '@/components/admin/OrderDetailPanel';
 import { loadCertificateEditorForOrder, loadOrderTaxExemption } from '@/lib/tax-exempt-server';
+import type { PaymentChecks } from '@/lib/payment-review';
 import { createServiceClient } from '@/lib/supabase/service';
 import { loadOrderGift } from '@/lib/order-gift-server';
 import { loadOrderTracking } from '@/lib/order-tracking-server';
@@ -269,10 +270,13 @@ export default async function AdminOrderDetailPage({ params }: Props) {
   // The customer's receipt language (2026-11-21). `ready` = its SQL has run.
   // "ID on file" (2026-12-25): the customer's newest ID photo and fingerprint, by phone or email only.
   const contact = order as unknown as Order;
-  const [customerLanguage, languageReady, idFile] = await Promise.all([
+  const [customerLanguage, languageReady, idFile, paymentChecks] = await Promise.all([
     loadOrderLanguage(supabase, id),
     orderLanguageReady(supabase),
     loadIdFileForContact(supabase, { phone: contact.customer_phone, email: contact.customer_email }),
+    // Read on its own: null before the payment review SQL.
+    supabase.from('orders').select('payment_checks').eq('id', id).maybeSingle()
+      .then(({ data }) => (data as { payment_checks?: PaymentChecks | null } | null)?.payment_checks ?? null),
   ]);
   const spanishTitles = Object.fromEntries(await loadSpanishItemTitles(supabase, orderItems.map((item) => item.product_id)));
   const storeHours = await getStoreHours();
@@ -292,6 +296,7 @@ export default async function AdminOrderDetailPage({ params }: Props) {
         customerLanguage={{ value: customerLanguage, ready: languageReady }}
         spanishTitles={spanishTitles}
         idFile={idFile}
+        paymentChecks={paymentChecks}
         initialOrder={order as unknown as Order & { order_items: OrderItem[] }}
         itemMeltValues={itemMeltValues}
         initialInvoices={(invoices ?? []) as Invoice[]}

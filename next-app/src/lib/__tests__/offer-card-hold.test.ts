@@ -52,11 +52,11 @@ function declineError() {
 describe('buildCardBillingAddress (shared by checkout + offers)', () => {
   const customer = { address_line1: ' 412 Palm Ave ', address_line2: '', city: 'Naples', state: 'Florida', postal_code: '34102' };
 
-  it('Local Pickup asks only for the billing ZIP', () => {
+  it('Local Pickup asks for the full billing address, never the hidden "same as shipping"', () => {
     expect(buildCardBillingAddress({ shippingMethod: 'local-pickup', customer, billingSame: true, billing: EMPTY_BILLING_FORM, isEs: false }))
-      .toEqual({ error: 'Enter the card’s billing ZIP code.' });
-    expect(buildCardBillingAddress({ shippingMethod: 'local-pickup', customer, billingSame: true, billing: { ...EMPTY_BILLING_FORM, zip: '34109' }, isEs: false }))
-      .toEqual({ value: { postalCode: '34109', countryCode: 'US' } });
+      .toEqual({ error: 'Complete the billing address: street, city, state, ZIP code.' });
+    expect(buildCardBillingAddress({ shippingMethod: 'local-pickup', customer, billingSame: true, billing: { line1: '9 Elm St', line2: '', city: 'Naples', state: 'florida', zip: '34109' }, isEs: false }))
+      .toEqual({ value: { addressLine1: '9 Elm St', adminArea2: 'Naples', adminArea1: 'FL', postalCode: '34109', countryCode: 'US' } });
   });
 
   it('"same as shipping" copies the shipping address', () => {

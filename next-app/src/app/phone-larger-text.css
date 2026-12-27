@@ -16,7 +16,6 @@
   Guard: src/lib/__tests__/phone-larger-text.test.ts.
 */
 @media screen {
-::highlight(stray-dot){color:transparent}
 html[data-big-text]:not(:has([data-admin-text])){
 /* What the page really uses. Very narrow phones and side-by-side tablet layouts
    stop earlier: past this, words no longer fit their columns. */
@@ -202,6 +201,16 @@ hyphens:manual;overflow-wrap:break-word;
 & main .rounded-full.border.uppercase:not(a,button):not(#a){font-size:var(--sm)!important;letter-spacing:.02em!important;border-radius:18px!important}
 & .testimonial-card:not(#a){height:auto!important;max-height:none!important}
 & main .text-\[17px\]{font-size:1rem!important}
+/* "Gold market closed" note: heading grows with the rest; each half of the line under it starts at the same edge */
+& .market-closed-note{
+ --moon:min(calc(13px*var(--ts)),20px);
+ & p:not(#a#b){text-align:left!important}
+ & p:first-child:not(#a#b){display:flex!important;align-items:flex-start!important;font-size:min(calc(14px*var(--ts)),5.4vw)!important;letter-spacing:.03em!important;gap:8px!important;line-height:1.25!important}
+ & svg:not(#a#b){width:var(--moon);height:var(--moon);margin:.08em 0 0!important}
+ & p+p:not(#a#b){padding-left:calc(var(--moon) + 8px)!important;font-size:min(calc(13px*var(--ts)),5.4vw)!important}
+ & p+p span{display:block;text-align:left!important}
+ & p+p i{display:none}
+}
 & .product-value-tiles:not(#a){display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:8px!important}
 & .product-value-tile:not(#a),& .product-value-tiles .spot-refresh-pill:not(#a){display:flex!important;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0 12px;padding:10px 14px!important}
 & .product-value-tiles span:not(#a){margin-top:0!important;font-size:min(calc(14px*var(--ts)),5.4vw)!important;letter-spacing:.02em!important}

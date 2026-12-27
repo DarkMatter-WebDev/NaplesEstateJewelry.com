@@ -11,7 +11,7 @@ import {
   type PayPalCardFieldsConfig,
   type PayPalCardFieldsInstance,
 } from '@/components/checkout/paypal-sdk';
-import { buildCardBillingAddress, cardFieldsProblem, EMPTY_BILLING_FORM, isPickupMethod, type BillingForm } from '@/lib/card-billing';
+import { buildCardBillingAddress, cardBillingRequest, cardFieldsProblem, EMPTY_BILLING_FORM, isPickupMethod, type BillingForm, type BillingRequest } from '@/lib/card-billing';
 import { formatCheckoutCurrency } from '@/lib/checkout-pricing';
 import { OFFER_WINDOW_HOURS, offerDeclinedMessage } from '@/lib/offers';
 
@@ -137,6 +137,8 @@ export default function PayPalOfferButton({
   const handledRef = useRef(false);
   const cardFieldsRef = useRef<PayPalCardFieldsInstance | null>(null);
   const cardFieldPartsRef = useRef<PayPalCardField[]>([]);
+  // The address the card is being submitted with; saved on the offer, then on its order.
+  const cardBillingRef = useRef<BillingRequest | null>(null);
   useEffect(() => {
     readyRef.current = ready;
     missingRef.current = missingFields;
@@ -172,7 +174,11 @@ export default function PayPalOfferButton({
       const res = await fetch('/api/offers', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(getPayloadRef.current()),
+        body: JSON.stringify({
+          ...getPayloadRef.current(),
+          paymentMethod: method,
+          ...(method === 'card' && cardBillingRef.current ? { billing: cardBillingRef.current } : {}),
+        }),
       });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.paypalOrderId) throw new Error(data?.error ?? 'offer failed');
@@ -379,6 +385,7 @@ export default function PayPalOfferButton({
       setCardError(billingAddress.error);
       return;
     }
+    cardBillingRef.current = cardBillingRequest(billingAddress.value, billingSame && !isPickupMethod(payload.shippingMethod));
     changeStage('holding');
     setActiveMethod('card');
     try {
@@ -486,6 +493,7 @@ export default function PayPalOfferButton({
             onBillingSameChange={setBillingSame}
             billing={billing}
             onBillingChange={setBilling}
+            shippingAddress={getPayload().customer}
             isEs={isEs}
           />
           {cardError && (

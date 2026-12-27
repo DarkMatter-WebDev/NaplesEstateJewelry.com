@@ -35,6 +35,8 @@ export async function POST(req: Request) {
       shippingMethod: String(body.shippingMethod ?? 'local-pickup'),
       customer: body.customer && typeof body.customer === 'object' ? body.customer : {},
       message: body.message,
+      billing: body.billing,
+      paymentMethod: body.paymentMethod,
       locale: body.locale === 'es' ? 'es' : 'en',
       userId: user?.id ?? null,
       // A counter-back from the private counter page (2026-11-29).

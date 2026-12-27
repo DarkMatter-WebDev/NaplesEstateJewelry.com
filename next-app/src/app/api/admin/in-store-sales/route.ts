@@ -1,3 +1,4 @@
+import { billingNotProvided } from '@/lib/order-billing';
 import { NextResponse } from 'next/server';
 import { customerLabelNotReadyError, markCustomerSendsLabel } from '@/lib/customer-label-server';
 import { saveOrderLanguage } from '@/lib/order-language-server';
@@ -133,7 +134,7 @@ export async function POST(req: Request) {
     // The same narrowed values web checkout stores (`shippingMethodForDb`).
     shipping_method: shipped ? 'shipping' : 'pickup',
     shipping_address: shippingAddress,
-    billing_address: null,
+    billing_address: billingNotProvided('in_store'),
     internal_notes: internalNotes,
     customer_notes: null,
   };

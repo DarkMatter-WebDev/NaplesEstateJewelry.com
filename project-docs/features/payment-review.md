@@ -66,6 +66,10 @@ PayPal / billing +2 · PayPal PENDING +2 · processor code ≠ 0000 +1 · foreig
 IP in another state +1 · bot check failed +3, missing +1 · ≥4 attempts/h +3, ≥2 +1
 · ≥2 other orders/24 h +2, 1 +1 · total above review line +1, above double +2.
 
+Billing address: PayPal does not send it back, so the score uses the one saved on the
+order (`withSavedBilling`, `features/billing-address.md`). Card country = PayPal's
+`bin_details.bin_country_code`. Neither check ran before 2026-12-27 (8).
+
 Bot check: Cloudflare Turnstile `interaction-only` widget on the pay buttons;
 server verify needs **`TURNSTILE_SECRET_KEY`** (inert when unset). A failed token
 is refused (403 `bot_check_failed`); a missing token only scores.

@@ -1,3 +1,4 @@
+import { billingNotProvided } from '@/lib/order-billing';
 import { NextResponse } from 'next/server';
 import { saveOrderLanguage } from '@/lib/order-language-server';
 import { normalizeOrderLanguage } from '@/lib/order-language';
@@ -101,7 +102,7 @@ export async function POST(req: Request) {
         country: 'United States',
       })
       : null,
-    billing_address: null,
+    billing_address: billingNotProvided('invoice'),
     internal_notes: internalNotes,
     customer_notes: null,
   };

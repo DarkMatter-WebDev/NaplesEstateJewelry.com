@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { startRouteProgress } from '@/components/layout/RouteProgressBar';
 import { createClient } from '@/lib/supabase/client';
+import { billingNotProvided } from '@/lib/order-billing';
 import type { Product } from '@/types/product';
 import { isProductPurchasable, normalizeProductQuantity, productStatusLabel } from '@/types/product';
 import type { Order, PaymentStatus, FulfillmentStatus, OrderStatus, ShippingMethod } from '@/types/sales';
@@ -379,7 +380,7 @@ export default function OrdersPanel({
         postalCode: form.postal_code,
         country: form.country,
       }),
-      billing_address: null,
+      billing_address: billingNotProvided('manual'),
       internal_notes: form.internal_notes.trim() || null,
       customer_notes: form.customer_notes.trim() || null,
     };

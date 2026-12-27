@@ -78,7 +78,7 @@ describe('the larger layout', () => {
   it('applies only when the phone asks, never on admin or paper', () => {
     const rules = css.replace(/\/\*[\s\S]*?\*\//g, '').trim();
     expect(rules).toMatch(
-      /^@media screen \{\s*::highlight\(stray-dot\)\{color:transparent\}\s*html\[data-big-text\]:not\(:has\(\[data-admin-text\]\)\)\{/,
+      /^@media screen \{\s*html\[data-big-text\]:not\(:has\(\[data-admin-text\]\)\)\{/,
     );
     expect(rules.match(/html\[data-big-text\]/g)).toHaveLength(1);
     expect(rules.split('{').length).toBe(rules.split('}').length);
@@ -89,7 +89,7 @@ describe('the larger layout', () => {
       if (ch === '{') depth += 1;
       if (ch === '}') { depth -= 1; if (depth <= 1) closings.push(i); }
     });
-    expect(closings).toHaveLength(3); // the highlight, the block, @media screen
+    expect(closings).toHaveLength(2); // the block, @media screen
   });
 
   it('loads last', () => {

@@ -40,6 +40,8 @@ import { linkDeadline, linkHoursOrDefault, linkHoursProblem, parseLinkHours } fr
 import { normalizePersonName } from '@/lib/person-name';
 import { normalizePhoneNumber } from '@/lib/phone';
 import { validateUsShippingAddress } from '@/lib/us-address';
+import { savedBillingFromRequest } from '@/lib/order-billing';
+import { extractPaymentChecks } from '@/lib/payment-review';
 import { getSiteUrl } from '@/lib/order-email-branding';
 import { ownerNotificationRecipient } from '@/lib/order-owner-notification';
 import { buildAvailabilityBuyerEmail, buildLinkCancelledEmail, buildOfferBuyerEmail, buildOwnerAvailabilityEmail, buildOwnerOfferEmail } from '@/lib/offer-emails';
@@ -381,7 +383,26 @@ export type CreateOfferInput = {
    * offer, any amount above that — and is held through PayPal like any offer.
    */
   counterToken?: string | null;
+  /** The card's billing address and how the buyer pays (2026-12-27, lib/order-billing.ts). */
+  billing?: unknown;
+  paymentMethod?: unknown;
 };
+
+/**
+ * The billing address waits on the offer until it is accepted. Written and read
+ * on its own (never in OFFER_COLUMNS) so offers keep working before
+ * supabase/offer-billing-address-2026-12.sql runs.
+ */
+async function saveOfferBilling(service: SupabaseClient, offerId: string, billing: Record<string, string | null> | null): Promise<void> {
+  if (!billing) return;
+  const { error } = await service.from('product_offers').update({ billing_address: billing }).eq('id', offerId);
+  if (error) console.error('Offer billing address not saved:', error.message);
+}
+
+async function loadOfferBilling(service: SupabaseClient, offerId: string): Promise<unknown> {
+  const { data, error } = await service.from('product_offers').select('billing_address').eq('id', offerId).maybeSingle();
+  return error ? null : (data as { billing_address?: unknown } | null)?.billing_address ?? null;
+}
 
 export async function createOffer(
   service: SupabaseClient,
@@ -536,6 +557,13 @@ export async function createOffer(
     throw insertError ?? new Error('Offer row was not created.');
   }
   const offerId = String(inserted.id);
+  await saveOfferBilling(service, offerId, savedBillingFromRequest({
+    billing: input.billing,
+    paymentMethod: input.paymentMethod,
+    shippingMethod,
+    shippingAddress,
+    isGift: false,
+  }));
 
   try {
     const paypalOrder = await createPayPalOrder({
@@ -1360,7 +1388,7 @@ export async function acceptOffer(
       payment_method: 'paypal',
       shipping_method: shippingMethodForDb(offer.shipping_method as Parameters<typeof shippingMethodForDb>[0]),
       shipping_address: offer.shipping_address,
-      billing_address: null,
+      billing_address: await loadOfferBilling(service, offer.id),
       internal_notes: `From an accepted offer (${offer.id}).`,
       customer_notes: offer.message,
     },
@@ -1401,6 +1429,15 @@ export async function acceptOffer(
     paypal_capture_id: capture.captureId,
     payment_response: capture.raw as object,
   }).eq('id', orderId);
+  // AVS / CVV for the order page. Best effort: the money is already in.
+  if (offer.paypal_order_id) {
+    try {
+      const checks = extractPaymentChecks(await getPayPalOrder(offer.paypal_order_id));
+      await service.from('orders').update({ payment_checks: checks }).eq('id', orderId);
+    } catch (error) {
+      console.error('Offer card checks not saved:', error);
+    }
+  }
   const { data: capData, error: capError } = await service.rpc('capture_paypal_order', {
     p_order_id: orderId,
     p_capture_id: capture.captureId,

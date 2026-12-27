@@ -30,6 +30,7 @@ import { inStoreNoteHead, readSaleEditExtras, remotePayOptionsText, rewriteSaleN
 import { exemptShortTag, snapshotFromCertificate } from '@/lib/tax-exempt';
 import { applyOrderExemption, resolveSaleCertificate } from '@/lib/tax-exempt-server';
 import {
+  addressLine,
   addressObject,
   describeChanges,
   editRefusal,
@@ -367,10 +368,13 @@ export async function applyOrderEdit(
     customer_email: after.customerEmail || null,
     customer_phone: after.customerPhone || null,
     shipping_address: addressObject(after.shippingAddress),
-    billing_address: addressObject(after.billingAddress),
     shipping_method: after.shippingMethod,
     customer_notes: after.customerNotes || null,
   };
+  // Only when it was changed: the saved one also says where it came from (lib/order-billing.ts).
+  if (addressLine(before.billingAddress) !== addressLine(after.billingAddress)) {
+    update.billing_address = { ...addressObject(after.billingAddress), source: 'edited' };
+  }
   if (before.isGift) {
     update.gift_recipient_name = after.giftRecipient || null;
     update.gift_message = after.giftMessage || null;

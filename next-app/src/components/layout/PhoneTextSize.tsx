@@ -30,7 +30,21 @@ export function usePhoneLargerText() {
 /*
   A "·" between two facts is left hanging when the larger text wraps there. It is
   hidden with a text highlight, so the words React owns are never edited.
+  The rule is added here, not in phone-larger-text.css: the build's CSS reader does
+  not know ::highlight() and warns on every page.
 */
+let strayDotSheet: CSSStyleSheet | null = null;
+
+function addStrayDotRule() {
+  if (!strayDotSheet) {
+    strayDotSheet = new CSSStyleSheet();
+    strayDotSheet.replaceSync('@media screen{::highlight(stray-dot){color:transparent}}');
+  }
+  if (!document.adoptedStyleSheets.includes(strayDotSheet)) {
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, strayDotSheet];
+  }
+}
+
 function hideStrayDots() {
   if (typeof Highlight === 'undefined' || !CSS.highlights) return;
   CSS.highlights.delete('stray-dot');
@@ -78,7 +92,9 @@ function hideStrayDots() {
       stray.push(range);
     }
   });
-  if (stray.length) CSS.highlights.set('stray-dot', new Highlight(...stray));
+  if (!stray.length) return;
+  addStrayDotRule();
+  CSS.highlights.set('stray-dot', new Highlight(...stray));
 }
 
 /** Keeps the page in step with the phone's text size setting. Renders nothing. */

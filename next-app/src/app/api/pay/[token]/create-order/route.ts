@@ -10,6 +10,7 @@ import { loadBullionTaxFree } from '@/lib/bullion-sale-server';
 import { loadOrderTaxExemption } from '@/lib/tax-exempt-server';
 import { findRemoteInvoiceByToken } from '@/lib/remote-sale-server';
 import { isProductPurchasable } from '@/types/product';
+import { savedBillingFromRequest } from '@/lib/order-billing';
 import { exceedsOnlineLimit } from '@/lib/payment-review';
 import {
   checkoutContextFromRequest,
@@ -99,24 +100,31 @@ export async function POST(req: Request, { params }: Props) {
     address?.state ?? null,
     taxFree,
   );
+  const shippingAddress = address
+    ? buildAddressObject({
+      line1: address.line1,
+      line2: address.line2 ?? undefined,
+      city: address.city,
+      state: address.state,
+      postalCode: address.postalCode,
+      country: 'United States',
+    })
+    : null;
   const { data: updated, error: updateError } = await service
     .from('orders')
     .update({
       customer_name: customer.value.name,
       customer_email: customer.value.email,
       customer_phone: customer.value.phone,
-      ...(address
-        ? {
-          shipping_address: buildAddressObject({
-            line1: address.line1,
-            line2: address.line2 ?? undefined,
-            city: address.city,
-            state: address.state,
-            postalCode: address.postalCode,
-            country: 'United States',
-          }),
-        }
-        : {}),
+      ...(shippingAddress ? { shipping_address: shippingAddress } : {}),
+      // The address the card is checked against (2026-12-27).
+      billing_address: savedBillingFromRequest({
+        billing: body?.billing,
+        paymentMethod: body?.paymentMethod,
+        shippingMethod: ships ? 'shipping' : 'pickup',
+        shippingAddress,
+        isGift: false,
+      }),
       tax: totals.tax,
       total: totals.total,
       payment_status: 'unpaid',

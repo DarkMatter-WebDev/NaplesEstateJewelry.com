@@ -28,6 +28,7 @@ import {
   type RiskResult,
 } from '@/lib/payment-review';
 import { buildHoldReleasedEmail, buildOwnerReviewEmail, buildPendingReviewEmail } from '@/lib/payment-review-emails';
+import { withSavedBilling } from '@/lib/order-billing';
 import { finalizePaidOrder } from '@/lib/order-finalize';
 import { scheduleProductStatusHooks } from '@/lib/product-status-hooks';
 import { getSiteUrl } from '@/lib/order-email-branding';
@@ -312,6 +313,7 @@ type HeldOrderRow = {
   customer_phone: string | null;
   shipping_method: string | null;
   shipping_address: Record<string, unknown> | null;
+  billing_address: Record<string, unknown> | null;
   checkout_context: CheckoutContext | null;
 };
 
@@ -528,18 +530,21 @@ export async function holdApprovedOrder(
   try {
     checks = extractPaymentChecks(authorization.raw);
     // The /authorize answer leaves out the card's 3-D Secure result (seen in
-    // the sandbox 2026-12-17); the order read-back carries it.
-    if (checks.source === 'card' && !checks.threeDS) {
+    // the sandbox 2026-12-17), and may leave out the card's country; the order
+    // read-back carries both.
+    if (checks.source === 'card' && (!checks.threeDS || !checks.cardCountry)) {
       const readBack = await getPayPalOrder(paypalOrderId).then(extractPaymentChecks).catch(() => null);
-      if (readBack?.threeDS) checks = { ...checks, threeDS: readBack.threeDS };
+      if (readBack) checks = { ...checks, threeDS: checks.threeDS ?? readBack.threeDS, cardCountry: checks.cardCountry ?? readBack.cardCountry };
     }
     const { data: row } = await service
       .from('orders')
-      .select('id, order_number, total, customer_name, customer_email, customer_phone, shipping_method, shipping_address, checkout_context')
+      .select('id, order_number, total, customer_name, customer_email, customer_phone, shipping_method, shipping_address, billing_address, checkout_context')
       .eq('id', orderId)
       .maybeSingle();
     if (row) {
       const held = row as HeldOrderRow;
+      // PayPal does not send the billing address back: use the one saved at checkout.
+      checks = withSavedBilling(checks, held.billing_address);
       const extra = await gatherRiskInputs(service, held);
       const address = held.shipping_address ?? {};
       risk = scoreRisk({

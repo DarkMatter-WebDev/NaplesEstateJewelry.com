@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { checkoutErrorMessageForCode, composeUnknownErrorMessage, isAvailabilityError } from '@/lib/checkout-error-messages';
 import { formatCheckoutCurrency, type OrderQuote } from '@/lib/checkout-pricing';
-import { buildCardBillingAddress, cardFieldsProblem, EMPTY_BILLING_FORM, isPickupMethod, type BillingForm } from '@/lib/card-billing';
+import { applePayBillingRequest, buildCardBillingAddress, cardBillingRequest, cardFieldsProblem, EMPTY_BILLING_FORM, googlePayBillingRequest, isPickupMethod, type BillingForm, type BillingRequest } from '@/lib/card-billing';
 import { AppIcon } from '@/components/AppIcon';
 import CardBillingInputs from '@/components/checkout/CardBillingInputs';
 import TurnstileWidget, { type TurnstileHandle } from '@/components/account/TurnstileWidget';
@@ -245,6 +245,8 @@ export default function PayPalCheckoutButton({
   const cancelOnAbandonRef = useRef(cancelOnAbandon);
   const cardFieldsRef = useRef<PayPalCardFieldsInstance | null>(null);
   const cardFieldPartsRef = useRef<PayPalCardField[]>([]);
+  // The address the card is being submitted with; create-order saves it on the order.
+  const cardBillingRef = useRef<BillingRequest | null>(null);
   const googlePayRef = useRef<{ client: GooglePaymentsClient; config: GooglePayConfig; googlepay: PayPalGooglePay } | null>(null);
   // The Google Pay order the sheet approved, finished after the sheet closes.
   const pendingGooglePayRef = useRef<{ orderId: string; needsPayerAction: boolean } | null>(null);
@@ -312,7 +314,7 @@ export default function PayPalCheckoutButton({
     setMessage(checkoutErrorMessageForCode('card_declined', isEsRef.current));
   }
 
-  async function createOrderForPayment(method: PaymentMethod): Promise<string> {
+  async function createOrderForPayment(method: PaymentMethod, billingRequest: BillingRequest | null = null): Promise<string> {
     setActiveMethod(method);
     setMessage(null);
     handledErrorRef.current = false;
@@ -325,6 +327,7 @@ export default function PayPalCheckoutButton({
           ...getPayloadRef.current(),
           ...(freshPayPalOrderRef.current ? { newPayPalOrder: true } : {}),
           paymentMethod: method,
+          ...(billingRequest ? { billing: billingRequest } : {}),
           ...(botTokenRef.current ? { botToken: botTokenRef.current } : {}),
         }),
       });
@@ -530,7 +533,7 @@ export default function PayPalCheckoutButton({
   function cardFieldsConfig(): PayPalCardFieldsConfig {
     return {
       style: CARD_FIELD_STYLE,
-      createOrder: () => flowRef.current.createOrderForPayment('card'),
+      createOrder: () => flowRef.current.createOrderForPayment('card', cardBillingRef.current),
       onApprove: async (data) => {
         const outcome = await flowRef.current.captureAndFinish(data.orderID, 'card');
         // Declined: empty the number / date / code so another card can be typed.
@@ -794,7 +797,7 @@ export default function PayPalCheckoutButton({
       void (async () => {
         let orderId: string;
         try {
-          orderId = await flowRef.current.createOrderForPayment('apple_pay');
+          orderId = await flowRef.current.createOrderForPayment('apple_pay', applePayBillingRequest(event.payment.billingContact));
         } catch {
           // The reason (sold out, price changed, …) is already on the page.
           session.completePayment(ApplePaySession.STATUS_FAILURE);
@@ -867,7 +870,7 @@ export default function PayPalCheckoutButton({
     }
     let orderId: string;
     try {
-      orderId = await flowRef.current.createOrderForPayment('google_pay');
+      orderId = await flowRef.current.createOrderForPayment('google_pay', googlePayBillingRequest(paymentData.paymentMethodData));
     } catch {
       return {
         transactionState: 'ERROR',
@@ -891,7 +894,7 @@ export default function PayPalCheckoutButton({
   }
 
   // The card's billing address: the shipping address when the box is ticked,
-  // the boxes the buyer typed when it is not, or just the ZIP for local pickup.
+  // the boxes the buyer typed when it is not (always, for local pickup).
   function cardBillingAddress(): { value: PayPalBillingAddress } | { error: string } {
     const payload = getPayloadRef.current();
     return buildCardBillingAddress({
@@ -922,6 +925,10 @@ export default function PayPalCheckoutButton({
       setCardError(billingAddress.error);
       return;
     }
+    cardBillingRef.current = cardBillingRequest(
+      billingAddress.value,
+      billingSame && !separateBilling && !isPickupMethod(getPayloadRef.current().shippingMethod),
+    );
     changeStage('processing');
     setActiveMethod('card');
     try {
@@ -966,7 +973,8 @@ export default function PayPalCheckoutButton({
   const blocked = sdkReady && (!ready || captureRecoveryRequired);
   const busy = paymentStage !== 'idle';
   const showWallets = typeof amount === 'number' && Number.isFinite(amount) && amount > 0;
-  const pickup = isPickupMethod(getPayload().shippingMethod);
+  const { shippingMethod: payMethod, customer: payCustomer } = getPayload();
+  const pickup = isPickupMethod(payMethod);
   const reminder = (at: 'top' | 'card') => missingHint && missingHint.at === at && !ready && (
     <div
       role="alert"
@@ -1127,6 +1135,7 @@ export default function PayPalCheckoutButton({
             separateOnly={separateBilling}
             billing={billing}
             onBillingChange={setBilling}
+            shippingAddress={payCustomer}
             isEs={isEs}
           />
           {cardError && (
@@ -1147,7 +1156,7 @@ export default function PayPalCheckoutButton({
                 ? `${isEs ? 'Pagar' : 'Pay'} ${formatCheckoutCurrency(amount)}`
                 : (isEs ? 'Pagar con tarjeta' : 'Pay by card')}
           </button>
-          <p className="mt-2 text-xs leading-relaxed" style={{ color: 'var(--color-on-surface-variant)' }}>
+          <p className="mt-2 text-pretty text-xs leading-relaxed" style={{ color: 'var(--color-on-surface-variant)' }}>
             {isEs
               ? 'Los pagos con tarjeta los procesa PayPal de forma segura: los datos de su tarjeta van directo a PayPal y nunca pasan por nuestro servidor. Si su banco le pide confirmar la compra, esa verificación aparece aquí mismo.'
               : 'Card payments are processed securely by PayPal — your card details go straight to PayPal and never touch our server. If your bank asks you to confirm the purchase, that check appears right here.'}

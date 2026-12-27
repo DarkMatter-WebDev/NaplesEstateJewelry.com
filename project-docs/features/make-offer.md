@@ -79,7 +79,7 @@ hold — they are never charged.
   then the pay box. The page shows exactly what is held:
   offer + shipping + Florida tax, from the checkout's own arithmetic.
 - **Pay box (2026-10-29, matches checkout):** the gold PayPal button, then
-  "or hold with a card" — card boxes on our page (PayPal iframes), billing ZIP
+  "or hold with a card" — card boxes on our page (PayPal iframes), full billing address
   for Local Pickup or "Billing address same as shipping", a gold **Send offer ·
   Hold $…** button and "Nothing is charged now…". PayPal's own card button shows
   only if the card boxes are not available. **No Venmo, Apple Pay or Google Pay

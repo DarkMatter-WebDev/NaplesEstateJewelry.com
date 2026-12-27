@@ -19,11 +19,19 @@ Owner asked 2026-12-20 (after the (10)–(20) push) to note these for a later se
 4. **✅ built, LIVE 12-25 (10):** "Today" button on admin Products, closed at first with a red number flag; no SQL. ⛔ never starts open, no dollars for Bought. After the push: look at it once on the iPhone.
 5. **✅ built, LIVE 12-25 (11): the list is finished.** Share link, rolling counts, "lower since you saved it", no-match page, profit in the admin-only box, Mark replied.
 
-**🟡 2026-12-27 (2), built and staged:** phone Larger Text across the site + new specs layout (`features/PHONE_LARGER_TEXT.md`). ◻ Owner: push, then on the iPhone turn on Settings → Accessibility → Display & Text Size → Larger Text and look at the homepage, shop, an item, the truck page and checkout. ◻ 📅 2027-01-10: ask whether any customer mentioned it; check calls and orders did not drop.
+**🔴 2026-12-27 (8), needs SQL + a push:** 🏠 billing address on every order (`features/billing-address.md`). ◻ Owner: run `supabase/offer-billing-address-2026-12.sql` (check row says true). ◻ Owner: push, together with (3) and (4). ◻ After the next real card order: its page shows Billing address and AVS / CVV; same after the next accepted offer. 📅 2027-01-10: does every order since the push have a billing address or a reason, are payment review scores sensible, did pickup card orders drop?
 
-**🟡 2026-12-27, built and staged:** larger customer text, Version 4 (`features/LARGER_TEXT_VERSIONS.md`). ◻ Owner: push, then look at the homepage, magnet and card pages, shop and a piece on the iPhone. ◻ Owner, optional: shorter Spanish banner wording ("Especial de fiestas · Evaluación gratuita hoy") so it shows larger. ◻ **Check-up 2027-01-10:** did customers still mention small text? Calls and form leads in Insights/Ads against the two weeks before.
+**🛡️ 2026-12-27 (7), waiting for the owner's go-ahead:** UPS times, dispute alert + refund guard, single dispute note, 3-D Secure on offers, actual carrier (`CHANGELOG.md` 2026-12-27 (7)). ⛔ Order NEJ-20261211-F24TE is evidence: never edit, refund, cancel, delete, restock or re-send its emails.
 
-**🔴 2026-12-26 (8), needs a push (SQL run 12-27):** 🎞️ homepage slideshows 2 and 3 on/off. ✅ SQL run by the owner 2026-12-27. ◻ Owner: push. ◻ After: Admin → Settings → Store Carousel Hero, untick one, Save All Slideshows, look at the homepage on the computer and the iPhone, tick it back. 📅 2027-01-09: are the boxes used, does the homepage feel right?
+**🟡 2026-12-27 (4), needs a push with (3):** style warning cleared; nothing to look at.
+
+**🟡 2026-12-27 (3), needs a push:** "Gold market closed" note with Larger Text. ◻ Owner: push. ◻ Look at an item page with Larger Text on while the market is closed (Fri 5 PM to Sun 6 PM, or 5 to 6 PM). 📅 Check-up 2027-01-10.
+
+**✅ 2026-12-27 (2), LIVE:** phone Larger Text across the site + new specs layout (`features/PHONE_LARGER_TEXT.md`). ◻ Owner: on the iPhone turn on Settings → Accessibility → Display & Text Size → Larger Text and look at the homepage, shop, an item, the truck page and checkout. ◻ 📅 2027-01-10: ask whether any customer mentioned it; check calls and orders did not drop.
+
+**✅ 2026-12-27, LIVE:** larger customer text, Version 4 (`features/LARGER_TEXT_VERSIONS.md`). ◻ Owner: look at the homepage, magnet and card pages, shop and a piece on the iPhone. ◻ Owner, optional: shorter Spanish banner wording ("Especial de fiestas · Evaluación gratuita hoy") so it shows larger. ◻ **Check-up 2027-01-10:** did customers still mention small text? Calls and form leads in Insights/Ads against the two weeks before.
+
+**2026-12-26 (8), pushed 12-27 (admin boxes not yet tried live):** 🎞️ homepage slideshows 2 and 3 on/off. ✅ SQL run by the owner 2026-12-27. ✅ Pushed 2026-12-27. ◻ Owner: Admin → Settings → Store Carousel Hero, untick one, Save All Slideshows, look at the homepage on the computer and the iPhone, tick it back. 📅 2027-01-09: are the boxes used, does the homepage feel right?
 
 **✅ 2026-12-26 (7), live, checked at phone and computer size:** 📌 filter taps keep your place. ◻ On the iPhone, open the shop and its filters BEFORE a deploy; after the deploy tap Sold → a short reload, then the same spot with the filters open (only a tab opened after the 12-26 (7) push shows this). 📅 2027-01-09: any jump left?
 

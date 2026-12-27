@@ -220,7 +220,9 @@ export function extractPaymentChecks(rawOrder: unknown): PaymentChecks {
     cardBrand: str(card.brand),
     cardLast4: str(card.last_digits),
     cardType: str(card.type),
-    cardCountry: str(obj(card.bin_details).issuing_country_code),
+    // PayPal's field is `bin_country_code` (seen on a live order 2026-12-27); the
+    // old name was never sent, so the foreign-card check never ran.
+    cardCountry: (str(obj(card.bin_details).bin_country_code) ?? str(obj(card.bin_details).issuing_country_code))?.toUpperCase() ?? null,
     billingState: str(billing.admin_area_1),
     billingPostal: str(billing.postal_code),
     billingCountry: str(billing.country_code),

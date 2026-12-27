@@ -25,7 +25,9 @@ import { heardAboutAdminLabel } from '@/lib/order-heard-about';
 import type { OrderGift } from '@/lib/order-gift';
 import OrderDeliveryTracking from '@/components/admin/OrderDeliveryTracking';
 import OrderLabelPurchase, { type BoughtLabel } from '@/components/admin/OrderLabelPurchase';
+import OrderAddresses from '@/components/admin/OrderAddresses';
 import PaymentReviewCard from '@/components/admin/PaymentReviewCard';
+import type { PaymentChecks } from '@/lib/payment-review';
 import type { OrderLabelRow } from '@/lib/order-labels';
 import type { OrderTrackingRow } from '@/lib/shipment-tracking';
 import { DEFAULT_DELIVERY_EMAIL_SETTING, type DeliveryEmailSetting } from '@/lib/order-delivery-emails';
@@ -52,19 +54,6 @@ const ORDER_EMAIL_FROM_ADDRESS = 'noreply@naplesestatejewelry.com';
 function emailInitiatorLabel(value: string | null) {
   if (!value) return 'Automatic send';
   return /^Automatic(?:\s|$)/i.test(value) ? value : `Initiated by ${value}`;
-}
-
-/** Format a stored address jsonb ({line1,line2,city,state,postal_code,country}) into display lines. */
-function formatOrderAddress(address: unknown): string | null {
-  if (!address || typeof address !== 'object') return null;
-  const a = address as Record<string, unknown>;
-  const get = (key: string) => (typeof a[key] === 'string' ? (a[key] as string).trim() : '');
-  const cityLine = [[get('city'), get('state')].filter(Boolean).join(', '), get('postal_code')]
-    .filter(Boolean)
-    .join(' ')
-    .trim();
-  const lines = [get('line1'), get('line2'), cityLine, get('country')].filter((line) => line.length > 0);
-  return lines.length > 0 ? lines.join('\n') : null;
 }
 
 interface Invoice {
@@ -147,6 +136,8 @@ interface Props {
   saleForm?: SaleFormKind | null;
   /** The customer's ID photo and fingerprint on file (lib/customer-id-file.ts, 2026-12-25). ⛔ This page only: never a print or an email. */
   idFile?: IdFile;
+  /** What PayPal reported about the card (`orders.payment_checks`), for AVS / CVV beside the billing address. */
+  paymentChecks?: PaymentChecks | null;
 }
 
 export default function OrderDetailPanel({
@@ -176,6 +167,7 @@ export default function OrderDetailPanel({
   orderChanges = { ready: true, rows: [] },
   thankYouNote,
   idFile,
+  paymentChecks = null,
 }: Props) {
   const hasId = hasIdFile(idFile);
   const router = useRouter();
@@ -1120,34 +1112,7 @@ export default function OrderDetailPanel({
                   </span>
                 </div>
               )}
-              {(() => {
-                const shipping = formatOrderAddress(order.shipping_address);
-                const billing = formatOrderAddress(order.billing_address);
-                if (!shipping && !billing) return null;
-                return (
-                  <div className={`mt-4 grid gap-4 text-sm ${hasId ? '' : 'md:grid-cols-2'}`}>
-                    {shipping && (
-                      <div>
-                        <span className="mb-1 block text-[0.62rem] font-bold uppercase tracking-widest" style={{ color: 'var(--color-on-surface-variant)', fontFamily: 'var(--font-label)' }}>
-                          {gift?.recipientName ? 'Ship To (Gift Recipient)' : 'Shipping Address'}
-                        </span>
-                        {gift?.recipientName && (
-                          <p className="font-bold" style={{ color: 'var(--color-on-surface)' }}>{gift.recipientName}</p>
-                        )}
-                        <p className="whitespace-pre-line" style={{ color: 'var(--color-on-surface)' }}>{shipping}</p>
-                      </div>
-                    )}
-                    {billing && (
-                      <div>
-                        <span className="mb-1 block text-[0.62rem] font-bold uppercase tracking-widest" style={{ color: 'var(--color-on-surface-variant)', fontFamily: 'var(--font-label)' }}>
-                          Billing Address
-                        </span>
-                        <p className="whitespace-pre-line" style={{ color: 'var(--color-on-surface)' }}>{billing}</p>
-                      </div>
-                    )}
-                  </div>
-                );
-              })()}
+              <OrderAddresses order={order} gift={gift} checks={paymentChecks} stacked={hasId} />
                 </div>
               </div>
               {gift && (

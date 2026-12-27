@@ -40,6 +40,7 @@ import {
   parseCheckoutExemptionInput,
   resolveCheckoutExemption,
 } from '@/lib/tax-exempt-server';
+import { savedBillingFromRequest } from '@/lib/order-billing';
 import { exceedsOnlineLimit } from '@/lib/payment-review';
 import {
   checkoutContextFromRequest,
@@ -232,6 +233,15 @@ export async function POST(req: Request) {
   const paypalShippingAddress = normalizedShippingAddress
     ? buildPayPalShippingAddress(gift?.recipientName ?? normalizedName, normalizedShippingAddress)
     : null;
+
+  // The address the card is checked against, kept on the order (2026-12-27).
+  const orderBillingAddress = savedBillingFromRequest({
+    billing: body.billing,
+    paymentMethod: body.paymentMethod,
+    shippingMethod,
+    shippingAddress: orderShippingAddress,
+    isGift: Boolean(gift),
+  });
 
   const supabase = await createClient();
   const service = createServiceClient();
@@ -430,6 +440,8 @@ export async function POST(req: Request) {
             customer_email: String(customer.email).trim(),
             customer_phone: normalizedPhone,
             shipping_address: orderShippingAddress,
+            // This try may pay another way than the last one: always this try's.
+            billing_address: orderBillingAddress,
             ...(counterOfferId ? { offer_id: counterOfferId } : {}),
           })
           .eq('id', order.id)
@@ -500,7 +512,7 @@ export async function POST(req: Request) {
     payment_method: 'paypal',
     shipping_method: shippingMethodForDb(shippingMethod),
     shipping_address: orderShippingAddress,
-    billing_address: null,
+    billing_address: orderBillingAddress,
     internal_notes: null,
     customer_notes: customer.notes ? String(customer.notes).trim() : null,
   };

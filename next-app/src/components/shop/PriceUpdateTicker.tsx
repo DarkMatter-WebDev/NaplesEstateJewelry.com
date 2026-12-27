@@ -42,7 +42,7 @@ export default function PriceUpdateTicker(props: Props) {
   const isEs = props.locale === 'es';
   return (
     <div
-      className="mt-2 border-t pb-0.5 pt-2"
+      className="market-closed-note mt-2 border-t pb-0.5 pt-2"
       style={{ borderColor: onDark ? 'rgba(255,255,255,0.16)' : '#e2e6ec', fontFamily: 'var(--font-label)', lineHeight: 1.35 }}
     >
       <p
@@ -53,7 +53,10 @@ export default function PriceUpdateTicker(props: Props) {
         {marketClosedLabel(metal, isEs)}
       </p>
       <p className="mt-[3px] pl-4 text-xs font-medium" style={{ color: onDark ? 'rgba(255,255,255,0.72)' : '#6b7280' }}>
-        {marketPausedShort(shut, isEs)}
+        {/* Two halves so Larger Text can give each its own line, without the dot (phone-larger-text.css). */}
+        {marketPausedShort(shut, isEs).split(' · ').map((part, i) => (
+          <span key={i}>{i > 0 && <i className="not-italic"> · </i>}{part}</span>
+        ))}
       </p>
     </div>
   );

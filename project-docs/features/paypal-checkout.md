@@ -174,7 +174,7 @@ The cart drawer shows a Shipping drop-down (prices for the cart's value band), F
   · Google Pay (only where Google says ready) · PayPal · Venmo (phones) · "or pay
   by card" · card number / expiration / security code / name (PayPal iframes,
   `CARD_FIELD_STYLE`) · billing ("same as shipping" ticked; untick = street /
-  apt / city / state / ZIP; Local Pickup = billing ZIP only) · decline / error
+  apt / city / state / ZIP; Local Pickup = the full address, no checkbox, since 2026-12-27) · decline / error
   line · gold "Pay $total" · "processed securely by PayPal" note. Each piece
   shows only when eligible; if the card form is not, PayPal's own "Debit or
   Credit Card" button comes back instead (never both).

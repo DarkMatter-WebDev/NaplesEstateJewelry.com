@@ -4,7 +4,8 @@ import { normalizeUsState, normalizeUsZip } from '@/lib/us-address';
  * The billing address sent with a card from our own card boxes (PayPal Advanced
  * Checkout, 2026-10-28) — shared by the checkout pay box and the Make an Offer
  * hold box (2026-10-29), so both ask the same thing the same way:
- *  - Local Pickup: the billing ZIP only (there is no shipping address to copy);
+ *  - Local Pickup: the full address in the boxes (there is no shipping address
+ *    to copy; ZIP only until 2026-12-27);
  *  - "Billing address same as shipping" ticked: the shipping address;
  *  - unticked: the street / city / state / ZIP the buyer typed.
  */
@@ -39,12 +40,7 @@ export function buildCardBillingAddress(input: {
   isEs: boolean;
 }): { value: CardBillingAddress } | { error: string } {
   const { billing, isEs: es } = input;
-  if (isPickupMethod(input.shippingMethod)) {
-    const zip = normalizeUsZip(billing.zip);
-    if (!zip) return { error: es ? 'Escriba el código postal de facturación de la tarjeta.' : 'Enter the card’s billing ZIP code.' };
-    return { value: { postalCode: zip, countryCode: 'US' } };
-  }
-  if (input.billingSame) {
+  if (input.billingSame && !isPickupMethod(input.shippingMethod)) {
     const c = input.customer;
     const line2 = text(c.address_line2);
     return {
@@ -97,4 +93,65 @@ export function cardFieldsProblem(
   return isEs
     ? `Revise: ${bad.length > 0 ? bad.join(', ') : 'los datos de la tarjeta'}.`
     : `Please check the ${bad.length > 0 ? bad.join(', ') : 'card details'}.`;
+}
+
+// ---- What create-order is told, so the address is saved on the order (lib/order-billing.ts) ----
+
+export type BillingSource = 'same_as_shipping' | 'typed' | 'apple_pay' | 'google_pay' | 'edited' | 'not_provided';
+
+/** What the pay buttons send with create-order. */
+export type BillingRequest = {
+  source: BillingSource;
+  line1?: string;
+  line2?: string;
+  city?: string;
+  state?: string;
+  postalCode?: string;
+  country?: string;
+};
+
+function obj(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+}
+
+/** The card form's address, as sent to PayPal, plus how the buyer gave it. */
+export function cardBillingRequest(address: CardBillingAddress, sameAsShipping: boolean): BillingRequest {
+  return {
+    source: sameAsShipping ? 'same_as_shipping' : 'typed',
+    line1: address.addressLine1,
+    line2: address.addressLine2,
+    city: address.adminArea2,
+    state: address.adminArea1,
+    postalCode: address.postalCode,
+    country: address.countryCode,
+  };
+}
+
+/** Apple Pay's `payment.billingContact`. */
+export function applePayBillingRequest(contact: unknown): BillingRequest {
+  const c = obj(contact);
+  const lines = Array.isArray(c.addressLines) ? c.addressLines.map(text).filter(Boolean) : [];
+  return {
+    source: 'apple_pay',
+    line1: lines[0],
+    line2: lines.slice(1).join(', '),
+    city: text(c.locality),
+    state: text(c.administrativeArea),
+    postalCode: text(c.postalCode),
+    country: text(c.countryCode),
+  };
+}
+
+/** Google Pay's `paymentMethodData`; the address is there only when Google was asked for it. */
+export function googlePayBillingRequest(paymentMethodData: unknown): BillingRequest {
+  const a = obj(obj(obj(paymentMethodData).info).billingAddress);
+  return {
+    source: 'google_pay',
+    line1: text(a.address1),
+    line2: [text(a.address2), text(a.address3)].filter(Boolean).join(', '),
+    city: text(a.locality),
+    state: text(a.administrativeArea),
+    postalCode: text(a.postalCode),
+    country: text(a.countryCode),
+  };
 }
