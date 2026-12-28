@@ -3,7 +3,19 @@
 
 > Entries from 2026-12-13 on. Older ones are word for word in the monthly files listed at the end.
 
-## 2026-12-27 (23) — Item page button row with more than one in stock (version C) — ⏳ built, needs a push (no SQL)
+## 2026-12-28 (1) — PayPal dispute: say when PayPal has decided — 📦 STAGED, not pushed; 🗄️ SQL to run after the push
+
+- **Owner:** PayPal closed the dispute on NEJ-20261211-F24TE for the customer, but the order still said reviewing. Yes to box wording, alerts and locks, order untouched.
+- **Cause:** PayPal's message arrived (2026-12-27, 11:04 PM) and was saved, but its `status` was, and still is, `UNDER_REVIEW`. The decision was only in `adjudications` (`RECOVER_FROM_SELLER`, reason `INELIGIBLE_SELLER_PROTECTION_POLICY`) and `fund_movements`, which the site did not read. No alert, because the closing one waits for `RESOLVED`. "Money is still on hold" was wrong too: the hold had been released.
+- **PayPal's record:** hold released $8,058.87; taken for the customer $8,299.00; chargeback fee $20.00; a settlement fee of $240.13 is in `money_movements` only.
+- **Now:** red box "PayPal decided for the customer", "PayPal took back $8,299.00. Don't refund it again."; one text + email at the decision, another when the case closes. Refunds stay locked; Cancel, Delete and Restore stay locked until PayPal closes the case. The hold line counts released money.
+- **🗄️ SQL, owner, after the push:** `supabase/paypal-dispute-decided-2026-12.sql` (safe to re-run). Corrects the saved case from the message already received. Touches `paypal_disputes` only; no order, no text or email.
+- **Files:** `lib/paypal-disputes.ts`, `paypal-disputes-server.ts`, `paypal-disputes.test.ts`, the SQL.
+- **Verified:** the new code read PayPal's four real messages: only the last one is a decision, and the box, history and locks come out as above. vitest 278 files / 3311; tsc 0; lint 0 errors; build ✅ 644.
+- **⚠️ Not checked:** the SQL has not been run anywhere (no PostgreSQL on this PC); the box has not been seen on screen; no real decision alert has gone out.
+- **To reverse:** restore the three files. A saved `DECIDED_FOR_CUSTOMER` is harmless to the old code.
+
+## 2026-12-27 (23) — Item page button row with more than one in stock (version C) — ✅ LIVE 2026-12-27, checked on production
 
 - **Owner:** picked C of three mockups: quantity beside a wide Add to Cart; Save, Inquire and Call below.
 - **Before:** on a computer the quantity wrapped above Add to Cart and stretched Save, Inquire and Call to 73px tall (normal 39px).
@@ -12,7 +24,7 @@
 - **Verified:** finished build, Safari's engine: 320, 390, 768, 1024, 1280, 1920, in cart, Spanish at 1280, Larger Text at 390 and 820: no clipped label, no sideways scroll; a single-stock item unchanged. vitest 278 files / 3306; tsc 0; lint 0 errors; build ✅ 644.
 - **To reverse:** remove the class from the page and its CSS block.
 
-## 2026-12-27 (22) — Quantity + and − show again on item pages — ⏳ built, needs a push (no SQL)
+## 2026-12-27 (22) — Quantity + and − show again on item pages — ✅ LIVE 2026-12-27, checked on production
 
 - **Owner:** the plus and minus on either side of the quantity were empty boxes.
 - **Cause:** `.product-cta-grid :is(button, a)` padding (about 15px a side) also reached the small quantity buttons, and `svg { max-width: 100% }` then shrank the icon to 0px on a computer, 3px on a phone.
@@ -21,7 +33,7 @@
 - **⚠️ Not checked:** admin pages on screen. Their + signs are typed text or the same icon, which the shared rule covers.
 - **To reverse:** remove both rules.
 
-## 2026-12-27 (21) — Computer call box shows phone hours — ⏳ built, needs a push (no SQL)
+## 2026-12-27 (21) — Computer call box shows phone hours — ✅ LIVE 2026-12-27, checked on production
 
 - **Owner:** "Phone hours only", after seeing it with phone hours and with both.
 - **Before:** the call box showed the showroom hours, "Mon–Sat, 10 AM to 4 PM", so an evening or Sunday visitor could think nobody answers.

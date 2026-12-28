@@ -29,6 +29,51 @@ describe('reading PayPal', () => {
   });
 });
 
+// The shape PayPal really sent on 2026-12-28: decided and paid, status still UNDER_REVIEW.
+const move = (type: string, reason: string, value: string) => ({ type, reason, party: 'SELLER', amount: { value, currency_code: 'USD' } });
+const settled = {
+  ...raw,
+  adjudications: [{ type: 'RECOVER_FROM_SELLER', reason: 'INELIGIBLE_SELLER_PROTECTION_POLICY', adjudication_time: '2026-12-28T04:00:41Z' }],
+  fund_movements: [move('DEBIT', 'HOLD_PLACED', '1260.00'), move('CREDIT', 'HOLD_RELEASED', '1260.00'), move('DEBIT', 'DISPUTE_SETTLEMENT', '1299.00'), move('DEBIT', 'CHARGEBACK_FEE', '20.00')],
+};
+const decided = (over: Partial<PayPalDispute> = {}) => dispute({ status: 'UNDER_REVIEW', outcome: 'DECIDED_FOR_CUSTOMER', money_held: false, respond_by: null, ...over });
+
+describe('decided for the customer while PayPal still says under review', () => {
+  it('is read from the decision and the money together', () => {
+    expect(normalizePayPalDispute(settled)).toMatchObject({ status: 'UNDER_REVIEW', outcome: 'DECIDED_FOR_CUSTOMER', amount: 1299, money_held: false });
+    // One without the other is not a decision.
+    expect(normalizePayPalDispute({ ...settled, adjudications: [] })?.outcome).toBeNull();
+    expect(normalizePayPalDispute({ ...settled, fund_movements: [move('DEBIT', 'HOLD_PLACED', '1260.00')] })).toMatchObject({ outcome: null, money_held: true });
+    // Given back, or a newer decision the other way.
+    expect(normalizePayPalDispute({ ...settled, fund_movements: [...settled.fund_movements, move('CREDIT', 'DISPUTE_SETTLEMENT', '1299.00')] })?.outcome).toBeNull();
+    expect(normalizePayPalDispute({ ...settled, adjudications: [{ type: 'PAYOUT_TO_SELLER', adjudication_time: '2026-12-29T04:00:00Z' }, ...settled.adjudications] })?.outcome).toBeNull();
+    // PayPal's own result wins once it closes.
+    expect(normalizePayPalDispute({ ...settled, status: 'RESOLVED', dispute_outcome: { outcome_code: 'RESOLVED_SELLER_FAVOUR' } })?.outcome).toBe('RESOLVED_SELLER_FAVOUR');
+    expect(normalizePayPalDispute({ ...settled, status: 'RESOLVED' })?.outcome).toBeNull();
+  });
+  it('says so in the box and the history', () => {
+    expect(disputeView(decided(), shipped)).toEqual({ tone: 'red', heading: 'PayPal decided for the customer', lead: 'PayPal took back $1,299.00. Don’t refund it again.' });
+    expect(disputeView(decided(), waiting)).toMatchObject({ heading: 'Dispute open: don’t ship this order', lead: expect.stringContaining('PayPal decided for the customer') });
+    expect(disputeView(decided({ status: 'WAITING_FOR_SELLER_RESPONSE' }), shipped).heading).toContain('answer in PayPal');
+    const history = [{ event: '1', at: '2026-12-27T15:00:00Z', status: 'UNDER_REVIEW', outcome: null }, { event: '2', at: '2026-12-28T04:03:59Z', status: 'UNDER_REVIEW', outcome: 'DECIDED_FOR_CUSTOMER' }];
+    expect(disputeHistory(decided({ history })).at(-1)?.text).toBe('PayPal decided for the customer');
+  });
+  it('alerts once when decided, again when closed', () => {
+    expect(disputeAlertKeys(decided({ alerts: { opened: 'x' } }))).toEqual({ kind: 'decided', keys: ['decided'] });
+    expect(disputeAlertKeys(decided())).toEqual({ kind: 'decided', keys: ['decided', 'opened'] });
+    expect(disputeAlertKeys(decided({ alerts: { opened: 'x', decided: 'x' } }))).toBeNull();
+    expect(disputeAlertKeys({ ...closed('RESOLVED_BUYER_FAVOUR'), alerts: { opened: 'x', decided: 'x' } })?.kind).toBe('closed');
+    const alert = disputeAlert('decided', decided(), shipped, 'URL');
+    expect(alert.text).toBe("NEJ: PayPal DECIDED FOR THE CUSTOMER on NEJ-1 and took back $1,299.00. Don't refund it again. URL");
+    expect(alert).toMatchObject({ heading: 'PayPal decided for the customer', lead: 'PayPal took back $1,299.00. Don’t refund it again.', warning: null });
+    expect(disputeAlert('decided', decided(), waiting, 'URL').text).toContain("Don't ship it.");
+    expect(disputeAlert('decided', decided(), waiting, 'URL').text).toMatch(/^[\x20-\x7e]+$/);
+  });
+  it('refunds stay locked', () => {
+    expect(refundLock([decided()])?.detail).toContain('already took the money');
+  });
+});
+
 describe('the box', () => {
   it('says what to do, with the date in Naples time and only when PayPal gives one', () => {
     expect(disputeView(dispute(), shipped)).toMatchObject({ tone: 'red', heading: 'Dispute open: answer in PayPal by Jan 1' });
@@ -72,6 +117,11 @@ describe('refund lock', () => {
     expect(await refundBlockedByDispute(service([dispute()]), 'o1', 'CAP')).toBeNull();
     mocks.get.mockResolvedValue({ ...raw, status: 'RESOLVED', dispute_outcome: { outcome_code: 'RESOLVED_BUYER_FAVOUR' } });
     expect(await refundBlockedByDispute(service([]), 'o1', 'CAP')).toMatchObject({ status: 409 });
+  });
+  it('an open case already decided still blocks, and says why', async () => {
+    mocks.list.mockResolvedValue([raw]);
+    const refused = await refundBlockedByDispute(service([decided()]), 'o1', 'CAP');
+    expect(refused).toMatchObject({ status: 409, error: expect.stringContaining('already took the money') });
   });
   it('cannot ask PayPal = no refund', async () => {
     mocks.list.mockRejectedValue(new Error('down'));

@@ -21,15 +21,13 @@ Owner asked 2026-12-20 (after the (10)–(20) push) to note these for a later se
 
 **✅ 2026-12-27 (8), LIVE, SQL run:** 🏠 billing address on every order (`features/billing-address.md`). ◻ After the next real card order: its page shows Billing address and AVS / CVV; same after the next accepted offer. 📅 2027-01-10: does every order since the push have a billing address or a reason, are payment review scores sensible, did pickup card orders drop?
 
+**📦 2026-12-28 (1), STAGED:** 🚨 dispute box and alert when PayPal decides. ◻ Owner: push. ◻ Then run `supabase/paypal-dispute-decided-2026-12.sql` in Supabase; the last result must show `DECIDED_FOR_CUSTOMER` and `money_held` false. ◻ Look at the order: "PayPal decided for the customer". ◻ When PayPal closes the case: did the text and email arrive? ◻ Owner: ask PayPal why seller protection did not apply and whether to appeal; check whether the $240.13 fee was charged. 📅 2027-01-11: has PayPal closed it, and does the box say so?
+
 **✅ 2026-12-27 (9), LIVE, SQL run:** 🚨 PayPal dispute alert, order box and locks (`features/paypal-disputes.md`). ◻ At PayPal's next question or when the open case closes: did the text and email arrive, and is the result right? 📅 2027-01-10: any dispute missed, any refund wrongly refused?
 
 **✅ LIVE 2026-12-27 (10), pushed:** 🕐 UPS scan times. ◻ After the push, open a delivered UPS order: the time matches ups.com. ◻ Next UPS package: the delivered email shows the right time. 📅 2027-01-10: any wrong scan time, and has a FedEx scan come in to check?
 
-**⏳ 2026-12-27 (23), built, needs a push, no SQL:** item page button row, version C. ◻ After the push: open an item with more than one in stock on a computer.
-
-**⏳ 2026-12-27 (22), built, needs a push, no SQL:** quantity + and − show on item pages. ◻ After the push: open an item with more than one in stock.
-
-**⏳ 2026-12-27 (21), built, needs a push, no SQL:** computer call box shows phone hours. ◻ After the push: click Call Now on a computer.
+**🚚 Owner, lost UPS package (seen 2026-12-27):** order NEJ-20261214-HARFS. The last UPS scan (12-21) says it is lost and an investigation has begun. ◻ Check the UPS claim. ◻ Contact the customer.
 
 **✅ LIVE 2026-12-27 (20), pushed, no SQL:** new offer card on /estate-jewelry (version E). ◻ After the push: one look on the owner's iPhone.
 

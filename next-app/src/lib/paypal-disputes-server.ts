@@ -14,7 +14,7 @@ type Service = ReturnType<typeof createServiceClient>;
 
 /**
  * A CUSTOMER.DISPUTE.* webhook: save the case, then tell the owner when it
- * opened, needs an answer or closed. Throws when the case could not be saved or
+ * opened, needs an answer, was decided or closed. Throws when the case could not be saved or
  * no alert went out, so the webhook answers 500 and PayPal sends it again.
  * ⛔ Never writes `orders.payment_response` (it is the payment's own record).
  */
@@ -79,7 +79,9 @@ export async function refundBlockedByDispute(service: Service, orderId: string, 
       if (!current) throw new Error('Unreadable dispute.');
       // The list leaves out how a closed case ended.
       if (!isDisputeOpen(current) && !current.outcome) current = normalizePayPalDispute(await getPayPalDispute(current.dispute_id)) ?? current;
-      known.set(current.dispute_id, { status: current.status, outcome: current.outcome });
+      // It leaves out a decision on an open case too, so keep the saved one: both lock, this one says why.
+      const saved = isDisputeOpen(current) ? known.get(current.dispute_id)?.outcome : null;
+      known.set(current.dispute_id, { status: current.status, outcome: current.outcome ?? saved ?? null });
     }
   } catch (error) {
     console.error('PayPal dispute check before refund failed:', error);
