@@ -1,6 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import BankCheckBox, { BankCheckWarning } from '@/components/admin/BankCheckBox';
+import { bankCheck } from '@/lib/bank-check';
 import type { PaymentChecks, RiskSignal } from '@/lib/payment-review';
 
 /**
@@ -35,7 +37,7 @@ type ReviewOrder = {
   risk_score: number | null;
   risk_signals: { signals?: RiskSignal[]; passed?: RiskSignal[] } | null;
   payment_checks: PaymentChecks | null;
-  checkout_context: { ip?: string | null; country?: string | null; region?: string | null; city?: string | null; botCheck?: string | null } | null;
+  checkout_context: { ip?: string | null; country?: string | null; region?: string | null; city?: string | null; device?: string | null; botCheck?: string | null } | null;
 };
 type ReviewEvent = { id: string; created_at: string; kind: string; actor_label: string | null; detail: Record<string, unknown> | null };
 
@@ -156,6 +158,7 @@ export default function PaymentReviewCard({ orderId, onChanged }: { orderId: str
   const passed = order.risk_signals?.passed ?? [];
   const checks = order.payment_checks;
   const ctx = order.checkout_context;
+  const bank = bankCheck(checks, held ? 'approve' : null);
   const amount = Number(order.authorized_amount ?? order.total);
   const start = order.authorized_at ? new Date(order.authorized_at).getTime() : null;
   const end = order.hold_expires_at ? new Date(order.hold_expires_at).getTime() : null;
@@ -209,6 +212,7 @@ export default function PaymentReviewCard({ orderId, onChanged }: { orderId: str
           <dt>AVS / CVV</dt><dd>{checks?.avsCode ?? '—'} / {checks?.cvvCode ?? '—'}{checks?.responseCode ? ` · processor ${checks.responseCode}` : ''}</dd>
           <dt>Seller Protection</dt><dd>{checks?.sellerProtection ?? '—'} — PayPal decides this; jewelry and bullion often do not qualify. Never assume it.</dd>
           <dt>Internet location</dt><dd>{[ctx?.city, ctx?.region, ctx?.country].filter(Boolean).join(', ') || '—'}{ctx?.ip ? ` · ${ctx.ip}` : ''}{ctx?.botCheck ? ` · bot check ${ctx.botCheck}` : ''}</dd>
+          <dt>Device</dt><dd>{ctx?.device ?? 'Not recorded'}</dd>
           <dt>PayPal order</dt><dd>{order.paypal_order_id ?? '—'}</dd>
           <dt>Authorization</dt><dd>{order.paypal_authorization_id ?? '—'} · {order.authorization_status ?? '—'}</dd>
           {order.paypal_capture_id && (<><dt>Capture</dt><dd>{order.paypal_capture_id} · {when(order.captured_at)}</dd></>)}
@@ -236,6 +240,7 @@ export default function PaymentReviewCard({ orderId, onChanged }: { orderId: str
         value={note}
         onChange={(e) => setNote(e.target.value)}
       />
+      <BankCheckBox check={bank} className="mb-3.5 mt-3" />
       <div className="mt-2 flex flex-wrap gap-2">
         <button type="button" className="outline-button text-sm" disabled={busy !== null || note === (order.review_note ?? '')} onClick={() => void act('note')}>
           {busy === 'note' ? 'Saving…' : 'Save note'}
@@ -261,6 +266,7 @@ export default function PaymentReviewCard({ orderId, onChanged }: { orderId: str
       {held && confirm === 'approve' && (
         <div className="mt-3 border p-3 text-sm" style={{ borderColor: GOLD, background: '#fbf5e7' }} role="alertdialog" aria-label="Confirm capture">
           <p className="mb-2">Charge <b>{money(amount)}</b>{checks?.cardLast4 ? ` to ${checks.cardBrand ?? 'card'} •••• ${checks.cardLast4}` : ''} now? The order becomes Paid, the piece stays Sold and the buyer gets the &quot;Order confirmed&quot; receipt. After this only a refund can undo it.</p>
+          <BankCheckWarning check={bank} />
           <div className="flex flex-wrap gap-2">
             <button type="button" className="gold-button text-sm" disabled={busy !== null} onClick={() => void act('approve')}>
               {busy === 'approve' ? 'Capturing…' : `Yes, capture ${money(amount)}`}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  carrierStamp,
   compactTrackingNumber,
   deliveredWhere,
   easyPostCarrier,
@@ -72,6 +73,25 @@ describe('scan times — shown in the scan’s own local time', () => {
     expect(scanInstant('2026-11-12T14:14:00-05:00')).toBe(Date.parse('2026-11-12T19:14:00Z'));
     expect(scanInstant('2026-11-12T19:14:00')).toBe(Date.parse('2026-11-12T19:14:00Z'));
     expect(Number.isNaN(scanInstant(null))).toBe(true);
+  });
+});
+
+describe('UPS scans: local time marked "Z" (2026-12-27)', () => {
+  it('shows the clock UPS wrote, not five hours earlier', () => {
+    expect(formatScanTime(carrierStamp('2026-12-16T12:05:57Z', 'UPS'))).toEqual({ date: 'Wed, Dec 16', time: '12:05 PM' });
+    expect(formatScanTime(carrierStamp('2026-07-04T00:30:00Z', 'UPSDAP'))).toEqual({ date: 'Sat, Jul 4', time: '12:30 AM' });
+  });
+  it('gives the right moment in both seasons, and is safe twice', () => {
+    expect(carrierStamp('2026-12-16T12:05:57Z', 'UPS')).toBe('2026-12-16T12:05:57-05:00');
+    expect(scanInstant(carrierStamp('2026-07-04T12:00:00Z', 'UPS'))).toBe(Date.parse('2026-07-04T16:00:00Z'));
+    const once = carrierStamp('2026-12-16T12:05:57Z', 'UPS');
+    expect(carrierStamp(once, 'UPS')).toBe(once);
+  });
+  it('leaves USPS, a real offset, an unknown carrier and junk alone', () => {
+    for (const carrier of ['USPS', 'USPS Priority Express', 'FedEx', '', null]) expect(carrierStamp('2026-12-14T17:01:23Z', carrier)).toBe('2026-12-14T17:01:23Z');
+    expect(carrierStamp('2026-12-16T09:05:00-08:00', 'UPS')).toBe('2026-12-16T09:05:00-08:00');
+    expect(carrierStamp('garbage', 'UPS')).toBe('garbage');
+    expect(carrierStamp(null, 'UPS')).toBeNull();
   });
 });
 

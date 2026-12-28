@@ -1,5 +1,6 @@
 'use client';
 
+import ClickOrTap from '@/components/ClickOrTap';
 import { useEffect, useState } from 'react';
 
 export interface GradeChartGrade {
@@ -112,7 +113,7 @@ export default function GradeChartScale({ title, grades, bands, bandStyle, stora
             </p>
           </>
         ) : (
-          <p className="m-0 text-center text-xs text-[#7a7360]">{isEs ? 'Toque un grado para leerlo.' : 'Tap a grade to read it.'}</p>
+          <p className="m-0 text-center text-xs text-[#7a7360]"><ClickOrTap click={isEs ? 'Haga clic en un grado para leerlo.' : 'Click a grade to read it.'} tap={isEs ? 'Toque un grado para leerlo.' : 'Tap a grade to read it.'} /></p>
         )}
       </div>
 

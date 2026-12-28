@@ -145,3 +145,24 @@ describe('source guards', () => {
     }
   });
 });
+
+describe('the bank check on a card offer (2026-12-27)', () => {
+  it('reads the 3-D Secure answer back when the hold leaves it out', async () => {
+    const { heldPaymentChecks } = await import('@/lib/payment-review-server');
+    orderMock.mockReset();
+    orderMock.mockResolvedValue({ payment_source: { card: { last_digits: '1111', authentication_result: { liability_shift: 'POSSIBLE', three_d_secure: { enrollment_status: 'Y', authentication_status: 'Y' } } } } });
+    const checks = await heldPaymentChecks({ payment_source: { card: { last_digits: '1111' } } }, 'PP-1');
+    expect(checks.threeDS).toMatchObject({ authentication: 'Y', liabilityShift: 'POSSIBLE' });
+    orderMock.mockReset();
+    await heldPaymentChecks({ payment_source: { paypal: {} } }, 'PP-2');
+    expect(orderMock).not.toHaveBeenCalled();
+  });
+
+  it('asks the bank only for cards, under the same setting as checkout, and never needs the new columns', () => {
+    const src = readFileSync(join(process.cwd(), 'src/lib/offers-server.ts'), 'utf8');
+    expect(src).toContain("input.paymentMethod === 'card' && (await loadPaymentReviewSettings(service)).scaAlways");
+    const columns = src.slice(src.indexOf('OFFER_COLUMNS ='), src.indexOf('OFFER_COLUMNS =') + 900);
+    expect(columns).not.toContain('payment_checks');
+    expect(columns).not.toContain('checkout_context');
+  });
+});

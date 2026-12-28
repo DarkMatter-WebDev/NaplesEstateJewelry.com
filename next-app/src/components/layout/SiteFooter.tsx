@@ -29,6 +29,7 @@ export default function SiteFooter({ locale }: Props) {
 
   const year = new Date().getFullYear();
 
+  // Spanish labels are kept short so each fits on one line (owner, 2026-12-27).
   const shopLinks = [
     { label: isEs ? 'Vender Oro' : 'Sell Gold', href: p('/gold-services') },
     // "Esterlina" restored 2026-09-01: the page's own ES title is "Vender Plata
@@ -39,10 +40,10 @@ export default function SiteFooter({ locale }: Props) {
     { label: isEs ? 'Vender Lingotes' : 'Sell Bullion', href: p('/bullion') },
     { label: isEs ? 'Vender Joyería' : 'Sell Estate Jewelry', href: p('/estate-jewelry') },
     { label: isEs ? 'Vender Relojes' : 'Sell Watches', href: p('/watch-buyers') },
-    { label: isEs ? 'Programa de Intercambio' : 'Trade-In Program', href: p('/trade-in') },
+    { label: isEs ? 'Intercambio' : 'Trade-In Program', href: p('/trade-in') },
     // Estate angle keeps it distinct from the /jewelry-appraisal link below
     // (2026-09-11 relabel; the page title is "Free Estate Jewelry Appraisal").
-    { label: isEs ? 'Tasación de Herencias Gratis' : 'Free Estate Appraisal', href: p('/free-evaluation') },
+    { label: isEs ? 'Tasar una Herencia' : 'Free Estate Appraisal', href: p('/free-evaluation') },
     { label: isEs ? 'Tasaciones Gratis' : 'Free Appraisals', href: p('/jewelry-appraisal') },
     { label: isEs ? 'Tienda' : 'Shop', href: p('/shop') },
   ];
@@ -51,10 +52,10 @@ export default function SiteFooter({ locale }: Props) {
     { label: isEs ? 'Nosotros' : 'About', href: p('/about') },
     { label: isEs ? 'Reseñas' : 'Reviews', href: p('/reviews') },
     { label: isEs ? 'Guías' : 'Guides', href: p('/guides') },
-    { label: isEs ? 'Precios de Metales en Vivo' : 'Live Metal Prices', href: p('/spot-prices') },
+    { label: isEs ? 'Precios en Vivo' : 'Live Metal Prices', href: p('/spot-prices') },
     { label: isEs ? 'Contacto' : 'Contact', href: p('/contact') },
     { label: isEs ? 'Mi Cuenta' : 'My Account', href: p('/account') },
-    { label: isEs ? 'Consultar mi pedido' : 'Order Lookup', href: p('/order-lookup') },
+    { label: isEs ? 'Ver mi pedido' : 'Order Lookup', href: p('/order-lookup') },
   ];
 
   const legalLinks = [

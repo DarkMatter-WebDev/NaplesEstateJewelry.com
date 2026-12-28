@@ -1,3 +1,4 @@
+import ClayMark from '@/components/ClayMark';
 import type { Metadata } from 'next';
 import { pageMetadata } from '@/lib/seo';
 import Image from 'next/image';
@@ -259,30 +260,42 @@ export default async function EstateJewelryPage({ params }: Props) {
                 </Link>
               </div>
 
-              <div
-                className="flex items-center justify-center rounded-2xl p-6 shadow-[0_18px_54px_rgba(0,0,0,0.16)] md:p-10"
-                style={{ background: 'var(--color-surface-container-highest)' }}
-              >
-                <div
-                  className="flex w-full flex-col justify-center rounded-xl p-6 text-center md:p-8"
-                  style={{ border: '1px solid rgba(115, 92, 0, 0.18)' }}
-                >
-                  <AppIcon name="verified"
-                    className="mb-6 block"
-                    style={{ color: 'var(--color-primary)', fontSize: '4rem' }}
-                    aria-hidden="true"
-                   />
+              {/* Owner, 2026-12-27, version E: four pictures of what goes into an
+                  offer, with the free evaluation in a gold band across the bottom. */}
+              <div className="overflow-hidden rounded-2xl bg-white text-center shadow-[0_18px_54px_rgba(0,0,0,0.16)]">
+                <div className="px-6 py-7 md:py-10 lg:px-10">
                   <h3
-                    className="text-2xl font-bold mb-4"
-                    style={{ fontFamily: 'var(--font-headline)', color: 'var(--color-on-surface)' }}
+                    className="text-2xl font-bold leading-tight md:text-[1.75rem]"
+                    style={{ fontFamily: 'var(--font-headline)', color: 'var(--color-on-surface)', textWrap: 'balance' }}
                   >
                     {isEs ? 'Una Oferta Clara' : 'An Offer You Can Understand'}
                   </h3>
-                  <p className="text-sm leading-relaxed" style={{ color: 'var(--color-on-surface-variant)' }}>
+                  <p className="mb-6 mt-2.5 text-sm leading-relaxed" style={{ color: 'var(--color-on-surface-variant)', textWrap: 'balance' }}>
                     {isEs
-                      ? 'Explicamos cómo el metal, el fabricante, las gemas y el estado de sus piezas influyen en la oferta según el mercado actual. La evaluación es gratuita y no tiene obligación de vender.'
-                      : 'We explain how the metal, maker, gemstones, and condition of your pieces contribute to an offer based on the current market. The evaluation is free, with no obligation to sell.'}
+                      ? 'Le explicamos cómo influye cada uno en su oferta, según el mercado actual.'
+                      : 'We explain how each one affects your offer, based on the current market.'}
                   </p>
+                  <ul className="grid grid-cols-2 gap-x-4 gap-y-6">
+                    {([
+                      ['gold-seal', 'Metal'],
+                      ['signet-ring', isEs ? 'Fabricante' : 'Maker'],
+                      ['gemstone', isEs ? 'Gemas' : 'Gemstones'],
+                      ['estate-jewelry', isEs ? 'Estado' : 'Condition'],
+                    ] as const).map(([mark, label]) => (
+                      <li key={mark}>
+                        <ClayMark name={mark} size={80} className="mx-auto mb-2 block" />
+                        <span className="text-[1.0625rem] font-bold leading-tight" style={{ fontFamily: 'var(--font-headline)', color: 'var(--color-on-surface)' }}>
+                          {label}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <div className="px-4 py-[1.1rem]" style={{ background: 'linear-gradient(135deg, #dcb336, #b5890c)', color: 'var(--color-on-surface)' }}>
+                  <p className="text-xl font-bold leading-tight" style={{ fontFamily: 'var(--font-headline)' }}>
+                    {isEs ? 'Evaluación gratuita' : 'Free evaluation'}
+                  </p>
+                  <p className="mt-1 text-sm">{isEs ? 'Sin obligación de vender' : 'No obligation to sell'}</p>
                 </div>
               </div>
             </div>

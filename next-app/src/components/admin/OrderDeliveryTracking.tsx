@@ -4,6 +4,7 @@ import { useState } from 'react';
 import {
   deliveredWhere,
   formatExpectedDate,
+  carrierStamp,
   formatScanPlace,
   formatScanTime,
   trackingStatusLabel,
@@ -93,9 +94,9 @@ export default function OrderDeliveryTracking({
       });
   };
 
-  const scanTime = formatScanTime(tracking?.last_event_at);
+  const scanTime = formatScanTime(carrierStamp(tracking?.last_event_at, tracking?.carrier));
   const place = formatScanPlace(tracking?.last_event_city, tracking?.last_event_state, tracking?.last_event_zip);
-  const deliveredTime = formatScanTime(tracking?.delivered_at);
+  const deliveredTime = formatScanTime(carrierStamp(tracking?.delivered_at, tracking?.carrier));
   const where = deliveredWhere(tracking?.delivered_message);
   const isDelivered = tracking?.status === 'delivered';
   // 2026-11-19: undefined until supabase/order-tracking-expected-date-2026-11.sql runs.

@@ -202,9 +202,9 @@ export default async function SilverServicesPage({ params }: Props) {
                     ? 'El precio spot establece la línea de base del mercado en vivo para la plata. Para plata esterlina, monedas y lingotes, confirmamos el peso y la pureza, luego explicamos una oferta directa.'
                     : 'Spot price gives us the live market baseline for silver. For sterling, coins, and bullion, we confirm weight and purity first, then use the current market to explain a straightforward offer.'}
                 </p>
-                <p className="mt-4 text-sm">
-                  <Link href={isEs ? '/es/spot-prices' : '/spot-prices'} className="font-semibold text-[#735c00] underline underline-offset-2">
-                    {isEs ? 'Gráficos a tamaño completo de la plata, el oro, el platino y el paladio →' : 'Full-size charts for silver, gold, platinum and palladium →'}
+                <p className="one-line-link-box mt-4 text-sm">
+                  <Link href={isEs ? '/es/spot-prices' : '/spot-prices'} className="one-line-link font-semibold text-[#735c00] underline underline-offset-2">
+                    {isEs ? 'Gráficos completos: plata, oro, platino y paladio\u00a0→' : 'Full-size charts for silver, gold, platinum and palladium\u00a0→'}
                   </Link>
                 </p>
               </div>

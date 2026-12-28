@@ -8,6 +8,8 @@
 // and falls back to UTC ("…Z") when it does not. So the wall-clock digits are
 // read straight off the string; only a "Z" stamp is converted (to Eastern, the
 // shop's zone — a best guess, as EasyPost itself calls these "best-effort").
+// UPS is the exception (2026-12-27): its scans are local time marked "Z", so
+// they go through `carrierStamp` first or they read 4–5 hours early.
 // No Intl here on purpose: Node's Intl puts a U+202F narrow space before
 // "PM", and the project rule is never Intl for times.
 
@@ -139,6 +141,23 @@ function wallClockParts(year: number, month: number, day: number, hour: number, 
     date: `${weekday}, ${MONTHS[month - 1]} ${day}`,
     time: `${h12}:${String(minute).padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`,
   };
+}
+
+/**
+ * A scan stamp made truthful for its carrier. UPS gives local time with a false
+ * "Z" (proved 2026-12-16: stamped 12:05Z, our delivered email left 12:25 PM
+ * Eastern), so the "Z" becomes the Eastern offset: the clock reads as UPS wrote
+ * it, and the instant is right in the East and at most a few hours early out
+ * West. USPS stamps are true UTC and stay as they are. Safe to apply twice.
+ */
+export function carrierStamp(raw: string | null | undefined, carrier: string | null | undefined): string | null {
+  const value = String(raw ?? '').trim();
+  if (!value) return null;
+  const local = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)Z?$/.exec(value);
+  if (!local || easyPostCarrier(carrier) !== 'UPS') return value;
+  const wallMs = Date.parse(`${local[1]}Z`);
+  if (Number.isNaN(wallMs)) return value;
+  return `${local[1]}-0${-easternOffsetHours(wallMs + 5 * 3600_000)}:00`;
 }
 
 /** Date + time of a scan in the scan's own local time (see the header note). Null if unreadable. */

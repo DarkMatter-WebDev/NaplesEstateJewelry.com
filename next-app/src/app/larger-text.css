@@ -136,6 +136,16 @@
       }
       .product-sticky-bar-photo { display: none; }
     }
+    /* A long button label that stays on one line by shrinking a little (owner,
+       2026-12-27). Its parent carries `one-line-link-box`; --label-em is the
+       width of the words, --label-icon the icon and its gap. */
+    @media (min-width: 360px) {
+      &:not([data-big-text]) .one-line-button {
+        padding-inline: 0.9rem;
+        white-space: nowrap;
+        font-size: min(1.03rem, calc((100cqw - 1.9rem - var(--label-icon, 0rem)) / var(--label-em, 16)));
+      }
+    }
     @media (max-width: 374.98px) {
       .product-sticky-bar-photo { display: none; }
     }
@@ -345,7 +355,7 @@
       footer { --text-sm: 0.9375rem; }
     }
     /* A short label that needs a second line splits evenly, never one word alone. */
-    .uppercase, .form-label, .leading-snug, .font-semibold, .testimonial-card figcaption { text-wrap: balance; }
+    .uppercase, .form-label, .leading-snug, .font-semibold, .testimonial-card figcaption { text-wrap-style: balance; } /* ⛔ never `text-wrap: balance` here: it also cancels whitespace-nowrap (2026-12-27) */
 
     /* Price tables: figures and their names stay on one line. */
     table { --text-sm: 0.9375rem; }
@@ -394,7 +404,7 @@
     .shop-year-era-full, .shop-year-era-short { font-size: 0.75rem; letter-spacing: 0.05em; }
     .shop-year-tick-label { font-size: 0.8125rem; }
     /* Two-word choices that must stay on one line in a narrow box. */
-    .modern-sidebar-gender-button { font-size: 0.78125rem; letter-spacing: 0.03em; }
+    .modern-sidebar-gender-button { font-size: 0.78125rem; letter-spacing: 0.01em; padding-inline: 0.2rem; white-space: nowrap; }
     /* Read by inline styles: `var(--larger-…, <size before>)`. */
     --larger-filter-label: 0.84375rem;
     --larger-spot-label: 0.71875rem;

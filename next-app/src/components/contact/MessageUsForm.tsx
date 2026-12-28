@@ -1,5 +1,6 @@
 'use client';
 
+import ClickOrTap from '@/components/ClickOrTap';
 import { useRef, useState } from 'react';
 import FormPrivacyNotice from '@/components/legal/FormPrivacyNotice';
 import { LocationField, PreferredContactField } from '@/components/contact/InquiryPreferenceFields';
@@ -313,7 +314,7 @@ export default function MessageUsForm({ locale, storeHours }: Props) {
                   onChange={(e) => setPhotoCount(e.target.files?.length ?? 0)}
                 />
                 <span className="text-sm font-bold" style={{ color: 'var(--color-primary)' }}>
-                  {isEs ? 'Toca para añadir fotos' : 'Tap to add photos'}
+                  <ClickOrTap click={isEs ? 'Haga clic para añadir fotos' : 'Click to add photos'} tap={isEs ? 'Toca para añadir fotos' : 'Tap to add photos'} />
                 </span>
                 <span className="text-xs mt-1" style={{ color: 'var(--color-on-surface-variant)' }}>
                   {isEs ? 'Opcional — adjunte imágenes de su artículo' : 'Optional — attach images of your item'}

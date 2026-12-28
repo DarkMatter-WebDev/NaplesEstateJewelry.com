@@ -258,6 +258,9 @@ export type CheckoutContext = {
   country: string | null;
   region: string | null;
   city: string | null;
+  /** "iPhone · Safari" (lib/bank-check.ts) and the browser's own text it came from (2026-12-27). */
+  device?: string | null;
+  userAgent?: string | null;
   /** Turnstile: 'passed' | 'failed' | 'missing' | 'off' */
   botCheck?: string | null;
 };
@@ -352,7 +355,7 @@ export function scoreRisk(input: RiskInput, settings: Pick<PaymentReviewSettings
     const shift = (c.threeDS.liabilityShift ?? '').toUpperCase();
     const auth = (c.threeDS.authentication ?? '').toUpperCase();
     if (shift === 'POSSIBLE' || shift === 'YES') {
-      ok('three_ds', "Card's bank verified the buyer (3-D Secure)", `Liability shift ${shift}`);
+      ok('three_ds', auth === 'A' ? "Card's bank was asked but did not confirm the buyer (3-D Secure)" : "Card's bank verified the buyer (3-D Secure)", `Liability shift ${shift}`);
     } else if (auth === 'U' || auth === 'A' || shift === 'UNKNOWN') {
       add('three_ds_inconclusive', 2, "Card's bank security check (3-D Secure) did not finish",
         `Enrollment ${c.threeDS.enrollment ?? '—'} · authentication ${auth || '—'} · liability shift ${shift || '—'}`);

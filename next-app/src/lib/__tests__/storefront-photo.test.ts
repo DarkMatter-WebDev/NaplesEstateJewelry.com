@@ -70,6 +70,13 @@ describe('storefront photo surfaces', () => {
     expect(component).not.toContain('<figcaption');
   });
 
+  it('the map starts loading well before it is reached, but only after the page itself has loaded', () => {
+    const map = read('src', 'components', 'ShowroomMap.tsx');
+    expect(map).toContain("const LOAD_AHEAD = '2000px 0px';");
+    expect(map).toContain("loading={near ? 'eager' : 'lazy'}");
+    expect(map).toContain("window.addEventListener('load', start, { once: true })");
+  });
+
   it('has no square frame (it cuts the neighbours off) and the strip keeps the ground floor', () => {
     const component = read('src', 'components', 'StorefrontPhoto.tsx');
     expect(component).toContain("aspect?: '4:3' | '2:1';");

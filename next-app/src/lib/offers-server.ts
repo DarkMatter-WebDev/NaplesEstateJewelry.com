@@ -41,7 +41,8 @@ import { normalizePersonName } from '@/lib/person-name';
 import { normalizePhoneNumber } from '@/lib/phone';
 import { validateUsShippingAddress } from '@/lib/us-address';
 import { savedBillingFromRequest } from '@/lib/order-billing';
-import { extractPaymentChecks } from '@/lib/payment-review';
+import { extractPaymentChecks, type CheckoutContext, type PaymentChecks } from '@/lib/payment-review';
+import { heldPaymentChecks, loadPaymentReviewSettings, saveCheckoutContext } from '@/lib/payment-review-server';
 import { getSiteUrl } from '@/lib/order-email-branding';
 import { ownerNotificationRecipient } from '@/lib/order-owner-notification';
 import { buildAvailabilityBuyerEmail, buildLinkCancelledEmail, buildOfferBuyerEmail, buildOwnerAvailabilityEmail, buildOwnerOfferEmail } from '@/lib/offer-emails';
@@ -386,7 +387,28 @@ export type CreateOfferInput = {
   /** The card's billing address and how the buyer pays (2026-12-27, lib/order-billing.ts). */
   billing?: unknown;
   paymentMethod?: unknown;
+  /** IP, approximate place and device (2026-12-27). */
+  context?: CheckoutContext | null;
 };
+
+/**
+ * The card check and the device, written and read on their own like the billing
+ * address below, so offers keep working before supabase/offer-bank-check-2026-12.sql.
+ */
+async function saveOfferBankCheck(service: SupabaseClient, offerId: string, patch: { payment_checks?: PaymentChecks; checkout_context?: CheckoutContext }): Promise<void> {
+  const { error } = await service.from('product_offers').update(patch).eq('id', offerId);
+  if (error) console.error('Offer bank check not saved:', error.message);
+}
+
+type OfferBankCheck = { payment_checks: PaymentChecks | null; checkout_context: CheckoutContext | null };
+
+/** By offer id; null before the SQL runs. */
+async function loadOfferBankChecks(service: SupabaseClient, offerIds: string[]): Promise<Map<string, OfferBankCheck> | null> {
+  if (offerIds.length === 0) return new Map();
+  const { data, error } = await service.from('product_offers').select('id, payment_checks, checkout_context').in('id', offerIds);
+  if (error) return null;
+  return new Map((data ?? []).map((row) => [String(row.id), row as unknown as OfferBankCheck]));
+}
 
 /**
  * The billing address waits on the offer until it is accepted. Written and read
@@ -564,10 +586,14 @@ export async function createOffer(
     shippingAddress,
     isGift: false,
   }));
+  if (input.context) await saveOfferBankCheck(service, offerId, { checkout_context: input.context });
+  // Card offers ask the card's bank too, under the same setting as checkout (2026-12-27).
+  const scaAlways = input.paymentMethod === 'card' && (await loadPaymentReviewSettings(service)).scaAlways;
 
   try {
     const paypalOrder = await createPayPalOrder({
       intent: 'AUTHORIZE',
+      scaAlways,
       currency: 'USD',
       subtotal: draft.subtotal,
       tax: draft.tax,
@@ -853,6 +879,12 @@ export async function authorizeOffer(
   }
 
   const openOffer = normalizeOfferRow(opened as unknown as Record<string, unknown>);
+  // For "Bank verified" on Admin → Offers. Best effort: the hold is already made.
+  try {
+    await saveOfferBankCheck(service, openOffer.id, { payment_checks: await heldPaymentChecks(authorization.raw, paypalOrderId) });
+  } catch (error) {
+    console.error('Offer card checks not read:', error);
+  }
   // A counter-back is now held: the counter it answers stops (its Buy-now link
   // no longer works — the buyer chose to counter instead).
   const thread = await loadThreadInfo(service, [openOffer.id]).catch(() => null);
@@ -1429,6 +1461,9 @@ export async function acceptOffer(
     paypal_capture_id: capture.captureId,
     payment_response: capture.raw as object,
   }).eq('id', orderId);
+  // Where and on what the buyer paid moves to the order with the offer.
+  const context = (await loadOfferBankChecks(service, [offer.id]))?.get(offer.id)?.checkout_context;
+  if (context) await saveCheckoutContext(service, orderId, context);
   // AVS / CVV for the order page. Best effort: the money is already in.
   if (offer.paypal_order_id) {
     try {
@@ -1707,6 +1742,9 @@ export type AdminOfferView = OfferRow & {
   thread: OfferThreadStep[] | null;
   /** On a counter-back: the owner's last counter (the next one must be below it). */
   last_counter: number | null;
+  /** The card check and the device (2026-12-27); absent before the SQL. */
+  payment_checks?: PaymentChecks | null;
+  device?: string | null;
 };
 
 // Only for the "Item details" dropdown: what the checkout columns leave out.
@@ -1772,6 +1810,7 @@ export async function listOffersForAdmin(service: SupabaseClient, filter: OfferF
   }
   // The back-and-forth (2026-11-29) — nothing before the SQL, and nothing for first offers.
   const threadInfo = await loadThreadInfo(service, offers.map((offer) => offer.id)).catch(() => null);
+  const bankChecks = await loadOfferBankChecks(service, offers.map((offer) => offer.id));
   const ancestorsById = new Map<string, OfferThreadLink[]>();
   if (threadInfo) {
     await Promise.all(offers.map(async (offer) => {
@@ -1795,6 +1834,8 @@ export async function listOffersForAdmin(service: SupabaseClient, filter: OfferF
       round: threadInfo?.get(offer.id)?.round ?? 1,
       thread: offerThreadSteps(ancestors, offer),
       last_counter: ancestors.at(-1)?.counterAmount ?? null,
+      // Absent before the SQL: the page then shows no "Bank verified" box.
+      ...(bankChecks ? { payment_checks: bankChecks.get(offer.id)?.payment_checks ?? null, device: bankChecks.get(offer.id)?.checkout_context?.device ?? null } : {}),
     };
   });
 }

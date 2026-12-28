@@ -20,6 +20,7 @@ import { ADDRESS } from '@/lib/business-location';
 import {
   compactTrackingNumber,
   deliveredWhere,
+  carrierStamp,
   easternDayKey,
   easyPostCarrier,
   type ExpectedDateSource,
@@ -209,7 +210,9 @@ export async function applyTrackerUpdate(service: SupabaseClient, tracker: EasyP
   const row = rowData as OrderTrackingRow | null;
   if (!row) return { ok: false, reason: 'No order uses this tracker.' };
 
-  const details = Array.isArray(tracker.tracking_details) ? tracker.tracking_details : [];
+  const carrier = tracker.carrier || row.carrier;
+  const details = (Array.isArray(tracker.tracking_details) ? tracker.tracking_details : [])
+    .map((detail) => ({ ...detail, datetime: carrierStamp(detail.datetime, carrier) }));
   const latest = latestDetail(details);
   const outForDelivery = latestDetail(details, 'out_for_delivery');
   const delivered = latestDetail(details, 'delivered');

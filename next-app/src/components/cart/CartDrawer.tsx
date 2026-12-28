@@ -176,7 +176,7 @@ export default function CartDrawer({ locale }: { locale: string }) {
       )}
 
       <div
-        className="fixed right-0 top-0 bottom-0 z-50 flex w-full max-w-[min(28rem,100vw)] flex-col shadow-2xl transition-transform duration-300"
+        className={`fixed right-0 top-0 bottom-0 z-50 flex w-full max-w-[min(28rem,100vw)] flex-col transition-[transform,box-shadow] duration-300 ${drawerOpen ? 'shadow-2xl' : 'shadow-none'}`}
         style={{
           background: 'linear-gradient(180deg, rgba(255,255,255,0.98) 0%, rgba(255,253,248,0.98) 100%)',
           borderLeft: `1px solid ${BORDER}`,

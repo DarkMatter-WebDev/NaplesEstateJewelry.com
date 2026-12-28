@@ -394,7 +394,7 @@ export default function CheckoutTaxExempt({
           </span>
         ) : (
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="gold-button text-xs" onClick={() => photoRef.current?.click()}>{isEs ? 'Tomar foto' : 'Take photo'}</button>
+            <button type="button" className="gold-button on-touch text-xs" onClick={() => photoRef.current?.click()}>{isEs ? 'Tomar foto' : 'Take photo'}</button>
             <button type="button" className={smallButton} onClick={() => fileRef.current?.click()}>{isEs ? 'Subir foto / PDF' : 'Upload photo / PDF'}</button>
           </div>
         )}

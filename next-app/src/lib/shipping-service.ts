@@ -11,6 +11,7 @@
 // went live (2026-07-30). Older or hand-typed fees fall through to an honest
 // "check the receipt" line rather than a guess.
 import { CUSTOMER_LABEL_TEXT } from '@/lib/in-store-sale';
+import { easyPostCarrier, formatTrackingNumber } from '@/lib/shipment-tracking';
 import {
   EXPRESS_SHIPPING_TIERS,
   REGISTERED_MAIL_MIN_SUBTOTAL,
@@ -27,6 +28,32 @@ export type ShippingService = {
   /** What to buy at the counter; null for pickup. */
   detail: string | null;
 };
+
+/**
+ * How an order really went, once it has shipped with a carrier saved (owner,
+ * 2026-12-27, carrier mockup 1): "Shipped by UPS", whatever service the buyer
+ * chose. Null before that — the packing instructions still matter then.
+ */
+export function shippedBy(order: {
+  shipping_method: string | null | undefined;
+  fulfillment_status: string | null | undefined;
+  shipping_carrier?: string | null;
+  tracking_number?: string | null;
+}): { carrier: string; tracking: string | null } | null {
+  const carrier = order.shipping_carrier?.trim();
+  if (order.shipping_method !== 'shipping' || order.fulfillment_status !== 'shipped' || !carrier) return null;
+  return { carrier, tracking: order.tracking_number?.trim() ? formatTrackingNumber(order.tracking_number) : null };
+}
+
+/** The buyer's own choice at checkout, or null when they made none (in-store, typed fee, their own label). */
+export function buyerChose(service: ShippingService): string | null {
+  return service.kind === 'unknown' || service.kind === 'customer_label' ? null : service.label;
+}
+
+/** Could this carrier entry be Registered Mail? "USPS" alone could; UPS or "USPS Priority Express" could not. */
+export function mayBeRegisteredMail(carrier: string): boolean {
+  return easyPostCarrier(carrier) === 'USPS' && !/priority|express|ground|first/i.test(carrier);
+}
 
 function tierFeeAt(tiers: readonly ShippingTier[], subtotal: number): number | null {
   const tier = tiers.find((t) => subtotal >= t.min && (t.max === null || subtotal < t.max));

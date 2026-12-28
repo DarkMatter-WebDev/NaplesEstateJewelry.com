@@ -1,6 +1,7 @@
 import 'server-only';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { carrierStamp } from '@/lib/shipment-tracking';
 import { addressOneLine, BUSINESS_NAME } from '@/lib/business-location';
 import { logOrderEmail } from '@/lib/email-copies';
 import {
@@ -228,7 +229,7 @@ async function loadOrderStates(client: SupabaseClient, orders: OrderSource[]): P
   const ids = orders.map((order) => order.id);
   const [pickups, tracking] = await Promise.all([
     selectIn<{ order_id: string; picked_up_at: string | null }>(client, 'order_pickups', 'order_id, picked_up_at', 'order_id', ids).catch(() => []),
-    selectIn<{ order_id: string; created_at: string | null; delivered_at: string | null }>(client, 'order_tracking', 'order_id, created_at, delivered_at', 'order_id', ids).catch(() => []),
+    selectIn<{ order_id: string; created_at: string | null; delivered_at: string | null; carrier: string | null }>(client, 'order_tracking', 'order_id, created_at, delivered_at, carrier', 'order_id', ids).catch(() => []),
   ]);
   const pickupBy = new Map<string, string | null>();
   for (const row of pickups) {
@@ -248,7 +249,7 @@ async function loadOrderStates(client: SupabaseClient, orders: OrderSource[]): P
         createdAt: order.created_at,
         pickedUpAt: pickupBy.get(order.id) ?? null,
         trackingCreatedAt: trackingBy.get(order.id)?.created_at ?? null,
-        deliveredAt: trackingBy.get(order.id)?.delivered_at ?? null,
+        deliveredAt: carrierStamp(trackingBy.get(order.id)?.delivered_at, trackingBy.get(order.id)?.carrier),
       } satisfies BuyerOrderState,
     ]),
   );

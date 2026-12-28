@@ -120,6 +120,10 @@ hold — they are never charged.
 - PayPal guarantees an authorization's funds for 3 days; the 72-hour window keeps
   every Accept inside it. An offer past its deadline cannot be accepted.
 
+## Bank check on card offers (2026-12-27)
+
+Card offers ask the card's bank under the same setting as checkout (Admin → payment security, "Always"). If the bank refuses, no hold is made. The answer and the device are kept on the offer (`payment_checks`, `checkout_context`; SQL `supabase/offer-bank-check-2026-12.sql`), shown as "Bank verified" on Admin → Offers, and carried to the order on accept. Before the SQL runs the box is simply missing.
+
 ## The 15-minute sweep
 
 pg_cron `nej-offers-sweep` → `POST /api/admin/offers/sweep` with

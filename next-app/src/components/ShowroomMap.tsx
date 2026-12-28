@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { addressOneLine, BUSINESS_NAME, mapsEmbedUrl } from '@/lib/business-location';
 
 /**
@@ -22,6 +22,13 @@ const DEFAULT_ZOOM = 17;
  * fire three loads for three quick taps and show two of them as flicker.
  */
 const APPLY_DELAY_MS = 300;
+
+/**
+ * How far ahead of the screen the map starts loading (owner, 2026-12-27: it was
+ * still blank on arrival on an iPhone). About two and a half phone screens: Safari's own
+ * lazy loading only starts when the frame is nearly in view.
+ */
+const LOAD_AHEAD = '2000px 0px';
 
 interface Props {
   locale?: string;
@@ -73,7 +80,8 @@ interface Props {
  *    performance item on this site (see TASKS), and Google's embed pulls a
  *    substantial third-party payload. Lazy keeps all of it below the fold and
  *    out of the critical path. Do not remove it to "make the map appear
- *    sooner".
+ *    sooner": the early start is `LOAD_AHEAD`, which waits until the page
+ *    itself has finished loading.
  * 3. **It is a third party.** Google receives the visitor's IP and may set
  *    cookies once the frame loads, which is why `/privacy` names Google Maps
  *    under Service Providers. If this component is removed sitewide, remove
@@ -106,6 +114,27 @@ export default function ShowroomMap({
     return () => window.clearTimeout(timer);
   }, [zoom, appliedZoom]);
 
+  // Turning `loading` to "eager" starts a waiting lazy frame at once, without a
+  // reload. Without this (or without script) the browser's own lazy load remains.
+  const frameBox = useRef<HTMLDivElement>(null);
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    const box = frameBox.current;
+    if (!box || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      setNear(true);
+      observer.disconnect();
+    }, { rootMargin: LOAD_AHEAD });
+    const start = () => observer.observe(box);
+    if (document.readyState === 'complete') start();
+    else window.addEventListener('load', start, { once: true });
+    return () => {
+      window.removeEventListener('load', start);
+      observer.disconnect();
+    };
+  }, []);
+
   const canZoomIn = zoom < MAX_ZOOM;
   const canZoomOut = zoom > MIN_ZOOM;
 
@@ -130,6 +159,7 @@ export default function ShowroomMap({
     // recognisable on arrival. The cap is on WIDTH but binds the height too, so
     // widening a surface's `maxWidth` also makes it taller — check both.
     <div
+      ref={frameBox}
       className={`relative mx-auto overflow-hidden rounded-2xl border ${className}`}
       style={{
         borderColor: 'var(--color-outline-variant)',
@@ -147,7 +177,7 @@ export default function ShowroomMap({
             ? `Mapa de ${BUSINESS_NAME} en ${addressOneLine()}`
             : `Map of ${BUSINESS_NAME} at ${addressOneLine()}`
         }
-        loading="lazy"
+        loading={near ? 'eager' : 'lazy'}
         referrerPolicy="no-referrer-when-downgrade"
         className="block h-full w-full"
         style={{ border: 0 }}

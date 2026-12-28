@@ -8,6 +8,7 @@ import { WishlistProvider } from '@/context/WishlistContext';
 import { CartProvider } from '@/context/CartContext';
 import CookieNotice from '@/components/legal/CookieNotice';
 import MobileContactBar from '@/components/cta/MobileContactBar';
+import ComputerContactLinks from '@/components/cta/ComputerContactLinks';
 import GoogleAdsTag from '@/components/ads/GoogleAdsTag';
 import CustomerReveal from '@/components/layout/CustomerReveal';
 import SocialBackgroundPublishProvider from '@/components/admin/SocialBackgroundPublishProvider';
@@ -29,6 +30,8 @@ import {
   SAME_AS,
 } from '@/lib/business-location';
 import { getStoreHours } from '@/lib/store-hours';
+import { hoursSegmentsCompact } from '@/lib/business-location';
+import { contactHoursText } from '@/lib/contact-box';
 
 interface Props {
   children: React.ReactNode;
@@ -130,7 +133,9 @@ export default async function LocaleLayout({ children, params }: Props) {
 
   setRequestLocale(locale);
   const messages = await getMessages();
-  const jsonLd = buildJsonLd(await getStoreHours());
+  const hours = await getStoreHours();
+  const jsonLd = buildJsonLd(hours);
+  const isEs = locale === 'es';
 
   return (
     <html
@@ -310,6 +315,9 @@ export default async function LocaleLayout({ children, params }: Props) {
                   rank are never edited to carry it. `usePathname` does not
                   deopt static rendering the way `useSearchParams` does. */}
               <MobileContactBar locale={locale} />
+              {/* Computers: call, text and email links open a box with the number
+                  instead of an app (2026-12-27). Renders nothing until then. */}
+              <ComputerContactLinks isEs={isEs} hours={contactHoursText(hoursSegmentsCompact(hours, isEs), isEs)} />
               <CookieNotice locale={locale} />
             </WishlistProvider>
           </CartProvider>

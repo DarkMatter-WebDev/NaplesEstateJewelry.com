@@ -1,5 +1,6 @@
 'use client';
 
+import ClickOrTap from '@/components/ClickOrTap';
 import { useRef, useState } from 'react';
 import FormPrivacyNotice from '@/components/legal/FormPrivacyNotice';
 import { LocationField, PreferredContactField } from '@/components/contact/InquiryPreferenceFields';
@@ -212,7 +213,7 @@ export default function EvalForm({ locale, submitted, variant = 'free-evaluation
                 </svg>
               </span>
               <span className="text-base font-bold block">
-                {isEs ? 'Toca para añadir fotos' : 'Tap to add photos'}
+                <ClickOrTap click={isEs ? 'Haga clic para añadir fotos' : 'Click to add photos'} tap={isEs ? 'Toca para añadir fotos' : 'Tap to add photos'} />
               </span>
               <span className="text-sm block mt-1" style={{ color: '#7a7060' }}>
                 {isEs

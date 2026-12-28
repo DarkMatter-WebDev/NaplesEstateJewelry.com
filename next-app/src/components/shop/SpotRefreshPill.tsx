@@ -116,7 +116,7 @@ export default function SpotRefreshPill({
       <button
         type="button"
         onClick={handleClick}
-        aria-label={`${ariaLabel} — ${isEs ? 'toque para actualizar' : 'tap to refresh'}`}
+        aria-label={`${ariaLabel} — ${isEs ? 'actualizar' : 'refresh'}`}
         aria-busy={isPending}
         title={savedNoteFor(spot) ?? (isEs ? 'Actualizar precio en vivo' : 'Refresh live price')}
         className="spot-refresh-hit"

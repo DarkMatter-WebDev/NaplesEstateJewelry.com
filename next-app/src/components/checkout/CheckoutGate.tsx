@@ -114,7 +114,7 @@ export default function CheckoutGate({
           </button>
           <button
             type="button"
-            onClick={() => onNavigate(`${prefix}/account/sign-up`)}
+            onClick={() => onNavigate(`${prefix}/account/sign-up?next=${encodeURIComponent(checkoutHref)}`)}
             className="outline-button justify-center"
             style={{ width: '100%' }}
           >

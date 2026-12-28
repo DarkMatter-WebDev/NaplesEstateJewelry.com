@@ -1,5 +1,6 @@
 'use client';
 
+import ClickOrTap from '@/components/ClickOrTap';
 import Image from 'next/image';
 import Link from 'next/link';
 import PieceLink from '@/components/shop/PieceLink';
@@ -49,7 +50,7 @@ export default function WishlistDrawer({ locale }: { locale: string }) {
           then measures against the document it just widened, so the overflow
           feeds itself. Plain `max-w-sm` did exactly that below ~384px. */}
       <div
-        className="fixed right-0 top-0 bottom-0 z-50 w-full max-w-[min(24rem,100vw)] flex flex-col shadow-2xl transition-transform duration-300"
+        className={`fixed right-0 top-0 bottom-0 z-50 w-full max-w-[min(24rem,100vw)] flex flex-col transition-[transform,box-shadow] duration-300 ${drawerOpen ? 'shadow-2xl' : 'shadow-none'}`}
         style={{
           background: 'var(--color-background)',
           borderLeft: `1px solid ${BORDER}`,
@@ -98,9 +99,8 @@ export default function WishlistDrawer({ locale }: { locale: string }) {
                 {isEs ? 'No hay artículos guardados.' : 'No saved items yet.'}
               </p>
               <p className="text-xs" style={{ color: 'var(--color-on-surface-variant)' }}>
-                {isEs
-                  ? 'Toca el ♡ en cualquier pieza para guardarla aquí.'
-                  : 'Tap ♡ on any piece to save it here.'}
+                <ClickOrTap click={isEs ? 'Haga clic en el ♡ de' : 'Click ♡ on'} tap={isEs ? 'Toca el ♡ en' : 'Tap ♡ on'} />{' '}
+                {isEs ? 'cualquier pieza para guardarla aquí.' : 'any piece to save it here.'}
               </p>
             </div>
           ) : (

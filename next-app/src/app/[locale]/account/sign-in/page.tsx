@@ -6,6 +6,7 @@ import { startRouteProgress } from '@/components/layout/RouteProgressBar';
 import Link from 'next/link';
 import SiteHeader from '@/components/layout/SiteHeader';
 import { createClient } from '@/lib/supabase/client';
+import { safeNextPath } from '@/lib/account-orders';
 import { AppIcon } from '@/components/AppIcon';
 import PasswordInput from '@/components/account/PasswordInput';
 import TurnstileWidget, { turnstileEnabled, type TurnstileHandle } from '@/components/account/TurnstileWidget';
@@ -57,10 +58,14 @@ export default function SignInPage() {
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const captchaRef = useRef<TurnstileHandle>(null);
 
+  const [signUpHref, setSignUpHref] = useState(`${prefix}/account/sign-up`);
+
   useEffect(() => {
-    const p = new URLSearchParams(window.location.search).get('next');
-    if (p && p.startsWith('/') && !p.startsWith('//')) nextUrlRef.current = p;
-  }, []);
+    const p = safeNextPath(new URLSearchParams(window.location.search).get('next'));
+    nextUrlRef.current = p;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (p) setSignUpHref(`${prefix}/account/sign-up?next=${encodeURIComponent(p)}`);
+  }, [prefix]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -160,7 +165,7 @@ export default function SignInPage() {
 
           <p className="mt-7 text-sm text-center" style={{ color: 'var(--color-on-surface-variant)' }}>
             {isEs ? '¿No tiene una cuenta? ' : "Don't have an account? "}
-            <Link href={`${prefix}/account/sign-up`}
+            <Link href={signUpHref}
               className="hover-underline-grow font-bold"
               style={{ color: 'var(--color-primary)' }}>
               {isEs ? 'Cree una' : 'Create one'}

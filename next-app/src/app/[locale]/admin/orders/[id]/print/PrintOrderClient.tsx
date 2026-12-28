@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import type { Order, OrderItem } from '@/types/sales';
 import { formatCurrency, formatOrderDate, formatPublicPurity, orderStatusLabel } from '@/types/sales';
 import { formatProductItemYear } from '@/types/product';
-import { describeShippingService } from '@/lib/shipping-service';
+import { buyerChose, describeShippingService, shippedBy } from '@/lib/shipping-service';
 import { CUSTOMER_LABEL_TEXT } from '@/lib/in-store-sale';
 import { describeOrderShippingService } from '@/lib/checkout-shipping';
 import { itemTitleIn, metalIn, orderDateTimeLine, orderStatusLabelEs, paymentMethodLabelIn, type OrderLanguage } from '@/lib/order-language';
@@ -70,6 +70,7 @@ export default function PrintOrderClient({
     : es
       ? describeOrderShippingService(String(order.shipping_method ?? ''), Number(order.subtotal), Number(order.shipping_fee), true)
       : service.label;
+  const shipped = shippedBy(order);
   const dateLine = (iso: string) => (es ? orderDateTimeLine(iso, 'es') : formatOrderDate(iso));
 
   useEffect(() => {
@@ -123,8 +124,17 @@ export default function PrintOrderClient({
               {es ? 'Forma de pago' : 'Method'}: {paymentMethodLabelIn(order.payment_method, language)}<br />
               {/* Spanish: the stored reference is the shop's English note ("In store · Check"); Forma de pago above already says it. */}
               {!(es && /^(In store|Invoice) · /.test(order.payment_reference ?? '')) && <>{es ? 'Referencia' : 'Reference'}: {order.payment_reference || '-'}<br /></>}
-              {es ? 'Envío' : 'Shipping'}: {shippingLabel}
-              {!es && service.detail ? <><br /><span style={{ fontSize: '0.85em' }}>{service.detail}</span></> : null}
+              {shipped ? (
+                <>
+                  {es ? 'Enviado por' : 'Shipped by'} <strong>{shipped.carrier}</strong>{shipped.tracking ? ` · ${shipped.tracking}` : ''}
+                  {buyerChose(service) ? <><br />{es ? 'El cliente eligió' : 'Buyer chose'}: {shippingLabel}</> : null}
+                </>
+              ) : (
+                <>
+                  {es ? 'Envío' : 'Shipping'}: {shippingLabel}
+                  {!es && service.detail ? <><br /><span style={{ fontSize: '0.85em' }}>{service.detail}</span></> : null}
+                </>
+              )}
             </p>
           </InfoBlock>
           {shippingAddress.length > 0 && (

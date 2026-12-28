@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import type { Metadata } from 'next';
 import { pageMetadata } from '@/lib/seo';
 import Image from 'next/image';
@@ -13,6 +14,7 @@ import ShowroomAddress from '@/components/ShowroomAddress';
 import { hoursSegmentsCompact, mapsUrl, phoneHoursLabel } from '@/lib/business-location';
 import { getStoreHours } from '@/lib/store-hours';
 import { SERVICE_AREAS } from '@/lib/service-areas';
+import Link from 'next/link';
 import TextUsLink from '@/components/cta/TextUsLink';
 import { GOOGLE_REVIEWS_URL, TESTIMONIALS } from '@/lib/testimonials';
 import { freeEvaluationReviewsLabel } from '@/lib/google-reviews';
@@ -83,20 +85,20 @@ export default async function FreeEvaluationPage({ params }: Props) {
   // see DECISIONS, "Illustrated clay marks are images; UI icons stay Lucide".
   const categories = isEs
     ? [
-        { mark: 'chain' as ClayMarkName, label: 'Oro y Cadenas' },
-        { mark: 'signet-ring' as ClayMarkName, label: 'Diamantes y Anillos' },
-        { mark: 'watch' as ClayMarkName, label: 'Relojes' },
-        { mark: 'sterling-flatware' as ClayMarkName, label: 'Plata Esterlina' },
-        { mark: 'coins' as ClayMarkName, label: 'Monedas y Lingotes' },
-        { mark: 'heirloom' as ClayMarkName, label: 'Antigüedades y Reliquias' },
+        { mark: 'chain' as ClayMarkName, href: '/gold-services', label: 'Oro y Cadenas' },
+        { mark: 'signet-ring' as ClayMarkName, href: '/diamond-buyers', label: 'Diamantes y Anillos' },
+        { mark: 'watch' as ClayMarkName, href: '/watch-buyers', label: 'Relojes' },
+        { mark: 'sterling-flatware' as ClayMarkName, href: '/silver-services', label: 'Plata Esterlina' },
+        { mark: 'coins' as ClayMarkName, href: '/bullion', label: 'Monedas y Lingotes' },
+        { mark: 'heirloom' as ClayMarkName, href: '/estate-services', label: 'Antigüedades y Reliquias' },
       ]
     : [
-        { mark: 'chain' as ClayMarkName, label: 'Gold & Chains' },
-        { mark: 'signet-ring' as ClayMarkName, label: 'Diamonds & Rings' },
-        { mark: 'watch' as ClayMarkName, label: 'Watches' },
-        { mark: 'sterling-flatware' as ClayMarkName, label: 'Sterling Silver' },
-        { mark: 'coins' as ClayMarkName, label: 'Coins & Bullion' },
-        { mark: 'heirloom' as ClayMarkName, label: 'Antiques & Heirlooms' },
+        { mark: 'chain' as ClayMarkName, href: '/gold-services', label: 'Gold & Chains' },
+        { mark: 'signet-ring' as ClayMarkName, href: '/diamond-buyers', label: 'Diamonds & Rings' },
+        { mark: 'watch' as ClayMarkName, href: '/watch-buyers', label: 'Watches' },
+        { mark: 'sterling-flatware' as ClayMarkName, href: '/silver-services', label: 'Sterling Silver' },
+        { mark: 'coins' as ClayMarkName, href: '/bullion', label: 'Coins & Bullion' },
+        { mark: 'heirloom' as ClayMarkName, href: '/estate-services', label: 'Antiques & Heirlooms' },
       ];
 
   const steps = isEs
@@ -479,8 +481,8 @@ export default async function FreeEvaluationPage({ params }: Props) {
                       : 'Same free appraisal, same no-obligation offer.'}
                   </li>
                 </ul>
-                <div className="mt-auto flex flex-wrap gap-3 pt-2">
-                  <a href="tel:2394048505" className="gold-button" style={{ gap: '0.5rem' }}>
+                <div className="one-line-link-box mt-auto flex flex-wrap gap-3 pt-2">
+                  <a href="tel:2394048505" className="gold-button one-line-button" style={{ gap: '0.5rem', '--label-em': isEs ? 18 : 16.4, '--label-icon': '1.55rem' } as CSSProperties}>
                     <AppIcon name="call" className="text-[1rem]" />
                     {isEs ? 'Llame para una Visita a Domicilio' : 'Call to Schedule a Home Visit'}
                   </a>
@@ -527,9 +529,9 @@ export default async function FreeEvaluationPage({ params }: Props) {
                 its own label rather than the row below. */}
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-10 sm:gap-x-8 sm:gap-y-12 max-w-4xl mx-auto">
               {categories.map((cat) => (
-                <a
+                <Link
                   key={cat.label}
-                  href="tel:2394048505"
+                  href={`${isEs ? '/es' : ''}${cat.href}`}
                   className="fe-icon-tile"
                 >
                   {/* Deliberately oversized — responsive sizing and the hover
@@ -538,7 +540,7 @@ export default async function FreeEvaluationPage({ params }: Props) {
                   <span className="text-sm font-bold leading-tight" style={{ fontFamily: 'var(--font-label)' }}>
                     {cat.label}
                   </span>
-                </a>
+                </Link>
               ))}
             </div>
           </div>

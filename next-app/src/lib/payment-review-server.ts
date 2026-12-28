@@ -35,6 +35,7 @@ import { getSiteUrl } from '@/lib/order-email-branding';
 import { ownerNotificationRecipient } from '@/lib/order-owner-notification';
 import { logOrderEmail } from '@/lib/email-copies';
 import { loadOrderLanguage } from '@/lib/order-language-server';
+import { deviceLabel } from '@/lib/bank-check';
 import { getClientIp } from '@/lib/rate-limit';
 
 /**
@@ -104,14 +105,29 @@ export async function verifyCheckoutBotToken(token: unknown, ip: string): Promis
   }
 }
 
+/**
+ * The checks on a payment that was just held. The /authorize answer leaves out
+ * the card's 3-D Secure result (seen in the sandbox 2026-12-17), and may leave
+ * out the card's country; the order read-back carries both. Shared with offers.
+ */
+export async function heldPaymentChecks(authorizeResponse: unknown, paypalOrderId: string): Promise<PaymentChecks> {
+  const checks = extractPaymentChecks(authorizeResponse);
+  if (checks.source !== 'card' || (checks.threeDS && checks.cardCountry)) return checks;
+  const readBack = await getPayPalOrder(paypalOrderId).then(extractPaymentChecks).catch(() => null);
+  return readBack ? { ...checks, threeDS: checks.threeDS ?? readBack.threeDS, cardCountry: checks.cardCountry ?? readBack.cardCountry } : checks;
+}
+
 export function checkoutContextFromRequest(req: Request, botCheck: CheckoutContext['botCheck']): CheckoutContext {
   const ip = getClientIp(req);
   const geo = parseNetlifyGeo(req.headers.get('x-nf-geo'));
+  const userAgent = req.headers.get('user-agent')?.trim().slice(0, 400) || null;
   return {
     ip: ip === 'unknown' ? null : ip,
     country: geo.country ?? (req.headers.get('x-country')?.trim() || null),
     region: geo.region,
     city: geo.city,
+    device: deviceLabel(userAgent),
+    userAgent,
     botCheck,
   };
 }
@@ -531,14 +547,7 @@ export async function holdApprovedOrder(
   let risk: RiskResult = { level: 'moderate', score: 0, signals: [{ key: 'unscored', points: 0, label: 'Risk could not be scored — review by hand' }], passed: [] };
   let checks: PaymentChecks | null = null;
   try {
-    checks = extractPaymentChecks(authorization.raw);
-    // The /authorize answer leaves out the card's 3-D Secure result (seen in
-    // the sandbox 2026-12-17), and may leave out the card's country; the order
-    // read-back carries both.
-    if (checks.source === 'card' && (!checks.threeDS || !checks.cardCountry)) {
-      const readBack = await getPayPalOrder(paypalOrderId).then(extractPaymentChecks).catch(() => null);
-      if (readBack) checks = { ...checks, threeDS: checks.threeDS ?? readBack.threeDS, cardCountry: checks.cardCountry ?? readBack.cardCountry };
-    }
+    checks = await heldPaymentChecks(authorization.raw, paypalOrderId);
     const { data: row } = await service
       .from('orders')
       .select('id, order_number, total, customer_name, customer_email, customer_phone, shipping_method, shipping_address, billing_address, checkout_context')

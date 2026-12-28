@@ -479,7 +479,7 @@ describe('source guards', () => {
   it('the phone card: one column in the mockup’s order, the amount never in the photo column', () => {
     const panel = read('src', 'components', 'admin', 'OffersPanel.tsx');
     // 'details details' = the Item details dropdown (2026-10-18), empty unless opened.
-    expect(panel).toContain("'thumb title'\n              'details details'\n              'money money'\n              'clock clock'\n              'buyer buyer'\n              'actions actions';");
+    expect(panel).toContain("'thumb title'\n              'details details'\n              'money money'\n              'clock clock'\n              'buyer buyer'\n              'bank bank'\n              'actions actions';");
     expect(panel).toContain('.offer-amount { font-size: 1.5rem; font-weight: 700; white-space: nowrap;');
     expect(panel).toContain('Accept &amp; charge<span className="offer-phone-only">');
     expect(panel).toContain('const name = displayBuyerName(offer.customer_name);');

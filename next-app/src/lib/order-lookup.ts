@@ -9,7 +9,7 @@
 //
 // `toPublicOrderView` is the only thing the route returns: no internal notes,
 // no payment references, no cost data, no user id.
-import { describeShippingService } from '@/lib/shipping-service';
+import { describeShippingService, mayBeRegisteredMail, shippedBy } from '@/lib/shipping-service';
 import { normalizeUsPhone } from '@/lib/subscriber-phone';
 import { formatOrderAddress, type Order, type OrderItem } from '@/types/sales';
 
@@ -94,6 +94,7 @@ const money = (v: unknown) => {
 /** Everything a customer may see about their own order — and nothing else. */
 export function toPublicOrderView(order: Order & { order_items?: OrderItem[] | null; created_at: string }): PublicOrderView {
   const service = describeShippingService(order);
+  const shipped = shippedBy(order);
   return {
     orderNumber: order.order_number,
     placedAt: order.created_at,
@@ -101,7 +102,8 @@ export function toPublicOrderView(order: Order & { order_items?: OrderItem[] | n
     paymentStatus: order.payment_status,
     fulfillmentStatus: order.fulfillment_status,
     orderStatus: order.order_status,
-    deliveryKind: service.kind,
+    // "Registered Mail" goes once the order went another way (2026-12-27).
+    deliveryKind: service.kind === 'registered' && shipped && !mayBeRegisteredMail(shipped.carrier) ? 'priority' : service.kind,
     items: (order.order_items ?? []).map((item) => ({
       title: item.title_snapshot,
       quantity: Math.max(1, Math.floor(Number(item.quantity ?? 1))),

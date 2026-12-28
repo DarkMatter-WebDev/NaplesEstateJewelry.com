@@ -1,10 +1,12 @@
 ﻿'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import SiteHeader from '@/components/layout/SiteHeader';
 import { createClient } from '@/lib/supabase/client';
+import { safeNextPath } from '@/lib/account-orders';
+import BackToCheckoutNote from '@/components/account/BackToCheckoutNote';
 import { AppIcon } from '@/components/AppIcon';
 import PasswordInput from '@/components/account/PasswordInput';
 import TurnstileWidget, { turnstileEnabled, type TurnstileHandle } from '@/components/account/TurnstileWidget';
@@ -126,6 +128,15 @@ export default function SignUpPage() {
   const isEs = params?.locale === 'es';
   const prefix = isEs ? '/es' : '';
   const policyVersion = '2026-06-19';
+  // Where to go once the account is confirmed: checkout, for a buyer who chose
+  // "Create Account" there (owner, 2026-12-27). Read after mount, no server guess.
+  const [next, setNext] = useState<string | null>(null);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setNext(safeNextPath(new URLSearchParams(window.location.search).get('next')));
+  }, []);
+  const toCheckout = next === `${prefix}/checkout`;
+  const signInHref = `${prefix}/account/sign-in${next ? `?next=${encodeURIComponent(next)}` : ''}`;
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -178,6 +189,8 @@ export default function SignUpPage() {
       password,
       options: {
         captchaToken: captchaToken ?? undefined,
+        // The link in the email comes back here (allowed in Supabase: https://naplesestatejewelry.com/**).
+        ...(next ? { emailRedirectTo: `${window.location.origin}${next}` } : {}),
         data: {
           full_name: fullName,
           terms_accepted_at: acceptedAt,
@@ -258,9 +271,13 @@ export default function SignUpPage() {
             <p className="text-sm mb-7" style={{ color: 'var(--color-on-surface-variant)' }}>
               {isEs ? <>Enviamos un enlace de confirmación a <strong>{email}</strong>. Haga clic para activar su cuenta.</> : <>We sent a confirmation link to <strong>{email}</strong>. Click it to activate your account.</>}
             </p>
-            <Link href={`${prefix}/account/sign-in`} className="modern-auth-submit">
-              {isEs ? 'Volver a Iniciar Sesión' : 'Back to Sign In'}
-            </Link>
+            {toCheckout ? (
+              <BackToCheckoutNote isEs={isEs} checkoutHref={next ?? '/checkout'} />
+            ) : (
+              <Link href={signInHref} className="modern-auth-submit">
+                {isEs ? 'Volver a Iniciar Sesión' : 'Back to Sign In'}
+              </Link>
+            )}
           </div>
           <style>{MODERN_AUTH_STYLES}</style>
         </main>
@@ -398,7 +415,7 @@ export default function SignUpPage() {
                     {resetLoading ? (isEs ? 'Enviando enlace…' : 'Sending reset link...') : (isEs ? 'Restablecer Contraseña' : 'Reset Password')}
                   </button>
                 )}
-                <Link href={`${prefix}/account/sign-in`} className="modern-auth-alert-link">
+                <Link href={signInHref} className="modern-auth-alert-link">
                   {isEs ? 'Ir a Iniciar Sesión' : 'Go to Sign In'}
                 </Link>
               </div>
@@ -421,7 +438,7 @@ export default function SignUpPage() {
 
           <p className="mt-7 text-sm text-center" style={{ color: 'var(--color-on-surface-variant)' }}>
             {isEs ? '¿Ya tiene una cuenta? ' : 'Already have an account? '}
-            <Link href={`${prefix}/account/sign-in`}
+            <Link href={signInHref}
               className="hover-underline-grow font-bold"
               style={{ color: 'var(--color-primary)' }}>
               {isEs ? 'Inicie sesión' : 'Sign in'}

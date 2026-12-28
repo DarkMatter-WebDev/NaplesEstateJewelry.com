@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import type { Metadata } from 'next';
 import { pageMetadata } from '@/lib/seo';
 import Image from 'next/image';
@@ -241,8 +242,8 @@ export default async function BullionPage({ params }: Props) {
             </div>
             {/* 2026-12-02: the ONE owner-approved addition (Mockup 3, question
                 5) — a link to the coins page. Title, H1 and copy unchanged. */}
-            <p className="mt-6 text-center text-sm">
-              <Link href={isEs ? '/es/gold-silver-coins' : '/gold-silver-coins'} className="font-semibold text-[#735c00] underline underline-offset-2 hover:text-[#1a1c1c] transition-colors">
+            <p className="one-line-link-box mt-6 text-center text-sm">
+              <Link href={isEs ? '/es/gold-silver-coins' : '/gold-silver-coins'} style={isEs ? undefined : ({ '--link-em': 24.6 } as CSSProperties)} className={`${isEs ? '' : 'one-line-link '}font-semibold text-[#735c00] underline underline-offset-2 hover:text-[#1a1c1c] transition-colors`}>
                 {isEs ? '¿Vende monedas? Vea qué monedas de oro y plata compramos →' : 'Selling coins? See which gold & silver coins we buy →'}
               </Link>
             </p>

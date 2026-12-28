@@ -1590,7 +1590,8 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
         }
         .modern-sidebar-gender-grid {
           display: grid;
-          grid-template-columns: repeat(2, minmax(0, 1fr));
+          /* Each button as wide as its words need, so both stay on one line. */
+          grid-template-columns: auto auto;
           gap: 0.55rem;
         }
         .modern-sidebar-gender-button {

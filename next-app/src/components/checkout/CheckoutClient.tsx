@@ -174,7 +174,15 @@ export default function CheckoutClient({ locale, paypalClientId, pickupHoursLine
   // visitors who aren't already signed in.
   const [isGuest, setIsGuest] = useState(false);
   useEffect(() => {
-    createClient().auth.getUser().then(({ data }) => setIsGuest(!data.user)).catch(() => {});
+    createClient().auth.getUser().then(({ data }) => {
+      setIsGuest(!data.user);
+      // Back from the confirmation email: the sign-in code is spent, drop it from the address.
+      const url = new URL(window.location.href);
+      if (url.searchParams.has('code')) {
+        url.searchParams.delete('code');
+        window.history.replaceState(window.history.state, '', url);
+      }
+    }).catch(() => {});
   }, []);
 
   // Entry sign-in/guest gate, for buyers who reach this page WITHOUT passing

@@ -25,7 +25,10 @@ import { MEASUREMENT_CHIP_STYLE, NEUTRAL_CHIP_STYLE, getPurityChipStyle } from '
 import type { Product } from '@/types/product';
 import { formatCheckoutCurrency } from '@/lib/checkout-pricing';
 import { AVAILABILITY_LINK_HOURS_DEFAULT, COUNTER_LINK_HOURS_DEFAULT, formatLinkHours } from '@/lib/link-hours';
+import { bankCheck } from '@/lib/bank-check';
+import type { PaymentChecks } from '@/lib/payment-review';
 import AdminModal from '@/components/admin/AdminModal';
+import BankCheckBox, { BankCheckWarning } from '@/components/admin/BankCheckBox';
 import LinkHoursPicker from '@/components/admin/LinkHoursPicker';
 import { AppIcon } from '@/components/AppIcon';
 
@@ -92,6 +95,9 @@ type AdminOffer = {
   last_counter?: number | null;
   /** 'counter_cancelled' on a link the owner cancelled (2026-11-29). */
   notified_status?: string | null;
+  /** What PayPal reported about the card, and the device (2026-12-27). Absent before the SQL. */
+  payment_checks?: PaymentChecks | null;
+  device?: string | null;
 };
 
 type PanelKind = 'accept' | 'counter' | 'decline' | 'available' | 'unavailable' | 'deadline';
@@ -455,6 +461,7 @@ export default function OffersPanel({ adminBasePath }: { adminBasePath: string }
             const detailsOpen = openDetails.has(offer.id);
             const clockTone = open ? (urgent ? 'urgent' : 'open') : countered ? 'countered' : 'closed';
             const availability = offer.kind === 'availability';
+            const bank = open && !availability && offer.payment_checks !== undefined ? bankCheck(offer.payment_checks, 'accept') : null;
             return (
               <div key={offer.id} className="offer-card border bg-white" style={{ borderColor: BORDER }} data-panel={panelOpen ? 'open' : 'closed'} data-details={detailsOpen ? 'open' : 'closed'} data-deletable={offerDeleteBlock(offer) ? 'false' : 'true'}>
                 <div className="offer-grid">
@@ -650,6 +657,10 @@ export default function OffersPanel({ adminBasePath }: { adminBasePath: string }
                     )}
                   </div>
 
+                  {bank && (
+                    <div className="offer-bank"><BankCheckBox check={bank} note={offer.device ? `Paid on ${offer.device}` : null} /></div>
+                  )}
+
                   {(open || countered || (offer.status === 'counter_expired' && offer.product_available)) && (
                     <div className="offer-actions">
                       {open && availability && (
@@ -742,6 +753,7 @@ export default function OffersPanel({ adminBasePath }: { adminBasePath: string }
                     <strong>Accept {formatCheckoutCurrency(offer.amount)} from {name}?</strong>{' '}
                     PayPal charges <strong>{formatCheckoutCurrency(offer.total)}</strong> now. The item is marked <strong>SOLD</strong>, a paid order is created and {first} gets the receipt. Any other open offer on this item is declined and released.
                     {!offer.product_available && <p className="mt-1" style={{ color: 'var(--color-error)' }}>This item is no longer marked available — accepting will close the offer instead.</p>}
+                    {bank && <BankCheckWarning check={bank} />}
                     <div className="offer-panel-buttons">
                       <button type="button" className="gold-button" disabled={busy} onClick={() => void act(offer, 'accept')}>
                         {busy ? 'Charging…' : `Yes, accept and charge ${formatCheckoutCurrency(offer.total)}`}
@@ -922,7 +934,8 @@ export default function OffersPanel({ adminBasePath }: { adminBasePath: string }
           grid-template-areas:
             'thumb title money clock actions'
             'thumb buyer money clock actions'
-            'details details details details details';
+            'details details details details details'
+            'bank bank bank bank bank';
           column-gap: 1rem;
           row-gap: 0.25rem;
           align-items: center;
@@ -932,6 +945,7 @@ export default function OffersPanel({ adminBasePath }: { adminBasePath: string }
         .offer-buyer { grid-area: buyer; align-self: start; min-width: 0; }
         .offer-money { grid-area: money; }
         .offer-clock { grid-area: clock; }
+        .offer-bank { grid-area: bank; margin-top: 0.6rem; }
         .offer-actions { grid-area: actions; display: grid; gap: 0.4rem; min-width: 150px; }
         .offer-card { position: relative; }
         .offer-trash { grid-area: actions; justify-self: end; padding-left: 0.7rem; padding-right: 0.7rem; }
@@ -1010,6 +1024,7 @@ export default function OffersPanel({ adminBasePath }: { adminBasePath: string }
               'money money'
               'clock clock'
               'buyer buyer'
+              'bank bank'
               'actions actions';
             column-gap: 0.75rem;
             row-gap: 0;
@@ -1042,6 +1057,7 @@ export default function OffersPanel({ adminBasePath }: { adminBasePath: string }
             background: #f6f4ee;
             border-left: 3px solid #d8c78f;
           }
+          .offer-bank { margin: 0 0.875rem 0.75rem; }
           .offer-actions {
             border-top: 1px solid #eee;
             padding: 0.75rem 0.875rem 0.875rem;

@@ -1,3 +1,4 @@
+import ClickOrTap from '@/components/ClickOrTap';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { pageMetadata } from '@/lib/seo';
@@ -188,8 +189,8 @@ export default async function SpotPricesPage({ params }: Props) {
             </h2>
             <p className="mb-8 mt-3 max-w-2xl text-[15px] leading-relaxed text-[#4d4635]">
               {isEs
-                ? 'Toque un rango en cualquier gráfico — de un día a cinco años. Los precios son por onza troy en dólares.'
-                : 'Tap a range on any chart — one day to five years. Prices are per troy ounce in U.S. dollars.'}
+                ? <><ClickOrTap click="Haga clic en" tap="Toque" /> un rango en cualquier gráfico — de un día a cinco años. Los precios son por onza troy en dólares.</>
+                : <><ClickOrTap click="Click" tap="Tap" /> a range on any chart — one day to five years. Prices are per troy ounce in U.S. dollars.</>}
             </p>
             <div className="flex flex-col gap-6">
               {METALS.map((m) => (

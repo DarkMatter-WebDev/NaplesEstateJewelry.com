@@ -137,6 +137,8 @@ pg_cron hourly ───► POST /api/admin/orders/tracking-sweep ─┴► appl
 - **Times:** shown in the scan's own local time — EasyPost stamps a scan with the
   local offset when it knows the place, else UTC; a UTC stamp is shown in Eastern.
   No Intl (`formatScanTime` in `lib/shipment-tracking.ts`).
+  ⛔ UPS is the exception (2026-12-27): it sends local time marked "Z", so every
+  scan goes through `carrierStamp(raw, carrier)` before it is shown or compared.
 - **Webhook:** `X-Hmac-Signature` = `hmac-sha256-hex=` + hex HMAC-SHA256 of the
   body with `EASYPOST_WEBHOOK_SECRET` (NFKD) — the easypost-node algorithm,
   including its integer-"weight" fix-up. Fails closed. ⛔ The body only names the

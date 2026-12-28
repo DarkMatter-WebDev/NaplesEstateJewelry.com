@@ -4504,3 +4504,108 @@ main a.underline {
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
+
+/* Words and buttons that differ by device: `.on-touch` for phones and tablets,
+   `.on-mouse` for computers. Same rule as COMPUTER_QUERY in lib/contact-box.ts. */
+.on-mouse { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .on-mouse { display: inline; }
+  .on-touch { display: none !important; }
+}
+
+/* The homepage tax-exempt link stays on one line (owner, 2026-12-27). It moves
+   down whole when it does not fit, and shrinks a little below about 375px.
+   With the phone's Larger Text on it may wrap instead of shrinking. */
+.one-line-link { display: inline-block; }
+html:not([data-big-text]) .one-line-link {
+  font-size: min(1em, calc((100vw - 2.5rem) / 23.4));
+  white-space: nowrap;
+}
+/* Same rule for the chart link on the gold and silver pages (owner, 2026-12-27).
+   It sits in a column on computers, so it is measured against its own box.
+   --link-em is how wide the words are; 26.6 fits the chart link. */
+.one-line-link-box { container-type: inline-size; }
+html:not([data-big-text]) .one-line-link-box .one-line-link {
+  font-size: min(1em, calc(100cqw / var(--link-em, 26.6)));
+}
+
+/* The testing card on /gold-services: smaller picture on phones. */
+@media (max-width: 767px) {
+  .purity-card-mark { --clay-size: 9rem !important; }
+}
+
+/* The box a call, text or email link opens on a computer (owner, 2026-12-27). */
+.contact-box {
+  width: min(560px, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  border: 1px solid #d9c98f;
+  border-radius: 20px;
+  background: #fff;
+  color: #1a1c1b;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.28);
+}
+.contact-box::backdrop { background: rgba(26, 28, 27, 0.55); }
+.contact-box-body { position: relative; padding: 1.9rem 2.1rem; }
+.contact-box-close {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.6rem;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 999px;
+  font-size: 1.7rem;
+  line-height: 1;
+  color: #5f5a4c;
+  cursor: pointer;
+}
+.contact-box-close:hover { background: #f4eeda; color: #1a1c1b; }
+.contact-box-title {
+  font-family: var(--font-label);
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--color-primary);
+}
+.contact-box-value {
+  margin: 0.4rem 0 0.35rem;
+  font-family: var(--font-headline);
+  font-size: clamp(2rem, 8vw, 2.75rem);
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.contact-box-email { font-size: clamp(1rem, 5vw, 1.875rem); }
+.contact-box-line { color: #4d4635; }
+.contact-box-scan {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  margin-top: 1.4rem;
+  padding-top: 1.4rem;
+  border-top: 1px solid #e8e0c9;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.contact-box-scan svg {
+  flex: none;
+  width: 162px;
+  height: 162px;
+  padding: 4px;
+  border: 1px solid #e0d5b0;
+  border-radius: 12px;
+}
+.contact-box-buttons { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.5rem; }
+.contact-box-direct { margin-top: 1rem; color: #4d4635; }
+.contact-box-direct a { color: var(--color-primary); text-decoration: underline; text-underline-offset: 2px; }
+.contact-box-direct a:hover { color: #1a1c1b; }
+@media (max-width: 480px) {
+  .contact-box-scan { flex-direction: column; align-items: flex-start; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .contact-box[open] { animation: contact-box-in 0.22s ease-out; }
+  @keyframes contact-box-in { from { opacity: 0; transform: translateY(10px); } }
+}

@@ -26,6 +26,7 @@ import {
   type AdClickIds,
   type AdsEventConversion,
 } from './ads-tracking';
+import { CONTACT_DIRECT_ATTR } from './contact-box';
 
 type Gtag = (...args: unknown[]) => void;
 type AdsWindow = Window & { dataLayer?: unknown[]; gtag?: Gtag };
@@ -176,6 +177,8 @@ function onDocumentClick(event: MouseEvent): void {
   if (!(target instanceof Element)) return;
   const anchor = target.closest('a[href]');
   if (!(anchor instanceof HTMLAnchorElement)) return;
+  // "Call from here" in the computer contact box: the click that opened the box already counted.
+  if (anchor.hasAttribute(CONTACT_DIRECT_ATTR)) return;
   const href = anchor.getAttribute('href') ?? '';
   if (/^tel:/i.test(href)) {
     // Only the shop's own number counts as a call lead.

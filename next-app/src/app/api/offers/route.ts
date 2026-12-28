@@ -4,6 +4,7 @@ import { createServiceClient } from '@/lib/supabase/service';
 import { paypalConfigured } from '@/lib/paypal';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { createOffer } from '@/lib/offers-server';
+import { checkoutContextFromRequest } from '@/lib/payment-review-server';
 
 export const runtime = 'nodejs';
 
@@ -37,6 +38,8 @@ export async function POST(req: Request) {
       message: body.message,
       billing: body.billing,
       paymentMethod: body.paymentMethod,
+      // Where and on what the buyer paid, kept with the offer (2026-12-27).
+      context: checkoutContextFromRequest(req, 'off'),
       locale: body.locale === 'es' ? 'es' : 'en',
       userId: user?.id ?? null,
       // A counter-back from the private counter page (2026-11-29).

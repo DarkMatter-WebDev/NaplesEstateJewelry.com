@@ -1,6 +1,6 @@
-import QRCode from 'qrcode';
 import { AppIcon } from '@/components/AppIcon';
 import { CONTACT_PHONE_DISPLAY, sellerTextBody, smsHref, smsQrPayload } from '@/lib/contact-links';
+import { qrPath } from '@/lib/qr-path';
 
 /**
  * "Have a photo? Text it anytime." — one slim band under the hero of every
@@ -29,20 +29,6 @@ import { CONTACT_PHONE_DISPLAY, sellerTextBody, smsHref, smsQrPayload } from '@/
  * - No `'use client'`: plain anchors, so the site-wide Ads tap listener counts
  *   the button (`ads-tracking-browser.ts`, `textTap`).
  */
-
-const QUIET_ZONE = 2;
-
-function qrPath(text: string): { d: string; box: number } {
-  const { modules } = QRCode.create(text, { errorCorrectionLevel: 'M' });
-  const size = modules.size;
-  let d = '';
-  for (let row = 0; row < size; row++) {
-    for (let col = 0; col < size; col++) {
-      if (modules.get(row, col)) d += `M${col + QUIET_ZONE} ${row + QUIET_ZONE}h1v1h-1z`;
-    }
-  }
-  return { d, box: size + QUIET_ZONE * 2 };
-}
 
 export default function TextPhotoBand({ isEs }: { isEs: boolean }) {
   const body = sellerTextBody(isEs);

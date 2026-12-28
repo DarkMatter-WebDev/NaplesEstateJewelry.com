@@ -1,3 +1,4 @@
+import ClickOrTap from '@/components/ClickOrTap';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { pageMetadata } from '@/lib/seo';
@@ -384,8 +385,8 @@ export default async function DiamondWorthGuidePage({ params }: Props) {
             </h2>
             <p className="max-w-2xl text-base leading-relaxed text-[#4d4635]">
               {isEs
-                ? 'Las dos escalas completas, del mejor grado al peor — la misma tabla que tenemos delante en el mostrador. Toque cualquier grado para leer su línea, o muestre todos los grados a la vez. Con una lupa de 10× y una luz blanca usted puede seguir la graduación con nosotros.'
-                : 'Both full scales, best to worst — the same chart we keep in front of us at the counter. Tap any grade to read its line, or show every grade at once. With a 10× loupe and a white light you can follow the grading along with us.'}
+                ? <>Las dos escalas completas, del mejor grado al peor — la misma tabla que tenemos delante en el mostrador. <ClickOrTap click="Haga clic en" tap="Toque" /> cualquier grado para leer su línea, o muestre todos los grados a la vez. Con una lupa de 10× y una luz blanca usted puede seguir la graduación con nosotros.</>
+                : <>Both full scales, best to worst — the same chart we keep in front of us at the counter. <ClickOrTap click="Click" tap="Tap" /> any grade to read its line, or show every grade at once. With a 10× loupe and a white light you can follow the grading along with us.</>}
             </p>
 
             {/* Color */}

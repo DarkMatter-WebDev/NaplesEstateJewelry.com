@@ -42,7 +42,7 @@ describe('Text a photo band: the component', () => {
   });
 
   it('draws the QR itself (inline SVG, no image fetch) and prints the number beside it', () => {
-    expect(component).toContain("import QRCode from 'qrcode'");
+    expect(component).toContain("import { qrPath } from '@/lib/qr-path'");
     expect(component).toContain('<svg');
     expect(component).not.toMatch(/<img|<Image/);
     expect(component).toContain('{CONTACT_PHONE_DISPLAY}');

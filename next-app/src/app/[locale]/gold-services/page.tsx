@@ -198,9 +198,9 @@ export default async function GoldServicesPage({ params }: Props) {
                     ? 'El precio spot es el punto de partida del mercado en vivo para el oro. Verificamos el quilataje, peso y forma de sus artículos, y le explicamos cómo el mercado actual se traduce en una oferta clara.'
                     : 'Spot price is the live market starting point for gold. We verify the karat, weight, and form of your items, then explain how the current market translates into a clear offer.'}
                 </p>
-                <p className="mt-4 text-sm">
-                  <Link href={isEs ? '/es/spot-prices' : '/spot-prices'} className="font-semibold text-[#735c00] underline underline-offset-2">
-                    {isEs ? 'Gráficos a tamaño completo del oro, la plata, el platino y el paladio →' : 'Full-size charts for gold, silver, platinum and palladium →'}
+                <p className="one-line-link-box mt-4 text-sm">
+                  <Link href={isEs ? '/es/spot-prices' : '/spot-prices'} className="one-line-link font-semibold text-[#735c00] underline underline-offset-2">
+                    {isEs ? 'Gráficos completos: oro, plata, platino y paladio\u00a0→' : 'Full-size charts for gold, silver, platinum and palladium\u00a0→'}
                   </Link>
                 </p>
               </div>
@@ -335,7 +335,7 @@ export default async function GoldServicesPage({ params }: Props) {
         {/* Unmarked / Vintage Gold */}
         <section className="bg-[#f3f3f3] py-20">
           <div className="ultrawide-page max-w-[1440px] mx-auto px-4 md:px-8">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-16 items-center">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-10 md:gap-16 items-center">
               <div>
                 <h2 className="font-[family-name:var(--font-headline)] text-3xl md:text-4xl font-bold mb-6">
                   {isEs ? 'Oro Sin Marcar o Vintage' : 'Unmarked or Vintage Gold'}
@@ -374,27 +374,23 @@ export default async function GoldServicesPage({ params }: Props) {
                   </div>
                 </div>
               </div>
-              <div className="relative">
-                <div className="flex aspect-[4/5] w-full items-center justify-center rounded-2xl bg-[#e8e8e8] shadow-[0_18px_54px_rgba(38,28,6,0.08)]">
-                  <div className="text-center px-8">
-                    {/* Owner, 2026-09-05: the card is a 4:5 canvas, so a 144px mark
-                        with a 14px caption left it mostly blank. Mark up to 220px
-                        (responsive via --clay-size below) and the caption in the
-                        headline face at title size. */}
-                    <ClayMark name="purity-test" size={220} className="mx-auto mb-6 block" />
-                    <p
-                      className="text-2xl font-bold leading-tight md:text-3xl"
-                      style={{ fontFamily: 'var(--font-headline)', color: 'var(--color-on-surface)' }}
-                    >
-                      {isEs ? 'Pruebas de laboratorio en el sitio' : 'On-site & lab testing'}
-                    </p>
-                  </div>
+              {/* Owner, 2026-12-27, version B: one card as tall as its contents, with
+                  the dark part as a band across the bottom, on phones too. */}
+              <div className="overflow-hidden rounded-2xl bg-[#e8e8e8] text-center shadow-[0_18px_54px_rgba(38,28,6,0.08)]">
+                <div className="px-6 py-8 md:px-8 md:pt-12 md:pb-10">
+                  <ClayMark name="purity-test" size={220} className="purity-card-mark mx-auto mb-5 block" />
+                  <p
+                    className="text-2xl font-bold leading-tight md:text-3xl"
+                    style={{ fontFamily: 'var(--font-headline)', color: 'var(--color-on-surface)', textWrap: 'balance' }}
+                  >
+                    {isEs ? 'Pruebas en el sitio y de laboratorio' : 'On-site & lab testing'}
+                  </p>
                 </div>
-                <div className="absolute -bottom-8 -left-8 hidden rounded-2xl bg-[#2f3131] p-10 shadow-[0_18px_54px_rgba(0,0,0,0.22)] md:block">
+                <div className="bg-[#2f3131] px-4 py-6">
                   <p className="text-[#e9c349] font-[family-name:var(--font-headline)] text-xl font-bold">
                     {isEs ? 'Precios del Mercado' : 'Live-Market Pricing'}
                   </p>
-                  <p className="text-white text-[10px] tracking-widest mt-2 uppercase">
+                  <p className="mt-2 text-xs uppercase tracking-widest text-white">
                     {isEs ? 'PROBADO ANTE USTED' : 'TESTED IN FRONT OF YOU'}
                   </p>
                 </div>

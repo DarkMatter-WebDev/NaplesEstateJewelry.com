@@ -3,16 +3,127 @@
 
 > Entries from 2026-12-13 on. Older ones are word for word in the monthly files listed at the end.
 
-## 2026-12-27 (9) — 🚨 PayPal disputes: alert, order page box, locks — ⏳ built, NOT live: needs the SQL + a push
+## 2026-12-27 (20) — Estate jewelry page: new "An Offer You Can Understand" card (version E) — ⏳ built, needs a push (no SQL)
+
+- **Owner:** did not like the block with the checkmark; from mockups A to D chose C's four pictures with B's gold band (E).
+- **Before:** gray box inside a gray box, checkmark off to the left, one paragraph: "We explain how the metal, maker, gemstones, and condition of your pieces contribute to an offer based on the current market. The evaluation is free, with no obligation to sell."
+- **Now:** white card: heading, "We explain how each one affects your offer, based on the current market.", four of the site's own pictures (Metal, Maker, Gemstones, Condition), gold band "Free evaluation / No obligation to sell". Spanish: Metal, Fabricante, Gemas, Estado; "Evaluación gratuita / Sin obligación de vender".
+- **File:** `next-app/src/app/[locale]/estate-jewelry/page.tsx`.
+- **Verified:** Safari's engine at 320 to 1440, EN + ES: no sideways overflow, heading on two lines at most from 390 up; vitest 277 files / 3303; tsc 0; lint 0 errors; build ✅ 644 (first try failed on the known Google Fonts download flake, second passed).
+- **To reverse:** restore the previous copy of that file.
+
+## 2026-12-27 (19) — City names stay together, shorter Spanish footer labels — ⏳ built, needs a push (no SQL)
+
+- **Owner, on the four spots left by (18):** leave both /bullion links as they are; do the other two.
+- **City pages (`sell/[city]/page.tsx`):** card titles may take two lines, but the city name never splits (no-break space, added when shown). Wording unchanged.
+- **Spanish footer (`SiteFooter.tsx`), before → now:** "Programa de Intercambio" → "Intercambio"; "Tasación de Herencias Gratis" → "Tasar una Herencia"; "Precios de Metales en Vivo" → "Precios en Vivo"; "Consultar mi pedido" → "Ver mi pedido".
+- **Verified:** finished build in Safari's engine, six city pages + About, EN + ES, 375 to 1440: no split city name, no wrapped footer link, nothing off the side. vitest 277 files / 3303; tsc 0; lint 0 errors; build ✅ 644.
+- **To reverse:** put the four old labels back; in the city page show `item.titleEs` / `item.titleEn` directly.
+
+## 2026-12-27 (18) — Sweep: links that wrap onto two lines — ⏳ built, needs a push (no SQL)
+
+- **Owner:** sweep the whole site for links that wrap; fix the easy ones, show the rest for approval.
+- **Cause found:** `larger-text.css` set `text-wrap: balance` on `.uppercase` and `.font-semibold`, which also cancels `whitespace-nowrap`. Now `text-wrap-style: balance`.
+- **Fixed (one line at 375 to 1440, EN + ES unless noted):** /estate-jewelry "Request an Appraisal" (tablet); /sellbymail "Read on Google →"; /bullion coin link (EN); /free-evaluation home-visit button; /services estate button (ES); /cookie-preferences "turn off" button (ES); shop sidebar "Jewelry & Watches". New class `one-line-button` (`larger-text.css`), parent carries `one-line-link-box`.
+- **Shown to the owner, answered in (19):** /bullion chart link EN + ES and coin link ES; city page card titles; Spanish footer (Precios de Metales en Vivo, Consultar mi pedido, Programa de Intercambio, Tasación de Herencias Gratis).
+- **Left alone on purpose:** links inside a sentence. Not swept: admin, pages that need a private link (pay, offer), the signed-in account, /magnet, /card, /kittcard (they count visits).
+- **Verified:** 98 page visits in Safari's engine at 6 widths, before and after; vitest 277 files / 3303; tsc 0; lint 0 errors; build ✅ 644.
+- **To reverse:** put back `text-wrap: balance` in `larger-text.css`, and remove the `one-line-button` / `one-line-link` classes from the pages above.
+
+## 2026-12-27 (17) — Gold page testing card: dark band across the bottom (version B) — ⏳ built, needs a push (no SQL)
+
+- **Owner:** did not like the off-center dark "Live-Market Pricing" box; picked B from four mockups (A centered box, B band, C white card, D side by side).
+- **Before:** dark box hung off the card's bottom left corner from 768px up and was hidden on phones. Spanish caption "Pruebas de laboratorio en el sitio" said lab tests are done on-site.
+- **Now:** one card, picture and caption above, dark band across the full bottom, on phones too. Spanish caption "Pruebas en el sitio y de laboratorio". Replaces the card layout of (16); the link part of (16) is unchanged.
+- **File:** `next-app/src/app/[locale]/gold-services/page.tsx`.
+- **Verified:** Safari's engine at 320, 390, 768, 1024, 1440, EN + ES: no sideways overflow; vitest 277 files / 3303; tsc 0; lint 0 errors; build ✅ 644.
+- **To reverse:** restore the previous copy of that file.
+
+## 2026-12-27 (16) — Gold page: chart link on one line, smaller testing card — ⏳ built, needs a push (no SQL)
+
+- **Owner (two iPhone screenshots):** the arrow of "Full-size charts…" dropped to a second line; the "On-site & lab testing" card is too big on the phone, look at the computer too.
+- **Before:** link on 2 lines at phone sizes and at 1024, on /gold-services and /silver-services. Card fixed at 4:5: 358×448 at 390, 656×820 at 1440, mostly blank; at 768 the dark "Live-Market Pricing" box covered its caption.
+- **Now:** the link stays on one line and shrinks to fit its column (`.one-line-link-box`, `globals.css`); may wrap with the phone's Larger Text on, arrow kept with the last word. Spanish wording shortened to "Gráficos completos: oro, plata, platino y paladio". The card is as tall as its contents: 254px at 390, about 466px at 1440; the caption is clear of the dark box.
+- **Verified:** Safari's engine at 320–1440, EN + ES, both pages: one line, no sideways overflow. The last 16px of bottom room (`md:pb-32`) was added after those pictures. vitest 277 files / 3303; tsc 0; lint 0 errors; build ✅ 644.
+- **To reverse:** in `gold-services/page.tsx` put back `aspect-[4/5]` and `gap-16` and remove the `py-8 md:pt-14 md:pb-32` and `purity-card-mark` classes; drop the `one-line-link` classes in both pages and the two rules in `globals.css`.
+
+## 2026-12-27 (15) — 📦 My Account → Orders: tracking, plain status, guest orders, back to checkout — ⏳ built, needs a push (no SQL)
+
+- **Owner:** "does their order show up in their account dashboard… shipping status, etc?" then yes to orders mockup 1.
+- **Before:** only orders placed while signed in; no tracking; a shipped order said "Completed"; unfinished payments and deleted orders were listed; Create Account at checkout ended on the account page. On 2026-12-27 none of the 49 current orders was tied to an account.
+- **Now:** list with photo, plain status, total and Track package; the opened order starts with the shipping steps, latest scan place, carrier and number. EN + ES. Guest and in-store orders under the same CONFIRMED email show too. Unfinished payments and deleted orders are hidden. A failed read says so instead of "No orders yet".
+- **Checkout:** Create Account carries `?next=/checkout`; the email link returns there; the "Check your email" screen says the cart is saved and offers guest checkout.
+- **Files:** new `lib/account-orders.ts` (rules), `lib/account-orders-server.ts` (reads), `components/account/AccountOrders.tsx`, `BackToCheckoutNote.tsx`, `account-orders.test.ts`; changed `account/page.tsx`, `AccountDashboard.tsx`, sign-in, sign-up, `CheckoutGate.tsx`, `CheckoutClient.tsx`, `open-piece.test.ts`.
+- **Verified:** vitest 277 files / 3303 tests; tsc 0; lint 0 errors (4 old warnings); build ✅ 644 pages. Real page with made-up orders in Safari's engine at 1280 and 390, EN + ES. Live orders read with every customer email (27): no wrong match, nothing written. Supabase requires email confirmation (read from its public settings).
+- **⚠️ Not checked:** a real sign-up from checkout through the email link (the bot check stops automated tests); a signed-in customer on the live site.
+- **To reverse:** restore the previous copies of the files above; no data to undo.
+
+## 2026-12-27 (14) — Gray shadow down the right edge removed — ⏳ built, needs a push (no SQL)
+
+- **Before:** the closed cart and wishlist panels wait just off the right side of the screen and still cast their shadow onto every page.
+- **Now:** each panel has its shadow only while open (it fades with the slide). `CartDrawer.tsx`, `WishlistDrawer.tsx`, new `drawer-shadow.test.ts`.
+- **Verified:** Safari's engine at 440 and 1280: right edge one even colour with both closed; the open cart keeps its shadow. vitest 276 files / 3291 tests; tsc 0; lint 0 errors (4 old warnings); build ✅ 644 pages.
+- **To reverse:** put `shadow-2xl` back as a fixed class on both panels.
+
+## 2026-12-27 (13) — 🗺️ Map loads before you reach it; tax-exempt link on one line — ⏳ built, needs a push (no SQL)
+
+- **Owner (iPhone):** the map "takes a minute to load in"; keep "Get your Florida tax-exempt certificate verified" on one line.
+- **Before:** the map used the browser's own lazy loading. Measured in Safari's engine: it began about 700px before the map. The link broke over two lines at 440px.
+- **Now:** the map begins loading about 2,000px below the screen, only once the page itself has loaded (`LOAD_AHEAD` in `ShowroomMap.tsx`; homepage and Visit Us panel). Without script, the old lazy loading still applies. The link moves down whole and shrinks a little below about 375px (`.one-line-link` in `globals.css`); with the phone's Larger Text on it may still wrap.
+- **Verified:** Safari's engine on this PC: load began 2,736px down the page view against 736px before; not at page open on the homepage. Link = one line at 320, 360, 375, 390, 440, 768 and 1280 (EN), 320 and 440 (ES), no sideways scroll. vitest 275 files / 3289 tests; tsc 0; lint 0 errors (4 old warnings); build ✅ 644 pages.
+- **⚠️ Not checked:** a real iPhone on 5G.
+- **To reverse:** put `loading="lazy"` back in `ShowroomMap.tsx`; remove `one-line-link` from the homepage link.
+
+## 2026-12-27 (12) — 📞 Computers: call, text and email links open a box, not an app + three small fixes — ⏳ built, needs a push (no SQL)
+
+- **Owner:** Call Now on a computer tried to open an app; then "Build it all" (contact box mockup 1).
+- **Before:** every `tel:`, `sms:` and `mailto:` link tried to open an app on a computer. The six "What We Appraise" pictures on /free-evaluation dialed the phone. Tax-exempt forms showed "Take photo" on computers. Computers read "Tap to…".
+- **Now:** on a computer those links open a box: number (or address), hours, QR code to call or text from a phone, Copy, Send a message, and a small "Call from here" link that still opens the app. EN + ES. Phones and tablets dial, text and email as before. If the box cannot load, the link does what it always did.
+- **How:** one listener for the whole site (`ComputerContactLinks`), so new links are covered too. Only the shop's own number and address; admin is left alone.
+- **Smaller fixes:** the six pictures open Gold, Diamonds, Watches, Silver, Bullion and Estate Services (phones too); "Take photo" shows only on phones and tablets; "Click" instead of "Tap" on computers.
+- **Google Ads:** the click that opens the box counts as the call or text, as before; "Call from here" does not count a second time.
+- **Files:** new `lib/contact-box.ts`, `lib/qr-path.ts` (moved out of TextPhotoBand), `components/cta/ComputerContactLinks.tsx`, `ContactBox.tsx`, `components/ClickOrTap.tsx`, `contact-box.test.ts`; changed `[locale]/layout.tsx`, `globals.css`, `ads-tracking-browser.ts`, `free-evaluation/page.tsx`, both tax-exempt forms, `SpotRefreshPill.tsx` and the seven files with "Tap" wording.
+- **Verified:** vitest 275 files / 3288 tests; tsc 0; lint 0 errors (4 old warnings); build ✅ 644 pages. Headless Chrome: all three boxes, both languages, keyboard, Esc, copy, Send a message; an emulated iPhone still dials. Both QR codes read back correctly.
+- **⚠️ Not checked:** scanning with a real phone; a real tablet.
+- **To reverse:** remove `<ComputerContactLinks>` from `[locale]/layout.tsx`; the small fixes are separate.
+- **📅 Check-up 2027-01-10:** calls and form messages against the two weeks before; fewer call taps from /free-evaluation are expected (the pictures no longer dial).
+
+## 2026-12-27 (11) — 🏦 "Bank verified" box, bank check on card offers, device, and the real carrier — ⏳ built, SQL run 2026-12-27, needs a push
+
+- **Owner:** "Build both. I build bank verified and actual carrier as drawn; you run one small SQL file."
+- **Before:** the 3-D Secure answer sat inside "Show what PayPal sent"; card offers never asked the bank; the device was not saved. A shipped order kept saying "Insured Shipping (Registered Mail)" with packing notes even when it went by UPS.
+- **Now, bank verified:** a box right above Approve says yes (green), no (amber) or doesn't apply (grey), and the confirm box asks "Have you spoken with them?" when it is no. It never blocks a button. Same box on Admin → Offers: above the buttons on a phone, in a full-width row under the offer on a computer. Card offers ask the bank under the same "Always" setting as checkout. "Device" ("iPhone · Safari") shows in "Show what PayPal sent" and in the offer's box.
+- **"Yes" needs the bank's own Y.** A card that was only asked ("A") reads "no", and the risk list no longer says the bank verified that buyer.
+- **Now, carrier:** once shipped with a carrier saved, the Summary box and the printed order (EN + ES) say "Shipped by UPS", the tracking number and "Buyer chose: …", without packing notes. The customer's lookup drops "(Registered Mail)" when another service was used. Display only: no saved order changes.
+- **🗄️ SQL (run by the owner 2026-12-27):** `supabase/offer-bank-check-2026-12.sql` (safe to re-run; adds two columns to offers). Before it runs everything still works; Offers just shows no box.
+- **Files:** new `lib/bank-check.ts`, `components/admin/BankCheckBox.tsx`, `bank-check.test.ts`; changed `lib/payment-review.ts`, `payment-review-server.ts`, `offers-server.ts`, `shipping-service.ts`, `order-lookup.ts`, `api/offers/route.ts`, `PaymentReviewCard.tsx`, `OffersPanel.tsx`, `OrderDetailPanel.tsx`, the order print page and client, two tests.
+- **Verified:** vitest 274 files / 3282 tests; tsc 0; lint 0 errors (4 old warnings); build ✅ 644 pages. SQL ran twice in a throwaway database. Real review card, Offers page and order page drawn with made-up data at 1280 and 390; printed order at computer size in both languages.
+- **⚠️ Not checked:** a real card offer with a bank window.
+- **To reverse:** restore the changed files. The two columns can stay.
+- **📅 Check-up 2027-01-10:** how many reviews read yes / no; did any card offer fail at the bank step?
+
+## 2026-12-27 (10) — 🕐 UPS scan times read right — ⏳ built, needs a push (no SQL)
+
+- **Owner:** "Do all three. UPS times first, then mockups for 3D Secure and actual carrier."
+- **Before:** UPS scan times showed 5 hours early (4 in summer) on the order page and in delivery emails: "Delivered 7:05 AM" for a 12:05 PM delivery. UPS sends local time marked "Z" (UTC), so the site took hours off. Proof: a delivered scan stamped 12:05Z, our email left at 12:25 PM Eastern.
+- **Now:** `carrierStamp()` in `lib/shipment-tracking.ts` turns UPS's false "Z" into the Eastern offset. Used when a scan arrives (emails, and what is saved), on the order page (so older UPS orders read right too; their saved rows are not edited) and in follow-up timing. USPS is unchanged: its stamps are true UTC.
+- **Files:** `lib/shipment-tracking.ts`, `order-tracking-server.ts`, `follow-ups-server.ts`, `components/admin/OrderDeliveryTracking.tsx`, `shipment-tracking.test.ts`.
+- **Verified:** vitest 273 files / 3268 tests; tsc 0; lint 0 errors (4 old warnings); build ✅ 644 pages.
+- **⚠️ Not checked:** a new UPS package's emails; FedEx (no scan has ever come in). Emails already sent keep the old time.
+- **To reverse:** restore the four files.
+- **Also:** two mockups drawn, nothing built: "bank verified" + 3-D Secure on offers + device, and the actual carrier.
+
+## 2026-12-27 (9) — 🚨 PayPal disputes: alert, order page box, locks — ✅ LIVE 2026-12-27 (checked), SQL run
 
 - **Owner:** "Build with extra locks. I build it as drawn and also lock Cancel, Delete and Restore during a dispute" (dispute mockup 1).
 - **Before:** a dispute was only a note on the order. Every PayPal update added the same note again and overwrote `payment_response`; nobody was told; the site could still refund, cancel, delete or restock the order.
 - **Now:** a text to the owner's phone and an email to the shop when a dispute opens, needs an answer or closes. The order shows a dispute box (what to do, amount, reason, case number, history) and Orders shows a red "Dispute" tag. While it is open both refund buttons, Cancel, Delete and Restore to inventory are locked. One dated note per dispute; `payment_response` is left alone.
 - **On the server too:** the refund route asks PayPal itself before any money moves and refuses if it cannot ask; the database refuses Cancel, Delete and Delete Forever.
-- **🗄️ SQL to run:** `supabase/paypal-disputes-2026-12.sql` (safe to re-run). It copies the dispute updates PayPal already sent, so the open case gets its box and locks. It changes no order.
+- **🗄️ SQL (run by the owner 2026-12-27):** `supabase/paypal-disputes-2026-12.sql` (safe to re-run). It copies the dispute updates PayPal already sent, so the open case gets its box and locks. It changes no order.
 - **Files:** new `lib/paypal-disputes.ts`, `paypal-disputes-server.ts`, `paypal-dispute-lock.ts`, `components/admin/OrderDisputes.tsx`, `paypal-disputes.test.ts`, `features/paypal-disputes.md`; changed `lib/paypal.ts`, `payment-review-server.ts` (two helpers shared), `order-line.ts`, `OrderLines.tsx`, `OrdersPanel.tsx`, `OrderDetailPanel.tsx`, both admin order pages, the PayPal webhook and the refund route.
 - **Verified:** vitest 273 files / 3265 tests; tsc 0; lint 0 errors (4 old warnings); build ✅ 644 pages. The SQL file ran twice in a throwaway database: 16 checks pass (no order changed, one note, locks, late and repeated updates, nobody but admins can read it). The real order page, box in six states and the tag drawn with made-up data at 1280 and 390.
-- **⚠️ Not checked:** a real alert (none was sent), a real refused refund, and the signed-in admin pages with the live table.
+- **Checked live 2026-12-27 (view only):** the open case is saved with its three updates; its order page shows the amber box and all five buttons locked; Orders shows one red Dispute tag; visitors cannot read the table; the order itself was not changed.
+- **⚠️ Not checked:** a real alert (none was sent) and a real refused refund.
 - **To reverse:** restore the changed files; then in Supabase `drop trigger guard_disputed_order on public.orders;`. The table can stay.
 
 ## 2026-12-27 (8) — 🏠 Billing address saved on every order + two payment review checks fixed — ✅ LIVE 2026-12-27 (checked), SQL run

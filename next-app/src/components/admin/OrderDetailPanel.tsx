@@ -16,7 +16,7 @@ import { buildFulfillmentUpdateEmailContent } from '@/lib/order-fulfillment-emai
 import { normalizeLegacyLocalImageUrl } from '@/lib/image-url';
 import { formatUsdPrice } from '@/lib/pricing';
 import { orderBullionTaxFree, orderTradeNoTax, paymentMethodLabel, readSaleTradeIn, saleTaxLabel } from '@/lib/in-store-sale';
-import { describeShippingService } from '@/lib/shipping-service';
+import { buyerChose, describeShippingService, shippedBy } from '@/lib/shipping-service';
 import { adminUpdateProductsStatus } from '@/app/actions/admin-products';
 import { AppIcon } from '@/components/AppIcon';
 import OrderTaxExemptionPanel from '@/components/admin/OrderTaxExemptionPanel';
@@ -1609,6 +1609,17 @@ export default function OrderDetailPanel({
                 // Which SERVICE was bought (Priority vs Express vs Registered) —
                 // the DB only stores 'shipping'; the fee is the fingerprint.
                 const service = describeShippingService(order);
+                const shipped = shippedBy(order);
+                if (shipped) {
+                  const chose = buyerChose(service);
+                  return (
+                    <div className="mt-2 rounded-md border px-3 py-2" style={{ borderColor: BORDER, background: 'var(--color-surface-container-low)', color: 'var(--color-on-surface)' }}>
+                      <div className="text-base font-bold leading-snug">Shipped by {shipped.carrier}</div>
+                      {shipped.tracking && <div className="mt-0.5">Tracking <b className="break-words">{shipped.tracking}</b></div>}
+                      {chose && <div className="mt-1.5 text-pretty text-xs leading-snug" style={{ color: 'var(--color-on-surface-variant)' }}>Buyer chose: {chose}</div>}
+                    </div>
+                  );
+                }
                 return (
                   <div className="mt-2 rounded-md border px-3 py-2" style={{ borderColor: service.kind === 'express' ? 'var(--color-error)' : BORDER, background: service.kind === 'express' ? 'color-mix(in srgb, var(--color-error) 8%, white)' : 'var(--color-surface-container-low)' }}>
                     <div className="font-bold" style={{ color: service.kind === 'express' ? 'var(--color-error)' : 'var(--color-on-surface)' }}>

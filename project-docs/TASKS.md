@@ -21,9 +21,29 @@ Owner asked 2026-12-20 (after the (10)–(20) push) to note these for a later se
 
 **✅ 2026-12-27 (8), LIVE, SQL run:** 🏠 billing address on every order (`features/billing-address.md`). ◻ After the next real card order: its page shows Billing address and AVS / CVV; same after the next accepted offer. 📅 2027-01-10: does every order since the push have a billing address or a reason, are payment review scores sensible, did pickup card orders drop?
 
-**⏳ 2026-12-27 (9), built, NOT live:** 🚨 PayPal dispute alert, order box and locks (`features/paypal-disputes.md`). ◻ **Owner: run `supabase/paypal-disputes-2026-12.sql` in Supabase** (expect ready = true, disputes = 1), then push. ◻ After both: open the disputed order (look only) → amber or red box, locked buttons; Orders shows the red tag. ◻ When that case closes: did the text and email arrive, and is the result right? 📅 2027-01-10: any dispute missed, any refund wrongly refused?
+**✅ 2026-12-27 (9), LIVE, SQL run:** 🚨 PayPal dispute alert, order box and locks (`features/paypal-disputes.md`). ◻ At PayPal's next question or when the open case closes: did the text and email arrive, and is the result right? 📅 2027-01-10: any dispute missed, any refund wrongly refused?
 
-**🛡️ 2026-12-27 (7), waiting for the owner's go-ahead:** UPS times, 3-D Secure on offers, actual carrier (`CHANGELOG.md` 2026-12-27 (7)). ⛔ Order NEJ-20261211-F24TE is evidence: never edit, refund, cancel, delete, restock or re-send its emails.
+**⏳ 2026-12-27 (10), built, needs a push:** 🕐 UPS scan times. ◻ After the push, open a delivered UPS order: the time matches ups.com. ◻ Next UPS package: the delivered email shows the right time. 📅 2027-01-10: any wrong scan time, and has a FedEx scan come in to check?
+
+**⏳ 2026-12-27 (20), built, needs a push, no SQL:** new offer card on /estate-jewelry (version E). ◻ After the push: one look on the owner's iPhone.
+
+**⏳ 2026-12-27 (18), built, needs a push, no SQL:** links that wrapped are on one line. ✅ Owner answered: both /bullion links stay on two lines (don't re-raise); city titles + Spanish footer done in (19). ◻ After the push: a look at the shop sidebar and a few buttons on the iPhone.
+
+**⏳ 2026-12-27 (17), built, needs a push, no SQL:** /gold-services testing card with the dark band (version B). ◻ Look at it on the iPhone together with (16).
+
+**⏳ 2026-12-27 (16), built, needs a push, no SQL:** gold and silver chart link on one line; smaller testing card on /gold-services. ◻ After the push: one look on the owner's iPhone.
+
+**⏳ 2026-12-27 (15), built, needs a push, no SQL:** 📦 customer Orders page. ◻ After the push (owner, not signed in, with an email that has no account): item in cart → Checkout → Create Account → open the email link on the same device → it should land on checkout, signed in, cart kept. If it lands on the homepage: Supabase → Authentication → URL Configuration → Redirect URLs must have `https://naplesestatejewelry.com/**`. ◻ 🔴 NEJ-20261214-HARFS: UPS says lost, under investigation (scan 12-21): owner to check the claim and the customer.
+
+**⏳ 2026-12-27 (14), built, needs a push, no SQL:** gray shadow on the right edge removed. ◻ After the push: a look on the iPhone.
+
+**⏳ 2026-12-27 (13), built, needs a push, no SQL:** 🗺️ map loads earlier + tax-exempt link on one line. ◻ After the push, on the iPhone: scroll the homepage to the map at normal speed.
+
+**⏳ 2026-12-27 (12), built, needs a push with (10) and (11), no SQL:** 📞 call / text / email box on computers + three small fixes. ◻ After the push, on the laptop: click Call Now, scan the code with the iPhone. On the iPhone: Call Now still dials. 📅 2027-01-10: calls and messages against the two weeks before.
+
+**⏳ 2026-12-27 (11), built, SQL run, push waits for the owner (more changes first; goes with (10)):** 🏦 "Bank verified" box, bank check on card offers, device, real carrier. ◻ After the push: a shipped order that went by UPS says "Shipped by UPS". ◻ Next real card order and card offer: the box and the device show. 📅 2027-01-10: how many yes / no, and did any card offer fail at the bank step?
+
+**🛡️ Chargeback 2026-12-27 (7):** ⛔ Order NEJ-20261211-F24TE is evidence: never edit, refund, cancel, delete, restock or re-send its emails. ◻ Owner: UPS signature record, keep the buyer's original thank-you email, back up the evidence folder.
 
 **✅ 2026-12-27 (3), LIVE:** "Gold market closed" note with Larger Text. ◻ Look at an item page with Larger Text on while the market is closed (Fri 5 PM to Sun 6 PM, or 5 to 6 PM). 📅 Check-up 2027-01-10.
 

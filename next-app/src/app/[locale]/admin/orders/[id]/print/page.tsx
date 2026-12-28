@@ -147,6 +147,12 @@ export default async function AdminOrderPrintPage({ params, searchParams }: Prop
   const typedOrder = order as unknown as Order & { order_items: OrderItem[] };
   // "Customer sends label" (2026-12-11), read on its own: false before its SQL.
   typedOrder.customer_sends_label = typedOrder.shipping_method === 'shipping' ? await loadCustomerSendsLabel(supabase, id) : false;
+  // "Shipped by UPS" (2026-12-27), read on its own like the label: a failed read prints the service as before.
+  if (typedOrder.fulfillment_status === 'shipped') {
+    const { data: sent } = await supabase.from('orders').select('shipping_carrier, tracking_number').eq('id', id).maybeSingle();
+    typedOrder.shipping_carrier = sent?.shipping_carrier ?? null;
+    typedOrder.tracking_number = sent?.tracking_number ?? null;
+  }
   const invoiceNumber = invoiceNumberForOrder(typedOrder, invoices?.[0]?.invoice_number ?? null);
   // The order's language unless "Print in" picked the other (2026-11-21).
   const orderLanguage = await loadOrderLanguage(supabase, id);

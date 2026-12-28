@@ -5,7 +5,7 @@ import SiteHeader from '@/components/layout/SiteHeader';
 import AccountDashboard from '@/components/account/AccountDashboard';
 import { type CustomerProfile } from '@/components/account/AccountProfileForm';
 import SiteFooter from '@/components/layout/SiteFooter';
-import type { Order, OrderItem } from '@/types/sales';
+import { loadAccountOrders } from '@/lib/account-orders-server';
 import { getAccountMetadata } from '@/lib/account-metadata';
 import { createServiceClient } from '@/lib/supabase/service';
 import { accountTaxExemptState } from '@/lib/tax-exempt-server';
@@ -32,42 +32,6 @@ const CUSTOMER_PROFILE_COLUMNS = [
   'marketing_opt_out',
   'is_admin',
 ].join(', ');
-
-const ACCOUNT_ORDER_COLUMNS = [
-  'id',
-  'order_number',
-  'user_id',
-  'customer_name',
-  'customer_email',
-  'customer_phone',
-  'subtotal',
-  'tax',
-  'shipping_fee',
-  'discount',
-  'total',
-  'payment_status',
-  'fulfillment_status',
-  'order_status',
-  'payment_method',
-  'payment_reference',
-  'shipping_method',
-  'shipping_address',
-  'billing_address',
-  // internal_notes is deliberately NOT selected: it is admin-only and anything
-  // fetched here is serialized into the customer's client payload.
-  'customer_notes',
-  'created_at',
-  'updated_at',
-  'order_items(id, order_id, product_id, inventory_number, title_snapshot, item_year_snapshot, metal_snapshot, purity_snapshot, gram_weight_snapshot, price_snapshot, quantity, discount, image_snapshot, created_at)',
-].join(', ');
-const ACCOUNT_ORDER_COLUMNS_WITHOUT_ITEM_YEAR_SNAPSHOT = ACCOUNT_ORDER_COLUMNS
-  .replace('item_year_snapshot, ', '')
-  .replace('quantity, ', '');
-
-function isMissingItemYearColumnError(error: { message?: string | null } | null | undefined) {
-  return Boolean(error?.message?.toLowerCase().includes('item_year'))
-    || Boolean(error?.message?.toLowerCase().includes('quantity'));
-}
 
 interface Props {
   params: Promise<{ locale: string }>;
@@ -118,49 +82,10 @@ export default async function AccountPage({ params, searchParams }: Props) {
     marketing_opt_in: profileData.marketing_opt_in ?? false,
     marketing_opt_out: profileData.marketing_opt_out ?? false,
   };
-  const ordersResult = await supabase
-    .from('orders')
-    .select(ACCOUNT_ORDER_COLUMNS)
-    .eq('user_id', user.id)
-    .order('created_at', { ascending: false })
-    .limit(25);
-  let orders = ordersResult.data;
-  if (isMissingItemYearColumnError(ordersResult.error)) {
-    const fallback = await supabase
-      .from('orders')
-      .select(ACCOUNT_ORDER_COLUMNS_WITHOUT_ITEM_YEAR_SNAPSHOT)
-      .eq('user_id', user.id)
-      .order('created_at', { ascending: false })
-      .limit(25);
-    orders = fallback.data;
-  }
-  const accountOrders = (orders ?? []) as unknown as Order[];
-  const productIds = Array.from(new Set(
-    accountOrders
-      .flatMap((order) => order.order_items ?? [])
-      .map((item) => item.product_id)
-      .filter((id): id is string => Boolean(id)),
-  ));
-  const { data: productInventoryRows } = productIds.length > 0
-    ? await supabase
-        .from('products')
-        .select('id, inventory_number')
-        .in('id', productIds)
-    : { data: [] };
-  const productInventoryById = new Map(
-    (productInventoryRows ?? []).map((product) => [String(product.id), product.inventory_number == null ? null : String(product.inventory_number)]),
-  );
-  const ordersWithInventory = accountOrders.map((order) => ({
-    ...order,
-    order_items: (order.order_items ?? []).map((item: OrderItem) => {
-      const snapshotInventory = formatCustomerInventoryValue(item.inventory_number);
-      const productInventory = item.product_id ? formatCustomerInventoryValue(productInventoryById.get(item.product_id)) : null;
-      return {
-        ...item,
-        inventory_number: snapshotInventory ?? productInventory,
-      };
-    }),
-  }));
+  const orders = await loadAccountOrders(createServiceClient(), user, { isAdmin, isEs }).catch((error) => {
+    console.error('Account orders could not be read:', error instanceof Error ? error.message : error);
+    return null;
+  });
 
   // Tax-exempt status (owner, 2026-10-27; verify from here, mockup v3): the
   // saved Florida certificate, an expired one, or a request saved to this
@@ -208,7 +133,7 @@ export default async function AccountPage({ params, searchParams }: Props) {
           locale={locale}
           isAdmin={isAdmin}
           memberSince={memberSince}
-          orders={ordersWithInventory}
+          orders={orders}
           taxExempt={taxExempt}
         />
       </main>
@@ -406,55 +331,122 @@ export default async function AccountPage({ params, searchParams }: Props) {
           color: var(--color-on-surface-variant);
           font-size: 0.86rem;
         }
+        .account-orders-intro {
+          text-wrap: balance;
+        }
         .account-order-list {
           display: grid;
           gap: 0.75rem;
-          margin-top: 1.5rem;
+          margin-top: 1.25rem;
         }
         .account-order-row {
           position: relative;
           display: grid;
-          grid-template-columns: 1.2fr repeat(3, minmax(0, 0.75fr)) auto;
-          gap: 1rem;
+          grid-template-columns: 4.75rem minmax(0, 1fr) auto auto 1.15rem;
+          gap: 0.4rem 1.1rem;
           align-items: center;
-          width: 100%;
-          text-align: left;
-          padding: 1rem;
-          border: 1px solid rgba(115, 92, 0, 0.12);
+          padding: 0.85rem;
+          border: 1px solid rgba(115, 92, 0, 0.16);
           border-radius: var(--radius-xl);
           background: #ffffff;
-          transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
           cursor: pointer;
+          transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
         }
         .account-order-row:hover,
-        .account-order-row:focus-visible {
-          border-color: rgba(115, 92, 0, 0.32);
+        .account-order-row:focus-within {
+          border-color: rgba(115, 92, 0, 0.36);
           box-shadow: 0 12px 28px rgba(42, 34, 12, 0.08);
           transform: translateY(-1px);
-          outline: none;
         }
-        .account-order-row span {
-          display: block;
-          color: var(--color-on-surface-variant);
-          font-family: var(--font-label);
-          font-size: 0.6rem;
-          font-weight: 800;
-          letter-spacing: 0.1em;
-          text-transform: uppercase;
+        .account-order-row:active {
+          transform: none;
         }
-        .account-order-row strong {
+        .account-order-row-photo {
+          width: 4.75rem;
+          height: 4.75rem;
+          min-height: 0;
+        }
+        .account-order-open {
           display: block;
-          margin-top: 0.22rem;
+          text-align: left;
+          font-weight: 700;
+          line-height: 1.3;
           color: var(--color-on-surface);
-          font-size: 0.88rem;
+          text-wrap: balance;
+          cursor: pointer;
+        }
+        .account-order-open:focus-visible {
+          outline: 2px solid var(--color-primary);
+          outline-offset: 3px;
+          border-radius: 4px;
+        }
+        .account-order-title {
+          display: -webkit-box;
+          -webkit-box-orient: vertical;
+          -webkit-line-clamp: 2;
+          overflow: hidden;
+        }
+        .account-order-more {
+          display: block;
+          font-weight: 500;
+          color: var(--color-on-surface-variant);
+        }
+        .account-order-row-meta {
+          display: flex;
+          flex-wrap: wrap;
+          column-gap: 0.75rem;
+          margin-top: 0.15rem;
+          color: var(--color-on-surface-variant);
+          font-size: 0.9rem;
+        }
+        .account-order-row-total-small {
+          display: none;
+        }
+        .account-order-status {
+          display: flex;
+          align-items: center;
+          gap: 0.5rem;
+          margin-top: 0.35rem;
+          font-size: 0.94rem;
+          font-weight: 700;
+          color: var(--color-primary);
+        }
+        .account-order-status::before {
+          content: '';
+          flex: none;
+          width: 0.55rem;
+          height: 0.55rem;
+          border-radius: 999px;
+          background: #d4af37;
+        }
+        .account-order-status[data-tone='done'] {
+          color: #23683d;
+        }
+        .account-order-status[data-tone='done']::before {
+          background: #2f8a50;
+        }
+        .account-order-status[data-tone='closed'] {
+          color: var(--color-on-surface-variant);
+        }
+        .account-order-status[data-tone='closed']::before {
+          background: #9b9482;
+        }
+        .account-order-track {
+          grid-column: 3;
+          justify-content: center;
+          white-space: nowrap;
+        }
+        .account-order-row-total {
+          grid-column: 4;
+          min-width: 6rem;
+          text-align: right;
+          font-size: 1.05rem;
+          color: var(--color-on-surface);
         }
         .account-order-row-icon {
-          color: var(--color-primary) !important;
-          font-size: 1.15rem !important;
-          font-weight: 400 !important;
-          letter-spacing: 0 !important;
-          line-height: 1 !important;
-          text-transform: none !important;
+          grid-column: 5;
+          color: var(--color-primary);
+          font-size: 1.15rem;
         }
         .account-order-dialog-backdrop {
           position: fixed;
@@ -468,21 +460,19 @@ export default async function AccountPage({ params, searchParams }: Props) {
         }
         .account-order-dialog {
           position: relative;
-          width: min(72rem, calc(100vw - 4rem));
+          width: min(58rem, calc(100vw - 2.5rem));
           max-height: min(96svh, calc(100svh - 1rem));
           overflow: auto;
-          padding: 4.25rem 2.5rem 2.5rem;
+          padding: 1.9rem;
           border: 1px solid rgba(115, 92, 0, 0.16);
           border-radius: var(--radius-xl);
           background: rgba(255, 255, 255, 0.98);
           box-shadow: 0 28px 80px rgba(20, 18, 14, 0.24);
         }
         .account-order-dialog-close {
-          position: absolute;
-          top: 1rem;
-          left: 1rem;
-          width: 2.4rem;
-          height: 2.4rem;
+          flex: none;
+          width: 2.75rem;
+          height: 2.75rem;
           display: inline-flex;
           align-items: center;
           justify-content: center;
@@ -495,55 +485,144 @@ export default async function AccountPage({ params, searchParams }: Props) {
         .account-order-dialog-close .app-icon {
           font-size: 1.25rem;
         }
-        .account-order-dialog-header {
-          padding-bottom: 1.1rem;
-          border-bottom: 1px solid rgba(115, 92, 0, 0.12);
+        .account-order-dialog-top {
+          display: flex;
+          align-items: flex-start;
+          justify-content: space-between;
+          gap: 0.75rem;
         }
-        .account-order-dialog-header h2 {
-          margin-top: 0.25rem;
+        .account-order-dialog-top h2 {
+          margin-top: 0.2rem;
           color: var(--color-on-surface);
-          font-size: 1.45rem;
+          font-size: 1.35rem;
           font-weight: 800;
         }
-        .account-order-dialog-header > span,
+        .account-order-dialog-actions {
+          display: flex;
+          align-items: center;
+          gap: 0.65rem;
+        }
         .account-order-muted {
-          display: block;
-          margin-top: 0.25rem;
+          margin-top: 0.2rem;
           color: var(--color-on-surface-variant);
-          font-size: 0.88rem;
+          font-size: 0.95rem;
         }
-        .account-order-detail-grid {
+        .account-order-print-bottom {
+          display: none;
+        }
+        .account-order-ship {
+          margin-top: 1.1rem;
+          padding: 1.4rem;
+          border: 1px solid #d9c98f;
+          border-radius: var(--radius-xl);
+          background: #fdfaf0;
+        }
+        .account-order-ship[data-tone='closed'] {
+          border-color: rgba(115, 92, 0, 0.14);
+          background: #f7f7f5;
+        }
+        .account-order-ship h3 {
+          color: var(--color-on-surface);
+          font-size: 1.4rem;
+          font-weight: 800;
+          line-height: 1.25;
+          text-wrap: balance;
+        }
+        .account-order-steps {
           display: grid;
-          grid-template-columns: repeat(4, minmax(0, 1fr));
-          gap: 0.75rem;
-          margin: 1rem 0;
+          margin: 1.25rem 0 0;
+          padding: 0;
+          list-style: none;
         }
-        .account-order-detail-grid > div,
+        .account-order-steps li {
+          position: relative;
+          padding-inline: 0.15rem;
+          text-align: center;
+          color: #6b6454;
+          font-size: 0.9rem;
+          font-weight: 600;
+          line-height: 1.3;
+        }
+        .account-order-steps li > span:not(.sr-only) {
+          display: block;
+        }
+        .account-order-steps i {
+          position: relative;
+          z-index: 1;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          width: 1.65rem;
+          height: 1.65rem;
+          margin: 0 auto 0.45rem;
+          border: 2px solid #d0c5af;
+          border-radius: 999px;
+          background: #ffffff;
+          font-size: 0.9rem;
+          font-style: normal;
+        }
+        .account-order-steps li:not(:first-child)::before {
+          content: '';
+          position: absolute;
+          top: 0.75rem;
+          right: 50%;
+          width: 100%;
+          height: 3px;
+          background: #e2d9bf;
+        }
+        .account-order-steps li[data-done] {
+          color: var(--color-on-surface);
+        }
+        .account-order-steps li[data-done] i {
+          border-color: #8f6c08;
+          background: #8f6c08;
+          color: #ffffff;
+        }
+        .account-order-steps li[data-done]:not(:first-child)::before {
+          background: #8f6c08;
+        }
+        .account-order-carrier {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 1rem;
+          margin-top: 1.15rem;
+          padding-top: 1rem;
+          border-top: 1px solid #e8e0c9;
+        }
+        .account-order-carrier strong,
+        .account-order-carrier span {
+          display: block;
+        }
+        .account-order-carrier span {
+          color: var(--color-on-surface-variant);
+          overflow-wrap: anywhere;
+        }
         .account-order-dialog-section {
-          border: 1px solid rgba(115, 92, 0, 0.12);
+          border: 1px solid rgba(115, 92, 0, 0.14);
           border-radius: var(--radius-xl);
           background: #ffffff;
         }
-        .account-order-detail-grid > div {
-          padding: 0.85rem;
+        .account-order-total-line {
+          display: flex;
+          justify-content: space-between;
+          gap: 0.75rem;
+          padding-block: 0.35rem;
         }
-        .account-order-detail-grid span,
-        .account-order-detail-line span {
-          display: block;
+        .account-order-total-line + .account-order-total-line {
+          border-top: 1px solid #f0ead8;
+        }
+        .account-order-total-line[data-strong] {
           color: var(--color-primary);
-          font-family: var(--font-label);
-          font-size: 0.58rem;
+          font-size: 1.1rem;
           font-weight: 800;
-          letter-spacing: 0.12em;
-          text-transform: uppercase;
         }
-        .account-order-detail-grid strong,
-        .account-order-detail-line strong {
-          display: block;
-          margin-top: 0.28rem;
-          color: var(--color-on-surface);
-          font-size: 0.88rem;
+        .account-order-details p {
+          line-height: 1.5;
           overflow-wrap: anywhere;
+        }
+        .account-order-details p + h3 {
+          margin-top: 1rem;
         }
         .account-order-dialog-section {
           margin-top: 1rem;
@@ -605,6 +684,7 @@ export default async function AccountPage({ params, searchParams }: Props) {
         }
         .account-order-item strong {
           display: block;
+          text-wrap: balance;
           color: var(--color-on-surface);
           font-size: 0.9rem;
           line-height: 1.25;
@@ -641,22 +721,6 @@ export default async function AccountPage({ params, searchParams }: Props) {
           display: grid;
           grid-template-columns: repeat(2, minmax(0, 1fr));
           gap: 1rem;
-        }
-        .account-order-detail-line {
-          display: grid;
-          grid-template-columns: minmax(7rem, 0.45fr) minmax(0, 1fr);
-          gap: 0.75rem;
-          align-items: start;
-          padding-block: 0.42rem;
-          border-top: 1px solid rgba(115, 92, 0, 0.08);
-        }
-        .account-order-detail-line:first-of-type {
-          border-top: 0;
-          padding-top: 0;
-        }
-        .account-order-detail-line.strong strong {
-          color: var(--color-primary);
-          font-size: 1rem;
         }
         .account-wishlist-grid {
           display: grid;
@@ -938,13 +1002,6 @@ export default async function AccountPage({ params, searchParams }: Props) {
           background: rgba(212, 175, 55, 0.11);
           font-size: 1.35rem;
         }
-        .account-order-print-btn {
-          display: inline-flex;
-          align-items: center;
-          gap: 0.35rem;
-          flex-shrink: 0;
-          margin-top: 0.5rem;
-        }
 @media (max-width: 700px) {
           .account-hero {
             min-height: 17rem;
@@ -1023,15 +1080,62 @@ export default async function AccountPage({ params, searchParams }: Props) {
           .account-profile-preview > div {
             grid-template-columns: auto minmax(0, 1fr);
           }
-          .account-order-row,
-          .account-order-detail-grid,
+          .account-order-row {
+            grid-template-columns: 4.75rem minmax(0, 1fr);
+            gap: 0.85rem;
+          }
+          .account-order-row-number,
+          .account-order-row-total,
+          .account-order-row .account-order-row-icon,
+          .account-order-print-top {
+            display: none !important;
+          }
+          .account-order-row-total-small {
+            display: block;
+          }
+          .account-order-dialog-columns {
+            gap: 0;
+          }
+          .account-order-track {
+            width: 100%;
+          }
+          .account-order-row .account-order-track {
+            grid-column: 1 / -1;
+          }
           .account-order-dialog-columns,
           .account-wishlist-grid,
           .account-wishlist-card {
             grid-template-columns: 1fr;
           }
           .account-order-dialog {
-            padding: 4rem 1rem 1rem;
+            padding: 1.1rem 1rem 1rem;
+          }
+          .account-order-dialog-backdrop {
+            padding: 0.5rem;
+          }
+          .account-order-dialog {
+            width: 100%;
+          }
+          .account-order-ship {
+            padding: 1.1rem;
+          }
+          .account-order-steps {
+            margin-inline: -0.85rem;
+          }
+          .account-order-steps li {
+            font-size: 0.8rem;
+          }
+          .account-order-carrier {
+            display: block;
+          }
+          .account-order-carrier .account-order-track {
+            margin-top: 0.9rem;
+          }
+          .account-order-print-bottom {
+            display: flex;
+            justify-content: center;
+            width: 100%;
+            margin-top: 1rem;
           }
           .account-order-item {
             grid-template-columns: 4.25rem minmax(0, 1fr);
@@ -1039,18 +1143,8 @@ export default async function AccountPage({ params, searchParams }: Props) {
           .account-order-item b {
             grid-column: 2;
           }
-          .account-order-detail-line {
-            grid-template-columns: 1fr;
-            gap: 0.2rem;
-          }
         }
       `}</style>
     </>
   );
-}
-
-function formatCustomerInventoryValue(value: string | number | null | undefined): string | null {
-  if (value === null || value === undefined) return null;
-  const normalized = String(value).trim().replace(/^#\s*/, '');
-  return /^\d+$/.test(normalized) ? normalized : null;
 }

@@ -379,7 +379,7 @@ export default async function SellByMailPage({ params }: Props) {
                       href={GOOGLE_REVIEWS_URL}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="hover-link font-semibold"
+                      className="hover-link whitespace-nowrap font-semibold"
                       style={{ color: 'var(--color-primary)' }}
                       aria-label={isEs ? `Leer en Google: reseña completa de ${featured.name} (se abre en una pestaña nueva)` : `Read on Google: ${featured.name}'s full review (opens in a new tab)`}
                     >

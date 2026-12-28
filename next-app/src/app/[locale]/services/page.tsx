@@ -93,7 +93,7 @@ export default async function ServicesPage({ params }: Props) {
               {options.map((option) => (
                 <article
                   key={option.href}
-                  className="border p-6 md:p-8 flex flex-col min-h-[19rem]"
+                  className="one-line-link-box border p-6 md:p-8 flex flex-col min-h-[19rem]"
                   style={{ background: 'var(--color-surface-container-lowest)', borderColor: 'var(--color-outline-variant)' }}
                 >
                   <span
@@ -111,7 +111,7 @@ export default async function ServicesPage({ params }: Props) {
                   <p className="leading-relaxed mb-8" style={{ color: 'var(--color-on-surface-variant)' }}>
                     {option.body}
                   </p>
-                  <Link href={option.href} className="gold-button mt-auto self-start">
+                  <Link href={option.href} className="gold-button one-line-button mt-auto self-start">
                     {option.button}
                   </Link>
                 </article>

@@ -494,7 +494,7 @@ export default async function HomePage({ params }: Props) {
               <Link
                 href={isEs ? '/es/account?taxExempt=start' : '/account?taxExempt=start'}
                 prefetch={false}
-                className="font-bold underline underline-offset-2"
+                className="one-line-link font-bold underline underline-offset-2"
                 style={{ color: 'var(--color-primary)' }}
               >
                 {isEs ? 'Verifique su certificado de Florida →' : 'Get your Florida tax-exempt certificate verified →'}

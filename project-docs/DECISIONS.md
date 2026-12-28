@@ -10,6 +10,26 @@
 > [`archive/DECISIONS-before-2026-11.md`](archive/DECISIONS-before-2026-11.md) and **still apply**: before changing an
 > area, find its title in the index at the end and read that entry.
 
+## Customer Orders page (2026-12-27 (15), owner's yes on orders mockup 1)
+
+- Guest and in-store orders are matched to an account when the page is READ, by the account's confirmed email. ⛔ Never write `user_id` onto old orders to link them. ⛔ Never match an unconfirmed email. ⛔ Never for an admin account (store sales entered under the shop's email are not the owner's purchases).
+- ⛔ Never invent a date: a step without a known day shows none. "On its way" and "Delivered" need carrier scans.
+- `loadAccountOrders` uses the service client, so its own filters are the protection: keep both, and never return internal notes or payment references.
+- ⛔ No button stretched over a card with `::after`: the press-in effect shrinks it mid-click. The card takes the click.
+
+## Contact links on computers open a box (2026-12-27 (12), owner's yes on contact box mockup 1)
+
+- ⛔ Don't hide call buttons on computers and don't send people to the Contact page: hiding costs calls, leaving the page loses their place.
+- Phones and tablets are never intercepted. "Computer" = a mouse that hovers and not a phone or tablet browser; one rule in `lib/contact-box.ts`, repeated in `.on-mouse` / `.on-touch`.
+- New contact links need nothing extra: plain `tel:` / `sms:` / `mailto:` to the shop. ⛔ No per-button handlers. Words that say "tap" go through `ClickOrTap`.
+- Pictures and tiles open pages; only things that say "call" dial.
+
+## "Bank verified" says yes only for the bank's own yes (2026-12-27 (11), owner's yes on secure mockup 1 + carrier mockup 1)
+
+- ⛔ "Yes" needs authentication Y and the liability shift. "Only asked" (A) reads "no". The wording stays "may cover the loss": PayPal promises nothing.
+- "No" is a reminder to call, never a block. Old orders read "not recorded"; nothing is guessed.
+- After shipping, the carrier used is the headline and the buyer's choice is the small line. ⛔ Never edit the order's saved shipping choice to match.
+
 ## Disputes: locked when unsure (2026-12-27 (9), owner's yes on dispute mockup 1 + extra locks)
 
 - While a PayPal dispute is open: no refund, Cancel, Delete or Restore to inventory. Only a dispute the shop won unlocks refunds; a lost or unclear result keeps them locked (`RESOLVED_WITH_PAYOUT` can mean the customer was paid).
@@ -973,7 +993,7 @@
   - The wholesale copy must exclude agent worktrees (L3189)
 - Business Model (L3206)
   - The showroom is store-first; home visits continue by request (L3208)
-  - The showroom map is a keyless embed, pinned to GEO, and always lazy (L3261)
+  - The showroom map is a keyless embed, pinned to GEO, and always lazy (L3261); since 2026-12-27 (13) the lazy load starts early, 2,000px ahead and after page load (`LOAD_AHEAD`)
   - The homepage invites a visit, and the invitation is hours-conditional (L3310)
   - "Today" on the hours list is a client-only fact, in the SHOWROOM's timezone (L3353)
   - A display address is laid out; a prose address is a string (L3375)

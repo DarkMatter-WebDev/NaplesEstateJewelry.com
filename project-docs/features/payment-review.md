@@ -40,6 +40,10 @@ PayPal webhook: PAYMENT.AUTHORIZATION.CREATED (backstop hold) / .VOIDED (release
   CAPTURE.DENIED on a held order → admin notification only (never marks it failed)
 ```
 
+## "Bank verified" box and device (2026-12-27)
+
+Words and rules: `lib/bank-check.ts`; box: `components/admin/BankCheckBox.tsx`. Yes = the bank confirmed the buyer (authentication Y) and the loss may shift to the bank. No = not run, did not finish, or only asked. Doesn't apply = PayPal, Venmo, Apple Pay, Google Pay. The device comes from the browser's own description at checkout and is saved in `checkout_context`. Offers share all of it.
+
 ## Owner's decisions (2026-12-17)
 
 | Question | Answer |

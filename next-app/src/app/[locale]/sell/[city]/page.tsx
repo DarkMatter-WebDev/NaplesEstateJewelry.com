@@ -387,21 +387,25 @@ export default async function SellCityPage({ params }: Props) {
             </p>
           </div>
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {whatWeBuy.map((item) => (
+            {whatWeBuy.map((item) => {
+              // The city name never splits over two lines (owner, 2026-12-27).
+              const title = (isEs ? item.titleEs : item.titleEn).replace(area.city, area.city.replaceAll(' ', '\u00a0'));
+              return (
               <div key={item.mark} className="rounded-2xl border border-[#d0c5af] bg-white p-7 shadow-[0_14px_38px_rgba(38,28,6,0.05)] transition-all hover:-translate-y-0.5 hover:shadow-xl">
                 <ClayMark name={item.mark} size={88} className="mb-4 block" />
                 <h3 className="mb-2 text-lg font-bold text-[#1a1c1c]" style={{ fontFamily: 'var(--font-headline)' }}>
                   {item.href ? (
                     <Link href={item.href} className="transition-colors hover:text-[#735c00]">
-                      {isEs ? item.titleEs : item.titleEn}
+                      {title}
                     </Link>
                   ) : (
-                    isEs ? item.titleEs : item.titleEn
+                    title
                   )}
                 </h3>
                 <p className="text-sm leading-relaxed text-[#4d4635]">{isEs ? item.descEs : item.descEn}</p>
               </div>
-            ))}
+              );
+            })}
           </div>
         </section>
 
