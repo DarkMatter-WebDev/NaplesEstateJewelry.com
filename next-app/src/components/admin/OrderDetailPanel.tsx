@@ -30,7 +30,8 @@ import PaymentReviewCard from '@/components/admin/PaymentReviewCard';
 import type { PaymentChecks } from '@/lib/payment-review';
 import OrderDisputes from '@/components/admin/OrderDisputes';
 import { openDisputeLock } from '@/lib/paypal-dispute-lock';
-import { isDisputeOpen, refundLock, type PayPalDispute } from '@/lib/paypal-disputes';
+import { isDisputeOpen, refundLock, returnedByDisputes, type PayPalDispute } from '@/lib/paypal-disputes';
+import { shownPayment } from '@/lib/orders-list-total';
 import type { OrderLabelRow } from '@/lib/order-labels';
 import type { OrderTrackingRow } from '@/lib/shipment-tracking';
 import { DEFAULT_DELIVERY_EMAIL_SETTING, type DeliveryEmailSetting } from '@/lib/order-delivery-emails';
@@ -263,6 +264,9 @@ export default function OrderDetailPanel({
   const remainingRefundAmount = Math.max(Number(order.total) - refundedAmount, 0);
   const disputeOpen = disputes.some(isDisputeOpen);
   const refundsLocked = refundLock(disputes);
+  // Reads the dispute, so a sale PayPal took back never shows as "Paid" (2026-12-28).
+  const payment = shownPayment(order, returnedByDisputes(disputes));
+  const lostToDispute = payment === 'disputed_refunded';
   const invoiceDocLabel = orderIsPaid ? 'Receipt' : 'Invoice';
   const productIds = order.order_items.map((item) => item.product_id).filter(Boolean) as string[];
   const latestInvoice = invoices[0] ?? null;
@@ -1573,7 +1577,12 @@ export default function OrderDetailPanel({
           <div className="flex flex-col gap-6 h-fit">
           <aside className="border p-5" style={{ borderColor: BORDER, background: 'white' }}>
             <h2 className="text-xs font-bold uppercase tracking-widest mb-4" style={{ color: GOLD, fontFamily: 'var(--font-label)' }}>Summary</h2>
-            <StatusRow label="Payment" value={order.payment_status} />
+            <StatusRow label="Payment" value={payment} alert={lostToDispute} />
+            {lostToDispute && (
+              <p className="mb-1 text-pretty text-right text-sm" style={{ color: DISPUTE_RED }}>
+                PayPal gave the money back to the customer. Not counted in Total sales.
+              </p>
+            )}
             <StatusRow label="Fulfillment" value={order.fulfillment_status} />
             <StatusRow label="Order" value={order.order_status} />
             <div className="border-t mt-4 pt-4" style={{ borderColor: BORDER }}>
@@ -1944,11 +1953,13 @@ function Field({ label, value }: { label: string; value: string | null | undefin
   );
 }
 
-function StatusRow({ label, value }: { label: string; value: string }) {
+const DISPUTE_RED = '#a3261c';
+
+function StatusRow({ label, value, alert = false }: { label: string; value: string; alert?: boolean }) {
   return (
     <div className="flex justify-between gap-4 py-1 text-sm">
       <span style={{ color: 'var(--color-on-surface-variant)' }}>{label}</span>
-      <span className="font-bold" style={{ color: GOLD }}>{orderStatusLabel(value)}</span>
+      <span className="text-right font-bold" style={{ color: alert ? DISPUTE_RED : GOLD }}>{orderStatusLabel(value)}</span>
     </div>
   );
 }

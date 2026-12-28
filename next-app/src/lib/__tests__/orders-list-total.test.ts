@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { buyReceiptPeriodRange, isInBuyReceiptPeriod } from '@/lib/buy-receipt-periods';
 import type { MarketplaceSaleRecord } from '@/lib/marketplace-sale-records';
-import { ordersCountedLine, ordersListTotal, type OrdersTotalOrder } from '@/lib/orders-list-total';
+import { returnedByDisputes } from '@/lib/paypal-disputes';
+import { orderStatusLabel } from '@/types/sales';
+import { ordersCountedLine, ordersListTotal, shownPayment, type OrdersTotalOrder } from '@/lib/orders-list-total';
 import { readAllRows } from '@/lib/read-all-rows';
 
 const order = (total: number, over: Partial<OrdersTotalOrder> = {}): OrdersTotalOrder =>
@@ -37,6 +39,29 @@ describe('Total sales under Orders (2026-12-23)', () => {
     const partly = (total: number, refund: number) => order(total, { payment_status: 'partially_refunded', refund_amount: refund });
     expect(ordersListTotal([partly(100, 30.25), partly(10, 99)], [sale(null)]))
       .toMatchObject({ sales: 69.75, counted: 3, partialRefunds: 40.25, withoutPrice: 1 });
+  });
+
+  it('a sale lost to a PayPal dispute is not counted and never reads as paid (2026-12-28)', () => {
+    const orders = [order(8299, { id: 'lost' }), order(100, { id: 'open' }), order(50, { id: 'part' })];
+    const total = ordersListTotal(orders, [], { lost: 8299, part: 20 });
+    expect(total).toMatchObject({ sales: 130, counted: 2, disputed: 1, partialRefunds: 20 });
+    expect(ordersCountedLine(total)).toBe('2 paid orders · 1 disputed & refunded not counted');
+    expect(orderStatusLabel(shownPayment(orders[0], 8299))).toBe('Disputed & Refunded');
+    expect(shownPayment(orders[0], 0)).toBe('paid');
+    expect(shownPayment(orders[2], 20)).toBe('disputed_partly_refunded');
+    // Part refunded by the shop, the rest taken by PayPal; and PayPal later marking the same order refunded.
+    expect(shownPayment(order(100, { payment_status: 'partially_refunded', refund_amount: 40 }), 60)).toBe('disputed_refunded');
+    expect(shownPayment(order(100, { payment_status: 'refunded', refund_amount: 100 }), 100)).toBe('disputed_refunded');
+  });
+
+  it('only a dispute the customer won gives money back', () => {
+    const at = (status: string, outcome: string | null, amount: number | string | null = '10.50') => returnedByDisputes([{ status, outcome, amount }]);
+    expect(at('UNDER_REVIEW', 'DECIDED_FOR_CUSTOMER')).toBe(10.5);
+    expect(at('WAITING_FOR_SELLER_RESPONSE', 'DECIDED_FOR_CUSTOMER')).toBe(10.5);
+    expect(at('RESOLVED', 'RESOLVED_BUYER_FAVOUR')).toBe(10.5);
+    expect(at('RESOLVED', 'ACCEPTED', null)).toBe(Infinity);
+    for (const [status, outcome] of [['UNDER_REVIEW', null], ['RESOLVED', 'RESOLVED_SELLER_FAVOUR'], ['RESOLVED', 'RESOLVED_WITH_PAYOUT'], ['RESOLVED', null]] as const) expect(at(status, outcome)).toBe(0);
+    expect(shownPayment(order(100), Infinity)).toBe('disputed_refunded');
   });
 
   it('uses Naples days for the period, whatever way the date is written', () => {

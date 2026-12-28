@@ -8,6 +8,7 @@ import type { Order } from '@/types/sales';
 import { easternDayKey } from '@/lib/buy-receipts';
 import { parseOrderWaiting } from '@/lib/admin-today';
 import { readAllRows } from '@/lib/read-all-rows';
+import { isDisputeOpen, returnedByDisputes, type PayPalDispute } from '@/lib/paypal-disputes';
 import { loadMarketplaceSaleRecords } from '@/lib/marketplace-sale-records-server';
 
 export const metadata: Metadata = { title: 'Admin - Orders' };
@@ -95,7 +96,7 @@ export default async function AdminOrdersPage({ params, searchParams }: Props) {
     return isTrash ? query.not('deleted_at', 'is', null) : query.is('deleted_at', null);
   });
 
-  const [ordersResult, { count: unreadMessagesCount }, trashCountResult, marketplace, openDisputes] = await Promise.all([
+  const [ordersResult, { count: unreadMessagesCount }, trashCountResult, marketplace, disputes] = await Promise.all([
     loadOrders(),
     supabase
       .from('admin_notifications')
@@ -108,10 +109,15 @@ export default async function AdminOrdersPage({ params, searchParams }: Props) {
     // eBay / Etsy sale records, mixed into the list (2026-11-16); deleted ones
     // sit in the Recycle Bin (2026-11-18), "deleted forever" ones nowhere.
     loadMarketplaceSaleRecords(),
-    // Open PayPal disputes: the red tag and the Delete lock. None before its SQL.
-    supabase.from('paypal_disputes').select('order_id').neq('status', 'RESOLVED')
-      .then(({ data }) => (data ?? []).flatMap((row) => (row.order_id ? [row.order_id as string] : []))),
+    // PayPal disputes: open ones carry the red tag and the Delete lock, lost ones leave Total sales. None before its SQL.
+    supabase.from('paypal_disputes').select('order_id, status, outcome, amount').not('order_id', 'is', null)
+      .then(({ data }) => (data ?? []) as (Pick<PayPalDispute, 'status' | 'outcome' | 'amount'> & { order_id: string })[]),
   ]);
+  const disputeReturns = Object.fromEntries(
+    [...new Set(disputes.map((dispute) => dispute.order_id))]
+      .map((id) => [id, returnedByDisputes(disputes.filter((dispute) => dispute.order_id === id))] as const)
+      .filter(([, returned]) => returned > 0),
+  );
   let orders = ordersResult.data;
   let recycleBinSupported = !ordersResult.error;
   if (ordersResult.error) {
@@ -162,7 +168,8 @@ export default async function AdminOrdersPage({ params, searchParams }: Props) {
         recycleBinSupported={recycleBinSupported}
         marketplaceRecords={isTrash ? marketplace.trash : marketplace.active}
         marketplaceHideSupported={marketplace.hideSupported}
-        disputedOrderIds={openDisputes}
+        disputedOrderIds={disputes.filter(isDisputeOpen).map((dispute) => dispute.order_id)}
+        disputeReturns={disputeReturns}
       />
     </div>
   );

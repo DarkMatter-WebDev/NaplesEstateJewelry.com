@@ -3,16 +3,40 @@
 
 > Entries from 2026-12-13 on. Older ones are word for word in the monthly files listed at the end.
 
-## 2026-12-28 (1) — PayPal dispute: say when PayPal has decided — 📦 STAGED, not pushed; 🗄️ SQL to run after the push
+## 2026-12-28 (3) — Shop cards on phones: "Available" chip and a small title; Short title box — 📦 STAGED, not pushed, 🗄️ SQL to run first
+
+- **Owner:** remove the round cart button on the left of the phone cards, and add a short, quiet title. Picked "A + 1" of shop cards mockup 1, plus a Short title box.
+- **Before:** phones showed a round cart button in the corner and hid the Available chip; no card showed a title except on hover on a computer.
+- **Now:** phones show the same gold chip as desktop ("Available", "5 in stock"). The green Add button stays. Phones and tablets (iPad sideways too) show a one-line title above the price; it opens the item. Cards are 19px taller. Computers keep the hover title and look the same.
+- **Short title box:** Admin → Edit item → Listing details, English and Spanish, 28 letters at most, filled in automatically. Only a hand-typed one is saved; emptying the box goes back to automatic.
+- **🗄️ SQL, run BEFORE the push:** `supabase/product-short-title-2026-12.sql` (safe to re-run; adds two empty columns). Before it runs the cards still show automatic titles and items still save; only a hand-typed short title is refused, with a message.
+- **Files:** new `lib/short-title.ts` + test, `ProductCard.tsx`, `AdminShell.tsx`, `shop-page-renderer.tsx`, `types/product.ts`, `larger-text.css`, `phone-larger-text.css`.
+- **Verified:** on dev, all 57 pieces for sale in EN and ES at 360 and EN at 390, first page at ES 375, 820, 1180 and 1280: no title cut off, no chip touching the heart, no sideways scroll. Editor box typed in, emptied and closed without saving. vitest 279 files / 3329; tsc 0; lint 0 errors; build ✅ 644.
+- **⚠️ Not checked:** saving a hand-typed short title (needs the SQL); a real iPhone.
+- **To reverse:** restore the files. The two columns can stay.
+
+## 2026-12-28 (2) — A sale lost to a PayPal dispute reads "Disputed & refunded" and leaves Total sales — 📦 STAGED, not pushed, no SQL
+
+- **Owner:** the lost order still counted; "leaving it untouched reading as paid is not correct".
+- **Before:** NEJ-20261211-F24TE read "Paid" and its $8,299.00 was in Total sales (PayPal sent no refund message).
+- **Now:** red "Disputed & refunded" tag on the row, "Disputed & Refunded" as Payment on the row's card and the order page, with "PayPal gave the money back to the customer. Not counted in Total sales." The total's line says "1 disputed & refunded not counted". The Payment filter has it too, and "Paid" no longer finds it. If PayPal takes back only part, that part comes off like a partial refund.
+- **⛔ The order is not written to:** it is worked out from the dispute each time, so it corrects itself if PayPal reverses the decision. An undecided or won dispute still counts as a sale.
+- **Files:** `lib/orders-list-total.ts` (`shownPayment`), `paypal-disputes.ts` (`returnedByDisputes`), `order-line.ts`, `types/sales.ts`, `admin/orders/page.tsx`, `OrdersPanel.tsx`, `OrderDetailPanel.tsx`, two tests.
+- **Verified:** on dev in Chrome (view only): row, card, order page; December = $48,411.85, 28 paid orders, 1 not counted. vitest 278 files / 3314; tsc 0; lint 0 errors; build ✅ 644.
+- **⚠️ Not changed:** the printed receipt, the account order totals on Users, and the item editor's Profit line for the bracelet still treat it as sold. Phone not looked at.
+- **To reverse:** restore the files.
+
+## 2026-12-28 (1) — PayPal dispute: say when PayPal has decided — ✅ LIVE 2026-12-28 (checked), SQL run
 
 - **Owner:** PayPal closed the dispute on NEJ-20261211-F24TE for the customer, but the order still said reviewing. Yes to box wording, alerts and locks, order untouched.
 - **Cause:** PayPal's message arrived (2026-12-27, 11:04 PM) and was saved, but its `status` was, and still is, `UNDER_REVIEW`. The decision was only in `adjudications` (`RECOVER_FROM_SELLER`, reason `INELIGIBLE_SELLER_PROTECTION_POLICY`) and `fund_movements`, which the site did not read. No alert, because the closing one waits for `RESOLVED`. "Money is still on hold" was wrong too: the hold had been released.
-- **PayPal's record:** hold released $8,058.87; taken for the customer $8,299.00; chargeback fee $20.00; a settlement fee of $240.13 is in `money_movements` only.
+- **PayPal's record:** hold released $8,058.87; taken for the customer $8,299.00; chargeback fee $20.00; a settlement fee of $240.13 is in `money_movements` only. Checked in the PayPal account 2026-12-28: it is the original sale fee, kept, not charged again; fees lost $260.13. Seller protection "Not eligible" because "Direct Payment and Virtual Terminal transactions are not covered" (a card typed on the site).
 - **Now:** red box "PayPal decided for the customer", "PayPal took back $8,299.00. Don't refund it again."; one text + email at the decision, another when the case closes. Refunds stay locked; Cancel, Delete and Restore stay locked until PayPal closes the case. The hold line counts released money.
-- **🗄️ SQL, owner, after the push:** `supabase/paypal-dispute-decided-2026-12.sql` (safe to re-run). Corrects the saved case from the message already received. Touches `paypal_disputes` only; no order, no text or email.
+- **🗄️ SQL (run by the owner 2026-12-28, before the push, which was fine):** `supabase/paypal-dispute-decided-2026-12.sql` (safe to re-run). Corrects the saved case from the message already received. Touches `paypal_disputes` only; no order, no text or email.
 - **Files:** `lib/paypal-disputes.ts`, `paypal-disputes-server.ts`, `paypal-disputes.test.ts`, the SQL.
 - **Verified:** the new code read PayPal's four real messages: only the last one is a decision, and the box, history and locks come out as above. vitest 278 files / 3311; tsc 0; lint 0 errors; build ✅ 644.
-- **⚠️ Not checked:** the SQL has not been run anywhere (no PostgreSQL on this PC); the box has not been seen on screen; no real decision alert has gone out.
+- **Checked live 2026-12-28 (view only, computer):** the order shows the red box, $8,299.00, the decision in the history, no hold line; Refund, Partial Refund, Cancel, Delete and Restore are off. Saved record correct.
+- **⚠️ Not checked:** the box on a phone; no real decision alert has gone out.
 - **To reverse:** restore the three files. A saved `DECIDED_FOR_CUSTOMER` is harmless to the old code.
 
 ## 2026-12-27 (23) — Item page button row with more than one in stock (version C) — ✅ LIVE 2026-12-27, checked on production

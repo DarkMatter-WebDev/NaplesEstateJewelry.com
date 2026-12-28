@@ -193,6 +193,9 @@ listing without purity/weight/multiplier inputs.
   image-aware row-by-row reveal; broad gallery parents are excluded so lazy
   product images cannot hold the page hidden. Reduced-motion users skip the
   entrance animation.
+- Gallery cards: gold status chip in the left corner at every width, no round cart
+  button; phones and tablets show a one-line short title above the price
+  (2026-12-28, `lib/short-title.ts`; owner can type one in Edit item).
 - Multi-image modern gallery cards autoplay through photos while the image is
   hovered and show a three-pixel gold progress fill on the photo's bottom edge;
   the unfilled portion is transparent. The fill is

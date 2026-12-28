@@ -10,6 +10,13 @@
 > [`archive/DECISIONS-before-2026-11.md`](archive/DECISIONS-before-2026-11.md) and **still apply**: before changing an
 > area, find its title in the index at the end and read that entry.
 
+## Shop card corner and short title (2026-12-28 (3), owner's "Build A + 1" on shop cards mockup 1)
+
+- The photo's left corner holds the status chip at every width. ⛔ No round cart button on shop cards; the Add button below is the one way to add.
+- The small title shows only where there is no hover title (under 1024px, or a touch screen).
+- An automatic short title is never stored, so it follows the full title. Only a hand-typed one is saved. Metal, purity, size and maker are dropped first because they have their own chips.
+- Turned down: no chip, New only, the year as a chip, heading font, title below the price, on the photo, two lines.
+
 ## Customer Orders page (2026-12-27 (15), owner's yes on orders mockup 1)
 
 - Guest and in-store orders are matched to an account when the page is READ, by the account's confirmed email. ⛔ Never write `user_id` onto old orders to link them. ⛔ Never match an unconfirmed email. ⛔ Never for an admin account (store sales entered under the shop's email are not the owner's purchases).
@@ -214,6 +221,8 @@
 - **Rule:** one row component (`OrderLines.tsx`) for every width, never a separate phone card or table again. The tag means "something is left to do" or "not a sale"; a finished order has none. ⛔ Never take `order_status: 'completed'` as handed over: the site sets it the moment an order is paid; read `fulfillment_status` (`lib/order-line.ts`).
 
 ## Orders: periods and "Total sales" (2026-12-23 (1))
+
+- **2026-12-28 (2), owner:** a sale lost to a PayPal dispute never reads "Paid" and is not counted. ⛔ Shown through `shownPayment()` from the dispute, never written to the order (evidence, and PayPal can reverse it).
 
 - **Decision (owner):** same Show buttons as the Buy Receipts Log, plus **Total sales** for every order the filters match, **paid orders only**. Partial refunds are taken off; unpaid, held, cancelled (even when paid) and refunded are left out and counted in a line. Site orders at the full total (tax, shipping, trade-in credit in), eBay / Etsy at the item price. No total in the Recycle Bin.
 - **Rule:** the period row and the total band are ONE component each (`PeriodButtons.tsx`, `ListTotal.tsx`) for the Log and Orders — never a second copy. ⛔ Never cap the orders or marketplace rows behind the total (`readAllRows`). Search text stays out of the address.

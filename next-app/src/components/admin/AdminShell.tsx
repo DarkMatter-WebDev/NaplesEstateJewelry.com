@@ -57,6 +57,7 @@ import {
   type ProductStatus,
   type SpotData,
 } from '@/types/product';
+import { automaticShortTitle, normalizeShortTitle, SHORT_TITLE_MAX } from '@/lib/short-title';
 import { calcSpotMeltValue, formatUsdPrice, getDisplayPrice, getProductPriceValue, getSpotMeltDisplayPrice, isLiveSpotMissing, normalizeManualPriceLabel } from '@/lib/pricing';
 import { formatSpotFigure, lastKnownSpot, shownSpot } from '@/lib/spot-figures';
 import ComboboxInput from './ComboboxInput';
@@ -200,6 +201,8 @@ const OPTIONAL_PRODUCT_COLUMNS = [
   'width_mm',
   'accepts_offers',
   'confirm_availability',
+  'short_title',
+  'short_title_es',
 ] as const;
 
 /**
@@ -235,6 +238,22 @@ function isMissingAcceptsOffersColumnError(error: { message?: string | null } | 
 function isMissingConfirmAvailabilityColumnError(error: { message?: string | null } | null | undefined) {
   return Boolean(error?.message?.toLowerCase().includes('confirm_availability'));
 }
+
+// Before supabase/product-short-title-2026-12.sql runs: drop ONLY the two short
+// titles, so the rest of the save goes through. A hand-typed one is refused aloud.
+function isMissingShortTitleColumnError(error: { message?: string | null } | null | undefined) {
+  return Boolean(error?.message?.toLowerCase().includes('short_title'));
+}
+
+function withoutShortTitleColumns<T extends Record<string, unknown>>(payload: T): T {
+  const rest: Record<string, unknown> = { ...payload };
+  delete rest.short_title;
+  delete rest.short_title_es;
+  return rest as T;
+}
+
+const SHORT_TITLE_SQL_NOTICE =
+  'Run supabase/product-short-title-2026-12.sql in Supabase before typing your own short title.';
 
 function isMissingWidthColumnError(error: { message?: string | null } | null | undefined) {
   return Boolean(error?.message?.toLowerCase().includes('width_mm'));
@@ -826,6 +845,8 @@ function emptyProduct(): Omit<Product, 'created_at' | 'updated_at'> {
     metal_variant: '',
     title: '',
     title_es: '',
+    short_title: null,
+    short_title_es: null,
     price_label: null,
     manual_price_label: null,
     price_mode: 'spot-multiplier',
@@ -3565,6 +3586,8 @@ export default function AdminShell({ initialProducts, userEmail, spotData, local
       details: [],
       details_es: [],
       title_es: nextTitleEs,
+      short_title: normalizeShortTitle(editing.short_title, editing.title, 'en', editing.brand),
+      short_title_es: normalizeShortTitle(editing.short_title_es, nextTitleEs, 'es', editing.brand),
       description_es: nextDescriptionEs,
       public_notes_es: nextPublicNotesEs,
       // Unticked "Internal notes" box = both private fields cleared on Save.
@@ -3600,6 +3623,11 @@ export default function AdminShell({ initialProducts, userEmail, spotData, local
           setSaving(false);
           return;
         }
+        if (isMissingShortTitleColumnError(error) && (payload.short_title || payload.short_title_es)) {
+          setFormErrors([SHORT_TITLE_SQL_NOTICE]);
+          setSaving(false);
+          return;
+        }
         if (isMissingAcceptsOffersColumnError(error) && payload.accepts_offers === true) {
           flash('Run supabase/make-offer-2026-10.sql in Supabase before turning on offers.', false);
           setSaving(false);
@@ -3616,7 +3644,9 @@ export default function AdminShell({ initialProducts, userEmail, spotData, local
           setSaving(false);
           return;
         }
-        const retryPayload = isMissingOffAskingColumnError(error)
+        const retryPayload = isMissingShortTitleColumnError(error)
+            ? withoutShortTitleColumns(payload)
+            : isMissingOffAskingColumnError(error)
           ? withoutOffAskingColumns(payload)
           : isMissingWidthColumnError(error)
             ? withoutWidthColumn(payload)
@@ -3645,6 +3675,11 @@ export default function AdminShell({ initialProducts, userEmail, spotData, local
             setSaving(false);
             return;
           }
+          if (isMissingShortTitleColumnError(error) && (payload.short_title || payload.short_title_es)) {
+            setFormErrors([SHORT_TITLE_SQL_NOTICE]);
+            setSaving(false);
+            return;
+          }
           if (isMissingAcceptsOffersColumnError(error) && payload.accepts_offers === true) {
             flash('Run supabase/make-offer-2026-10.sql in Supabase before turning on offers.', false);
             setSaving(false);
@@ -3660,7 +3695,9 @@ export default function AdminShell({ initialProducts, userEmail, spotData, local
             setSaving(false);
             return;
           }
-          const retryPayload = isMissingOffAskingColumnError(error)
+          const retryPayload = isMissingShortTitleColumnError(error)
+            ? withoutShortTitleColumns(payload)
+            : isMissingOffAskingColumnError(error)
             ? withoutOffAskingColumns(payload)
             : isMissingWidthColumnError(error)
               ? withoutWidthColumn(payload)
@@ -5945,6 +5982,28 @@ export default function AdminShell({ initialProducts, userEmail, spotData, local
                       onChange={(e) => setEditing({ ...editing, title_es: e.target.value })} />
                   </ClearableField>
                 </div>
+                {/* The shop card's small title. Filled in with the automatic one until
+                    the owner types over it; emptying it goes back to automatic. */}
+                {([
+                  ['short_title', 'Short title (English)', automaticShortTitle(editing.title, 'en', editing.brand)],
+                  ['short_title_es', 'Short title (Spanish)', automaticShortTitle(editing.title_es, 'es', editing.brand)],
+                ] as const).map(([field, label, automatic]) => (
+                  <div key={field}>
+                    <label className="form-label" htmlFor={`product-${field}`}>{label}</label>
+                    <input
+                      id={`product-${field}`}
+                      className="form-field w-full"
+                      maxLength={SHORT_TITLE_MAX}
+                      placeholder={automatic}
+                      value={editing[field] ?? automatic}
+                      onChange={(e) => setEditing({ ...editing, [field]: e.target.value })}
+                      onBlur={() => { if (!editing[field]?.trim()) setEditing({ ...editing, [field]: null }); }}
+                    />
+                  </div>
+                ))}
+                <p className="md:col-span-2 -mt-2 text-xs" style={{ color: 'var(--color-on-surface-variant)' }}>
+                  The small title on shop cards, on phones and tablets. Filled in for you; type over it to change it, or empty it to go back to automatic.
+                </p>
               </div>
 
               <div className="grid md:grid-cols-3 gap-4">

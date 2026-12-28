@@ -424,6 +424,7 @@
       --text-xs: 0.78125rem;
       --text-sm: 0.875rem;
       .modern-card-hover-title, .modern-card-width, .text-\[0\.66rem\], .text-\[0\.68rem\] { font-size: 0.78125rem; }
+      .modern-card-short-title { font-size: clamp(0.625rem, 2.95vw, 0.71875rem); }
       .shop-card-brand-tag { max-width: 80% !important; font-size: 0.625rem !important; }
       .shop-card-status-tag { font-size: 0.6875rem !important; }
     }

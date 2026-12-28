@@ -10,6 +10,7 @@ import { getStorefrontDisplayPrice } from '@/lib/pricing';
 import { formatLengthChip, formatPurity, formatWeight, getPurityChipStyle } from '@/lib/product-spec-chips';
 import WishlistButton from '@/components/shop/WishlistButton';
 import type { WishlistItem } from '@/context/WishlistContext';
+import { shopCardShortTitle } from '@/lib/short-title';
 import CartButton from '@/components/shop/CartButton';
 import type { CartItem } from '@/context/CartContext';
 import { normalizeLegacyLocalImageUrl } from '@/lib/image-url';
@@ -62,6 +63,7 @@ export default function ProductCard({
   const [isTouchCarousel, setIsTouchCarousel] = useState(false);
   const isEs = locale === 'es';
   const title = isEs && product.title_es ? product.title_es : product.title;
+  const shortTitle = shopCardShortTitle(product, locale);
   const price = getStorefrontDisplayPrice(product, useLiveSpot(spotData), hideSoldItemPrices, locale);
   const metalLabel = productMetalVariantLabel(product.metal_variant, product.category, locale);
   const purityLabel = formatPurity(product, isEs);
@@ -351,9 +353,7 @@ export default function ProductCard({
         )}
         {/* Check Availability pieces (owner, 2026-11-10): "Inquire", not
             "Available" — the card must not say available and then ask the
-            buyer to check. Its own class, NOT `shop-card-status-available`:
-            that one is hidden on phones because the cart icon takes its
-            corner, and these pieces have no cart icon, so the chip stays. */}
+            buyer to check. Its own class, `shop-card-status-inquire`. */}
         {isCheckFirst && (
           <div
             className="shop-card-status-tag shop-card-status-inquire absolute top-3 left-3 z-10 text-[0.6rem] font-bold tracking-widest uppercase px-2 py-0.5"
@@ -384,13 +384,6 @@ export default function ProductCard({
               : productStatusLabel(product.status)}
           </div>
         )}
-        {/* Cart icon button — mobile only, top-left (replaces Available tag on small screens) */}
-        {isPurchasable && (
-          <div className="shop-card-cart-icon-wrap absolute top-2 left-2 z-10">
-            <CartButton item={cartItem} variant="icon" locale={locale} />
-          </div>
-        )}
-
         {/* Wishlist button — top-right of image */}
         <div className="shop-card-wishlist-wrap absolute top-2 right-2 z-10">
           <WishlistButton item={wishlistItem} variant="icon" locale={locale} />
@@ -555,6 +548,15 @@ export default function ProductCard({
             {title}
           </h3>
         </Link>
+
+        {/* Phones and tablets: a small title above the price (owner, 2026-12-28,
+            "A + 1"). A computer shows the full title on hover instead. The link
+            sits inside a <p> because the sheet below hides the body's own links. */}
+        {isModern && shortTitle && (
+          <p className="modern-card-short-title">
+            <Link href={href} prefetch={false} aria-label={title} onClick={startPhotoTravel} {...headStart}>{shortTitle}</Link>
+          </p>
+        )}
 
         {!isModern && itemDateLabel && (
           <p
@@ -848,6 +850,33 @@ export default function ProductCard({
           .modern-product-card .modern-card-body > a {
             display: none;
           }
+          /* The small title: shown wherever there is no hover title. */
+          .modern-card-short-title {
+            display: none;
+          }
+          @media (max-width: 1023px), (hover: none) {
+            .modern-card-short-title {
+              display: block;
+              padding-top: 0.12rem;
+              overflow: hidden;
+              color: var(--color-on-surface-variant);
+              font-family: var(--font-body);
+              font-size: 0.66rem;
+              font-weight: 500;
+              line-height: 1.25;
+              text-align: center;
+              text-overflow: ellipsis;
+              white-space: nowrap;
+            }
+            .modern-card-short-title a {
+              transition: color 160ms ease;
+            }
+            .modern-card-short-title a:hover,
+            .modern-card-short-title a:active,
+            .modern-card-short-title a:focus-visible {
+              color: var(--color-primary);
+            }
+          }
           /* Price floats on the white card — no cream background or borders */
           .modern-product-card .modern-price-row {
             margin-top: 0;
@@ -1018,43 +1047,19 @@ export default function ProductCard({
                takes no part in the row's flex layout and cannot push anything.
                Re-measure that gap before adding anything else to this row.
                The "Your price" label above it stays hidden, deliberately. */
-            /* Hide the Available text tag on mobile — replaced by cart icon */
-            .shop-card-status-available {
-              display: none !important;
-            }
-            /* Show cart icon button on mobile */
-            .shop-card-cart-icon-wrap {
-              display: flex;
-            }
-            .shop-card-cart-icon-button {
-              width: 1.8rem !important;
-              height: 1.8rem !important;
-              box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12) !important;
-            }
-            .shop-card-cart-icon-button [data-cart-icon="true"] {
-              font-size: 14px !important;
-            }
-            /* Expand the mobile tap target for the two corner icon buttons
+            /* Expand the mobile tap target for the heart
                without enlarging the visible icon. A transparent overlay grows
                the clickable area to ~44px (from ~28px) and, because it extends
                past the card corner where the image container clips it, the
                entire corner of the card image reliably taps the button. */
-            .shop-card-cart-icon-button,
             .shop-card-wishlist-button {
               position: relative;
             }
-            .shop-card-cart-icon-button::before,
             .shop-card-wishlist-button::before {
               content: '';
               position: absolute;
               inset: -0.85rem;
               border-radius: 999px;
-            }
-          }
-          /* Cart icon button — hidden on tablet/desktop, visible on mobile */
-          @media (min-width: 641px) {
-            .shop-card-cart-icon-wrap {
-              display: none;
             }
           }
           /* Tighten the action row above the Add button */

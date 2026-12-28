@@ -116,6 +116,13 @@ export function disputePhase(dispute: { status: string; outcome: string | null }
 
 export const isDisputeOpen = (dispute: { status: string }) => dispute.status !== 'RESOLVED';
 
+/** What PayPal gave back to the customer over these cases, decided or closed; Infinity when it named no amount. */
+export function returnedByDisputes(disputes: readonly Pick<PayPalDispute, 'status' | 'outcome' | 'amount'>[]): number {
+  return disputes
+    .filter((dispute) => (isDisputeOpen(dispute) ? dispute.outcome === DECIDED_FOR_CUSTOMER : disputePhase(dispute) === 'lost'))
+    .reduce((sum, { amount }) => sum + (amount == null ? Infinity : Number(amount) || 0), 0);
+}
+
 /** Why refunds are locked, or null. Every case but one the shop won locks them. */
 export function refundLock(disputes: readonly { status: string; outcome: string | null }[]): { title: string; detail: string } | null {
   const phases = disputes.map(disputePhase);

@@ -110,6 +110,9 @@ export function orderStatusLabel(value: string | null | undefined): string {
   // Payment review (2026-12-17): never read a hold as "paid".
   if (value === 'authorized') return 'Held · Review';
   if (value === 'voided') return 'Released · Not Charged';
+  // Never stored on an order: shownPayment() in lib/orders-list-total.ts (2026-12-28).
+  if (value === 'disputed_refunded') return 'Disputed & Refunded';
+  if (value === 'disputed_partly_refunded') return 'Disputed · Partly Refunded';
   return value.replace(/_/g, ' ').replace(/\b\w/g, (char) => char.toUpperCase());
 }
 

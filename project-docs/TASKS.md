@@ -21,7 +21,11 @@ Owner asked 2026-12-20 (after the (10)–(20) push) to note these for a later se
 
 **✅ 2026-12-27 (8), LIVE, SQL run:** 🏠 billing address on every order (`features/billing-address.md`). ◻ After the next real card order: its page shows Billing address and AVS / CVV; same after the next accepted offer. 📅 2027-01-10: does every order since the push have a billing address or a reason, are payment review scores sensible, did pickup card orders drop?
 
-**📦 2026-12-28 (1), STAGED:** 🚨 dispute box and alert when PayPal decides. ◻ Owner: push. ◻ Then run `supabase/paypal-dispute-decided-2026-12.sql` in Supabase; the last result must show `DECIDED_FOR_CUSTOMER` and `money_held` false. ◻ Look at the order: "PayPal decided for the customer". ◻ When PayPal closes the case: did the text and email arrive? ◻ Owner: ask PayPal why seller protection did not apply and whether to appeal; check whether the $240.13 fee was charged. 📅 2027-01-11: has PayPal closed it, and does the box say so?
+**📦 2026-12-28 (3), STAGED, 🗄️ SQL first:** shop card chip + short title. ◻ Owner: run `supabase/product-short-title-2026-12.sql` (one row, all true), then push together with (2). ◻ Then change one Short title in Edit item, Save, and see it on the phone. ◻ Look at the cards on the iPhone. 📅 2027-01-11: did fewer phone shoppers add to cart from the shop page now that the round button is gone?
+
+**📦 2026-12-28 (2), STAGED, no SQL:** "Disputed & refunded" and out of Total sales. ◻ Owner: push. ◻ Then Orders → This month: "1 disputed & refunded not counted". 📅 2027-01-11: once PayPal closes the case, does it still read that way?
+
+**✅ 2026-12-28 (1), LIVE, SQL run, checked:** 🚨 dispute box and alert when PayPal decides. ◻ When PayPal closes the case: did the text and email arrive? ✅ Owner 2026-12-28: no appeal, the order had no seller protection (don't re-raise). ✅ Fee checked in PayPal 2026-12-28: the $240.13 is the original sale fee, not charged again. 📅 2027-01-11: has PayPal closed it, and does the box say so?
 
 **✅ 2026-12-27 (9), LIVE, SQL run:** 🚨 PayPal dispute alert, order box and locks (`features/paypal-disputes.md`). ◻ At PayPal's next question or when the open case closes: did the text and email arrive, and is the result right? 📅 2027-01-10: any dispute missed, any refund wrongly refused?
 

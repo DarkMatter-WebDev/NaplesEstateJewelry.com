@@ -59,6 +59,10 @@ export interface Product {
   metal_variant: ProductMetalVariant | string | null;
   title: string;
   title_es: string | null;
+  // The shop card's small title, when the owner typed one (lib/short-title.ts).
+  // Optional until supabase/product-short-title-2026-12.sql runs.
+  short_title?: string | null;
+  short_title_es?: string | null;
   price_label: string | null;
   manual_price_label: string | null;
   price_mode: 'spot-multiplier' | 'manual';

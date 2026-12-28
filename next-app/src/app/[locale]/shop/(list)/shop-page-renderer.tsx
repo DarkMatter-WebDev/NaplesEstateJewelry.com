@@ -308,10 +308,12 @@ const SHOP_PRODUCT_COLUMNS = [
   'sort_order',
   'created_at',
   'confirm_availability',
+  'short_title',
+  'short_title_es',
 ].join(', ');
 const SHOP_PRODUCT_COLUMNS_WITHOUT_ITEM_YEAR = SHOP_PRODUCT_COLUMNS
   .split(', ')
-  .filter((column) => column !== 'item_year' && column !== 'quantity' && column !== 'sold_price' && column !== 'width_mm' && column !== 'confirm_availability')
+  .filter((column) => column !== 'item_year' && column !== 'quantity' && column !== 'sold_price' && column !== 'width_mm' && column !== 'confirm_availability' && !column.startsWith('short_title'))
   .join(', ');
 
 // Narrow column set for the facet-only catalog fetch (Brand + Item Type dropdown
@@ -351,6 +353,16 @@ function isMissingConfirmAvailabilityColumnError(error: { message?: string | nul
 
 function withoutConfirmAvailability(columns: string): string {
   return columns.split(', ').filter((column) => column !== 'confirm_availability').join(', ');
+}
+
+// Same idea for the owner's short titles (product-short-title-2026-12.sql): before
+// that SQL runs only they are dropped, and the cards work the title out themselves.
+function isMissingShortTitleColumnError(error: { message?: string | null } | null | undefined) {
+  return Boolean(error?.message?.toLowerCase().includes('short_title'));
+}
+
+function withoutShortTitles(columns: string): string {
+  return columns.split(', ').filter((column) => !column.startsWith('short_title')).join(', ');
 }
 
 // The catalog read is the single most expensive part of a cold /shop render: a
@@ -414,8 +426,11 @@ async function queryShopCatalog(filterKey: ShopCatalogFilterKey, columns: string
   ]);
 
   let firstResult = productResult;
+  if (isMissingShortTitleColumnError(firstResult.error)) {
+    firstResult = await buildProductQuery(withoutShortTitles(columns));
+  }
   if (isMissingConfirmAvailabilityColumnError(firstResult.error)) {
-    firstResult = await buildProductQuery(withoutConfirmAvailability(columns));
+    firstResult = await buildProductQuery(withoutConfirmAvailability(withoutShortTitles(columns)));
   }
   let products = firstResult.data as unknown[] | null;
   let errorMessage = firstResult.error?.message ?? null;

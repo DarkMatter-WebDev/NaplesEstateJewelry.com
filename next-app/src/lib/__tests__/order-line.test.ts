@@ -33,6 +33,12 @@ describe('One-line orders (2026-12-23)', () => {
     expect(label({ payment_status: 'voided' })).toBe('Not charged');
   });
 
+  it('a sale lost to a dispute says so, open or closed (2026-12-28)', () => {
+    const shipped = { payment_status: 'paid', order_status: 'completed', fulfillment_status: 'shipped', shipping_method: 'shipping' } as TagOrder;
+    for (const open of [true, false]) expect(orderLineTag(shipped, open, true)).toEqual({ label: 'Disputed & refunded', tone: 'dispute' });
+    expect(orderLineTag(shipped, true)?.label).toBe('Dispute');
+  });
+
   it('names the first item and counts the rest', () => {
     expect(orderLineItems(['Ring'])).toEqual({ first: 'Ring', more: 0 });
     expect(orderLineItems(['Ring', 'Brooch', 'Chain'])).toEqual({ first: 'Ring', more: 2 });

@@ -89,7 +89,7 @@ hyphens:manual;overflow-wrap:break-word;
 & .modern-card-body>.grid>*[style*="visibility: hidden"]{display:none!important}
 & .shop-card-brand-tag{font-size:.8rem!important}
 & .shop-card-cart-button{width:100%!important;min-height:54px!important}
-& .shop-card-cart-icon-wrap{display:none!important}
+& .modern-card-short-title{font-size:min(1rem,24px)!important;white-space:normal!important;overflow:visible!important}
 & :is(.shop-card-cart-button,.product-cta-grid>*) :is(svg,.app-icon,.cart-flip-icon){width:1.1em!important;height:1.1em!important;font-size:1em!important}
 & .shop-card-wishlist-button{width:46px!important;height:46px!important}
 & .shop-card-wishlist-button :is(svg,.app-icon){transform:scale(1.35)}

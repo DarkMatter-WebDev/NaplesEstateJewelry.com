@@ -25,9 +25,15 @@ Built 2026-12-27 (9), owner's yes on dispute mockup 1 plus extra locks. SQL: `su
 
 PayPal can decide and take the money while `status` still says `UNDER_REVIEW`. `normalizePayPalDispute` then saves our own outcome code `DECIDED_FOR_CUSTOMER`, only when the newest `adjudications` entry is `RECOVER_FROM_SELLER` and `DISPUTE_SETTLEMENT` money left the shop and was not given back. If PayPal asks the shop a question after that, the question shows first. PayPal's own result replaces the code when the case closes. A case saved before this is corrected by `supabase/paypal-dispute-decided-2026-12.sql`.
 
+## On Orders (2026-12-28)
+
+Money PayPal gave back (`returnedByDisputes`: decided for the customer, or closed as lost) makes the order read "Disputed & refunded" and leaves Total sales. The order's own `payment_status` stays "paid".
+
 ## Good to know
 
 - An update that arrives late joins the history but does not change the state.
 - "Alert sent to you" shows only when one really went out. Cases copied in by the SQL never had one.
+- PayPal's own transaction page: "Direct Payment" sales (a card typed on the site) are never covered by seller protection, whatever the item or proof of delivery (seen 2026-12-28).
+- `DISPUTE_SETTLEMENT_FEE` is the original sale fee PayPal keeps, not a new charge.
 - No buyer details are stored in `paypal_disputes`.
 - A refund wrongly refused: look at the case in PayPal first; the site asks PayPal each time.

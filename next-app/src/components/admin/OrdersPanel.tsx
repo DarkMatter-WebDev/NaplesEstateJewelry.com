@@ -22,7 +22,7 @@ import PeriodButtons from '@/components/admin/PeriodButtons';
 import AddressAutocompleteInput, { AutofilledBox, AutofilledNote } from '@/components/checkout/AddressAutocompleteInput';
 import { easternDayKey } from '@/lib/buy-receipts';
 import { buyReceiptPeriodLabel, buyReceiptPeriodRange, isInBuyReceiptPeriod, type BuyReceiptPeriod } from '@/lib/buy-receipt-periods';
-import { ordersCountedLine, ordersListTotal } from '@/lib/orders-list-total';
+import { ordersCountedLine, ordersListTotal, shownPayment, type DisputeReturns } from '@/lib/orders-list-total';
 import { orderItemTitle, orderLineDate, orderLineItems, orderLineTag } from '@/lib/order-line';
 import { ORDER_WAITING_LABEL, orderWaiting, type OrderWaiting } from '@/lib/admin-today';
 import type { AddressPick } from '@/lib/address-autocomplete';
@@ -39,6 +39,7 @@ import {
 } from '@/lib/marketplace-sale-records';
 
 const GOLD = '#735c00';
+const DISPUTE_RED = '#a3261c';
 
 /** The search, the drop-downs and the period; kept on the history entry so Back from an order returns to them (2026-12-23). */
 interface OrdersFilters {
@@ -84,6 +85,8 @@ interface Props {
   marketplaceHideSupported?: boolean;
   /** Orders with an open PayPal dispute (2026-12-27): red tag, no Delete. The database refuses it too. */
   disputedOrderIds?: string[];
+  /** Money PayPal gave back over a dispute, by order (2026-12-28): not a sale, never "Paid". */
+  disputeReturns?: DisputeReturns;
 }
 
 type OrdersView = 'active' | 'trash';
@@ -137,6 +140,7 @@ export default function OrdersPanel({
   marketplaceRecords = [],
   marketplaceHideSupported = false,
   disputedOrderIds = [],
+  disputeReturns = {},
 }: Props) {
   const router = useRouter();
   const supabase = createClient();
@@ -273,7 +277,7 @@ export default function OrdersPanel({
   const periodRange = buyReceiptPeriodRange(period, today);
   const filteredOrders = orders.filter((order) => {
     if (!isInBuyReceiptPeriod(order.created_at, periodRange)) return false;
-    if (paymentFilter && order.payment_status !== paymentFilter) return false;
+    if (paymentFilter && shownPayment(order, disputeReturns[order.id]) !== paymentFilter) return false;
     if (waitingFilter && orderWaiting(order) !== waitingFilter) return false;
     if (fulfillmentFilter && order.fulfillment_status !== fulfillmentFilter) return false;
     if (orderFilter && order.order_status !== orderFilter) return false;
@@ -303,7 +307,7 @@ export default function OrdersPanel({
   const oldest = [...orders.map((order) => order.created_at), ...visibleMarketplace.map((record) => record.soldAt)]
     .reduce<string | null>((first, at) => (first && Date.parse(first) <= Date.parse(at) ? first : at), null);
   const filtersOn = Boolean(search || statusFilterOn || period !== 'all');
-  const salesTotal = isTrash ? null : ordersListTotal(filteredOrders, filteredMarketplace);
+  const salesTotal = isTrash ? null : ordersListTotal(filteredOrders, filteredMarketplace, disputeReturns);
   // The list's checkbox column: always in the Recycle Bin; in the list only
   // for eBay / Etsy rows, and only once the hide SQL has run.
   const showMarketplaceSelect = !isTrash && marketplaceHideSupported && visibleMarketplace.length > 0;
@@ -807,7 +811,7 @@ export default function OrdersPanel({
             </p>
           )}
           <div className="grid grid-cols-2 gap-2 md:contents">
-            <Filter label="Payment" value={paymentFilter} setValue={(payment) => filterBy({ payment })} options={['authorized', 'unpaid', 'pending', 'paid', 'voided', 'failed', 'refunded', 'partially_refunded']} />
+            <Filter label="Payment" value={paymentFilter} setValue={(payment) => filterBy({ payment })} options={['authorized', 'unpaid', 'pending', 'paid', 'voided', 'failed', 'refunded', 'partially_refunded', 'disputed_refunded']} />
             <Filter label="Fulfillment" value={fulfillmentFilter} setValue={(fulfillment) => filterBy({ fulfillment })} options={['pending', 'packed', 'shipped', 'picked_up', 'cancelled']} />
             <Filter label="Order" value={orderFilter} setValue={(order) => filterBy({ order })} options={['open', 'completed', 'cancelled', 'refunded']} />
           </div>
@@ -880,6 +884,8 @@ export default function OrdersPanel({
               );
             }
             const order = entry.order;
+            const payment = shownPayment(order, disputeReturns[order.id]);
+            const lostToDispute = payment === 'disputed_refunded';
             const titles = (order.order_items ?? []).map(orderItemTitle);
             const { first, more } = orderLineItems(titles);
             return (
@@ -887,7 +893,7 @@ export default function OrdersPanel({
                 key={order.id}
                 date={orderLineDate(order.created_at, today)}
                 name={order.customer_name || 'No customer name'}
-                tag={orderLineTag(order, disputedOrderIds.includes(order.id))}
+                tag={orderLineTag(order, disputedOrderIds.includes(order.id), lostToDispute)}
                 item={first}
                 more={more}
                 total={order.total}
@@ -948,9 +954,14 @@ export default function OrdersPanel({
               </div>
 
               <div className="mt-4 grid grid-cols-3 content-start gap-2 md:col-span-2 md:mt-0 lg:col-span-1">
-                <StatusBlock label="Payment" value={order.payment_status} />
+                <StatusBlock label="Payment" value={payment} alert={lostToDispute} />
                 <StatusBlock label="Fulfillment" value={order.fulfillment_status} />
                 <StatusBlock label="Status" value={order.order_status} />
+                {lostToDispute && (
+                  <p className="col-span-3 text-pretty text-sm" style={{ color: DISPUTE_RED }}>
+                    PayPal gave the money back to the customer. Not counted in Total sales.
+                  </p>
+                )}
               </div>
               </div>
 
@@ -1523,13 +1534,13 @@ function MarketplaceStatusBlock({ label, value }: { label: string; value: string
   );
 }
 
-function StatusBlock({ label, value }: { label: string; value: string }) {
+function StatusBlock({ label, value, alert = false }: { label: string; value: string; alert?: boolean }) {
   return (
     <div className="min-w-0 rounded-md border bg-white p-2" style={{ borderColor: 'rgba(115, 92, 0, 0.12)' }}>
       <span className="block whitespace-nowrap text-[0.54rem] font-bold uppercase tracking-[0.03em] sm:tracking-[0.12em]" style={{ color: 'var(--color-on-surface-variant)', fontFamily: 'var(--font-label)' }}>
         {label}
       </span>
-      <strong className="mt-1 block truncate text-[0.72rem]" style={{ color: GOLD }}>
+      <strong className={`mt-1 block text-[0.72rem] ${alert ? 'text-pretty leading-tight' : 'truncate'}`} style={{ color: alert ? DISPUTE_RED : GOLD }}>
         {orderStatusLabel(value)}
       </strong>
     </div>
