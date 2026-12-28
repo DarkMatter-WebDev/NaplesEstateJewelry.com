@@ -23,25 +23,31 @@ Owner asked 2026-12-20 (after the (10)–(20) push) to note these for a later se
 
 **✅ 2026-12-27 (9), LIVE, SQL run:** 🚨 PayPal dispute alert, order box and locks (`features/paypal-disputes.md`). ◻ At PayPal's next question or when the open case closes: did the text and email arrive, and is the result right? 📅 2027-01-10: any dispute missed, any refund wrongly refused?
 
-**⏳ 2026-12-27 (10), built, needs a push:** 🕐 UPS scan times. ◻ After the push, open a delivered UPS order: the time matches ups.com. ◻ Next UPS package: the delivered email shows the right time. 📅 2027-01-10: any wrong scan time, and has a FedEx scan come in to check?
+**✅ LIVE 2026-12-27 (10), pushed:** 🕐 UPS scan times. ◻ After the push, open a delivered UPS order: the time matches ups.com. ◻ Next UPS package: the delivered email shows the right time. 📅 2027-01-10: any wrong scan time, and has a FedEx scan come in to check?
 
-**⏳ 2026-12-27 (20), built, needs a push, no SQL:** new offer card on /estate-jewelry (version E). ◻ After the push: one look on the owner's iPhone.
+**⏳ 2026-12-27 (23), built, needs a push, no SQL:** item page button row, version C. ◻ After the push: open an item with more than one in stock on a computer.
 
-**⏳ 2026-12-27 (18), built, needs a push, no SQL:** links that wrapped are on one line. ✅ Owner answered: both /bullion links stay on two lines (don't re-raise); city titles + Spanish footer done in (19). ◻ After the push: a look at the shop sidebar and a few buttons on the iPhone.
+**⏳ 2026-12-27 (22), built, needs a push, no SQL:** quantity + and − show on item pages. ◻ After the push: open an item with more than one in stock.
 
-**⏳ 2026-12-27 (17), built, needs a push, no SQL:** /gold-services testing card with the dark band (version B). ◻ Look at it on the iPhone together with (16).
+**⏳ 2026-12-27 (21), built, needs a push, no SQL:** computer call box shows phone hours. ◻ After the push: click Call Now on a computer.
 
-**⏳ 2026-12-27 (16), built, needs a push, no SQL:** gold and silver chart link on one line; smaller testing card on /gold-services. ◻ After the push: one look on the owner's iPhone.
+**✅ LIVE 2026-12-27 (20), pushed, no SQL:** new offer card on /estate-jewelry (version E). ◻ After the push: one look on the owner's iPhone.
 
-**⏳ 2026-12-27 (15), built, needs a push, no SQL:** 📦 customer Orders page. ◻ After the push (owner, not signed in, with an email that has no account): item in cart → Checkout → Create Account → open the email link on the same device → it should land on checkout, signed in, cart kept. If it lands on the homepage: Supabase → Authentication → URL Configuration → Redirect URLs must have `https://naplesestatejewelry.com/**`. ◻ 🔴 NEJ-20261214-HARFS: UPS says lost, under investigation (scan 12-21): owner to check the claim and the customer.
+**✅ LIVE 2026-12-27 (18), pushed, no SQL:** links that wrapped are on one line. ✅ Owner answered: both /bullion links stay on two lines (don't re-raise); city titles + Spanish footer done in (19). ◻ After the push: a look at the shop sidebar and a few buttons on the iPhone.
 
-**⏳ 2026-12-27 (14), built, needs a push, no SQL:** gray shadow on the right edge removed. ◻ After the push: a look on the iPhone.
+**✅ LIVE 2026-12-27 (17), pushed, no SQL:** /gold-services testing card with the dark band (version B). ◻ Look at it on the iPhone together with (16).
 
-**⏳ 2026-12-27 (13), built, needs a push, no SQL:** 🗺️ map loads earlier + tax-exempt link on one line. ◻ After the push, on the iPhone: scroll the homepage to the map at normal speed.
+**✅ LIVE 2026-12-27 (16), pushed, no SQL:** gold and silver chart link on one line; smaller testing card on /gold-services. ◻ After the push: one look on the owner's iPhone.
 
-**⏳ 2026-12-27 (12), built, needs a push with (10) and (11), no SQL:** 📞 call / text / email box on computers + three small fixes. ◻ After the push, on the laptop: click Call Now, scan the code with the iPhone. On the iPhone: Call Now still dials. 📅 2027-01-10: calls and messages against the two weeks before.
+**✅ LIVE 2026-12-27 (15), pushed, no SQL:** 📦 customer Orders page. ◻ After the push (owner, not signed in, with an email that has no account): item in cart → Checkout → Create Account → open the email link on the same device → it should land on checkout, signed in, cart kept. If it lands on the homepage: Supabase → Authentication → URL Configuration → Redirect URLs must have `https://naplesestatejewelry.com/**`. ◻ 🔴 NEJ-20261214-HARFS: UPS says lost, under investigation (scan 12-21): owner to check the claim and the customer.
 
-**⏳ 2026-12-27 (11), built, SQL run, push waits for the owner (more changes first; goes with (10)):** 🏦 "Bank verified" box, bank check on card offers, device, real carrier. ◻ After the push: a shipped order that went by UPS says "Shipped by UPS". ◻ Next real card order and card offer: the box and the device show. 📅 2027-01-10: how many yes / no, and did any card offer fail at the bank step?
+**✅ LIVE 2026-12-27 (14), pushed, no SQL:** gray shadow on the right edge removed. ◻ After the push: a look on the iPhone.
+
+**✅ LIVE 2026-12-27 (13), pushed, no SQL:** 🗺️ map loads earlier + tax-exempt link on one line. ◻ After the push, on the iPhone: scroll the homepage to the map at normal speed.
+
+**✅ LIVE 2026-12-27 (12), pushed with (10) and (11), no SQL:** 📞 call / text / email box on computers + three small fixes. ◻ After the push, on the laptop: click Call Now, scan the code with the iPhone. On the iPhone: Call Now still dials. 📅 2027-01-10: calls and messages against the two weeks before.
+
+**✅ LIVE 2026-12-27 (11), pushed, SQL run:** 🏦 "Bank verified" box, bank check on card offers, device, real carrier. ◻ After the push: a shipped order that went by UPS says "Shipped by UPS". ◻ Next real card order and card offer: the box and the device show. 📅 2027-01-10: how many yes / no, and did any card offer fail at the bank step?
 
 **🛡️ Chargeback 2026-12-27 (7):** ⛔ Order NEJ-20261211-F24TE is evidence: never edit, refund, cancel, delete, restock or re-send its emails. ◻ Owner: UPS signature record, keep the buyer's original thank-you email, back up the evidence folder.
 

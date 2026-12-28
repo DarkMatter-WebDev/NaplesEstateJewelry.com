@@ -3,6 +3,9 @@
 .app-icon {
   display: inline-block;
   flex: 0 0 auto;
+  /* Never squeezed: with the usual svg max-width of 100%, a small button with
+     side padding shrank its icon to nothing (quantity + and −, 2026-12-27). */
+  max-width: none;
   vertical-align: middle;
 }
 @theme {
@@ -1319,6 +1322,10 @@ button:focus-visible > .hover-underline-grow,
   white-space: nowrap;
   padding-inline: clamp(0.5rem, 0.1rem + 2.4cqi, 1.4rem);
 }
+/* The small + and − beside the quantity are not action buttons. */
+.product-cta-grid .checkout-quantity-button {
+  padding: 0;
+}
 .product-cta-grid > :first-child {
   grid-column: 1 / -1;
 }
@@ -1328,6 +1335,19 @@ button:focus-visible > .hover-underline-grow,
   }
   .product-cta-grid > :first-child {
     grid-column: auto;
+  }
+}
+/* More than one in stock (owner, 2026-12-27, version C): the quantity and a wide
+   Add to Cart share the first line, Save / Inquire / Call sit evenly below. In
+   the four-across row the quantity wrapped above Add to Cart and stretched the
+   other three to twice their height. The class follows the stock, not the
+   quantity control, so nothing moves when the piece goes into the cart. */
+@container (min-width: 470px) {
+  .product-cta-grid.product-cta-grid-quantity {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .product-cta-grid.product-cta-grid-quantity > :first-child {
+    grid-column: 1 / -1;
   }
 }
 /* Check Availability pieces (2026-11-10) have three actions — Check

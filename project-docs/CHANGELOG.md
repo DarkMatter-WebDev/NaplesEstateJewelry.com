@@ -3,7 +3,39 @@
 
 > Entries from 2026-12-13 on. Older ones are word for word in the monthly files listed at the end.
 
-## 2026-12-27 (20) — Estate jewelry page: new "An Offer You Can Understand" card (version E) — ⏳ built, needs a push (no SQL)
+## 2026-12-27 (23) — Item page button row with more than one in stock (version C) — ⏳ built, needs a push (no SQL)
+
+- **Owner:** picked C of three mockups: quantity beside a wide Add to Cart; Save, Inquire and Call below.
+- **Before:** on a computer the quantity wrapped above Add to Cart and stretched Save, Inquire and Call to 73px tall (normal 39px).
+- **Now:** `.product-cta-grid-quantity`, set when stock is over 1 and the piece is not Check Availability. It follows the stock, so the row keeps its shape once the item is in the cart. One-of-a-kind items keep their single row; phones already looked like this.
+- **Files:** `shop/[id]/product-page.tsx`, `globals.css`, `quantity-signs.test.ts`.
+- **Verified:** finished build, Safari's engine: 320, 390, 768, 1024, 1280, 1920, in cart, Spanish at 1280, Larger Text at 390 and 820: no clipped label, no sideways scroll; a single-stock item unchanged. vitest 278 files / 3306; tsc 0; lint 0 errors; build ✅ 644.
+- **To reverse:** remove the class from the page and its CSS block.
+
+## 2026-12-27 (22) — Quantity + and − show again on item pages — ⏳ built, needs a push (no SQL)
+
+- **Owner:** the plus and minus on either side of the quantity were empty boxes.
+- **Cause:** `.product-cta-grid :is(button, a)` padding (about 15px a side) also reached the small quantity buttons, and `svg { max-width: 100% }` then shrank the icon to 0px on a computer, 3px on a phone.
+- **Now:** no side padding on `.checkout-quantity-button` there, and `.app-icon` has `max-width: none`, so no site icon can be squeezed by its button. `globals.css`, new `quantity-signs.test.ts`.
+- **Verified:** finished build. 15 public pages plus cart and checkout at 1280 and 390: no squeezed icon, none outside its button, no sideways scroll. Safari's engine at 1280, 390 and 390 with Larger Text: both signs show, + and − change the number. vitest 278 files / 3305; tsc 0; lint 0 errors; build ✅ 644.
+- **⚠️ Not checked:** admin pages on screen. Their + signs are typed text or the same icon, which the shared rule covers.
+- **To reverse:** remove both rules.
+
+## 2026-12-27 (21) — Computer call box shows phone hours — ⏳ built, needs a push (no SQL)
+
+- **Owner:** "Phone hours only", after seeing it with phone hours and with both.
+- **Before:** the call box showed the showroom hours, "Mon–Sat, 10 AM to 4 PM", so an evening or Sunday visitor could think nobody answers.
+- **Now:** "Calls answered 9 AM – 6 PM, every day" / "Llamadas 9 a.m. – 6 p.m., todos los días", from `phoneHoursLabel` (same source as the footer). Text and email boxes unchanged.
+- **Files:** `[locale]/layout.tsx`, `lib/contact-box.ts` (unused `contactHoursText` removed), `contact-box.test.ts`.
+- **Verified:** finished build in Chrome, EN + ES; vitest 277 files / 3303; tsc 0; lint 0 errors; build ✅ 644.
+- **To reverse:** restore the three files.
+
+## 2026-12-27 — Live check of (10) to (20)
+
+- Pushed by the owner. Checked on production, read-only: offer card and testing card (EN + ES), chart links, city titles, Spanish footer, shop button, home-visit button, call box on a computer (opens, Esc closes), map starts 1,936px early, no shadow on the right edge, sign-up keeps `next=/checkout`, no page errors on /estate-jewelry and the homepage at rest.
+- **⚠️ Not checked live:** (10) and (11), which are admin pages; the signed-in Orders page; a real sign-up from checkout.
+
+## 2026-12-27 (20) — Estate jewelry page: new "An Offer You Can Understand" card (version E) — ✅ LIVE 2026-12-27
 
 - **Owner:** did not like the block with the checkmark; from mockups A to D chose C's four pictures with B's gold band (E).
 - **Before:** gray box inside a gray box, checkmark off to the left, one paragraph: "We explain how the metal, maker, gemstones, and condition of your pieces contribute to an offer based on the current market. The evaluation is free, with no obligation to sell."
@@ -12,7 +44,7 @@
 - **Verified:** Safari's engine at 320 to 1440, EN + ES: no sideways overflow, heading on two lines at most from 390 up; vitest 277 files / 3303; tsc 0; lint 0 errors; build ✅ 644 (first try failed on the known Google Fonts download flake, second passed).
 - **To reverse:** restore the previous copy of that file.
 
-## 2026-12-27 (19) — City names stay together, shorter Spanish footer labels — ⏳ built, needs a push (no SQL)
+## 2026-12-27 (19) — City names stay together, shorter Spanish footer labels — ✅ LIVE 2026-12-27
 
 - **Owner, on the four spots left by (18):** leave both /bullion links as they are; do the other two.
 - **City pages (`sell/[city]/page.tsx`):** card titles may take two lines, but the city name never splits (no-break space, added when shown). Wording unchanged.
@@ -20,7 +52,7 @@
 - **Verified:** finished build in Safari's engine, six city pages + About, EN + ES, 375 to 1440: no split city name, no wrapped footer link, nothing off the side. vitest 277 files / 3303; tsc 0; lint 0 errors; build ✅ 644.
 - **To reverse:** put the four old labels back; in the city page show `item.titleEs` / `item.titleEn` directly.
 
-## 2026-12-27 (18) — Sweep: links that wrap onto two lines — ⏳ built, needs a push (no SQL)
+## 2026-12-27 (18) — Sweep: links that wrap onto two lines — ✅ LIVE 2026-12-27
 
 - **Owner:** sweep the whole site for links that wrap; fix the easy ones, show the rest for approval.
 - **Cause found:** `larger-text.css` set `text-wrap: balance` on `.uppercase` and `.font-semibold`, which also cancels `whitespace-nowrap`. Now `text-wrap-style: balance`.
@@ -30,7 +62,7 @@
 - **Verified:** 98 page visits in Safari's engine at 6 widths, before and after; vitest 277 files / 3303; tsc 0; lint 0 errors; build ✅ 644.
 - **To reverse:** put back `text-wrap: balance` in `larger-text.css`, and remove the `one-line-button` / `one-line-link` classes from the pages above.
 
-## 2026-12-27 (17) — Gold page testing card: dark band across the bottom (version B) — ⏳ built, needs a push (no SQL)
+## 2026-12-27 (17) — Gold page testing card: dark band across the bottom (version B) — ✅ LIVE 2026-12-27
 
 - **Owner:** did not like the off-center dark "Live-Market Pricing" box; picked B from four mockups (A centered box, B band, C white card, D side by side).
 - **Before:** dark box hung off the card's bottom left corner from 768px up and was hidden on phones. Spanish caption "Pruebas de laboratorio en el sitio" said lab tests are done on-site.
@@ -39,7 +71,7 @@
 - **Verified:** Safari's engine at 320, 390, 768, 1024, 1440, EN + ES: no sideways overflow; vitest 277 files / 3303; tsc 0; lint 0 errors; build ✅ 644.
 - **To reverse:** restore the previous copy of that file.
 
-## 2026-12-27 (16) — Gold page: chart link on one line, smaller testing card — ⏳ built, needs a push (no SQL)
+## 2026-12-27 (16) — Gold page: chart link on one line, smaller testing card — ✅ LIVE 2026-12-27
 
 - **Owner (two iPhone screenshots):** the arrow of "Full-size charts…" dropped to a second line; the "On-site & lab testing" card is too big on the phone, look at the computer too.
 - **Before:** link on 2 lines at phone sizes and at 1024, on /gold-services and /silver-services. Card fixed at 4:5: 358×448 at 390, 656×820 at 1440, mostly blank; at 768 the dark "Live-Market Pricing" box covered its caption.
@@ -47,7 +79,7 @@
 - **Verified:** Safari's engine at 320–1440, EN + ES, both pages: one line, no sideways overflow. The last 16px of bottom room (`md:pb-32`) was added after those pictures. vitest 277 files / 3303; tsc 0; lint 0 errors; build ✅ 644.
 - **To reverse:** in `gold-services/page.tsx` put back `aspect-[4/5]` and `gap-16` and remove the `py-8 md:pt-14 md:pb-32` and `purity-card-mark` classes; drop the `one-line-link` classes in both pages and the two rules in `globals.css`.
 
-## 2026-12-27 (15) — 📦 My Account → Orders: tracking, plain status, guest orders, back to checkout — ⏳ built, needs a push (no SQL)
+## 2026-12-27 (15) — 📦 My Account → Orders: tracking, plain status, guest orders, back to checkout — ✅ LIVE 2026-12-27
 
 - **Owner:** "does their order show up in their account dashboard… shipping status, etc?" then yes to orders mockup 1.
 - **Before:** only orders placed while signed in; no tracking; a shipped order said "Completed"; unfinished payments and deleted orders were listed; Create Account at checkout ended on the account page. On 2026-12-27 none of the 49 current orders was tied to an account.
@@ -58,14 +90,14 @@
 - **⚠️ Not checked:** a real sign-up from checkout through the email link (the bot check stops automated tests); a signed-in customer on the live site.
 - **To reverse:** restore the previous copies of the files above; no data to undo.
 
-## 2026-12-27 (14) — Gray shadow down the right edge removed — ⏳ built, needs a push (no SQL)
+## 2026-12-27 (14) — Gray shadow down the right edge removed — ✅ LIVE 2026-12-27
 
 - **Before:** the closed cart and wishlist panels wait just off the right side of the screen and still cast their shadow onto every page.
 - **Now:** each panel has its shadow only while open (it fades with the slide). `CartDrawer.tsx`, `WishlistDrawer.tsx`, new `drawer-shadow.test.ts`.
 - **Verified:** Safari's engine at 440 and 1280: right edge one even colour with both closed; the open cart keeps its shadow. vitest 276 files / 3291 tests; tsc 0; lint 0 errors (4 old warnings); build ✅ 644 pages.
 - **To reverse:** put `shadow-2xl` back as a fixed class on both panels.
 
-## 2026-12-27 (13) — 🗺️ Map loads before you reach it; tax-exempt link on one line — ⏳ built, needs a push (no SQL)
+## 2026-12-27 (13) — 🗺️ Map loads before you reach it; tax-exempt link on one line — ✅ LIVE 2026-12-27
 
 - **Owner (iPhone):** the map "takes a minute to load in"; keep "Get your Florida tax-exempt certificate verified" on one line.
 - **Before:** the map used the browser's own lazy loading. Measured in Safari's engine: it began about 700px before the map. The link broke over two lines at 440px.
@@ -74,7 +106,7 @@
 - **⚠️ Not checked:** a real iPhone on 5G.
 - **To reverse:** put `loading="lazy"` back in `ShowroomMap.tsx`; remove `one-line-link` from the homepage link.
 
-## 2026-12-27 (12) — 📞 Computers: call, text and email links open a box, not an app + three small fixes — ⏳ built, needs a push (no SQL)
+## 2026-12-27 (12) — 📞 Computers: call, text and email links open a box, not an app + three small fixes — ✅ LIVE 2026-12-27
 
 - **Owner:** Call Now on a computer tried to open an app; then "Build it all" (contact box mockup 1).
 - **Before:** every `tel:`, `sms:` and `mailto:` link tried to open an app on a computer. The six "What We Appraise" pictures on /free-evaluation dialed the phone. Tax-exempt forms showed "Take photo" on computers. Computers read "Tap to…".
@@ -88,7 +120,7 @@
 - **To reverse:** remove `<ComputerContactLinks>` from `[locale]/layout.tsx`; the small fixes are separate.
 - **📅 Check-up 2027-01-10:** calls and form messages against the two weeks before; fewer call taps from /free-evaluation are expected (the pictures no longer dial).
 
-## 2026-12-27 (11) — 🏦 "Bank verified" box, bank check on card offers, device, and the real carrier — ⏳ built, SQL run 2026-12-27, needs a push
+## 2026-12-27 (11) — 🏦 "Bank verified" box, bank check on card offers, device, and the real carrier — ✅ LIVE 2026-12-27
 
 - **Owner:** "Build both. I build bank verified and actual carrier as drawn; you run one small SQL file."
 - **Before:** the 3-D Secure answer sat inside "Show what PayPal sent"; card offers never asked the bank; the device was not saved. A shipped order kept saying "Insured Shipping (Registered Mail)" with packing notes even when it went by UPS.
@@ -102,7 +134,7 @@
 - **To reverse:** restore the changed files. The two columns can stay.
 - **📅 Check-up 2027-01-10:** how many reviews read yes / no; did any card offer fail at the bank step?
 
-## 2026-12-27 (10) — 🕐 UPS scan times read right — ⏳ built, needs a push (no SQL)
+## 2026-12-27 (10) — 🕐 UPS scan times read right — ✅ LIVE 2026-12-27
 
 - **Owner:** "Do all three. UPS times first, then mockups for 3D Secure and actual carrier."
 - **Before:** UPS scan times showed 5 hours early (4 in summer) on the order page and in delivery emails: "Delivered 7:05 AM" for a 12:05 PM delivery. UPS sends local time marked "Z" (UTC), so the site took hours off. Proof: a delivered scan stamped 12:05Z, our email left at 12:25 PM Eastern.

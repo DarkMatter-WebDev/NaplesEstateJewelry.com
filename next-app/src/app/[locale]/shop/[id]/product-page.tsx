@@ -831,7 +831,7 @@ export async function ProductPageView({ locale, id, viewer, returnTo }: ViewProp
                       this grid's FIRST button (Add to Cart / Check Availability) is half under the
                       header (owner, 2026-12-21 (11): "a little bit sooner"). */}
                   <div
-                    className={`product-cta-grid mt-3${checkFirst ? ' product-cta-grid-check' : ''}`}
+                    className={`product-cta-grid mt-3${checkFirst ? ' product-cta-grid-check' : ''}${!checkFirst && stockQuantity > 1 ? ' product-cta-grid-quantity' : ''}`}
                     data-sticky-bar-anchor=""
                   >
                     {/* Check Availability (owner, 2026-11-05, mockup 1): a piece

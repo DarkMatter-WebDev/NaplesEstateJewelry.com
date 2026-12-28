@@ -43,13 +43,3 @@ export function contactQrPayload(kind: 'call' | 'text', href: string, isEs: bool
   }
   return smsQrPayload(body.trim() || (isEs ? 'Hola, tengo una pregunta.' : 'Hi, I have a question.'));
 }
-
-/** "Mon–Sat, 10 AM to 4 PM" from the admin-set hours (`hoursSegmentsCompact`). */
-export function contactHoursText(segments: { days: string; times: string }[], isEs: boolean): string {
-  if (segments.length === 0) return isEs ? 'Solo con cita' : 'By appointment only';
-  return segments
-    .map(({ days, times }) => `${days}, ${isEs
-      ? times.replace(/\s*–\s*/, ' a ')
-      : times.replace(/\s*–\s*/, ' to ').replace(/\s*([ap]m)/g, (_, half: string) => ` ${half.toUpperCase()}`)}`)
-    .join(' · ');
-}

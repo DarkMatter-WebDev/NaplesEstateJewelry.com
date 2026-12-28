@@ -1,10 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { hoursSegmentsCompact } from '@/lib/business-location';
-import { contactHoursText, contactKind, contactQrPayload, emailFromHref, isPhoneOrTablet } from '@/lib/contact-box';
+import { phoneHoursLabel } from '@/lib/business-location';
+import { contactKind, contactQrPayload, emailFromHref, isPhoneOrTablet } from '@/lib/contact-box';
 import { sellerTextBody, smsHref, TEL_HREF } from '@/lib/contact-links';
-import { DEFAULT_STORE_HOURS } from '@/lib/store-hours';
 
 const read = (...parts: string[]) => readFileSync(join(process.cwd(), 'src', ...parts), 'utf8');
 
@@ -31,10 +30,9 @@ describe('contact box: what it says', () => {
     expect(contactQrPayload('text', smsHref(), true)).toBe('SMSTO:2394048505:Hola, tengo una pregunta. ');
     expect(contactQrPayload('call', TEL_HREF, false)).toBe('tel:+12394048505');
   });
-  it('writes the admin-set hours', () => {
-    expect(contactHoursText([{ days: 'Mon–Sat', times: '10am–4pm' }], false)).toBe('Mon–Sat, 10 AM to 4 PM');
-    expect(contactHoursText([], true)).toBe('Solo con cita');
-    expect(contactHoursText(hoursSegmentsCompact(DEFAULT_STORE_HOURS, true), true)).toContain(' a ');
+  it('shows when the phone is answered, not the showroom hours (owner, 2026-12-27)', () => {
+    expect(read('app', '[locale]', 'layout.tsx')).toContain('<ComputerContactLinks isEs={isEs} hours={phoneHoursLabel(isEs)} />');
+    expect(phoneHoursLabel(false).replace(/\u00a0/g, ' ')).toBe('Calls answered 9 AM – 6 PM, every day');
   });
 });
 
