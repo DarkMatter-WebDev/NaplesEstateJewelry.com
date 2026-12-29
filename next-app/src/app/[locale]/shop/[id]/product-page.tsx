@@ -646,7 +646,7 @@ export async function ProductPageView({ locale, id, viewer, returnTo }: ViewProp
           >
             ← {backLabel}
           </ProductBackLink>
-          <ShareLink url={canonicalProductUrl} title={title} isEs={isEs} />
+          <ShareLink url={canonicalProductUrl} title={title} photo={schemaImage} isEs={isEs} />
           </div>
         </div>
 
@@ -781,7 +781,7 @@ export async function ProductPageView({ locale, id, viewer, returnTo }: ViewProp
 
               {/* Title */}
               <h1
-                className="text-xl md:text-4xl font-bold leading-tight"
+                className="text-xl md:text-[1.75rem] md:text-balance font-bold leading-tight"
                 style={{ fontFamily: 'var(--font-headline)', color: 'var(--color-on-surface)' }}
               >
                 {title}

@@ -21,9 +21,13 @@ Owner asked 2026-12-20 (after the (10)–(20) push) to note these for a later se
 
 **✅ 2026-12-27 (8), LIVE, SQL run:** 🏠 billing address on every order (`features/billing-address.md`). ◻ After the next real card order: its page shows Billing address and AVS / CVV; same after the next accepted offer. 📅 2027-01-10: does every order since the push have a billing address or a reason, are payment review scores sensible, did pickup card orders drop?
 
-**📦 2026-12-28 (3), STAGED, 🗄️ SQL first:** shop card chip + short title. ◻ Owner: run `supabase/product-short-title-2026-12.sql` (one row, all true), then push together with (2). ◻ Then change one Short title in Edit item, Save, and see it on the phone. ◻ Look at the cards on the iPhone. 📅 2027-01-11: did fewer phone shoppers add to cart from the shop page now that the round button is gone?
+**⏳ 2026-12-28 (5), STAGED, no SQL:** item page title 28px on computers. ◻ Owner: push together with (4). ◻ After the push: one look at an item page on the computer. 📅 2027-01-11: still the right size?
 
-**📦 2026-12-28 (2), STAGED, no SQL:** "Disputed & refunded" and out of Total sales. ◻ Owner: push. ◻ Then Orders → This month: "1 disputed & refunded not counted". 📅 2027-01-11: once PayPal closes the case, does it still read that way?
+**⏳ 2026-12-28 (4), STAGED, no SQL:** Share box on item pages (computers). ◻ Owner: push. ◻ After the push, on a computer: Share → scan the code with the iPhone, and try Facebook while signed in. ◻ On the iPhone: Share still opens the phone's own menu. 📅 2027-01-11: any complaint or odd link?
+
+**✅ 2026-12-28 (3), LIVE, SQL run, checked:** shop card chip + short title. ◻ Owner: change one Short title in Edit item, Save, and see it on the phone. ◻ Look at the cards on the iPhone. 📅 2027-01-11: did fewer phone shoppers add to cart from the shop page now that the round button is gone?
+
+**✅ 2026-12-28 (2), LIVE, checked, no SQL:** "Disputed & refunded" and out of Total sales. 📅 2027-01-11: once PayPal closes the case, does it still read that way?
 
 **✅ 2026-12-28 (1), LIVE, SQL run, checked:** 🚨 dispute box and alert when PayPal decides. ◻ When PayPal closes the case: did the text and email arrive? ✅ Owner 2026-12-28: no appeal, the order had no seller protection (don't re-raise). ✅ Fee checked in PayPal 2026-12-28: the $240.13 is the original sale fee, not charged again. 📅 2027-01-11: has PayPal closed it, and does the box say so?
 

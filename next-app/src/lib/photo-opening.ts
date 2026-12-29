@@ -144,7 +144,7 @@ function drawPage({ title, price, photos, theme }: PhotoOpeningInput) {
     return words;
   };
   facts.append(line('5rem', ''), line('min(18rem, 80%)', 'py-0.5'));
-  const name = el('div', 'text-xl md:text-4xl font-bold leading-tight', { fontFamily: 'var(--font-headline)', color: 'var(--color-on-surface)' });
+  const name = el('div', 'text-xl md:text-[1.75rem] md:text-balance font-bold leading-tight', { fontFamily: 'var(--font-headline)', color: 'var(--color-on-surface)' });
   name.textContent = title || '\u00a0';
   if (!title) name.classList.add('photo-opening-bar');
   const priceBox = el('div', 'border-t border-b py-4', { borderColor: 'var(--color-outline-variant)' });

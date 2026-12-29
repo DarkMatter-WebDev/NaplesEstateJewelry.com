@@ -3,7 +3,29 @@
 
 > Entries from 2026-12-13 on. Older ones are word for word in the monthly files listed at the end.
 
-## 2026-12-28 (3) — Shop cards on phones: "Available" chip and a small title; Short title box — 📦 STAGED, not pushed, 🗄️ SQL to run first
+## 2026-12-28 (5) — Item page title 28px on computers — staged, not pushed, no SQL
+
+- **Owner:** shrink the item title on desktop product pages; picked C (28px, even lines) from four sizes.
+- **Before:** 36px from 768px up. **Now:** 28px with `text-wrap: balance`, so a title does not end on one word. Phones (under 768px) keep 20px. Tablets change with computers. The price stays 30px.
+- **Files:** `shop/[id]/product-page.tsx`, `lib/photo-opening.ts` (its copy of the title, drawn while a card photo opens), new `item-title-size.test.ts` (keeps the two equal).
+- **Verified:** finished build, two items, EN + ES, at 1920, 1440, 1280, 1024, 820, 767 and 390: 28 of 28 (size, no lone last word from 768px up, no sideways scroll). vitest 281 files / 3335; tsc 0; lint 0 errors; build ✅ 644.
+- **⚠️ Not checked:** the photo-opening animation by eye; a real tablet.
+- **To reverse:** put `md:text-4xl` back in both files, without `md:text-balance`, and delete the test.
+
+## 2026-12-28 (4) — Share box on item pages for computers — staged, not pushed, no SQL
+
+- **Owner:** wants real share options like other shops. Said "Build it" to share mockup 1, with official Pinterest and WhatsApp logos.
+- **Before:** Share on a computer only copied the link. Phones opened their own share menu.
+- **Now:** on a computer Share opens a box: photo, name, Copy link, Email, Facebook, Pinterest, WhatsApp, and a QR code that opens the piece on a phone. English and Spanish. Phones and tablets are unchanged. If the box cannot be downloaded, the link is copied as before.
+- **No Instagram button:** no web link for posting to it is known; the QR line points to the phone's own menu.
+- **No outside script:** plain links only. The box is downloaded when Share is pointed at or clicked.
+- **Logos:** Pinterest red badge PNG (pinterest-assets.com) and WhatsApp green digital glyph PNG (Meta brand page, guidelines box ticked with the owner's yes), trimmed and scaled to 128px WebP, not redrawn.
+- **Files:** new `lib/share-links.ts` + test, `components/shop/ShareBox.tsx`, `social/pinterest.webp`, `social/whatsapp.webp`; changed `ShareLink.tsx`, `shop/[id]/product-page.tsx` (passes the photo), `globals.css` (`.share-box-*`).
+- **Verified:** finished build in a temporary copy, one item, 34 of 34 checks: EN 820 and 1280, ES 1280 and 1920; links, copy, clipboard, ×, outside click, Esc, focus back; phone width with a stand-in share menu. Pinterest and WhatsApp opened with the right piece. vitest 280 files / 3334; tsc 0; lint 0 errors (4 old warnings); build ✅ 644.
+- **⚠️ Not checked:** a real iPhone; the QR code with a phone; Facebook past its sign-in page; a finished post on any network; an email sent; a dark item page.
+- **To reverse:** restore the three changed files and delete the new ones.
+
+## 2026-12-28 (3) — Shop cards on phones: "Available" chip and a small title; Short title box — ✅ LIVE 2026-12-28 (checked), SQL run
 
 - **Owner:** remove the round cart button on the left of the phone cards, and add a short, quiet title. Picked "A + 1" of shop cards mockup 1, plus a Short title box.
 - **Before:** phones showed a round cart button in the corner and hid the Available chip; no card showed a title except on hover on a computer.
@@ -12,10 +34,11 @@
 - **🗄️ SQL, run BEFORE the push:** `supabase/product-short-title-2026-12.sql` (safe to re-run; adds two empty columns). Before it runs the cards still show automatic titles and items still save; only a hand-typed short title is refused, with a message.
 - **Files:** new `lib/short-title.ts` + test, `ProductCard.tsx`, `AdminShell.tsx`, `shop-page-renderer.tsx`, `types/product.ts`, `larger-text.css`, `phone-larger-text.css`.
 - **Verified:** on dev, all 57 pieces for sale in EN and ES at 360 and EN at 390, first page at ES 375, 820, 1180 and 1280: no title cut off, no chip touching the heart, no sideways scroll. Editor box typed in, emptied and closed without saving. vitest 279 files / 3329; tsc 0; lint 0 errors; build ✅ 644.
-- **⚠️ Not checked:** saving a hand-typed short title (needs the SQL); a real iPhone.
+- **Checked live (view only):** all 57 cards at 390 EN and 360 ES, first page at 820 and 1280: chip, title, no round button, nothing cut off; both columns readable; both boxes filled in on Edit item. Orders: December $48,411.85, 28 paid, 1 not counted.
+- **⚠️ Not checked:** saving a hand-typed short title; a real iPhone.
 - **To reverse:** restore the files. The two columns can stay.
 
-## 2026-12-28 (2) — A sale lost to a PayPal dispute reads "Disputed & refunded" and leaves Total sales — 📦 STAGED, not pushed, no SQL
+## 2026-12-28 (2) — A sale lost to a PayPal dispute reads "Disputed & refunded" and leaves Total sales — ✅ LIVE 2026-12-28 (checked), no SQL
 
 - **Owner:** the lost order still counted; "leaving it untouched reading as paid is not correct".
 - **Before:** NEJ-20261211-F24TE read "Paid" and its $8,299.00 was in Total sales (PayPal sent no refund message).
