@@ -3,7 +3,44 @@
 
 > Entries from 2026-12-13 on. Older ones are word for word in the monthly files listed at the end.
 
-## 2026-12-29 (3) — Card and magnet page tiles: normal letters — STAGED, not live, no SQL
+## 2026-12-30 (3) — "Send payment link" on a website order whose payment failed — BUILT, not pushed, no SQL, no env vars
+
+- **Owner:** a customer's Apple Pay was declined and she asked for a direct payment link. Approved payment-link mockup 1: box, send window, email and text buttons, and the Orders list button.
+- **Before:** the only way was to build a new Remote sale by hand (a second order). A declined payment read "Unpaid" in the Orders list, with no reason anywhere on the site.
+- **Now, order page:** a box says what happened, read live from PayPal ("Apple Pay, American Express ending ..., declined Dec 29 at 11:44 AM"), or "Payment was not finished". **Send payment link** opens a window filled in from the order. After sending, the box has Copy link, Text the link, Resend email, Change deadline, Record payment, Turn off link.
+- **Now, Orders list:** red "Payment failed" tag (was "Failed", or "Unpaid" for a decline) and the same button in the open row.
+- **How it works:** the Remote sale pay link (`remote_sale_invoices`, `/pay/<token>`) put on the SAME order. Its token starts with `web-`, so Edit order, the Instant Sale list and Cancel invoice never mistake the order for a Remote sale. A payment still waits for Approve. The item is not held.
+- **Text the link** sends nothing itself: Messages opens on a phone, a computer copies the text.
+- **Guards:** no link for a paid, held or deleted order, a sold item, or an order under 15 minutes old with no decline. Turn off link never cancels the order, and sending again makes a new link. The link always opens a new PayPal order, because the declined one would come back. An old checkout tab closing no longer cancels an order with a live link. The pay page now counts more than one of an item.
+- **Files:** `lib/order-payment-link.ts`, `lib/order-payment-link-server.ts`, `api/admin/payment-links/route.ts`, `components/admin/OrderPaymentLink.tsx` (new); `OrderDetailPanel`, `OrdersPanel`, `order-line`, `remote-sale-server`, `order-edit(-server)`, `sale-edit(-server)`, `api/admin/remote-sales/[id]`, `api/pay/[token]/create-order`, `pay/[token]/page`, `api/paypal/cancel-order`; tests.
+- **Verified:** tsc 0; lint 0 errors (4 old warnings); vitest 282 files / 3362; build ✅. Dev site, signed in, with every save and send blocked: box, window, sent box, turn off, list button; phone layout at 390px. The live order was not changed and nobody was emailed or texted.
+- **⚠️ Not checked:** a real link saved, emailed and paid; Messages opening on the iPhone.
+- **To reverse:** remove `<OrderPaymentLink>` from `OrderDetailPanel` and `<PaymentLinkButton>` from `OrdersPanel`. Leave the `web-` handling while any such link exists.
+
+## 2026-12-30 (2) — Orders and forms save the visitor's real internet address — BUILT, not pushed, no SQL, no env vars
+
+- **Found:** unpaid order NEJ-20261229-BPSYL showed an Amazon address; Supabase's sign-in log showed the customer on Comcast. `rate_limits` had the same Amazon address for a contact message and that checkout.
+- **Cause:** the edge step in front of `/api` forwards each request, so the app saw Netlify's server in `x-nf-client-connection-ip`.
+- **Before:** every visitor looked like one of a few Amazon addresses: order details wrong, "too many tries" limits shared by everybody, and the payment review's "same address" counts could link strangers.
+- **Now:** the edge step passes on the real address (`context.ip`) as `x-nej-client-ip`, always overwriting anything a visitor sends; `getClientIp` reads it first, then the old headers. City and region were already right.
+- **Files:** `netlify/edge-functions/api-rate-limit.ts`, `src/lib/rate-limit.ts`, two tests.
+- **Verified:** tsc 0; lint 0 errors (4 old warnings); vitest 281 files / 3342, then the two changed test files again after the last edit; build ✅.
+- **⚠️ Not checked:** the real Netlify edge; that needs the push. Orders saved before it keep the server address.
+- **Also found, that order:** two payment tries (11:41 and 11:44 AM). PayPal denied the 11:44 Apple Pay / Amex one with `PPSE` = AMEX_DENIED. Nothing charged. PayPal reports Apple Pay on for the site, Amex included.
+- **To reverse:** in the edge file return `context.next()` and drop the header lines; in `getClientIp` drop `x-nej-client-ip`; put the tests back.
+
+## 2026-12-30 (1) — Phone and tablet menu: headline font, soft gold button — BUILT, not pushed, no SQL
+
+- **Owner:** asked for different sizes and styles for the menu button and its list; picked list 5, button C and icon G from menu mockup 2.
+- **Before:** list rows Hanken Grotesk bold (700) capitals 19px, links inside Sell / About 17px regular; MENU button (430 to 1279px) bold capitals 16px, 0.06em spacing, clear with a gold outline; three-line icon (under 430px) 20px, 17px under 350px.
+- **Now:** list rows headline font (Libre Caslon) 22px, normal letters; links inside 16.5px, weight 500; "Menu" / "Close" 16px, weight 600, normal letters, soft gold fill (still solid gold while open); three-line icon 24px, 20px under 350px. Saved Items count 15px.
+- **Larger Text:** rows start at 22px (were 19px, which would now be smaller than normal). The Call row shrinks to fit, never under 22px: "Llamar (239) 404-8505" was cut off on narrow phones. Icon drawn at 24px.
+- **Files:** `SiteHeader.tsx` (font, weight, button, icon), `larger-text.css` (sizes), `phone-larger-text.css`, two tests.
+- **Verified:** dev site, headless, EN + ES, open and closed, 13 widths 320 to 1279px: nothing cut off or wrapped, name whole, last row reachable. Larger Text 1.12x, 1.4x, 1.8x: nothing cut off; two long Spanish links use two lines at the biggest sizes on narrow phones. tsc 0; lint 0 errors; vitest 281 files / 3338; build ✅.
+- **⚠️ Not checked:** a real iPhone.
+- **To reverse:** in `larger-text.css` put back `.mobile-nav-link` 1.1875rem + 0.03em, `.mobile-sub-link` 1.0625rem, `.menu-toggle` 0.06em; in `SiteHeader.tsx` `.mobile-nav-link` back to `var(--font-label)`, 700, capitals, and `.menu-toggle` back to no fill, 700, capitals; icon default 20px; put the tests back. In `phone-larger-text.css` the rows go back to `19px + (ts - 1) * 7px`.
+
+## 2026-12-29 (3) — Card and magnet page tiles: normal letters — LIVE (owner pushed and deployed), live site not checked, no SQL
 
 - **Owner:** saw the tiles on both pages, now and in normal letters, and said to change them on /card, /kittcard and /magnet.
 - **Before:** capitals. **Now:** normal letters. Size, weight (600), boxes and icons unchanged; the light "email or text deals" hint stays light (500).
@@ -13,7 +50,7 @@
 - **⚠️ Not checked:** a real iPhone.
 - **To reverse:** remove `text-transform: none` from that `.lift-tile` rule and the test line.
 
-## 2026-12-29 (2) — Shop Category buttons: normal letters — STAGED, not live, no SQL
+## 2026-12-29 (2) — Shop Category buttons: normal letters — LIVE (owner pushed and deployed), live site not checked, no SQL
 
 - **Owner:** soften the "Jewelry & Watches" / "Everything Else" lettering too; picked A from four.
 - **Before:** bold (800) capitals, 12.5px, 0.01em spacing. **Now:** normal letters, weight 600, 14px, no added spacing.
@@ -22,7 +59,7 @@
 - **⚠️ Not checked:** a real iPhone.
 - **To reverse:** in that rule put back `font-size: 0.78125rem; letter-spacing: 0.01em;` and remove `font-weight` and `text-transform`; put the test back.
 
-## 2026-12-29 (1) — Button lettering: normal letters, medium weight — STAGED, not live, no SQL
+## 2026-12-29 (1) — Button lettering: normal letters, medium weight — LIVE (owner pushed and deployed), live site not checked, no SQL
 
 - **Owner:** disliked the large button text, mostly on phones at the normal text setting. Picked P3 (phones) and C3 (computers) from seven options each. Larger Text sizes stay.
 - **Before:** bold (700-800) capitals. Phones and tablets: buttons 16.5px, homepage up to 20px, shop card Add 16px, Clear filters 17px, bottom call bar 16px (Directions 14px), landing pages up to 19px. Computers: 15px, homepage 18px, Call Now 16px, shop card 15px.

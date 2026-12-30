@@ -114,6 +114,11 @@ describe('the larger layout', () => {
     expect(css).toContain('& .menu-toggle-word:not(#a){display:none!important}');
   });
 
+  it('starts the menu rows at their normal size, so they never shrink', () => {
+    expect(read('app', 'larger-text.css')).toMatch(/\.mobile-nav-link \{\s*font-size: 1\.375rem;/); // 22px
+    expect(css).toContain('& .mobile-nav-link:not(#a){font-size:calc(22px + ');
+  });
+
   it('starts headings at their normal size, so they never shrink', () => {
     expect(css).toMatch(/main h1:not[^{]*\{font-size:min\(calc\(36px \+/);
     expect(css).toMatch(/main h2:not\(#a\)\{font-size:min\(calc\(30px \+/);

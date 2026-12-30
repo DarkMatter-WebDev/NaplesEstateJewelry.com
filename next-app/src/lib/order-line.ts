@@ -24,7 +24,7 @@ export function orderLineTag(order: TagOrder, disputeOpen = false, disputeRefund
   if (status === 'cancelled' || fulfillment === 'cancelled') return { label: 'Cancelled', tone: 'muted' };
   if (payment === 'voided') return { label: 'Not charged', tone: 'muted' };
   if (payment === 'authorized') return { label: 'Review', tone: 'alert' };
-  if (payment === 'failed') return { label: 'Failed', tone: 'alert' };
+  if (payment === 'failed') return { label: 'Payment failed', tone: 'alert' };
   if (payment === 'unpaid' || payment === 'pending') return { label: 'Unpaid', tone: 'alert' };
   if (fulfillment === 'pending' || fulfillment === 'packed') {
     if (order.shipping_method === 'pickup') return { label: 'For pickup', tone: 'todo' };

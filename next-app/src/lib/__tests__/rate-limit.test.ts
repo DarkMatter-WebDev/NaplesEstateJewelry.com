@@ -4,6 +4,7 @@ const createServiceClient = vi.hoisted(() => vi.fn());
 
 vi.mock('@/lib/supabase/service', () => ({ createServiceClient }));
 
+import apiRateLimit from '../../../netlify/edge-functions/api-rate-limit';
 import { checkRateLimit, getClientIp, rateLimitState } from '@/lib/rate-limit';
 
 describe('checkRateLimit', () => {
@@ -76,6 +77,37 @@ describe('rateLimitState', () => {
 });
 
 describe('getClientIp', () => {
+  // Live values, 2026-12-29: a Comcast customer was saved as an Amazon server.
+  it('uses the address our edge step passes on, not the Netlify server that forwarded it', () => {
+    const request = new Request('https://example.com/api/x', {
+      headers: { 'x-nf-client-connection-ip': '100.53.209.73', 'x-forwarded-for': '100.53.209.73' },
+    });
+    apiRateLimit(request, { ip: '192.0.2.44' });
+
+    expect(getClientIp(request)).toBe('192.0.2.44');
+  });
+
+  it('never trusts an address the visitor sent', () => {
+    const headers = { 'x-nej-client-ip': '203.0.113.9', 'x-nf-client-connection-ip': '192.0.2.10' };
+    const replaced = new Request('https://example.com/api/x', { headers });
+    apiRateLimit(replaced, { ip: '192.0.2.44' });
+    expect(getClientIp(replaced)).toBe('192.0.2.44');
+
+    const removed = new Request('https://example.com/api/x', { headers });
+    apiRateLimit(removed, {});
+    expect(getClientIp(removed)).toBe('192.0.2.10');
+  });
+
+  it('lets the request carry on to the app with its body untouched', async () => {
+    const request = new Request('https://example.com/api/x', { method: 'POST', body: '{"a":1}' });
+    expect(apiRateLimit(request, { ip: '192.0.2.44' })).toBeUndefined();
+    await expect(request.text()).resolves.toBe('{"a":1}');
+  });
+
+  it("says 'unknown' when there is no address at all", () => {
+    expect(getClientIp(new Request('https://example.com'))).toBe('unknown');
+  });
+
   it('prefers Netlify client IP metadata over forwarded headers', () => {
     const request = new Request('https://example.com', {
       headers: {

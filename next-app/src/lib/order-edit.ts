@@ -144,6 +144,8 @@ export type OrderForEdit = {
   wire_receipt?: unknown;
   /** The order was made by Remote sale → Email invoice (a `remote_sale_invoices` row exists). */
   remote_invoice?: boolean;
+  /** A website order that was sent a payment link (2026-12-30): never a Remote sale, however it is then paid. */
+  web_link?: boolean;
 };
 
 export type OrderEditRules = {

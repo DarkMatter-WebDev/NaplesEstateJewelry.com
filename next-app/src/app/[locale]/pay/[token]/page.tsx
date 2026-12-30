@@ -80,7 +80,7 @@ export default async function PayInvoicePage({ params }: Props) {
       due: formatRemoteDue(invoice.expires_at, isEs),
       items: items.map((item) => ({
         id: item.id,
-        title: item.title_snapshot,
+        title: Number(item.quantity ?? 1) > 1 ? `${item.quantity} × ${item.title_snapshot}` : item.title_snapshot,
         detail: [
           item.inventory_number ? `#${item.inventory_number}` : null,
           item.purity_snapshot ? formatPublicPurity(item.purity_snapshot) : null,
@@ -88,12 +88,12 @@ export default async function PayInvoicePage({ params }: Props) {
           bullionIds.has(item.id) ? BULLION_LINE_LABEL[isEs ? 'es' : 'en'] : null,
         ].filter(Boolean).join(' · '),
         image: item.image_snapshot,
-        price: Number(item.price_snapshot),
+        price: Number(item.price_snapshot) * Math.max(1, Number(item.quantity ?? 1)),
       })),
       subtotal: Number(order.subtotal),
       // "Discount" (2026-12-11): shown as its own line and taken off before the tax.
       discount: Math.max(0, Number(order.discount ?? 0)),
-      taxFree: Math.round(items.reduce((sum, item) => sum + (bullionIds.has(item.id) ? Number(item.price_snapshot) : 0), 0) * 100) / 100,
+      taxFree: Math.round(items.reduce((sum, item) => sum + (bullionIds.has(item.id) ? Number(item.price_snapshot) * Math.max(1, Number(item.quantity ?? 1)) : 0), 0) * 100) / 100,
       shippingFee: Number(order.shipping_fee),
       ships: order.shipping_method === 'shipping',
       shippingLabel: order.customer_sends_label === true

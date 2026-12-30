@@ -44,6 +44,7 @@ hyphens:manual;overflow-wrap:break-word;
 @media(max-width:767.98px){
 /* ── header: fixed height, icons larger, name on two lines */
 --site-header-height:64px;
+& .site-header-row{--site-header-menu-icon-size:20px} /* drawn 1.22x below: 24px, the normal size */
 & .product-buy-panel .grid{grid-template-columns:minmax(0,1fr)!important}
 & .site-header-brand-mobile{white-space:normal!important;font-size:17px!important;line-height:1.08!important;width:9.8em;letter-spacing:-.01em}
 /* the word MENU appears from 430px and does not fit beside larger icons: the three-line icon on every phone */
@@ -123,7 +124,7 @@ hyphens:manual;overflow-wrap:break-word;
 & .product-cta-grid{display:grid!important;grid-template-columns:1fr!important;gap:10px!important}
 & .product-cta-grid>*{width:100%!important;grid-column:auto!important}
 & .product-detail-summary-specs{flex-wrap:wrap;white-space:normal!important;gap:2px 10px!important}
-& .mobile-nav-link[href^="tel:"]{font-size:min(1rem,5.9vw)!important;white-space:nowrap}
+& .mobile-nav-link[href^="tel:"]{white-space:nowrap}
 & .testimonial-card{width:min(86vw,24rem)!important;min-width:0!important}
 /* magnet + card: buttons first, the introduction below them */
 & main[data-no-cookie-notice]{
@@ -164,7 +165,10 @@ hyphens:manual;overflow-wrap:break-word;
 & :is(.gold-button,.outline-button,.dark-button)>svg:first-child:not(#a){display:inline-block!important;vertical-align:-.18em;margin-right:.45em;width:1.1em!important;height:1.1em!important}
 & main[data-no-cookie-notice] :is(.gold-button,.outline-button,.dark-button):not(#a#b){font-size:min(calc(19px + (var(--ts) - 1)*6px),6.2vw)!important}
 & .home-hero-overlay :is(.hero-cta,.home-subscriber-join):not(#a){font-size:min(calc(20px + (var(--ts) - 1)*5px),max(20px,6.4vw))!important}
-& .mobile-nav-link:not(#a){font-size:calc(19px + (var(--ts) - 1)*7px)!important}
+& .mobile-nav-link:not(#a){font-size:calc(22px + (var(--ts) - 1)*4px)!important}
+/* the phone number stays whole on narrow phones ("Llamar (239) 404-8505") */
+& .mobile-nav-link[href^="tel:"]:not(#a#b){font-size:min(calc(22px + (var(--ts) - 1)*4px),max(22px,calc((100vw - 77px)/11)))!important}
+& .mobile-nav-link[href^="tel:"]>.app-icon:not(#a){font-size:16px!important}
 & .mobile-sub-link:not(#a){font-size:calc(17px + (var(--ts) - 1)*8px)!important}
 /* starts at the normal size, so a heading never gets SMALLER */
 & main h1:not(.home-hero-overlay *,main[data-no-cookie-notice] *):not(#a){font-size:min(calc(36px + (var(--ts) - 1)*3px),max(36px,9.8vw))!important;line-height:1.12!important}

@@ -89,8 +89,9 @@ export type SaleEditSource = {
  * Which Instant Sale form made this order — null for a web-checkout order,
  * which keeps the small Edit order window (owner decision 1, 2026-12-11).
  */
-export function saleFormKind(order: { payment_method: string | null; remote_invoice?: boolean; trade_in?: unknown; internal_notes?: string | null }): SaleFormKind | null {
+export function saleFormKind(order: { payment_method: string | null; remote_invoice?: boolean; web_link?: boolean; trade_in?: unknown; internal_notes?: string | null }): SaleFormKind | null {
   if (order.trade_in) return 'trade';
+  if (order.web_link) return null;
   const method = String(order.payment_method ?? '').toLowerCase();
   const notes = String(order.internal_notes ?? '');
   if (order.remote_invoice === true || method === 'invoice' || method.startsWith('remote_') || notes.startsWith('Remote sale ·')) return 'remote';

@@ -32,6 +32,16 @@ describe('header menus grow from their button', () => {
     expect(src).toContain('.mobile-menu-panel { clip-path: none !important; }');
   });
 
+  it('writes the menu and its button in normal letters', () => {
+    // Owner, 2026-12-30, menu mockup 2: list 5 (headline font), button C, icon G.
+    expect(src).not.toMatch(/mobile-nav-link[^"]*uppercase/);
+    expect(src).toMatch(/\.mobile-nav-link \{[^}]*font-family: var\(--font-headline\);/);
+    const word = src.match(/min-width: 430px\) \{\s*\.menu-toggle \{[^}]*\}/)?.[0] ?? '';
+    expect(word).toContain('font-weight: 600;');
+    expect(word).not.toContain('text-transform');
+    expect(src).toContain('var(--site-header-menu-icon-size, 24px)');
+  });
+
   it('the old fade-in on mount is not applied to the menus any more', () => {
     expect(globals).not.toMatch(/\.customer-reveal-enabled \.mobile-menu-panel/);
   });

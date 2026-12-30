@@ -82,6 +82,9 @@
 
 ## Remote sale — email an invoice
 
+> 2026-12-30: the same pay link can go on a failed **website order** ("Send payment link", order page and Orders list).
+> Its token starts with `web-`; it is not listed here and its order is never a Remote sale. See CHANGELOG 2026-12-30 (3).
+
 1. **Items** — the same item cards and photos as in store.
 2. **Customer** — name and **email** (the invoice goes there). Cell optional:
    the customer types it when paying.

@@ -28,6 +28,8 @@ import OrderLabelPurchase, { type BoughtLabel } from '@/components/admin/OrderLa
 import OrderAddresses from '@/components/admin/OrderAddresses';
 import PaymentReviewCard from '@/components/admin/PaymentReviewCard';
 import type { PaymentChecks } from '@/lib/payment-review';
+import OrderPaymentLink from '@/components/admin/OrderPaymentLink';
+import { canSendPaymentLink } from '@/lib/order-payment-link';
 import OrderDisputes from '@/components/admin/OrderDisputes';
 import { openDisputeLock } from '@/lib/paypal-dispute-lock';
 import { isDisputeOpen, refundLock, returnedByDisputes, type PayPalDispute } from '@/lib/paypal-disputes';
@@ -1113,6 +1115,9 @@ export default function OrderDetailPanel({
             )}
           </div>
         </div>
+
+        {/* A website order whose payment failed or was never finished (2026-12-30). */}
+        {canSendPaymentLink(order) && <OrderPaymentLink orderId={order.id} onDone={(text) => reloadWithMessage(text)} />}
 
         <div className="grid lg:grid-cols-[1fr_22rem] gap-6">
           <div className="flex flex-col gap-6">

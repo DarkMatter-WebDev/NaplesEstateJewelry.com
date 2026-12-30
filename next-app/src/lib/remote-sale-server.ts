@@ -22,6 +22,7 @@ import {
 } from '@/lib/remote-sale';
 
 export type { RemoteInvoiceCardData } from '@/lib/remote-sale';
+import { isWebOrderLinkToken } from '@/lib/order-payment-link';
 import { formatCurrency } from '@/types/sales';
 
 // Instant Sale → Remote sale, the server half (`lib/remote-sale.ts` holds the
@@ -127,10 +128,12 @@ export type RemoteOrderItemRow = {
   purity_snapshot: string | null;
   gram_weight_snapshot: number | null;
   price_snapshot: number;
+  /** More than 1 only on a website order's payment link (2026-12-30). */
+  quantity: number | null;
   image_snapshot: string | null;
 };
 
-const ITEM_COLUMNS = 'id, product_id, inventory_number, title_snapshot, metal_snapshot, purity_snapshot, gram_weight_snapshot, price_snapshot, image_snapshot';
+const ITEM_COLUMNS = 'id, product_id, inventory_number, title_snapshot, metal_snapshot, purity_snapshot, gram_weight_snapshot, price_snapshot, quantity, image_snapshot';
 
 /** 24 random bytes → 32 URL-safe characters. The whole permission to pay. */
 export function newPayToken(): string {
@@ -148,6 +151,22 @@ export function invoiceHasPage(row: Pick<RemoteInvoiceRow, 'pay_online' | 'pay_w
 
 export function payUrlOf(row: Pick<RemoteInvoiceRow, 'pay_token'>, language: OrderLanguage = 'en'): string {
   return remotePayUrl(getSiteUrl(), row.pay_token, language === 'es');
+}
+
+/**
+ * Where an order's invoice row came from: 'remote' = the order was made by
+ * Remote sale; 'web' = a payment link put on a website order (2026-12-30),
+ * which stays a website order everywhere else. Null when there is no row.
+ */
+export async function invoiceOrigin(client: SupabaseClient, orderId: string): Promise<'remote' | 'web' | null> {
+  try {
+    const { data, error } = await client.from('remote_sale_invoices').select('pay_token').eq('order_id', orderId).limit(1);
+    const token = error ? null : (data as { pay_token: string }[] | null)?.[0]?.pay_token;
+    if (!token) return null;
+    return isWebOrderLinkToken(token) ? 'web' : 'remote';
+  } catch {
+    return null;
+  }
 }
 
 /** The email's payment block for this invoice (see `InvoicePaymentBlock`). */
@@ -281,6 +300,8 @@ export async function listOpenRemoteInvoices(service: SupabaseClient, limit = 30
     .from('remote_sale_invoices')
     .select(columns)
     .is('cancelled_at', null)
+    // A website order's link is handled on its order page: "Cancel invoice" here cancels the order.
+    .not('pay_token', 'like', 'web-%')
     .order('created_at', { ascending: false })
     .limit(limit * 2));
   if (error || !data) return [];

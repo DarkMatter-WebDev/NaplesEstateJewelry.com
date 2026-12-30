@@ -10,7 +10,8 @@ The active site is a **Next.js App Router** app in `next-app/`, deployed on
 Netlify with `@netlify/plugin-nextjs`.
 
 `next-app/netlify/edge-functions/api-rate-limit.ts` applies a broad per-IP and
-domain limit before `/api/*` reaches Next.js. Sensitive public routes then use
+domain limit before `/api/*` reaches Next.js, and passes the visitor's real IP
+on as `x-nej-client-ip` (read by `getClientIp`). Sensitive public routes then use
 the distributed Supabase counter in `next-app/src/lib/rate-limit.ts` for tighter
 endpoint-specific windows.
 

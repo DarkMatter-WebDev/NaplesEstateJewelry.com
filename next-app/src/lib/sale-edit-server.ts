@@ -6,7 +6,7 @@ import { orderEditRules } from '@/lib/order-edit';
 import { loadOrderForEdit, loadRemoteInvoiceRow } from '@/lib/order-edit-server';
 import { loadOrderLanguage } from '@/lib/order-language-server';
 import { invoiceLinkHours, remoteInvoiceState } from '@/lib/remote-sale';
-import { payOptionsOf, payUrlOf } from '@/lib/remote-sale-server';
+import { invoiceOrigin, payOptionsOf, payUrlOf } from '@/lib/remote-sale-server';
 import {
   inferShippingChoice,
   saleDiscountPercentFromNote,
@@ -106,14 +106,8 @@ export async function loadSaleFormKind(service: SupabaseClient, orderId: string)
   const { data, error } = await service.from('orders').select(`payment_method, internal_notes, ${TRADE_IN_COLUMN}`).eq('id', orderId).maybeSingle();
   if (error || !data) return null;
   const row = data as unknown as { payment_method: string | null; internal_notes: string | null; trade_in: unknown };
-  let remoteInvoice = false;
-  try {
-    const { data: invoices, error: invoiceError } = await service.from('remote_sale_invoices').select('id').eq('order_id', orderId).limit(1);
-    remoteInvoice = !invoiceError && (invoices ?? []).length > 0;
-  } catch {
-    remoteInvoice = false;
-  }
-  return saleFormKind({ ...row, remote_invoice: remoteInvoice });
+  const origin = await invoiceOrigin(service, orderId);
+  return saleFormKind({ ...row, remote_invoice: origin === 'remote', web_link: origin === 'web' });
 }
 
 /** `created_at` for the banner and "Customer sends label" (a column that arrived with its own SQL, 2026-12-11). */

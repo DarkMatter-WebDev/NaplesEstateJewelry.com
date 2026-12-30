@@ -261,12 +261,12 @@ const HEADER_STYLES = `
     .menu-toggle {
       width: auto;
       height: auto;
-      border: 1px solid rgba(115, 92, 0, 0.5);
+      /* Soft gold fill, normal letters (owner, 2026-12-30, menu mockup 2, C). */
+      background: #f7f0dc;
+      border: 1px solid rgba(115, 92, 0, 0.3);
       font-family: var(--font-label);
       font-size: 0.625rem;
-      font-weight: 700;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
+      font-weight: 600;
       padding: 0.375rem 0.625rem;
     }
     .menu-toggle > .app-icon {
@@ -276,8 +276,8 @@ const HEADER_STYLES = `
       display: inline;
     }
     .menu-toggle:hover {
-      background: rgba(212, 175, 55, 0.1);
-      border-color: rgba(115, 92, 0, 0.75);
+      background: #f1e6c4;
+      border-color: rgba(115, 92, 0, 0.6);
       transform: translateY(-1px);
     }
     .menu-toggle:active {
@@ -310,6 +310,7 @@ const HEADER_STYLES = `
       /* No padding-block here: the header's height comes from
          --site-header-height and this row centers inside it. */
       --site-header-action-icon-size: 17px;
+      --site-header-menu-icon-size: 20px;
       gap: 0.1875rem;
       padding-inline: 0.5rem;
     }
@@ -383,12 +384,16 @@ ${Array.from({ length: 16 }, (_, i) => `  .mobile-menu-rows > .mobile-row:nth-ch
     width: 100%;
     padding: 0.85rem 0.65rem;
     border-radius: var(--radius-lg);
-    font-family: var(--font-label);
-    /* Keep button rows (accordions, Saved Items) the same size as the link rows.
-       Without this, buttons inherit 16px from the global 'button { font: inherit }'
-       reset instead of the intended text-xs. */
-    font-size: 0.75rem;
+    /* Headline font, normal letters (owner, 2026-12-30, menu mockup 2, list 5).
+       The size is in larger-text.css. Set here so the button rows (Sell, About,
+       Saved Items) match the link rows. */
+    font-family: var(--font-headline);
+    font-weight: 400;
     transition: background 150ms ease, color 150ms ease;
+  }
+  .mobile-menu-count {
+    font-family: var(--font-label);
+    font-size: 0.9375rem;
   }
   .mobile-nav-link:hover,
   .mobile-nav-link:active {
@@ -438,6 +443,7 @@ ${Array.from({ length: 16 }, (_, i) => `  .mobile-menu-rows > .mobile-row:nth-ch
     border-radius: var(--radius-lg);
     font-family: var(--font-label);
     font-size: 0.9rem;
+    font-weight: 500;
     color: ${GOLD};
     text-decoration: none;
     opacity: 0;
@@ -929,7 +935,7 @@ export default function SiteHeader() {
             <AppIcon
               name={menuOpen ? 'close' : 'menu'}
               className="menu-toggle-icon"
-              style={{ fontSize: 'var(--site-header-action-icon-size, 20px)', lineHeight: 1 }}
+              style={{ fontSize: 'var(--site-header-menu-icon-size, 24px)', lineHeight: 1 }}
             />
             <span className="menu-toggle-word" aria-hidden="true">{menuOpen ? t('close') : t('menu')}</span>
           </button>
@@ -991,13 +997,13 @@ export default function SiteHeader() {
               <button
                 type="button"
                 onClick={() => { closeAll(); openWishlist(); }}
-                className="mobile-nav-link text-xs font-bold uppercase tracking-[0.08em]"
+                className="mobile-nav-link"
                 style={{ color: '#1a1c1c' }}
               >
                 <span>{locale === 'en' ? 'Saved Items' : 'Lista de deseos'}</span>
                 {wishlistCount > 0 && (
                   <span
-                    className="text-[0.5rem] font-bold px-1.5 py-0.5 rounded-full"
+                    className="mobile-menu-count font-bold px-2 py-0.5 rounded-full"
                     style={{ background: WISHLIST_RED, color: '#fff' }}
                   >
                     {wishlistCount}
@@ -1018,7 +1024,7 @@ export default function SiteHeader() {
               <a
                 href={TEL_HREF}
                 onClick={closeAll}
-                className="mobile-nav-link text-xs font-bold uppercase tracking-[0.08em]"
+                className="mobile-nav-link"
                 style={{ color: GOLD, justifyContent: 'flex-start', gap: '0.5rem' }}
               >
                 <AppIcon name="call" className="text-[1rem]" />
@@ -1029,7 +1035,7 @@ export default function SiteHeader() {
               <a
                 href={smsHref()}
                 onClick={closeAll}
-                className="mobile-nav-link text-xs font-bold uppercase tracking-[0.08em]"
+                className="mobile-nav-link"
                 style={{ color: GOLD, justifyContent: 'flex-start', gap: '0.5rem' }}
               >
                 <AppIcon name="sms" className="text-[1rem]" />
@@ -1045,7 +1051,7 @@ export default function SiteHeader() {
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={closeAll}
-                className="mobile-nav-link text-xs font-bold uppercase tracking-[0.08em]"
+                className="mobile-nav-link"
                 style={{ color: GOLD, justifyContent: 'flex-start', gap: '0.5rem' }}
               >
                 <AppIcon name="location_on" className="text-[1rem]" />
@@ -1105,12 +1111,7 @@ function MobileAccordion({
         data-open={open ? 'true' : 'false'}
         aria-expanded={open}
       >
-        <span
-          className="text-xs font-bold uppercase tracking-[0.08em]"
-          style={{ color: 'inherit' }}
-        >
-          {label}
-        </span>
+        <span>{label}</span>
         <AppIcon name="expand_more"
           className="transition-transform duration-200"
           style={{ fontSize: '18px', lineHeight: 1, color: GOLD, transform: open ? 'rotate(180deg)' : 'rotate(0deg)' }}
@@ -1140,7 +1141,7 @@ function MobileLink({
       <Link
         href={href}
         onClick={onClick}
-        className="mobile-nav-link text-xs font-bold uppercase tracking-[0.08em]"
+        className="mobile-nav-link"
         style={{ color: '#1a1c1c', ...style }}
       >
         {children}

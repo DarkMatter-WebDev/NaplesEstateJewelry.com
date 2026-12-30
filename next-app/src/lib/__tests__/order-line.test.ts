@@ -23,7 +23,7 @@ describe('One-line orders (2026-12-23)', () => {
     expect(label({ payment_status: 'unpaid', fulfillment_status: 'pending', order_status: 'open' })).toBe('Unpaid');
     expect(label({ payment_status: 'pending', fulfillment_status: 'pending' })).toBe('Unpaid');
     expect(label({ payment_status: 'authorized', fulfillment_status: 'pending' })).toBe('Review');
-    expect(label({ payment_status: 'failed' })).toBe('Failed');
+    expect(label({ payment_status: 'failed' })).toBe('Payment failed');
   });
 
   it('never lets a dead order look like a finished sale', () => {

@@ -25,7 +25,7 @@ import { formatLinkHours, legacyRemoteLinkDays } from '@/lib/link-hours';
 import { orderLanguageName, type OrderLanguage } from '@/lib/order-language';
 import { loadOrderLanguage, saveOrderLanguage } from '@/lib/order-language-server';
 import { WIRE_RECEIPT_COLUMN, invoiceLinkHours, remoteLinkExpiry, wireReceiptColumn, wireReceiptReference } from '@/lib/remote-sale';
-import { REMOTE_ORDER_LABEL_COLUMN, findRemoteInvoiceById, payOptionsOf, selectInvoiceRows, sendRemoteInvoiceEmail, type RemoteInvoiceRow } from '@/lib/remote-sale-server';
+import { REMOTE_ORDER_LABEL_COLUMN, findRemoteInvoiceById, invoiceOrigin, payOptionsOf, selectInvoiceRows, sendRemoteInvoiceEmail, type RemoteInvoiceRow } from '@/lib/remote-sale-server';
 import { inStoreNoteHead, readSaleEditExtras, remotePayOptionsText, rewriteSaleNote, saleFreeNote, saleRecordedBy, type SaleEditExtras } from '@/lib/sale-edit';
 import { exemptShortTag, snapshotFromCertificate } from '@/lib/tax-exempt';
 import { applyOrderExemption, resolveSaleCertificate } from '@/lib/tax-exempt-server';
@@ -98,18 +98,12 @@ export async function loadOrderForEdit(client: SupabaseClient, orderId: string):
   const order = data as unknown as LoadedOrder;
   order.order_items = withBullionFlags(order.order_items ?? [], await loadBullionLineIds(client, orderId));
   // A Remote sale's order (its invoice row exists) keeps the `remote_` prefix however it is paid; false when the table is missing.
-  order.remote_invoice = await hasRemoteInvoice(client, orderId);
+  // A website order with a payment link (2026-12-30) stays a website order.
+  const origin = await invoiceOrigin(client, orderId);
+  order.remote_invoice = origin === 'remote';
+  order.web_link = origin === 'web';
   const gift = await loadOrderGift(client, orderId).catch(() => null);
   return { order, state: editStateFromOrder(order, gift) };
-}
-
-async function hasRemoteInvoice(client: SupabaseClient, orderId: string): Promise<boolean> {
-  try {
-    const { data, error } = await client.from('remote_sale_invoices').select('id').eq('order_id', orderId).limit(1);
-    return !error && (data ?? []).length > 0;
-  } catch {
-    return false;
-  }
 }
 
 /** The order's live (not cancelled) invoice row, newest first; null when none or before the SQL. */

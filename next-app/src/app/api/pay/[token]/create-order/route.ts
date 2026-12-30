@@ -9,6 +9,8 @@ import { normalizePayPageCustomer, payPageTotals } from '@/lib/remote-sale';
 import { loadBullionTaxFree } from '@/lib/bullion-sale-server';
 import { loadOrderTaxExemption } from '@/lib/tax-exempt-server';
 import { findRemoteInvoiceByToken } from '@/lib/remote-sale-server';
+import { isWebOrderLinkToken } from '@/lib/order-payment-link';
+import { loadOrderGift } from '@/lib/order-gift-server';
 import { isProductPurchasable } from '@/types/product';
 import { savedBillingFromRequest } from '@/lib/order-billing';
 import { exceedsOnlineLimit } from '@/lib/payment-review';
@@ -65,6 +67,8 @@ export async function POST(req: Request, { params }: Props) {
   }
 
   const { order, items } = found;
+  // A payment link on a website order (2026-12-30): it was already tried at the checkout.
+  const webOrder = isWebOrderLinkToken(found.invoice.pay_token);
   const ships = order.shipping_method === 'shipping';
   const customer = normalizePayPageCustomer(body?.customer, ships, isEs);
   if ('error' in customer) return NextResponse.json({ error: customer.error }, { status: 400 });
@@ -73,7 +77,8 @@ export async function POST(req: Request, { params }: Props) {
   const listedIds = items.flatMap((item) => (item.product_id ? [item.product_id] : []));
   if (listedIds.length > 0) {
     const { data: products } = await service.from('products').select('id, title, status, quantity').in('id', listedIds);
-    const sold = (products ?? []).filter((p) => !isProductPurchasable(p.status as string, p.quantity as number | null));
+    const sold = (products ?? []).filter((p) => !isProductPurchasable(p.status as string, p.quantity as number | null)
+      || items.some((item) => item.product_id === p.id && Number(item.quantity ?? 1) > Number(p.quantity ?? 1)));
     if (sold.length > 0 || (products ?? []).length !== listedIds.length) {
       return NextResponse.json(
         { error: isEs ? 'Lo sentimos, una pieza de esta factura ya se vendió. No se le cobró nada; llámenos.' : 'Sorry, a piece on this invoice has already sold. You have not been charged — please call us.', code: 'invoice_item_sold' },
@@ -123,7 +128,7 @@ export async function POST(req: Request, { params }: Props) {
         paymentMethod: body?.paymentMethod,
         shippingMethod: ships ? 'shipping' : 'pickup',
         shippingAddress,
-        isGift: false,
+        isGift: webOrder && Boolean(await loadOrderGift(service, order.id)),
       }),
       tax: totals.tax,
       total: totals.total,
@@ -151,8 +156,9 @@ export async function POST(req: Request, { params }: Props) {
 
   // After a declined payment the retry must get a NEW PayPal order, not the
   // declined one back (lib/paypal.ts requestIdSalt, 2026-10-28).
+  // A website order's link always asks for a new one: its first PayPal order is the one that failed.
   let requestIdSalt: string | null = null;
-  if (body?.newPayPalOrder === true) {
+  if (body?.newPayPalOrder === true || webOrder) {
     const { data: current } = await service.from('orders').select('paypal_order_id').eq('id', order.id).maybeSingle();
     requestIdSalt = (current?.paypal_order_id as string | null | undefined) ?? null;
   }
@@ -168,7 +174,7 @@ export async function POST(req: Request, { params }: Props) {
       total: totals.total,
       items: items.map((item) => ({
         name: item.title_snapshot,
-        quantity: '1',
+        quantity: String(Math.max(1, Number(item.quantity ?? 1))),
         unitAmount: Number(item.price_snapshot),
         sku: item.inventory_number ?? undefined,
       })),

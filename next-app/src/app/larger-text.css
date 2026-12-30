@@ -236,21 +236,17 @@
         font-size: 1rem;
         min-height: 2.75rem;
       }
+      /* Menu (owner, 2026-12-30, menu mockup 2: list 5 + button C). Font and
+         weight are in SiteHeader.tsx. */
       .mobile-nav-link {
-        font-size: 1.1875rem;
-        letter-spacing: 0.03em;
+        font-size: 1.375rem;
         line-height: 1.2;
       }
-      .mobile-nav-link span {
-        font-size: inherit;
-        letter-spacing: inherit;
-      }
       .mobile-sub-link {
-        font-size: 1.0625rem;
+        font-size: 1.03125rem;
       }
       .menu-toggle {
         font-size: 1rem;
-        letter-spacing: 0.06em;
       }
     }
     @media (max-width: 767.98px) {

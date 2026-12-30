@@ -5,6 +5,8 @@ import { recordOfflinePayment } from '@/lib/instant-sale-server';
 import { REMOTE_PAYMENT_METHODS, normalizeSalePayments, remotePaymentMethodValue, salePaymentReference } from '@/lib/in-store-sale';
 import { invoiceLinkHours, remoteLinkExpiry, saleWireReceipt, wireReceiptColumn, wireReceiptReference } from '@/lib/remote-sale';
 import { legacyRemoteLinkDays, linkHoursProblem, parseLinkHours } from '@/lib/link-hours';
+import { isWebOrderLinkToken } from '@/lib/order-payment-link';
+import { notePaymentLink } from '@/lib/order-payment-link-server';
 import { cardData, findRemoteInvoiceById, sendRemoteInvoiceEmail } from '@/lib/remote-sale-server';
 
 /**
@@ -16,7 +18,8 @@ import { cardData, findRemoteInvoiceById, sendRemoteInvoiceEmail } from '@/lib/r
  *            `hours` (whole hours 1–720) from now, which also reopens an
  *            expired one; `notify` emails the invoice again with the new time
  *            (the same link);
- *   cancel — the invoice and its unpaid order are cancelled; the link stops;
+ *   cancel — the invoice and its unpaid order are cancelled; the link stops.
+ *            A website order's payment link (2026-12-30) only stops: its order stays;
  *   record — paid outside the site (Zelle, check, …): recorded exactly like an
  *            in-store sale (items sold, listings end, receipt emailed), with
  *            payment_method `remote_<method>`. Fulfillment stays pending: the
@@ -86,6 +89,10 @@ export async function POST(req: Request, { params }: Props) {
   if (action === 'cancel') {
     const { error } = await service.from('remote_sale_invoices').update({ cancelled_at: new Date().toISOString() }).eq('id', id);
     if (error) return NextResponse.json({ error: 'Could not cancel the invoice.' }, { status: 500 });
+    if (isWebOrderLinkToken(found.invoice.pay_token)) {
+      await notePaymentLink(service, found.order.id, admin.user.email ?? null, [{ label: 'Payment link', before: 'On', after: 'Turned off' }]);
+      return NextResponse.json({ cancelled: true });
+    }
     // Conditional on still unpaid, so a payment racing in is never cancelled.
     await service
       .from('orders')

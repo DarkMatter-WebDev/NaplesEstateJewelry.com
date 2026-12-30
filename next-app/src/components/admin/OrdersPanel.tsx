@@ -16,6 +16,8 @@ import { buildAddressObject, generateOrderNumber, getProductImages, getProductMe
 import { calculateFlSalesTax, isFloridaState } from '@/lib/checkout-pricing';
 import { adminGetManualOrderProducts, adminUpdateProductsStatus } from '@/app/actions/admin-products';
 import { AppIcon } from '@/components/AppIcon';
+import { PaymentLinkButton, fetchPaymentLinks } from '@/components/admin/OrderPaymentLink';
+import { canSendPaymentLink, type OrderPaymentLinkState } from '@/lib/order-payment-link';
 import ListTotal from '@/components/admin/ListTotal';
 import { OrderLine, OrderLines } from '@/components/admin/OrderLines';
 import PeriodButtons from '@/components/admin/PeriodButtons';
@@ -187,6 +189,26 @@ export default function OrdersPanel({
   const [confirmMarketplace, setConfirmMarketplace] = useState<MarketplaceSaleRecord[] | null>(null);
   const [marketplaceBusy, setMarketplaceBusy] = useState(false);
   const [actingMarketplaceKey, setActingMarketplaceKey] = useState<string | null>(null);
+
+  // Which unpaid website orders were declined, and which can take a payment link (2026-12-30). Read after the list shows: PayPal is asked.
+  const [paymentLinks, setPaymentLinks] = useState<Record<string, OrderPaymentLinkState>>({});
+  const unpaidWebIds = isTrash ? '' : orders.filter(canSendPaymentLink).slice(0, 20).map((order) => order.id).join(',');
+  useEffect(() => {
+    if (!unpaidWebIds) return;
+    let current = true;
+    fetchPaymentLinks(unpaidWebIds.split(','))
+      .then((states) => { if (current) setPaymentLinks(states); })
+      .catch(() => {}); // The list works without it; the order page has the box.
+    return () => { current = false; };
+  }, [unpaidWebIds]);
+  function paymentLinkChanged(orderId: string, next: OrderPaymentLinkState | null) {
+    setPaymentLinks((all) => {
+      const rest = { ...all };
+      if (next) rest[orderId] = next;
+      else delete rest[orderId];
+      return rest;
+    });
+  }
 
   if (initialOrders !== syncedFrom) {
     setSyncedFrom(initialOrders);
@@ -893,7 +915,11 @@ export default function OrdersPanel({
                 key={order.id}
                 date={orderLineDate(order.created_at, today)}
                 name={order.customer_name || 'No customer name'}
-                tag={orderLineTag(order, disputedOrderIds.includes(order.id), lostToDispute)}
+                tag={orderLineTag(
+                  paymentLinks[order.id]?.attempt.declined && order.payment_status === 'unpaid' ? { ...order, payment_status: 'failed' } : order,
+                  disputedOrderIds.includes(order.id),
+                  lostToDispute,
+                )}
                 item={first}
                 more={more}
                 total={order.total}
@@ -987,7 +1013,14 @@ export default function OrdersPanel({
                 </div>
               ) : (
                 <div className="order-line-actions">
-                  <Link href={`${adminBasePath}/orders/${order.id}`} className="gold-button w-full justify-center md:w-auto text-sm">
+                  {paymentLinks[order.id] && (
+                    <PaymentLinkButton
+                      state={paymentLinks[order.id]}
+                      onState={(next) => paymentLinkChanged(order.id, next)}
+                      onDone={(text) => { setMessage({ text, ok: true }); router.refresh(); }}
+                    />
+                  )}
+                  <Link href={`${adminBasePath}/orders/${order.id}`} className={`${paymentLinks[order.id] ? 'outline-button' : 'gold-button'} w-full justify-center md:w-auto text-sm`}>
                     View Order
                   </Link>
                   <button

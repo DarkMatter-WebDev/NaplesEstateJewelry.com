@@ -52,6 +52,11 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, alreadyPaid: true });
   }
 
+  // The owner sent a payment link on this order (2026-12-30): an old checkout tab
+  // closing must not switch that link off.
+  const { data: link } = await service.from('remote_sale_invoices').select('id').eq('order_id', orderId).is('cancelled_at', null).limit(1);
+  if ((link ?? []).length > 0) return NextResponse.json({ ok: true });
+
   // Conditional update guards against a capture racing in between the select and
   // the write: if the row became paid/captured, these predicates no longer match
   // and nothing is changed.

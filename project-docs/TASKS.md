@@ -21,11 +21,17 @@ Owner asked 2026-12-20 (after the (10)–(20) push) to note these for a later se
 
 **✅ 2026-12-27 (8), LIVE, SQL run:** 🏠 billing address on every order (`features/billing-address.md`). ◻ After the next real card order: its page shows Billing address and AVS / CVV; same after the next accepted offer. 📅 2027-01-10: does every order since the push have a billing address or a reason, are payment review scores sensible, did pickup card orders drop?
 
-**📦 2026-12-29 (3), STAGED, no SQL:** card and magnet tiles in normal letters. ◻ Owner, after the push: scan the card and magnet codes with the iPhone and look at the tiles. 📅 2027-01-12: check together with (1).
+**🟡 2026-12-30 (3), BUILT, not pushed, no SQL:** Send payment link. ◻ Owner: push. ◻ After the push, open NEJ-20261229-BPSYL and send the link (first real one). Check it arrives, opens and shows $188.00. ◻ Try Text the link once on the iPhone. ◻ When it is paid: Payment review shows it, Approve works, the box is gone. 📅 2027-01-13: how many links were sent and how many were paid?
 
-**📦 2026-12-29 (2), STAGED, no SQL:** Category buttons in normal letters. ◻ Owner, after the push: open Filters on the iPhone and look at them. 📅 2027-01-12: check together with (1).
+**🟡 2026-12-30 (2), BUILT, not pushed, no SQL:** real internet address on orders and forms. ◻ Owner: push. ◻ Right after the push: open checkout once, then look at the newest `rate_limits` keys in Supabase: they must show your own address, not an Amazon one (100.x, 13.x). 📅 2027-01-13: do new orders show a home or phone company address, and did any customer report "too many tries"?
 
-**📦 2026-12-29 (1), STAGED, no SQL:** buttons in normal letters (P3 phones, C3 computers). ◻ Owner: push, then look at the homepage, shop and an item on the iPhone. 📅 2027-01-12: still happy with the size, any customer finding buttons hard to read, and calls no lower than before?
+**🟡 2026-12-30 (1), BUILT, not pushed, no SQL:** new menu lettering (list 5, button C, icon G). ◻ Owner: push. ◻ After the push, open the menu on the iPhone and a tablet, with Sell open. 📅 2027-01-13: still easy to read, and calls from the menu no lower than the two weeks before?
+
+**✅ 2026-12-29 (3), LIVE, no SQL:** card and magnet tiles in normal letters. ◻ Owner: scan the card and magnet codes with the iPhone and look at the tiles. 📅 2027-01-12: check together with (1).
+
+**✅ 2026-12-29 (2), LIVE, no SQL:** Category buttons in normal letters. ◻ Owner: open Filters on the iPhone and look at them. 📅 2027-01-12: check together with (1).
+
+**✅ 2026-12-29 (1), LIVE, no SQL:** buttons in normal letters (P3 phones, C3 computers). ◻ Owner: look at the homepage, shop and an item on the iPhone. 📅 2027-01-12: still happy with the size, any customer finding buttons hard to read, and calls no lower than before?
 
 **✅ 2026-12-28 (5), LIVE, checked 2026-12-29, no SQL:** item page title 28px on computers. 📅 2027-01-11: still the right size?
 

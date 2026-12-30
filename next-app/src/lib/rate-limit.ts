@@ -57,15 +57,18 @@ export async function rateLimitState(
 }
 
 /**
- * Best-effort client IP for rate-limit keying. Netlify sets
- * `x-nf-client-connection-ip`; fall back to the first `x-forwarded-for` hop.
- * Returns 'unknown' when neither is present (all such callers then share one
- * bucket, which is acceptable for a coarse abuse control).
+ * The visitor's IP, for rate-limit keys and the saved checkout details.
+ *
+ * `x-nej-client-ip` comes from our edge step in front of /api
+ * (netlify/edge-functions/api-rate-limit.ts), which always overwrites it. It
+ * must win: behind that step `x-nf-client-connection-ip` is Netlify's own
+ * server, the same few Amazon addresses for everybody (found 2026-12-30).
+ * The other two are fallbacks. 'unknown' = one shared bucket.
  */
 export function getClientIp(req: Request): string {
   const ip =
-    req.headers.get('x-nf-client-connection-ip') ??
-    req.headers.get('x-forwarded-for')?.split(',')[0] ??
-    '';
-  return ip.trim() || 'unknown';
+    req.headers.get('x-nej-client-ip')?.trim() ||
+    req.headers.get('x-nf-client-connection-ip')?.trim() ||
+    req.headers.get('x-forwarded-for')?.split(',')[0].trim();
+  return ip || 'unknown';
 }
