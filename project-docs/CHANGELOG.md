@@ -3,7 +3,16 @@
 
 > Entries from 2026-12-13 on. Older ones are word for word in the monthly files listed at the end.
 
-## 2026-12-30 (3) — "Send payment link" on a website order whose payment failed — BUILT, not pushed, no SQL, no env vars
+## 2026-12-30 (4) — Zelle goes to (239) 404-8505 — BUILT, not pushed, no SQL, no env vars
+
+- **Owner:** Zelle should go to 239 404 8505.
+- **Before:** (239) 304-6229, the owner's own number, used since 2026-10-21. **Now:** (239) 404-8505.
+- **Where:** Remote sale form, Send payment link window, invoice emails and the payment page. Emails already sent keep the old number; open pay links show the new one after the push.
+- **Files:** `lib/remote-sale.ts` (`ZELLE_PAY_TO`), two tests.
+- **Verified:** tsc 0; lint 0 on the changed files; vitest 282 files / 3362; build ✅.
+- **To reverse:** put the old number back in `ZELLE_PAY_TO` and the two tests.
+
+## 2026-12-30 (3) — "Send payment link" on a website order whose payment failed — LIVE, checked 2026-12-30 (box only, no link sent yet), no SQL, no env vars
 
 - **Owner:** a customer's Apple Pay was declined and she asked for a direct payment link. Approved payment-link mockup 1: box, send window, email and text buttons, and the Orders list button.
 - **Before:** the only way was to build a new Remote sale by hand (a second order). A declined payment read "Unpaid" in the Orders list, with no reason anywhere on the site.
@@ -17,7 +26,7 @@
 - **⚠️ Not checked:** a real link saved, emailed and paid; Messages opening on the iPhone.
 - **To reverse:** remove `<OrderPaymentLink>` from `OrderDetailPanel` and `<PaymentLinkButton>` from `OrdersPanel`. Leave the `web-` handling while any such link exists.
 
-## 2026-12-30 (2) — Orders and forms save the visitor's real internet address — BUILT, not pushed, no SQL, no env vars
+## 2026-12-30 (2) — Orders and forms save the visitor's real internet address — LIVE, checked 2026-12-30, no SQL, no env vars
 
 - **Found:** unpaid order NEJ-20261229-BPSYL showed an Amazon address; Supabase's sign-in log showed the customer on Comcast. `rate_limits` had the same Amazon address for a contact message and that checkout.
 - **Cause:** the edge step in front of `/api` forwards each request, so the app saw Netlify's server in `x-nf-client-connection-ip`.
@@ -25,11 +34,11 @@
 - **Now:** the edge step passes on the real address (`context.ip`) as `x-nej-client-ip`, always overwriting anything a visitor sends; `getClientIp` reads it first, then the old headers. City and region were already right.
 - **Files:** `netlify/edge-functions/api-rate-limit.ts`, `src/lib/rate-limit.ts`, two tests.
 - **Verified:** tsc 0; lint 0 errors (4 old warnings); vitest 281 files / 3342, then the two changed test files again after the last edit; build ✅.
-- **⚠️ Not checked:** the real Netlify edge; that needs the push. Orders saved before it keep the server address.
+- **Live check 2026-12-30:** one test request was saved in `rate_limits` under the shop computer's own address, not Netlify's. Orders saved before it keep the server address.
 - **Also found, that order:** two payment tries (11:41 and 11:44 AM). PayPal denied the 11:44 Apple Pay / Amex one with `PPSE` = AMEX_DENIED. Nothing charged. PayPal reports Apple Pay on for the site, Amex included.
 - **To reverse:** in the edge file return `context.next()` and drop the header lines; in `getClientIp` drop `x-nej-client-ip`; put the tests back.
 
-## 2026-12-30 (1) — Phone and tablet menu: headline font, soft gold button — BUILT, not pushed, no SQL
+## 2026-12-30 (1) — Phone and tablet menu: headline font, soft gold button — LIVE, checked 2026-12-30 (styles, not a real iPhone), no SQL
 
 - **Owner:** asked for different sizes and styles for the menu button and its list; picked list 5, button C and icon G from menu mockup 2.
 - **Before:** list rows Hanken Grotesk bold (700) capitals 19px, links inside Sell / About 17px regular; MENU button (430 to 1279px) bold capitals 16px, 0.06em spacing, clear with a gold outline; three-line icon (under 430px) 20px, 17px under 350px.

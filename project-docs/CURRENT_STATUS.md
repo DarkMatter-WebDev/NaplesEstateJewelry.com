@@ -7,9 +7,10 @@
 
 ## Start Here
 
-- **🟡 BUILT 2026-12-30 (3), waiting for the owner to push, no SQL:** "Send payment link" on a website order whose payment failed or was not finished (order page box + Orders list button). First real use: NEJ-20261229-BPSYL.
-- **🟡 BUILT 2026-12-30 (2), waiting for the owner to push, no SQL:** orders, forms and the "too many tries" limits use the visitor's real internet address, not Netlify's server. Check it on the live site after the push.
-- **🟡 BUILT 2026-12-30 (1), waiting for the owner to push, no SQL:** phone and tablet menu: headline font 22px list, soft gold "Menu" button, 24px three-line icon (owner picked 5 + C + G).
+- **🟡 BUILT 2026-12-30 (4), waiting for the owner to push, no SQL:** Zelle goes to (239) 404-8505 on invoices and payment links (was the owner's own number).
+- **✅ LIVE 2026-12-30 (3), checked, no SQL:** "Send payment link" on a website order whose payment failed or was not finished (order page box + Orders list button). First real use: NEJ-20261229-BPSYL.
+- **✅ LIVE 2026-12-30 (2), checked, no SQL:** orders, forms and the "too many tries" limits use the visitor's real internet address, not Netlify's server.
+- **✅ LIVE 2026-12-30 (1), checked, no SQL:** phone and tablet menu: headline font 22px list, soft gold "Menu" button, 24px three-line icon (owner picked 5 + C + G).
 - **✅ LIVE 2026-12-29 (3), live site not checked, no SQL:** tiles on /card, /kittcard and /magnet in normal letters.
 - **✅ LIVE 2026-12-29 (2), live site not checked, no SQL:** the shop's two Category buttons match the new button lettering (owner picked A).
 - **✅ LIVE 2026-12-29 (1), live site not checked, no SQL:** buttons in normal letters, medium weight, a little smaller (owner picked P3 + C3). Larger Text sizes unchanged.

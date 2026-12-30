@@ -217,7 +217,7 @@ describe('the invoice email', () => {
     order_items: [{ id: 'i1', title_snapshot: '14K rope chain', price_snapshot: 1460, quantity: 1, image_snapshot: null }],
   } as unknown as InvoiceEmailOrder;
   const wire = remoteWireBlock(composeWireInstructions(details), 2766.6, 'NEJ-20261211-K7Q2M');
-  const base = { payLabel: 'Pay $2,766.60 securely', payHint: 'hint', taxHint: null, otherWays: ['Zelle to (239) 304-6229 — put NEJ-20261211-K7Q2M in the memo.'], message: null };
+  const base = { payLabel: 'Pay $2,766.60 securely', payHint: 'hint', taxHint: null, otherWays: ['Zelle to (239) 404-8505 — put NEJ-20261211-K7Q2M in the memo.'], message: null };
 
   it('prints the wire block under the Pay button, and the label box', () => {
     const content = buildInvoiceEmailContent(order, null, { payment: { ...base, payUrl: 'https://naplesestatejewelry.com/pay/tok', wire, viewUrl: null, viewLabel: null } });

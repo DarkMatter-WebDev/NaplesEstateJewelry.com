@@ -98,9 +98,9 @@
    In-store form.
 4. **How they can pay** (tick any):
    - **Pay online link** — PayPal or any debit / credit card through the site.
-   - **Zelle** to **(239) 304-6229** — ⚠️ the owner's own number "for now";
-     when the business Zelle is approved, change `ZELLE_PAY_TO` in
-     `next-app/src/lib/remote-sale.ts` (one line; a test pins it — update both).
+   - **Zelle** to **(239) 404-8505** (owner, 2026-12-30; before that the owner's
+     own number). One line: `ZELLE_PAY_TO` in `next-app/src/lib/remote-sale.ts`;
+     two tests pin it.
    - **Check** payable to **Naples Estate Jewelry**, mailed to the showroom
      address or brought in.
    - **Call to pay by card** — (239) 404-8505.

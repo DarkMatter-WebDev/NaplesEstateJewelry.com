@@ -44,11 +44,8 @@ import { normalizeTaxExemptSaleInput, type TaxExemptSaleChoice } from '@/lib/tax
 import { WIRE_INSTRUCTIONS_MAX, normalizeWireInstructions, wireInstructionLines, type WireLine } from '@/lib/wire-details';
 import { formatCurrency } from '@/types/sales';
 
-/**
- * Zelle (owner, 2026-10-21): the owner's own number "for now" — the business
- * Zelle is waiting for approval. When it is approved, change THIS line only.
- */
-export const ZELLE_PAY_TO = '(239) 304-6229';
+/** Zelle goes to the business number (owner, 2026-12-30; was the owner's own (239) 304-6229). Change it here only. */
+export const ZELLE_PAY_TO = '(239) 404-8505';
 /** Checks (owner, 2026-10-21). */
 export const CHECK_PAYABLE_TO = 'Naples Estate Jewelry';
 export const PAY_BY_PHONE = '(239) 404-8505';

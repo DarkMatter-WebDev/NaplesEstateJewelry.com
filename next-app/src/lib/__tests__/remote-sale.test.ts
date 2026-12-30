@@ -111,10 +111,10 @@ describe('remote invoice rules', () => {
   });
 
   it('prints the owner\'s Zelle number and check payee exactly (owner, 2026-10-21)', () => {
-    expect(ZELLE_PAY_TO).toBe('(239) 304-6229');
+    expect(ZELLE_PAY_TO).toBe('(239) 404-8505');
     expect(CHECK_PAYABLE_TO).toBe('Naples Estate Jewelry');
     expect(remoteOtherWays({ online: true, zelle: true, check: true, phone: true, wire: false }, 'NEJ-20261021-K7QM2')).toEqual([
-      'Zelle to (239) 304-6229 — put NEJ-20261021-K7QM2 in the memo.',
+      'Zelle to (239) 404-8505 — put NEJ-20261021-K7QM2 in the memo.',
       'Check payable to Naples Estate Jewelry, mailed to 6240 Shirley St, Ste 104, Naples, FL 34109, or brought to the showroom.',
       'Call (239) 404-8505 to pay by card.',
     ]);
@@ -144,7 +144,7 @@ describe('the invoice email carries the pay link only when a remote sale sends i
     payLabel: 'Pay $2,871.54 securely',
     payHint: 'PayPal or any debit / credit card · link good until Oct 28',
     taxHint: 'Shipping outside Florida? The Florida tax comes off when you enter your address.',
-    otherWays: ['Zelle to (239) 304-6229 — put NEJ-20261021-K7QM2 in the memo.'],
+    otherWays: ['Zelle to (239) 404-8505 — put NEJ-20261021-K7QM2 in the memo.'],
     message: 'Margaret — here is the invoice.\nThank you!',
   };
 
@@ -153,7 +153,7 @@ describe('the invoice email carries the pay link only when a remote sale sends i
     expect(content.html).toContain(`href="${payment.payUrl}"`);
     expect(content.html).toContain('Pay $2,871.54 securely');
     expect(content.html).toContain('Other ways to pay');
-    expect(content.html).toContain('Zelle to <span style="white-space:nowrap;">(239) 304-6229</span>');
+    expect(content.html).toContain('Zelle to <span style="white-space:nowrap;">(239) 404-8505</span>');
     expect(content.html).toContain('Margaret — here is the invoice.<br/>Thank you!\n');
     expect(content.html).not.toContain('<br/>— Chris');
     // Chris's signature block at the end, before the order footer (owner, 2026-11-26).
