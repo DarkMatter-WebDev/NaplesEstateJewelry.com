@@ -26,9 +26,22 @@ describe('larger customer text', () => {
     expect(css).toMatch(/\.gold-button:not\(\.cart-in-gold\),[\s\S]{0,120}?color: #1a1c1c;/);
   });
 
+  it('writes buttons in normal letters, medium weight', () => {
+    // Owner, 2026-12-29: options P3 (phones) and C3 (computers).
+    const rule = css.match(/\.gold-button,[^{}]*\{[^}]*text-transform: none !important;[^}]*\}/)?.[0] ?? '';
+    for (const name of ['.outline-button', '.dark-button', '.nav-cta', '.shop-clear-button', '.shop-list-cart-button', '.hero-cta', '.home-subscriber-join', '.mobile-contact-bar a']) {
+      expect(rule).toContain(name);
+    }
+    expect(rule).toContain('font-weight: 600 !important;');
+    // The tiles on /card, /kittcard and /magnet.
+    expect(css).toMatch(/\.lift-tile \{[^}]*text-transform: none;/);
+    // The shop's two Category buttons match (option A).
+    expect(css).toMatch(/\.modern-sidebar-gender-button \{ font-size: 0\.875rem; font-weight: 600; letter-spacing: 0; text-transform: none;/);
+  });
+
   it('keeps the hero sizes adjustable, so short screens keep their compact controls', () => {
     const overlay = read('components', 'home', 'HomeHeroOverlay.tsx');
-    for (const token of ['--hero-cta-size', '--hero-cta-min', '--hero-cta-track']) {
+    for (const token of ['--hero-cta-size', '--hero-cta-min']) {
       expect(css).toContain(`var(${token}, `);
       expect(overlay).toContain(`${token}: `);
     }

@@ -261,14 +261,14 @@ export default async function SellCityPage({ params }: Props) {
               </p>
               <div className="flex flex-wrap gap-4">
                 <Link href={evalHref} className="gold-button">
-                  {isEs ? 'TASACIÓN GRATUITA' : 'GET A FREE ESTIMATE'}
+                  {isEs ? 'Tasación Gratuita' : 'Get a Free Estimate'}
                 </Link>
                 <a
                   href="tel:2394048505"
                   className="outline-button"
                   style={{ borderColor: 'rgba(255,255,255,0.48)', color: 'white', background: 'rgba(255,255,255,0.08)' }}
                 >
-                  {isEs ? 'LLAMAR (239) 404-8505' : 'CALL (239) 404-8505'}
+                  {isEs ? 'Llamar (239) 404-8505' : 'Call (239) 404-8505'}
                 </a>
               </div>
               <p className="mt-4 text-sm text-[#d7d0c3]">{phoneHoursLabel(isEs)}</p>
@@ -325,14 +325,14 @@ export default async function SellCityPage({ params }: Props) {
                 </div>
                 <div className="flex flex-wrap gap-4">
                   <a href={mapsUrl()} target="_blank" rel="noopener noreferrer" className="gold-button">
-                    {isEs ? 'CÓMO LLEGAR' : 'GET DIRECTIONS'}
+                    {isEs ? 'Cómo Llegar' : 'Get Directions'}
                   </a>
                   <a href="tel:2394048505" className="outline-button">
-                    {isEs ? 'LLAMAR (239) 404-8505' : 'CALL (239) 404-8505'}
+                    {isEs ? 'Llamar (239) 404-8505' : 'Call (239) 404-8505'}
                   </a>
                   {/* The button above only dials; this one really texts (2026-09-20). */}
                   <TextUsLink isEs={isEs} opening="seller" className="outline-button" style={{ gap: '0.5rem' }}>
-                    {isEs ? 'ENVIAR TEXTO' : 'TEXT US'}
+                    {isEs ? 'Enviar Texto' : 'Text Us'}
                   </TextUsLink>
                 </div>
                 <p className="mt-4 text-sm text-[#4d4635]">{phoneHoursLabel(isEs)}</p>
@@ -489,14 +489,14 @@ export default async function SellCityPage({ params }: Props) {
             </p>
             <div className="flex flex-col justify-center gap-6 md:flex-row">
               <Link href={evalHref} className="gold-button">
-                {isEs ? 'PROGRAMAR CITA' : 'SCHEDULE APPOINTMENT'}
+                {isEs ? 'Programar Cita' : 'Schedule Appointment'}
               </Link>
               <a
                 href="tel:2394048505"
                 className="outline-button"
                 style={{ borderColor: 'rgba(255,255,255,0.32)', color: 'white', background: 'rgba(255,255,255,0.08)' }}
               >
-                {isEs ? 'LLAMAR (239) 404-8505' : 'CALL (239) 404-8505'}
+                {isEs ? 'Llamar (239) 404-8505' : 'Call (239) 404-8505'}
               </a>
             </div>
             <p className="mt-8 text-sm text-[#a9a9a5]">

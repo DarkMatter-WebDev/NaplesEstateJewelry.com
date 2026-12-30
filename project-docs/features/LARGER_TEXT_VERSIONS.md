@@ -9,6 +9,10 @@ It lives in one file, `next-app/src/app/larger-text.css`. ⛔ That file wins ove
 the sizes written in the components: change customer text sizes there. The code
 blocks further down are the mockup values, kept as the reference.
 
+**2026-12-29:** button lettering changed to normal letters, weight 600 (owner
+picked P3 + C3), so section 2 no longer matches the Version 3 and 4 values
+below. Before and after: `CHANGELOG.md` 2026-12-29 (1).
+
 ## How to switch
 
 | To get | Do this |

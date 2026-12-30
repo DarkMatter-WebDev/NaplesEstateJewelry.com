@@ -122,7 +122,7 @@ export default async function EstateJewelryPage({ params }: Props) {
                   href="tel:2394048505"
                   className="gold-button"
                 >
-                  {isEs ? 'LLAMAR (239) 404-8505' : 'CALL (239) 404-8505'}
+                  {isEs ? 'Llamar (239) 404-8505' : 'Call (239) 404-8505'}
                 </a>
                 <Link
                   href={isEs ? '/es/free-evaluation' : '/free-evaluation'}
@@ -324,7 +324,7 @@ export default async function EstateJewelryPage({ params }: Props) {
                 className="text-sm font-bold uppercase tracking-widest underline underline-offset-8 whitespace-nowrap"
                 style={{ color: 'var(--color-primary)', fontFamily: 'var(--font-label)' }}
               >
-                {isEs ? 'SOLICITAR TASACIÓN' : 'REQUEST AN APPRAISAL'}
+                {isEs ? 'Solicitar Tasación' : 'Request an Appraisal'}
               </Link>
             </div>
 

@@ -1,14 +1,17 @@
 # Current Status
 
-> Short snapshot for session startup. Last reconciled **2026-12-28**.
+> Short snapshot for session startup. Last reconciled **2026-12-29**.
 > Open work: `TASKS.md`. History: `CHANGELOG.md`. Rules: `DECISIONS.md`.
 > The old long version is [`archive/CURRENT_STATUS-to-2026-12-20.md`](archive/CURRENT_STATUS-to-2026-12-20.md).
 > Replace the "Start Here" block each session; do not stack them.
 
 ## Start Here
 
-- **⏳ STAGED 2026-12-28 (5), waiting for the owner's push, no SQL:** item page title 28px on computers and tablets (was 36px), even line breaks. Phones unchanged.
-- **⏳ STAGED 2026-12-28 (4), waiting for the owner's push, no SQL:** Share on item pages opens a box on computers (copy, Email, Facebook, Pinterest, WhatsApp, QR code). Phones unchanged.
+- **📦 STAGED 2026-12-29 (3), not live, no SQL:** tiles on /card, /kittcard and /magnet in normal letters.
+- **📦 STAGED 2026-12-29 (2), not live, no SQL:** the shop's two Category buttons match the new button lettering (owner picked A).
+- **📦 STAGED 2026-12-29 (1), not live, no SQL:** buttons in normal letters, medium weight, a little smaller (owner picked P3 + C3). Larger Text sizes unchanged. Waiting for the owner's push.
+- **✅ LIVE 2026-12-28 (5), checked 2026-12-29, no SQL:** item page title 28px on computers and tablets (was 36px), even line breaks. Phones unchanged.
+- **✅ LIVE 2026-12-28 (4), checked 2026-12-29, no SQL:** Share on item pages opens a box on computers (copy, Email, Facebook, Pinterest, WhatsApp, QR code). Phones unchanged.
 - **✅ LIVE 2026-12-28 (3), SQL run, checked:** phone shop cards show the Available chip instead of the round cart button, a small title above the price, and Edit item has a Short title box.
 - **✅ LIVE 2026-12-28 (2), checked, no SQL:** a sale lost to a PayPal dispute reads "Disputed & refunded" and is not in Total sales.
 - **✅ LIVE 2026-12-28 (1), SQL run, checked:** the dispute box, text and email say when PayPal has decided for the customer.

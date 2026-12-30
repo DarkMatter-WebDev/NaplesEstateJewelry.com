@@ -111,7 +111,7 @@ export default async function BullionPage({ params }: Props) {
                 hero had nothing to tap until 2026-09-20 (owner-approved mockup). */}
             <div className="mt-8 flex flex-wrap justify-center gap-4">
               <Link href={isEs ? '/es/free-evaluation' : '/free-evaluation'} className="gold-button">
-                {isEs ? 'TASACIÓN GRATUITA' : 'FREE APPRAISAL'}
+                {isEs ? 'Tasación Gratuita' : 'Free Appraisal'}
               </Link>
               <a
                 href="tel:2394048505"
@@ -119,7 +119,7 @@ export default async function BullionPage({ params }: Props) {
                 style={{ borderColor: 'rgba(255,255,255,0.48)', color: 'white', background: 'rgba(255,255,255,0.08)', gap: '0.5rem' }}
               >
                 <AppIcon name="call" className="text-[1rem]" />
-                {isEs ? 'LLAMAR (239) 404-8505' : 'CALL (239) 404-8505'}
+                {isEs ? 'Llamar (239) 404-8505' : 'Call (239) 404-8505'}
               </a>
             </div>
             <p className="mt-4 text-sm text-[#d7d0c3]">{phoneHoursLabel(isEs)}</p>
@@ -266,7 +266,7 @@ export default async function BullionPage({ params }: Props) {
                 href={isEs ? '/es/contact' : '/contact'}
                 className="gold-button"
               >
-                {isEs ? 'ENVIAR FOTOS AHORA' : 'Send Photos Now'}
+                {isEs ? 'Enviar Fotos Ahora' : 'Send Photos Now'}
               </Link>
               <a
                 href="tel:2394048505"

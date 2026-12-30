@@ -21,9 +21,15 @@ Owner asked 2026-12-20 (after the (10)–(20) push) to note these for a later se
 
 **✅ 2026-12-27 (8), LIVE, SQL run:** 🏠 billing address on every order (`features/billing-address.md`). ◻ After the next real card order: its page shows Billing address and AVS / CVV; same after the next accepted offer. 📅 2027-01-10: does every order since the push have a billing address or a reason, are payment review scores sensible, did pickup card orders drop?
 
-**⏳ 2026-12-28 (5), STAGED, no SQL:** item page title 28px on computers. ◻ Owner: push together with (4). ◻ After the push: one look at an item page on the computer. 📅 2027-01-11: still the right size?
+**📦 2026-12-29 (3), STAGED, no SQL:** card and magnet tiles in normal letters. ◻ Owner, after the push: scan the card and magnet codes with the iPhone and look at the tiles. 📅 2027-01-12: check together with (1).
 
-**⏳ 2026-12-28 (4), STAGED, no SQL:** Share box on item pages (computers). ◻ Owner: push. ◻ After the push, on a computer: Share → scan the code with the iPhone, and try Facebook while signed in. ◻ On the iPhone: Share still opens the phone's own menu. 📅 2027-01-11: any complaint or odd link?
+**📦 2026-12-29 (2), STAGED, no SQL:** Category buttons in normal letters. ◻ Owner, after the push: open Filters on the iPhone and look at them. 📅 2027-01-12: check together with (1).
+
+**📦 2026-12-29 (1), STAGED, no SQL:** buttons in normal letters (P3 phones, C3 computers). ◻ Owner: push, then look at the homepage, shop and an item on the iPhone. 📅 2027-01-12: still happy with the size, any customer finding buttons hard to read, and calls no lower than before?
+
+**✅ 2026-12-28 (5), LIVE, checked 2026-12-29, no SQL:** item page title 28px on computers. 📅 2027-01-11: still the right size?
+
+**✅ 2026-12-28 (4), LIVE, checked 2026-12-29, no SQL:** Share box on item pages (computers). ◻ Owner, on a computer: Share → scan the code with the iPhone, and try Facebook while signed in. ◻ On the iPhone: Share still opens the phone's own menu. 📅 2027-01-11: any complaint or odd link?
 
 **✅ 2026-12-28 (3), LIVE, SQL run, checked:** shop card chip + short title. ◻ Owner: change one Short title in Edit item, Save, and see it on the phone. ◻ Look at the cards on the iPhone. 📅 2027-01-11: did fewer phone shoppers add to cart from the shop page now that the round button is gone?
 

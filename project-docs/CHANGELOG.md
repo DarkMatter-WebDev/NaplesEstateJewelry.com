@@ -3,8 +3,39 @@
 
 > Entries from 2026-12-13 on. Older ones are word for word in the monthly files listed at the end.
 
-## 2026-12-28 (5) — Item page title 28px on computers — staged, not pushed, no SQL
+## 2026-12-29 (3) — Card and magnet page tiles: normal letters — STAGED, not live, no SQL
 
+- **Owner:** saw the tiles on both pages, now and in normal letters, and said to change them on /card, /kittcard and /magnet.
+- **Before:** capitals. **Now:** normal letters. Size, weight (600), boxes and icons unchanged; the light "email or text deals" hint stays light (500).
+- **Files:** `app/larger-text.css` (landing pages, `.lift-tile`), `larger-text.test.ts`.
+- **Verified:** dev site, headless, the three pages in EN + ES at 320, 360, 390, 430, 820 and 1440px and Larger Text 1.5x and 1.8x: nothing cut off, at least 6px each side. tsc 0; lint 0 errors; vitest 281 files / 3336.
+- **⚠️ Build:** the first run failed and its log was not kept, so the cause is unknown; run again with no change, it passed. If a Netlify build fails, read its log before retrying.
+- **⚠️ Not checked:** a real iPhone.
+- **To reverse:** remove `text-transform: none` from that `.lift-tile` rule and the test line.
+
+## 2026-12-29 (2) — Shop Category buttons: normal letters — STAGED, not live, no SQL
+
+- **Owner:** soften the "Jewelry & Watches" / "Everything Else" lettering too; picked A from four.
+- **Before:** bold (800) capitals, 12.5px, 0.01em spacing. **Now:** normal letters, weight 600, 14px, no added spacing.
+- **Files:** `app/larger-text.css` (`.modern-sidebar-gender-button`), `larger-text.test.ts`.
+- **Verified:** dev site, headless, EN + ES at 320, 360, 390, 430, 820, 1024, 1280 and 1440px, and Larger Text 1.25x to 1.8x: one line, at least 5px each side, nothing off the screen. Larger Text sizes grow by the same share as the normal size. tsc 0; lint 0 errors; vitest 281 files / 3336; build ✅.
+- **⚠️ Not checked:** a real iPhone.
+- **To reverse:** in that rule put back `font-size: 0.78125rem; letter-spacing: 0.01em;` and remove `font-weight` and `text-transform`; put the test back.
+
+## 2026-12-29 (1) — Button lettering: normal letters, medium weight — STAGED, not live, no SQL
+
+- **Owner:** disliked the large button text, mostly on phones at the normal text setting. Picked P3 (phones) and C3 (computers) from seven options each. Larger Text sizes stay.
+- **Before:** bold (700-800) capitals. Phones and tablets: buttons 16.5px, homepage up to 20px, shop card Add 16px, Clear filters 17px, bottom call bar 16px (Directions 14px), landing pages up to 19px. Computers: 15px, homepage 18px, Call Now 16px, shop card 15px.
+- **Now:** normal letters, weight 600, no added spacing. Phones and tablets: 16px (15px under 375px), homepage up to 18px, shop card 15px, call bar up to 15.5px, landing pages up to 18px. Computers: 15px, homepage 17px, Call Now 15px, shop card 14.5px. Shop LIST view button: 14.5px (was 10px, missed on 2026-12-27).
+- **Wording:** 161 labels typed in capitals now read normally ("Free Appraisal", "Llamar (239) 404-8505"), 23 page files.
+- **Files:** `app/larger-text.css` section 2 and the phone blocks, `HomeHeroOverlay.tsx` (short-screen size; `--hero-cta-track` removed), `--label-em` on free-evaluation, services and `CookiePreferencesClient.tsx`, the 23 pages, two tests.
+- **Verified:** dev site, headless, 29 addresses in all, EN + ES, 320 to 1440px (3 to 6 widths each): no cut-off or tight label; two-line labels only at 320px. Larger Text: 391 buttons compared before and after, only the shop list button differed; it now keeps its old size with a 14.5px floor (measured: 14.5 at 1.1x, 17.9 at 1.8x). Homepage buttons on short screens (320x520 to 1366x600): room on both sides, EN + ES. tsc 0; lint 0 errors; vitest 281 files / 3336; build ✅.
+- **⚠️ Not checked:** a real iPhone; cart window, checkout and account buttons by eye. The tiles on /card, /magnet and /kittcard were changed in (3).
+- **To reverse:** in `larger-text.css` delete the "Button lettering" rule and put back the sizes above. Labels can stay: the old style prints capitals itself.
+
+## 2026-12-28 (5) — Item page title 28px on computers — LIVE, checked 2026-12-29, no SQL
+
+- **Live check 2026-12-29:** brooch page in the owner's Chrome at 1551px wide: 28px, balanced, two lines, no sideways scroll. The bumble bee ring page serves the new title classes in English and Spanish.
 - **Owner:** shrink the item title on desktop product pages; picked C (28px, even lines) from four sizes.
 - **Before:** 36px from 768px up. **Now:** 28px with `text-wrap: balance`, so a title does not end on one word. Phones (under 768px) keep 20px. Tablets change with computers. The price stays 30px.
 - **Files:** `shop/[id]/product-page.tsx`, `lib/photo-opening.ts` (its copy of the title, drawn while a card photo opens), new `item-title-size.test.ts` (keeps the two equal).
@@ -12,8 +43,9 @@
 - **⚠️ Not checked:** the photo-opening animation by eye; a real tablet.
 - **To reverse:** put `md:text-4xl` back in both files, without `md:text-balance`, and delete the test.
 
-## 2026-12-28 (4) — Share box on item pages for computers — staged, not pushed, no SQL
+## 2026-12-28 (4) — Share box on item pages for computers — LIVE, checked 2026-12-29, no SQL
 
+- **Live check 2026-12-29:** on the brooch page Share opens the box with photo, link, Copy link, Email, Facebook, Pinterest, WhatsApp and the QR code; all logos load. Nothing was sent or posted. Not checked: scanning the code, Facebook signed in, a real iPhone.
 - **Owner:** wants real share options like other shops. Said "Build it" to share mockup 1, with official Pinterest and WhatsApp logos.
 - **Before:** Share on a computer only copied the link. Phones opened their own share menu.
 - **Now:** on a computer Share opens a box: photo, name, Copy link, Email, Facebook, Pinterest, WhatsApp, and a QR code that opens the piece on a phone. English and Spanish. Phones and tablets are unchanged. If the box cannot be downloaded, the link is copied as before.

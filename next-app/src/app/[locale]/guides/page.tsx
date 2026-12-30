@@ -238,14 +238,14 @@ export default async function GuidesPage({ params }: Props) {
             </p>
             <div className="flex flex-wrap justify-center gap-4">
               <Link href={p('/free-evaluation')} className="gold-button">
-                {isEs ? 'TASACIÓN GRATUITA' : 'FREE APPRAISAL'}
+                {isEs ? 'Tasación Gratuita' : 'Free Appraisal'}
               </Link>
               <a
                 href="tel:2394048505"
                 className="outline-button"
                 style={{ borderColor: 'rgba(255,255,255,0.48)', color: 'white', background: 'rgba(255,255,255,0.08)' }}
               >
-                {isEs ? 'LLAMAR (239) 404-8505' : 'CALL (239) 404-8505'}
+                {isEs ? 'Llamar (239) 404-8505' : 'Call (239) 404-8505'}
               </a>
             </div>
           </div>

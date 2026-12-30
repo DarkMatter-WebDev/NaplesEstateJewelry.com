@@ -142,14 +142,14 @@ export default async function SpotPricesPage({ params }: Props) {
             </p>
 
             <div className="flex flex-wrap justify-center gap-3">
-              <Link href={p('/gold-services')} className="gold-button">{isEs ? 'VENDER ORO' : 'SELL GOLD'}</Link>
-              <Link href={p('/silver-services')} className="gold-button">{isEs ? 'VENDER PLATA' : 'SELL SILVER'}</Link>
+              <Link href={p('/gold-services')} className="gold-button">{isEs ? 'Vender Oro' : 'Sell Gold'}</Link>
+              <Link href={p('/silver-services')} className="gold-button">{isEs ? 'Vender Plata' : 'Sell Silver'}</Link>
               <Link
                 href={p('/bullion')}
                 className="outline-button"
                 style={{ borderColor: 'rgba(255,255,255,0.48)', color: 'white', background: 'rgba(255,255,255,0.08)' }}
               >
-                {isEs ? 'VENDER LINGOTES Y MONEDAS' : 'SELL BULLION & COINS'}
+                {isEs ? 'Vender Lingotes y Monedas' : 'Sell Bullion & Coins'}
               </Link>
             </div>
             {/* One sentence, not a fourth button (2026-09-08, mockup approved):
@@ -354,14 +354,14 @@ export default async function SpotPricesPage({ params }: Props) {
             </p>
             <div className="flex flex-col justify-center gap-6 md:flex-row">
               <Link href={p('/free-evaluation')} className="gold-button">
-                {isEs ? 'PROGRAMAR UNA CITA' : 'SCHEDULE A TIME'}
+                {isEs ? 'Programar una Cita' : 'Schedule a Time'}
               </Link>
               <a
                 href="tel:2394048505"
                 className="outline-button"
                 style={{ borderColor: 'rgba(255,255,255,0.32)', color: 'white', background: 'rgba(255,255,255,0.08)' }}
               >
-                {isEs ? 'LLAMAR (239) 404-8505' : 'CALL (239) 404-8505'}
+                {isEs ? 'Llamar (239) 404-8505' : 'Call (239) 404-8505'}
               </a>
             </div>
           </div>

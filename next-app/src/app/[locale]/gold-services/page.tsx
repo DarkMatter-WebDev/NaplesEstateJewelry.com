@@ -159,7 +159,7 @@ export default async function GoldServicesPage({ params }: Props) {
                   href={isEs ? '/es/free-evaluation' : '/free-evaluation'}
                   className="gold-button"
                 >
-                  {isEs ? 'TASACIÓN GRATUITA' : 'FREE APPRAISAL'}
+                  {isEs ? 'Tasación Gratuita' : 'Free Appraisal'}
                 </Link>
                 {/* 2026-09-08 (mockup approved): this was a SECOND link to the
                     same form ("Free Evaluation" beside "Get an Estimate"). The
@@ -173,7 +173,7 @@ export default async function GoldServicesPage({ params }: Props) {
                   style={{ borderColor: 'rgba(255,255,255,0.48)', color: 'white', background: 'rgba(255,255,255,0.08)', gap: '0.5rem' }}
                 >
                   <AppIcon name="call" className="text-[1rem]" />
-                  {isEs ? 'LLAMAR (239) 404-8505' : 'CALL (239) 404-8505'}
+                  {isEs ? 'Llamar (239) 404-8505' : 'Call (239) 404-8505'}
                 </a>
               </div>
               <p className="mt-4 text-sm text-[#d7d0c3]">{phoneHoursLabel(isEs)}</p>
@@ -244,7 +244,7 @@ export default async function GoldServicesPage({ params }: Props) {
               className="outline-button inline-flex items-center gap-4 shrink-0"
               style={{ color: '#735c00' }}
             >
-              {isEs ? 'INICIAR TASACIÓN' : 'START YOUR APPRAISAL'}
+              {isEs ? 'Iniciar Tasación' : 'Start Your Appraisal'}
               <AppIcon name="trending_flat"  />
             </Link>
           </div>
@@ -431,14 +431,14 @@ export default async function GoldServicesPage({ params }: Props) {
                 href={isEs ? '/es/free-evaluation' : '/free-evaluation'}
                 className="gold-button"
               >
-                {isEs ? 'TASACIÓN GRATUITA' : 'FREE APPRAISAL'}
+                {isEs ? 'Tasación Gratuita' : 'Free Appraisal'}
               </Link>
               <a
                 href="tel:2394048505"
                 className="outline-button"
                 style={{ borderColor: 'rgba(255,255,255,0.32)', color: 'white', background: 'rgba(255,255,255,0.08)' }}
               >
-                {isEs ? 'LLAMAR (239) 404-8505' : 'CALL (239) 404-8505'}
+                {isEs ? 'Llamar (239) 404-8505' : 'Call (239) 404-8505'}
               </a>
             </div>
           </div>

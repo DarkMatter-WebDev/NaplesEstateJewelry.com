@@ -78,8 +78,7 @@ const COMPACT_PHONE_ROOM = `
 /** Phones: a slimmer Join the List button; Buy / Sell / Visit Us on one row. */
 const COMPACT_PHONE_CONTROLS = `
             .home-hero-bottom {
-              --hero-cta-size: min(4vw, 0.875rem);
-              --hero-cta-track: 0.02em;
+              --hero-cta-size: min(4.2vw, 0.9375rem);
               --hero-cta-min: 2.1rem;
               --hero-newest-size: 0.875rem;
             }

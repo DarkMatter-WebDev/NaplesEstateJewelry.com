@@ -202,14 +202,14 @@ export default async function JewelryAppraisalPage({ params }: Props) {
               </p>
               <div className="flex flex-wrap gap-4">
                 <Link href={evalHref} className="gold-button">
-                  {isEs ? 'TASACIÓN GRATUITA' : 'GET A FREE APPRAISAL'}
+                  {isEs ? 'Tasación Gratuita' : 'Get a Free Appraisal'}
                 </Link>
                 <a
                   href="tel:2394048505"
                   className="outline-button"
                   style={{ borderColor: 'rgba(255,255,255,0.48)', color: 'white', background: 'rgba(255,255,255,0.08)' }}
                 >
-                  {isEs ? 'LLAMAR (239) 404-8505' : 'CALL (239) 404-8505'}
+                  {isEs ? 'Llamar (239) 404-8505' : 'Call (239) 404-8505'}
                 </a>
               </div>
             </div>
@@ -357,14 +357,14 @@ export default async function JewelryAppraisalPage({ params }: Props) {
             </p>
             <div className="flex flex-col justify-center gap-6 md:flex-row">
               <Link href={evalHref} className="gold-button">
-                {isEs ? 'PROGRAMAR TASACIÓN' : 'SCHEDULE AN APPRAISAL'}
+                {isEs ? 'Programar Tasación' : 'Schedule an Appraisal'}
               </Link>
               <a
                 href="tel:2394048505"
                 className="outline-button"
                 style={{ borderColor: 'rgba(255,255,255,0.32)', color: 'white', background: 'rgba(255,255,255,0.08)' }}
               >
-                {isEs ? 'LLAMAR (239) 404-8505' : 'CALL (239) 404-8505'}
+                {isEs ? 'Llamar (239) 404-8505' : 'Call (239) 404-8505'}
               </a>
             </div>
           </div>

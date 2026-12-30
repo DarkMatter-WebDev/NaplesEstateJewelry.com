@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import type { Metadata } from 'next';
 import { pageMetadata } from '@/lib/seo';
 import Link from 'next/link';
@@ -111,7 +112,7 @@ export default async function ServicesPage({ params }: Props) {
                   <p className="leading-relaxed mb-8" style={{ color: 'var(--color-on-surface-variant)' }}>
                     {option.body}
                   </p>
-                  <Link href={option.href} className="gold-button one-line-button mt-auto self-start">
+                  <Link href={option.href} className="gold-button one-line-button mt-auto self-start" style={{ '--label-em': 12.7 } as CSSProperties}>
                     {option.button}
                   </Link>
                 </article>

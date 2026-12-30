@@ -163,7 +163,7 @@ export default async function SilverServicesPage({ params }: Props) {
                   href={isEs ? '/es/free-evaluation' : '/free-evaluation'}
                   className="gold-button"
                 >
-                  {isEs ? 'TASACIÓN GRATUITA' : 'Free Appraisal'}
+                  {isEs ? 'Tasación Gratuita' : 'Free Appraisal'}
                 </Link>
                 {/* 2026-09-08 (mockup approved): "Current Silver Rates" → the
                     phone. Silver sellers call; the rates survive as the text
@@ -171,7 +171,7 @@ export default async function SilverServicesPage({ params }: Props) {
                     section links as well. */}
                 <a href="tel:2394048505" className="outline-button" style={{ gap: '0.5rem' }}>
                   <AppIcon name="call" className="text-[1rem]" />
-                  {isEs ? 'LLAMAR (239) 404-8505' : 'CALL (239) 404-8505'}
+                  {isEs ? 'Llamar (239) 404-8505' : 'Call (239) 404-8505'}
                 </a>
               </div>
               <p className="mt-4 text-sm text-[#4d4635]">{phoneHoursLabel(isEs)}</p>
@@ -665,7 +665,7 @@ export default async function SilverServicesPage({ params }: Props) {
                 href={isEs ? '/es/free-evaluation' : '/free-evaluation'}
                 className="gold-button"
               >
-                {isEs ? 'PROGRAMAR UNA CITA' : 'Schedule a Time'}
+                {isEs ? 'Programar una Cita' : 'Schedule a Time'}
               </Link>
               <a
                 href="tel:2394048505"

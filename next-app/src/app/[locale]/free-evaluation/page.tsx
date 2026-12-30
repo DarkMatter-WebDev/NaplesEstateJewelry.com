@@ -482,7 +482,7 @@ export default async function FreeEvaluationPage({ params }: Props) {
                   </li>
                 </ul>
                 <div className="one-line-link-box mt-auto flex flex-wrap gap-3 pt-2">
-                  <a href="tel:2394048505" className="gold-button one-line-button" style={{ gap: '0.5rem', '--label-em': isEs ? 18 : 16.4, '--label-icon': '1.55rem' } as CSSProperties}>
+                  <a href="tel:2394048505" className="gold-button one-line-button" style={{ gap: '0.5rem', '--label-em': isEs ? 15.2 : 13.6, '--label-icon': '1.55rem' } as CSSProperties}>
                     <AppIcon name="call" className="text-[1rem]" />
                     {isEs ? 'Llame para una Visita a Domicilio' : 'Call to Schedule a Home Visit'}
                   </a>

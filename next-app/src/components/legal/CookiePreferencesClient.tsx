@@ -97,7 +97,7 @@ export default function CookiePreferencesClient({ locale }: { locale: string }) 
           {adsStatus}
         </p>
         <div className="one-line-link-box flex flex-wrap gap-2.5">
-          <button type="button" className="outline-button one-line-button px-5 py-2.5" style={{ '--label-em': 20 } as CSSProperties} onClick={() => switchAds(false)} disabled={adsOff || privacySignal}>
+          <button type="button" className="outline-button one-line-button px-5 py-2.5" style={{ '--label-em': 16.2 } as CSSProperties} onClick={() => switchAds(false)} disabled={adsOff || privacySignal}>
             {isEs ? 'Desactivar la medición de anuncios' : 'Turn off ad measurement'}
           </button>
           <button type="button" className="gold-button px-5 py-2.5" onClick={() => switchAds(true)} disabled={!adsOff || privacySignal}>

@@ -15,7 +15,7 @@ describe('Text Us links', () => {
   });
 
   it.each([
-    ['src/app/[locale]/sell/[city]/page.tsx', "'CALL (239) 404-8505'", 'opening="seller"'],
+    ['src/app/[locale]/sell/[city]/page.tsx', "'Call (239) 404-8505'", 'opening="seller"'],
     ['src/app/[locale]/free-evaluation/page.tsx', "'Call Chris'", 'opening="seller"'],
     ['src/app/[locale]/(home)/page.tsx', "'Call Chris →'", '<TextUsLink'],
     ['src/components/shop/ProductTrustSections.tsx', 'call or', '<TextUsLink'],
@@ -72,8 +72,8 @@ describe('/bullion hero', () => {
   const page = read('src', 'app', '[locale]', 'bullion', 'page.tsx');
 
   it('carries the standard pair and the phone-hours line, with the headline untouched', () => {
-    expect(page).toContain("'FREE APPRAISAL'");
-    expect(page).toContain("'CALL (239) 404-8505'");
+    expect(page).toContain("'Free Appraisal'");
+    expect(page).toContain("'Call (239) 404-8505'");
     expect(page).toContain('phoneHoursLabel(isEs)');
     expect(page).toContain("'Sell Bullion, Coins & Precious Metals'");
     expect(page).toContain("'Venda Lingotes, Monedas y Metales Preciosos'");

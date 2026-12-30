@@ -62,7 +62,7 @@ export default function SilverMarksTeaser({ locale }: { locale: string }) {
           </p>
           <div className="mt-7">
             <Link href={evalHref} className="gold-button">
-              {isEs ? 'PROGRAMAR TASACIÓN' : 'Schedule Appraisal'}
+              {isEs ? 'Programar Tasación' : 'Schedule Appraisal'}
             </Link>
           </div>
         </div>
