@@ -12,6 +12,10 @@
   **Open invoices** (unpaid remote sales, expired links included).
 - `/admin/in-store-sale` (old bookmarks, the desktop shortcut) forwards to Instant Sale.
 
+## Seeing and editing it later (2026-12-31 (12))
+
+The order page and the open card in Orders show each item's metal, karat, weight and year. ✎ Edit order opens the same form with every box filled in, both halves for a Trade-in. A listed piece's specs are shown, not typed: they come from its listing. A photo added to a listed piece is saved on that order only (2026-12-31 (13)); Remove goes back to the listing's photo.
+
 ## In-store sale — the customer is here and pays now
 
 1. **Items.** One card per item: **Listed item** (type the inventory # or part
@@ -211,11 +215,11 @@ or **Trade-in sale →** at the end of the Buy Receipts tabs.
    **Save & print both** (buy receipt print set first, then the sale's
    one-page receipt) · **Save & send both to desktop printer**.
 
-**"Trade-in — no sales tax" (2026-12-20):** a box on each item card, under the
-Bullion box, on this screen only. Ticked: no tax on the part the gold covers, 6%
-on the rest ("The gold covers $1,000.00. Tax on the other $460.00."). Starts
-unticked; the two boxes clear each other; ✎ Edit order keeps it as saved. Rules:
-`DECISIONS.md` 2026-12-20.
+**"Tax only the difference" (2026-12-31; was a box on each item, 2026-12-20):**
+one switch above the tax line, on this screen only, for every item except
+bullion. On: no tax on the part the gold covers, 6% on the rest ("Tax is on
+$860.00: $1,460.00 less $600.00 in gold."). Starts off on every new sale; ✎ Edit
+order reopens it as saved. Rules: `DECISIONS.md` 2026-12-20.
 
 **What each paper says:** buy receipt — *Trade-in credit toward purchase
 NEJ-…* (+ the payout line); sale receipt — *In store · Trade-in credit ·

@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import SaleItemsEditor, { newSaleItem, saleItemPayload, saleItemsTradeNoTax } from '@/components/admin/instant-sale/SaleItemsEditor';
+import SaleItemsEditor, { newSaleItem, saleItemPayload, saleItemsTradeNoTax, tradeTaxSwitchFrom, withTradeTaxSwitch } from '@/components/admin/instant-sale/SaleItemsEditor';
 import { editItemsPayload, saleItemsFromEdit } from '@/components/admin/instant-sale/sale-edit-form';
 import { blankBuyReceiptDraft } from '../buy-receipts';
 import { normalizeInStoreSaleInput, orderTradeNoTax, readSaleTradeIn, saleTaxLabel, tradeNoTaxNote } from '../in-store-sale';
@@ -118,7 +118,7 @@ describe('✎ Edit order', () => {
     expect(editTotals(less, false)).toMatchObject({ tax: 12, total: 612 });
     const off = { ...state, items: state.items.map((item) => ({ ...item, tradeNoTax: undefined })) };
     expect(moneyChanged(state, off)).toBe(true);
-    expect(describeChanges(state, off)).toEqual([{ label: 'Trade-in, no sales tax · 14K rope chain', before: 'Yes', after: 'No' }]);
+    expect(describeChanges(state, off)).toEqual([{ label: 'Tax only the difference · 14K rope chain', before: 'Yes', after: 'No' }]);
     expect(editTotals(off, false).tax).toBe(36);
   });
 
@@ -135,16 +135,28 @@ describe('✎ Edit order', () => {
   });
 });
 
-describe('the box', () => {
+describe('the "Tax only the difference" switch (2026-12-31)', () => {
   const card = { ...newSaleItem(), title: '14K rope chain', price: '600', tradeNoTax: true };
-  const render = (extra: Record<string, unknown>) => renderToStaticMarkup(createElement(SaleItemsEditor, {
-    items: [card], setItems: () => {}, products: [], spotData: null, priceLabel: 'Price', listedNote: '', ...extra,
-  }));
+  const plain = { ...newSaleItem(), title: 'Ring', price: '500' };
+  const bar = { ...newSaleItem(), title: 'Bar', price: '400', bullion: true };
 
-  it('is drawn on the Trade-in sale only', () => {
-    expect(render({})).not.toContain('Trade-in — no sales tax');
-    expect(render({ tradeNoTaxNote: null })).toContain('Trade-in — no sales tax');
-    expect(render({ tradeNoTaxNote: 'The gold covers $400.00.' })).toContain('The gold covers $400.00.');
+  it('the item cards have no box of their own any more', () => {
+    const html = renderToStaticMarkup(createElement(SaleItemsEditor, { items: [card], setItems: () => {}, products: [], spotData: null, priceLabel: 'Price', listedNote: '' }));
+    expect(html).toContain('Bullion — no sales tax');
+    expect(html).not.toContain('Trade-in');
+  });
+
+  it('on marks every item except bullion; off clears them all', () => {
+    expect(withTradeTaxSwitch([card, plain, bar], true).map((item) => item.tradeNoTax)).toEqual([true, true, false]);
+    expect(withTradeTaxSwitch([card, plain, bar], false).some((item) => item.tradeNoTax)).toBe(false);
+  });
+
+  it('starts off, and reopens as saved, also when only some items were marked', () => {
+    expect(tradeTaxSwitchFrom([newSaleItem()])).toBe(false);
+    expect(tradeTaxSwitchFrom([bar])).toBe(false);
+    expect(tradeTaxSwitchFrom([card, bar])).toBe(true);
+    expect(tradeTaxSwitchFrom([card, plain])).toBe('mixed');
+    expect(withTradeTaxSwitch([card, plain], 'mixed').map((item) => item.tradeNoTax)).toEqual([true, false]);
   });
 
   it('is sent with the item and counted', () => {

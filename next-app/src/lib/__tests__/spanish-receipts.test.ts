@@ -214,7 +214,7 @@ describe('where the language is set and read', () => {
   it('every customer email sender reads the order language', () => {
     for (const file of [
       'src/lib/order-invoice-mailer.ts',
-      'src/app/api/admin/orders/[id]/email-update/route.ts',
+      'src/lib/order-update-email-server.ts',
       'src/lib/order-tracking-server.ts',
       'src/lib/order-pickup-server.ts',
       'src/lib/remote-sale-server.ts',

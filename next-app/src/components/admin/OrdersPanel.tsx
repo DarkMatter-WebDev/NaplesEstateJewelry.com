@@ -16,6 +16,7 @@ import { buildAddressObject, generateOrderNumber, getProductImages, getProductMe
 import { calculateFlSalesTax, isFloridaState } from '@/lib/checkout-pricing';
 import { adminGetManualOrderProducts, adminUpdateProductsStatus } from '@/app/actions/admin-products';
 import { AppIcon } from '@/components/AppIcon';
+import { orderItemSpecs } from '@/lib/order-item-specs';
 import { PaymentLinkButton, fetchPaymentLinks } from '@/components/admin/OrderPaymentLink';
 import { canSendPaymentLink, type OrderPaymentLinkState } from '@/lib/order-payment-link';
 import ListTotal from '@/components/admin/ListTotal';
@@ -974,9 +975,16 @@ export default function OrdersPanel({
                 <p className="text-[0.58rem] font-bold uppercase tracking-[0.14em]" style={{ color: 'var(--color-on-surface-variant)', fontFamily: 'var(--font-label)' }}>
                   Items
                 </p>
-                {(titles.length > 0 ? titles : [itemCountLabel(order)]).map((title, i) => (
-                  <p key={i} className="mt-1 text-sm leading-relaxed" style={{ color: 'var(--color-on-surface)' }}>{title}</p>
-                ))}
+                {(titles.length > 0 ? titles : [itemCountLabel(order)]).map((title, i) => {
+                  const line = order.order_items?.[i];
+                  const specs = line ? orderItemSpecs(line) : '';
+                  return (
+                    <p key={i} className="mt-1 text-sm leading-relaxed" style={{ color: 'var(--color-on-surface)' }}>
+                      {title}
+                      {specs && <span className="block" style={{ color: 'var(--color-on-surface-variant)' }}>{specs}</span>}
+                    </p>
+                  );
+                })}
               </div>
 
               <div className="mt-4 grid grid-cols-3 content-start gap-2 md:col-span-2 md:mt-0 lg:col-span-1">

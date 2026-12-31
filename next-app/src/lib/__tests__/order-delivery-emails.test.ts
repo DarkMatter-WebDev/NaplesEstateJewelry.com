@@ -72,8 +72,8 @@ describe('the Shipped email only promises follow-ups when they will come', () =>
     expect(buildFulfillmentUpdateEmailContent(ORDER, 'shipped', { deliveryUpdates: true && OFF.on }).html).not.toContain(promise);
   });
   it('the send route, the rebuild route and the page preview all read the order setting', () => {
-    expect(read('src/app/api/admin/orders/[id]/email-update/route.ts'))
-      .toContain('isDeliveryTrackingConfigured() && (await loadDeliveryEmailSetting(supabase, id)).on');
+    expect(read('src/lib/order-update-email-server.ts'))
+      .toContain('isDeliveryTrackingConfigured() && (await loadDeliveryEmailSetting(client, orderId)).on');
     expect(read('src/app/api/admin/orders/[id]/emails/[emailId]/route.ts'))
       .toContain('isDeliveryTrackingConfigured() && (await loadDeliveryEmailSetting(admin.supabase, id)).on');
     expect(read('src/components/admin/OrderDetailPanel.tsx'))

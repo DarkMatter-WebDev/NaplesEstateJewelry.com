@@ -33,13 +33,15 @@ import {
   type OrderLabelRow,
 } from '@/lib/order-labels';
 import type { OrderTrackingRow } from '@/lib/shipment-tracking';
+import type { LabelEmailResult } from '@/lib/order-update-email-server';
 
 // "USPS label" in the order page's Fulfillment block (owner, 2026-12-13,
 // mockup 1 approved: "yes, build it"). Before a label: the address from the
 // order, insured value + signature + ship date, the package tiles preset from
 // the shipping method the customer paid for, Get USPS rates → Buy label.
-// After: the Bought badge, the PDF, the void link. The shipped email stays the
-// owner's click — the same dialog Mark Shipped opens (onBought opens it).
+// After: the Bought badge, the PDF, the void link. Buying also emails the
+// customer the tracking number (owner, 2026-12-31), unless the box beside the
+// Buy button is unticked; the Bought block says if it went.
 // UPS (2026-12-13 (25), UPS mockup 1 → "Any value, remind"): a USPS / UPS
 // switch above the form; USPS stays the preset. UPS = own box, any value,
 // the $1,000+ hand-off box before AND after buying, the over-$5,000 warning.
@@ -54,6 +56,8 @@ export interface BoughtLabel {
   label: OrderLabelRow;
   order: { fulfillment_status: 'shipped'; shipping_carrier: string; tracking_number: string };
   tracking: OrderTrackingRow | null;
+  /** The customer's tracking email: sent, failed, or null when the box was unticked. */
+  email: LabelEmailResult;
 }
 
 interface Props {
@@ -65,6 +69,10 @@ interface Props {
   keyMode: 'test' | 'production' | 'unknown' | null;
   onBought: (result: BoughtLabel) => void;
   onVoided: (orderReset: boolean) => void;
+  /** The order's emails, newest first: was the Shipped email sent since this label was bought? */
+  emails: ReadonlyArray<{ email_type: string; status: string | null; recipient: string; created_at: string }>;
+  /** Opens the Shipped email window (preview + Send), to send or resend it by hand. */
+  onSendEmail: () => void;
 }
 
 const BORDER = 'var(--color-outline-variant)';
@@ -127,7 +135,7 @@ function boughtWhen(iso: string): string {
   return new Date(iso).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' });
 }
 
-export default function OrderLabelPurchase({ order, gift, initialLabel, enabled, keyMode, onBought, onVoided }: Props) {
+export default function OrderLabelPurchase({ order, gift, initialLabel, enabled, keyMode, onBought, onVoided, emails, onSendEmail }: Props) {
   const service = describeShippingService(order);
   const defaults = labelDefaultsFor(service.kind);
   const [label, setLabel] = useState<OrderLabelRow | null>(initialLabel);
@@ -143,6 +151,11 @@ export default function OrderLabelPurchase({ order, gift, initialLabel, enabled,
   const [busy, setBusy] = useState<'rates' | 'buy' | 'void' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmVoid, setConfirmVoid] = useState(false);
+  const customerEmail = order.customer_email?.trim() || null;
+  /** "Email the tracking number to the customer": ticked, except with EasyPost's test key (not a real package). */
+  const [emailCustomer, setEmailCustomer] = useState(keyMode !== 'test');
+  /** Why the email of the label just bought did not go out. */
+  const [emailError, setEmailError] = useState<string | null>(null);
   /** "Buy another label" pressed on a shipped order (fold mockup 1, 2026-12-13 (28)). */
   const [unfolded, setUnfolded] = useState(false);
 
@@ -223,7 +236,7 @@ export default function OrderLabelPurchase({ order, gift, initialLabel, enabled,
       const response = await fetch(`/api/admin/orders/${order.id}/label`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...input, shipmentId: quote.shipmentId, rateId: rate.id }),
+        body: JSON.stringify({ ...input, shipmentId: quote.shipmentId, rateId: rate.id, emailCustomer: emailCustomer && Boolean(customerEmail) }),
       });
       const result = await response.json().catch(() => null);
       if (!response.ok || !result?.label) {
@@ -232,6 +245,7 @@ export default function OrderLabelPurchase({ order, gift, initialLabel, enabled,
       }
       const bought = result as BoughtLabel;
       setLabel(bought.label);
+      setEmailError(bought.email?.sent === false ? bought.email.error : null);
       setQuote(null);
       setRateId(null);
       onBought(bought);
@@ -291,6 +305,7 @@ export default function OrderLabelPurchase({ order, gift, initialLabel, enabled,
   // ---- After buying ---------------------------------------------------------
   if (label) {
     const labelIsUps = serviceCarrier(label.service) === 'UPS';
+    const sentEmail = emails.find((email) => email.email_type === 'fulfillment_update' && email.status === 'shipped' && Date.parse(email.created_at) >= Date.parse(label.bought_at));
     return (
       <div className="mt-4 border-t pt-4" style={{ borderColor: BORDER }}>
         {heading}
@@ -308,6 +323,25 @@ export default function OrderLabelPurchase({ order, gift, initialLabel, enabled,
             Copy tracking number
           </button>
         </div>
+        {sentEmail ? (
+          <p className="mt-3 text-sm font-semibold" role="status" style={{ color: '#1f5e2a', overflowWrap: 'anywhere' }}>
+            ✓ Tracking email sent to {sentEmail.recipient}
+          </p>
+        ) : (
+          <div
+            className="mt-3 flex flex-wrap items-center gap-x-3.5 gap-y-2 rounded-xl border px-4 py-3 text-sm"
+            role={emailError ? 'alert' : undefined}
+            style={emailError
+              ? { borderColor: 'var(--color-error)', background: 'color-mix(in srgb, var(--color-error) 8%, white)', color: 'var(--color-on-surface)' }
+              : { borderColor: BORDER, background: 'var(--color-surface-container-low)', color: 'var(--color-on-surface)' }}
+          >
+            <span className="min-w-0 flex-[1_1_220px]">
+              <b>{emailError ? 'The label is bought, but the tracking email did not go out.' : 'The customer has not been emailed the tracking number.'}</b>
+              {emailError ? ` ${emailError}` : ''}
+            </span>
+            <button type="button" className="outline-button text-sm" onClick={onSendEmail}>{emailError ? 'Send it again' : 'Send tracking email'}</button>
+          </div>
+        )}
         <p className="mt-3 text-xs leading-relaxed" style={{ color: MUTED }}>
           {label.service_label ?? 'USPS'} · {LABEL_PACKAGES.find((p) => p.key === label.package_key)?.label ?? label.predefined_package ?? 'own box'} · {Number(label.weight_oz) || 0} oz
           {Number(label.insurance_value) > 0 ? ` · insured ${money(label.insurance_value)} (${money(label.insurance_fee)})` : ' · not insured'}
@@ -530,6 +564,21 @@ export default function OrderLabelPurchase({ order, gift, initialLabel, enabled,
                   <div className="mt-1 flex justify-between gap-3 border-t pt-2 text-base font-bold" style={{ borderColor: BORDER }}><span>Total</span><span className="whitespace-nowrap">{total != null ? money(total) : '—'}</span></div>
                   <div className="flex justify-between gap-3 py-1 text-xs" style={{ color: MUTED }}><span>Customer paid for shipping</span><span>{money(order.shipping_fee)}</span></div>
                 </div>
+                <label className="mt-2.5 flex cursor-pointer items-start gap-2 text-sm" style={{ color: 'var(--color-on-surface)', opacity: customerEmail ? 1 : 0.65 }}>
+                  <input
+                    type="checkbox"
+                    className="mt-1 shrink-0"
+                    checked={emailCustomer && Boolean(customerEmail)}
+                    disabled={!customerEmail || busy !== null}
+                    onChange={(event) => setEmailCustomer(event.target.checked)}
+                  />
+                  <span className="min-w-0">
+                    Email the tracking number to the customer
+                    <span className="block text-xs" style={{ color: MUTED, overflowWrap: 'anywhere' }}>
+                      {customerEmail ? `Goes to ${customerEmail} as soon as the label is bought` : 'This order has no customer email'}
+                    </span>
+                  </span>
+                </label>
                 <div className="mt-2.5 flex flex-wrap items-center gap-2.5">
                   <button type="button" className="gold-button text-sm disabled:opacity-50" disabled={!rate || busy !== null} onClick={() => void buy()}>
                     {busy === 'buy' ? 'Buying…' : total != null ? `Buy label · ${money(total)}` : 'Buy label'}

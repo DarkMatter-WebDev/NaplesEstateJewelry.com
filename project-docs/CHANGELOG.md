@@ -3,7 +3,68 @@
 
 > Entries from 2026-12-13 on. Older ones are word for word in the monthly files listed at the end.
 
-## 2026-12-31 (7) — Buy receipts: a past date — BUILT, NOT PUSHED, 🔴 SQL NOT RUN (only needed to correct a date), no env vars
+## 2026-12-31 (13) — A photo added to a listed piece stays when a saved sale is edited — BUILT, NOT PUSHED, no SQL, no env vars
+
+- **Owner:** "Fix the photo gap" (found in (12)).
+- **Before:** on a reopened sale, a photo taken for a LISTED piece was never sent, so it was lost on save. **Now:** it is saved on that order and its receipt, and the Change history says "Photo · <item>". The listing itself is not touched.
+- **Remove** goes back to the listing's own photo. An untouched photo sends nothing. Picking another piece on the card does not carry the old piece's photo over; a photo added for it is kept.
+- **Files:** `sale-edit-form.ts` (`editItemsPayload`), `sale-edit-server.ts` (`withListingPhotos`), `order-edit.ts`, `order-edit-server.ts`, `order-item-specs.test.ts`.
+- **Verified:** on dev on a real in-store sale with uploads and saves blocked: add, Remove and untouched each send the right thing. tsc 0; vitest 291 files, 3,457 tests; lint 0 errors (4 old warnings); build OK. **Not tried:** a real save.
+- **To reverse:** put these files back.
+
+## 2026-12-31 (12) — Orders show every saved detail; a Trade-in sale can be reopened — BUILT, NOT PUSHED, no SQL, no env vars
+
+- **Owner:** the specs typed on an Instant Sale showed only on the receipt; "make sure i can see the specs (karat, weight,) etc.. and also that they show up for editing", and sweep orders and buy receipts for any other missing field.
+- **Before → now, order page:** Items showed the name only → metal, karat, weight and year under it ("No metal, karat or weight saved" when blank). Summary now also shows the paid date (a wire's own day first), the discount code, an accepted offer, the invoice sent (ways to pay, link end date, times sent, message), and on a trade-in each piece the customer traded with its karat and weight. The open card in the Orders list shows the specs too.
+- **Bug fixed:** ✎ Edit order on ANY Trade-in sale went back to the order page. `loadSaleForEdit` read `buy_receipts` with the service role, which has no grant on that ID data, on purpose. It now reads it as the signed-in admin. Saving already did.
+- **Bug fixed:** a piece saved as "Other" metal reopened as Gold, so the next save would have made it gold. It stays Other; an untouched metal is saved exactly as it was.
+- **Editing:** the small Edit order window (website and manual orders) has Metal, Karat and Weight boxes for a typed item; a listed piece shows its listing's specs there and on the sale forms.
+- **Buy receipts:** every box was already on the opened form. Only an old receipt's quantity above 1 was missing; it now shows under the description.
+- **Files:** new `lib/order-item-specs.ts`, `lib/order-page-facts.ts`, `lib/order-page-facts-server.ts`, `order-item-specs.test.ts`; `OrderDetailPanel.tsx`, `OrdersPanel.tsx`, `EditOrderWindow.tsx`, `SaleItemsEditor.tsx`, `sale-edit-form.ts`, `sale-edit-server.ts`, `BuyReceiptSheet.tsx`, the order and trade-in pages.
+- **Verified:** on dev against real orders, nothing saved: an in-store sale, a trade-in (order page, reopened form, its buy receipt), an invoice paid by wire, a manual order, the Orders list. tsc 0; lint 0 errors (4 old warnings); vitest 291 files, 3,456 tests; build OK. **Not tried:** a real save of a reopened trade-in; the quantity line on an old receipt; phone width.
+- Photo gap on listed pieces: fixed in (13).
+- **To reverse:** put these files back.
+
+## 2026-12-31 (11) — Reports: notifications you can clear, and Mark Paid saves the date — BUILT, NOT PUSHED, SQL `supabase/report-notices-2026-12.sql` run by the owner 12-31, no env vars
+
+- **Owner:** a flag showed on NEJ-20261020-DDPR9 (paid the same day by card); then "make the flags section a notifications center that i can manually clear an individual notification in"; picked "Clear and Put back buttons, plus Mark Paid saves the date; no customer names".
+- **Cause of the flag:** the order was marked paid by hand, and Mark Paid never saved a paid date. The order itself was not changed: it already counts on Oct 20.
+- **Before → now:** "Needs a look before you file", a fixed list → "Notifications" with a count, one row per order, a Clear button each, and a Cleared list with Put back. Cleared for every computer and every period picked; it returns if the order's amounts change. Reminders (resale certificates, no dealer sales, monthly returns) are cleared per period. No figure changes.
+- **Mark Paid** fills `paid_at` with the moment it is pressed, only when it is empty: a refunded order marked paid again keeps its first date and its tax period.
+- **Files:** new `lib/report-notices.ts`, `components/admin/reports/Notifications.tsx`, `api/admin/reports/notices/route.ts`, `report-notices.test.ts`, the SQL (table `report_notices_cleared`); `TaxesDue.tsx`, `sales-tax-report.ts`, `sales-tax-report-server.ts`, reports `page.tsx`, `OrderDetailPanel.tsx`.
+- **Verified:** SQL run twice in a throwaway database (admin can clear, read, put back; others cannot); Reports on dev with every save blocked, count, Clear, Put back, error line, card at 343px. tsc 0; lint 0 errors (4 old warnings); vitest 290 files, 3,452 tests; build OK. **Not tried:** a real Clear, a real Mark Paid.
+- **To reverse:** put these files back; the table can stay, nothing else reads it.
+
+## 2026-12-31 (10) — Buying a label emails the customer the tracking number by itself — BUILT, NOT PUSHED, no SQL, no env vars
+
+- **Owner:** bought a label on NEJ-20261229-BPSYL and "the first email didnt automatically go out"; then "Sends on purchase, with a ticked box to skip and a sent or failed message".
+- **Cause:** by design (12-13) buying opened a "Notify Customer" window that waited for a click, and the label PDF opened in a new tab over it. Email History had no Shipped email.
+- **Before → now:** window + click → the server sends the same Shipped email right after the label is bought. Box beside Buy label, "Email the tracking number to the customer", ticked (unticked with an EasyPost test key, off when the order has no email). The Bought label always says "✓ Tracking email sent to …" or "The customer has not been emailed the tracking number." with a button that opens the old window; a failure shows in red with "Send it again". A slow email service (10 s) never holds back the label.
+- **Unchanged:** the wording, the language, Mark Shipped by hand, the automatic delivery emails.
+- **Files:** new `lib/order-update-email-server.ts` (one sender, used by the `email-update` and `label` routes), `OrderLabelPurchase.tsx`, `OrderDetailPanel.tsx`, `order-labels-server.ts` (comment), new `label-tracking-email.test.ts`, two tests repointed.
+- **Verified:** order page on dev with every save blocked and made-up answers: sent, failed + Send it again, unticked. tsc 0; lint 0 errors (4 old warnings); vitest 289 files; build OK. **Not tried:** a real purchase or a real email; phone width.
+- **To reverse:** put these files back; the window opens after buying again.
+
+## 2026-12-31 (9) — Shipping labels: return address says "NEJ" — BUILT, NOT PUSHED, no SQL, no env vars
+
+- **Owner:** the label from the order page "still prints naples estate jewelry on the return address".
+- **Cause:** our own code sent the business name to EasyPost as both the name and the company. Not an EasyPost setting.
+- **Before → now:** "Naples Estate Jewelry" → "NEJ" (Claude's pick, a name is required), once, USPS and UPS. Same street, suite and phone. The shop's email is no longer sent with it.
+- **Files:** `lib/order-labels-server.ts` (`LABEL_SENDER`, `labelFromAddress`), new `order-label-sender.test.ts`.
+- **Verified:** tsc 0; lint 0 errors (4 old warnings); vitest 288 files / 3439; build OK. **Not tried:** real USPS and UPS rates or a label with the new name (this PC has no EasyPost key; check after the push).
+- **To reverse:** put the old name back in `labelFromAddress`. Labels already bought keep the old name; void and buy again to change one.
+
+## 2026-12-31 (8) — Trade-in sale: one "Tax only the difference" switch — BUILT, NOT PUSHED, no SQL, no env vars
+
+- **Owner:** "give admin the option to toggle tax charged on only the difference"; "one switch for the whole sale, starting off; the box on each item goes" (mockup 1).
+- **Before → now:** a "Trade-in — no sales tax" box on every item → one switch above the tax line, for every item except bullion. Same math: no tax up to the gold's value, 6% on the rest. $1,460 chain, $600 gold: tax $87.60 off, $51.60 on. A line under the switch says what is taxed.
+- **Kept:** the same marks are saved, so receipts, emails, the order page, Reports and ✎ Edit order needed no change (Change history now reads "Tax only the difference"). An older sale with only some items marked reopens as saved until the switch is clicked.
+- **⚠️ Still open:** the accountant question about gold sent to melt (`TASKS.md` 2026-12-20 (3)).
+- **Files:** `TradeInSaleForm.tsx`, `SaleItemsEditor.tsx` (`tradeTaxSwitchFrom`, `withTradeTaxSwitch`), `lib/order-edit.ts` (label), `trade-no-tax.test.ts`.
+- **Verified:** dev page with saving blocked: off, on, two items, bullion, gold worth more, Clear, the values sent. tsc 0; lint 0 errors (4 old warnings); vitest 287 files / 3438; build OK. **Not tried:** a real save, a print, reopening a saved trade on the page, phone width.
+- **To reverse:** put these files back; saved sales are not affected.
+
+## 2026-12-31 (7) — Buy receipts: a past date — LIVE (checked 12-31, saving blocked), SQL run 12-31, no env vars
 
 - **Owner:** "input a buy receipt and choose a past date.. only for filling in receipts from before this system was in place, so most of the time we'll still want to autofill the current date".
 - **Before → now:** the date was always the moment of saving → still so, with a small "Change" beside the date on New receipt that opens a date box (2000 to today; "Undo" goes back). The past date is the receipt's date on the paper, email, Log, Reports and totals, with no time shown. The number is still the next one.
@@ -14,7 +75,7 @@
 - **Verified:** dev page with saving blocked: change, undo, the day sent, nothing sent for today. SQL in a throwaway database: past dates and drafts can move; real-clock, void and future dates refused. tsc 0; lint 0 errors (4 old warnings); vitest 287 files / 3436; build OK on the second try (the first could not download a Google font). **Not tried:** a real save, a print, correcting a saved date on the page.
 - **To reverse:** put these files back; receipts already typed in keep their dates.
 
-## 2026-12-31 (6) — Refinery and dealers: how they paid, one or more payments — BUILT, NOT PUSHED, 🔴 SQL NOT RUN, no env vars
+## 2026-12-31 (6) — Refinery and dealers: how they paid, one or more payments — LIVE (checked 12-31, saving blocked), SQL run 12-31, no env vars
 
 - **Owner:** "a field to choose how the receipt was paid to me.. cash/check/wire.. if check, check number field too", then "multiple payment methods too... similar to the buy receipts".
 - **Before → now:** how they paid was not kept → "Paid by" (Cash, Check, Wire; must be chosen), with an optional check number on a check. "+ Another payment" splits a sale over up to 4 payments, each with its amount; they must add up to the sale. Shown beside the date in the log ("Check #1042 $700.00, Cash $300.00") and in the Refinery and dealers and the sales downloads. Sales saved before this stay as they are until edited.

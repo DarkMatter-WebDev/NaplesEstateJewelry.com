@@ -3,7 +3,8 @@
 import { useMemo, type Dispatch, type SetStateAction } from 'react';
 import type { Product, SpotData } from '@/types/product';
 import { formatCurrency } from '@/types/sales';
-import { getProductImages, getSnapshotPrice } from '@/lib/sales';
+import { getProductImages, getProductMetal, getProductWeight, getSnapshotPrice } from '@/lib/sales';
+import { orderItemSpecs } from '@/lib/order-item-specs';
 import {
   BULLION_METALS,
   IN_STORE_METALS,
@@ -45,7 +46,7 @@ export type SaleItemDraft = {
   photoError: string | null;
   /** "Bullion — no sales tax" (owner, 2026-11-24): this item is left out of the Florida tax. */
   bullion: boolean;
-  /** "Trade-in — no sales tax" (owner, 2026-12-20): Trade-in sale only; never ticked with `bullion`. */
+  /** Untaxed up to the gold's value. Trade-in sale only, set by its "Tax only the difference" switch (`withTradeTaxSwitch`); never with `bullion`. */
   tradeNoTax?: boolean;
   /** A reopened sale (2026-12-11): the `order_items` row this card came from; undefined on a new line. */
   lineId?: string | null;
@@ -116,7 +117,22 @@ export function saleItemsTaxFree(items: SaleItemDraft[]): number {
   return cents / 100;
 }
 
-/** The prices of the items ticked "Trade-in — no sales tax", before the gold's limit (`tradeNoTaxAmount`). */
+/** The Trade-in sale's "Tax only the difference" switch (2026-12-31); 'mixed' = saved with only some items marked, back when each item had its own box. */
+export type TradeTaxSwitch = boolean | 'mixed';
+
+/** Where the switch stands for a reopened sale's items. */
+export function tradeTaxSwitchFrom(items: SaleItemDraft[]): TradeTaxSwitch {
+  const taxable = items.filter((item) => !item.bullion);
+  const marked = taxable.filter((item) => item.tradeNoTax).length;
+  return marked === 0 ? false : marked === taxable.length ? true : 'mixed';
+}
+
+/** The items as the switch marks them: every one except bullion; 'mixed' leaves each as saved. */
+export function withTradeTaxSwitch(items: SaleItemDraft[], on: TradeTaxSwitch): SaleItemDraft[] {
+  return items.map((item) => ({ ...item, tradeNoTax: !item.bullion && (on === 'mixed' ? Boolean(item.tradeNoTax) : on) }));
+}
+
+/** The prices of the items marked by "Tax only the difference", before the gold's limit (`tradeNoTaxAmount`). */
 export function saleItemsTradeNoTax(items: SaleItemDraft[]): number {
   return Math.round(items.reduce((sum, item) => sum + (item.tradeNoTax && !item.bullion ? parseInStorePrice(item.price) ?? 0 : 0), 0) * 100) / 100;
 }
@@ -139,6 +155,11 @@ export function saleItemsProblem(items: SaleItemDraft[]): string | null {
     if (parseInStorePrice(item.price) == null) return `${name}enter the price, e.g. 1460.`;
   }
   return null;
+}
+
+/** A listed piece's metal, karat and weight: shown, not typed. They come from its listing. */
+function listedSpecs(product: InStoreProduct): string {
+  return orderItemSpecs({ metal_snapshot: getProductMetal(product as Product), purity_snapshot: product.purity ? String(product.purity) : null, gram_weight_snapshot: getProductWeight(product as Product) });
 }
 
 const MAX_MATCHES = 6;
@@ -173,7 +194,6 @@ export default function SaleItemsEditor({
   priceLabel,
   listedNote,
   tradeInPrices,
-  tradeNoTaxNote,
 }: {
   items: SaleItemDraft[];
   setItems: Dispatch<SetStateAction<SaleItemDraft[]>>;
@@ -190,12 +210,6 @@ export default function SaleItemsEditor({
    * typed over. Left out everywhere else.
    */
   tradeInPrices?: Record<string, number>;
-  /**
-   * The Trade-in sale's "Trade-in — no sales tax" box (owner, 2026-12-20). Left
-   * out everywhere else, so the box is not drawn; null = the box with no warning;
-   * text = what a ticked card says when the gold does not cover it all.
-   */
-  tradeNoTaxNote?: string | null;
 }) {
   const chosenIds = useMemo(() => new Set(items.flatMap((item) => (item.selected ? [item.selected.id] : []))), [items]);
 
@@ -242,11 +256,6 @@ export default function SaleItemsEditor({
                   Bullion · no tax
                 </span>
               )}
-              {item.tradeNoTax && (
-                <span className="rounded-full px-2.5 py-1 text-[0.6rem] font-bold uppercase tracking-[0.12em]" style={{ fontFamily: 'var(--font-label)', color: '#16653c', background: '#e3f1e8' }}>
-                  {tradeNoTaxNote ? 'Trade-in · part taxed' : 'Trade-in · no tax'}
-                </span>
-              )}
               {items.length > 1 && (
                 <button type="button" className="ml-auto whitespace-nowrap text-xs underline" style={hintStyle} onClick={() => setItems((current) => current.filter((x) => x.key !== item.key))}>
                   Remove
@@ -268,7 +277,7 @@ export default function SaleItemsEditor({
                       <li key={p.id}>
                         <button
                           type="button"
-                          onClick={() => update(item.key, { selected: p, query: '', price: String(tradeInPrices?.[p.id] ?? (getSnapshotPrice(p as Product, spotData) || '')), bullion: isBullionProduct(p), tradeNoTax: false })}
+                          onClick={() => update(item.key, { selected: p, query: '', price: String(tradeInPrices?.[p.id] ?? (getSnapshotPrice(p as Product, spotData) || '')), bullion: isBullionProduct(p) })}
                           className="w-full text-left rounded-lg border px-3 py-2 text-sm hover:bg-[var(--color-surface-container-low)]"
                           style={cardStyle}
                         >
@@ -293,13 +302,14 @@ export default function SaleItemsEditor({
                     <div className="min-w-0 grid gap-0.5">
                       <span className="text-[0.65rem] font-bold uppercase tracking-[0.12em]" style={{ color: 'var(--color-primary)', fontFamily: 'var(--font-label)' }}>#{item.selected.inventory_number ?? '—'}{item.selected.category ? ` · ${item.selected.category}` : ''} · {item.lineId ? 'On this order' : 'In stock'}</span>
                       <span className="text-sm font-semibold leading-snug" style={{ color: 'var(--color-on-surface)' }}>{item.selected.title}</span>
+                      {listedSpecs(item.selected) && <span className="text-sm" style={hintStyle}>{listedSpecs(item.selected)}</span>}
                       <span className="text-xs" style={hintStyle}>
                         Listed at {formatCurrency(getSnapshotPrice(item.selected as Product, spotData))}
                         {tradeInPrices?.[item.selected.id] != null ? <> · <strong style={{ color: 'var(--color-primary)' }}>trade-in price {formatCurrency(tradeInPrices[item.selected.id])}</strong></> : null}
                         {' · '}{listedNote}
                       </span>
                     </div>
-                    <button type="button" className="ml-auto text-xs underline flex-shrink-0" style={hintStyle} onClick={() => update(item.key, { selected: null, price: '', bullion: false, tradeNoTax: false })}>Change</button>
+                    <button type="button" className="ml-auto text-xs underline flex-shrink-0" style={hintStyle} onClick={() => update(item.key, { selected: null, price: '', bullion: false })}>Change</button>
                   </div>
                 )}
                 <label className="block">
@@ -348,7 +358,7 @@ export default function SaleItemsEditor({
                 className="mt-0.5 h-5 w-5 flex-shrink-0"
                 style={{ accentColor: '#16653c' }}
                 checked={item.bullion}
-                onChange={(e) => update(item.key, e.target.checked ? { bullion: true, tradeNoTax: false } : { bullion: false })}
+                onChange={(e) => update(item.key, e.target.checked ? { bullion: true } : { bullion: false })}
               />
               <span className="grid gap-0.5">
                 <span className="text-sm font-bold" style={{ color: 'var(--color-on-surface)' }}>Bullion — no sales tax</span>
@@ -358,28 +368,6 @@ export default function SaleItemsEditor({
                 )}
               </span>
             </label>
-
-            {tradeNoTaxNote !== undefined && (
-              <label
-                className="bullion-box flex cursor-pointer items-start gap-2.5 rounded-xl border-[1.5px] px-3 py-2.5 transition-shadow hover:shadow-md focus-within:shadow-md"
-                style={item.tradeNoTax ? { borderColor: '#16653c', background: '#eef7f1' } : { ...cardStyle, background: '#fff' }}
-              >
-                <input
-                  type="checkbox"
-                  className="mt-0.5 h-5 w-5 flex-shrink-0"
-                  style={{ accentColor: '#16653c' }}
-                  checked={Boolean(item.tradeNoTax)}
-                  onChange={(e) => update(item.key, e.target.checked ? { tradeNoTax: true, bullion: false } : { tradeNoTax: false })}
-                />
-                <span className="grid gap-0.5">
-                  <span className="text-sm font-bold" style={{ color: 'var(--color-on-surface)' }}>Trade-in — no sales tax</span>
-                  <span className="text-xs" style={hintStyle}>Paid for with the gold on this receipt. Tax applies only to any part the gold does not cover.</span>
-                  {item.tradeNoTax && tradeNoTaxNote && (
-                    <span className="text-xs font-semibold" style={{ color: '#8a4b00' }}>{tradeNoTaxNote}</span>
-                  )}
-                </span>
-              </label>
-            )}
 
             <SalePhotoField
               photoUrl={item.photoUrl}

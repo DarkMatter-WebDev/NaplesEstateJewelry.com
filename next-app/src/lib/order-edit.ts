@@ -296,8 +296,10 @@ export type EditItem = {
   removed: boolean;
   /** Listing number shown under a listed piece. */
   inventoryNumber?: string | null;
-  /** Metal, purity, weight and photo (an unlisted piece); undefined = not sent, leave as saved. */
+  /** Metal, purity, weight and photo; undefined = not sent, leave as saved. On a listed piece only the photo is saved. */
   details?: EditItemDetails | null;
+  /** A listed piece's own first photo now (null = it has none, undefined = not known): what "Remove" goes back to. Read only. */
+  listingPhoto?: string | null;
 };
 
 /** "Gold · 14K · 12.4 g" for the change list; '—' when there is nothing to say. */
@@ -541,10 +543,10 @@ export function describeChanges(before: OrderEditState, after: OrderEditState, e
     if (was.quantity !== item.quantity) changes.push({ label: `Qty · ${item.title.trim()}`, before: String(was.quantity), after: String(item.quantity) });
     if (round2(was.discount) !== round2(item.discount)) changes.push({ label: `Line discount · ${item.title.trim()}`, before: money(was.discount), after: money(item.discount) });
     if (was.bullion !== item.bullion) changes.push({ label: `Bullion, no sales tax · ${item.title.trim()}`, before: was.bullion ? 'Yes' : 'No', after: item.bullion ? 'Yes' : 'No' });
-    if (Boolean(was.tradeNoTax) !== Boolean(item.tradeNoTax)) changes.push({ label: `Trade-in, no sales tax · ${item.title.trim()}`, before: was.tradeNoTax ? 'Yes' : 'No', after: item.tradeNoTax ? 'Yes' : 'No' });
-    // An unlisted piece's description (only when the form sent it; listed pieces keep the listing's).
-    if (item.details !== undefined && !item.productId) {
-      if (detailsText(was.details) !== detailsText(item.details)) changes.push({ label: `Details · ${item.title.trim()}`, before: detailsText(was.details), after: detailsText(item.details) });
+    if (Boolean(was.tradeNoTax) !== Boolean(item.tradeNoTax)) changes.push({ label: `Tax only the difference · ${item.title.trim()}`, before: was.tradeNoTax ? 'Yes' : 'No', after: item.tradeNoTax ? 'Yes' : 'No' });
+    // Only when the form sent it. A listed piece keeps the listing's description; its photo can be this sale's own.
+    if (item.details !== undefined) {
+      if (!item.productId && detailsText(was.details) !== detailsText(item.details)) changes.push({ label: `Details · ${item.title.trim()}`, before: detailsText(was.details), after: detailsText(item.details) });
       if ((was.details?.photoUrl ?? null) !== (item.details?.photoUrl ?? null)) changes.push({ label: `Photo · ${item.title.trim()}`, before: was.details?.photoUrl ? 'photo' : '—', after: item.details?.photoUrl ? 'new photo' : '—' });
     }
   }
@@ -670,12 +672,12 @@ export function readEditBody(body: unknown): { state: Omit<OrderEditState, 'isGi
       ...(r.tradeNoTax === true && r.bullion !== true ? { tradeNoTax: true } : {}),
       removed,
     };
-    // The reopened forms send an unlisted piece's details; the small window sends none (left as saved).
+    // An unlisted piece's details, or a listed piece's photo for this sale; not sent = left as saved.
     if (r.details && typeof r.details === 'object') {
       const d = r.details as Record<string, unknown>;
       const gramWeight = num(d.gramWeight);
       const photoUrl = str(d.photoUrl, 600);
-      if (photoUrl && !/^https?:\/\//.test(photoUrl)) return { error: `The photo of "${title}" did not upload. Take it again.` };
+      if (photoUrl && !/^(https?:\/\/|\/(?!\/))/.test(photoUrl)) return { error: `The photo of "${title}" did not upload. Take it again.` };
       item.details = {
         metal: str(d.metal, 40) || null,
         purity: str(d.purity, 30) || null,

@@ -14,9 +14,20 @@ import { EMPTY_SALE_ADDRESS, type SaleAddressDraft } from './SaleDeliverySection
  * Pure; shared by the In-store, Remote and Trade-in forms.
  */
 
+/** The listing's own photo; when it is not known (the listing is gone), the one saved on the order. */
+function listingPhotoOf(item: EditItem): string | null {
+  return item.listingPhoto !== undefined ? item.listingPhoto : item.details?.photoUrl ?? null;
+}
+
+/** A photo taken for this sale; null = the order shows the listing's own. */
+function ownPhotoOf(item: EditItem): string | null {
+  const saved = item.details?.photoUrl ?? null;
+  return saved === listingPhotoOf(item) ? null : saved;
+}
+
 /** A listed piece already on the order: the form shows it from the order's snapshot — it is sold (or held), so it is not in the for-sale list. */
 function productFromLine(item: EditItem): InStoreProduct {
-  const photo = item.details?.photoUrl ?? null;
+  const photo = listingPhotoOf(item);
   return {
     id: item.productId as string,
     title: item.title,
@@ -41,7 +52,8 @@ function productFromLine(item: EditItem): InStoreProduct {
 
 function metalOf(value: string | null | undefined): InStoreMetal {
   const found = IN_STORE_METALS.find((metal) => metal.toLowerCase() === String(value ?? '').trim().toLowerCase());
-  return found ?? (value ? 'Other' : 'Gold');
+  // "Other" is saved as no metal (`buildSaleItemPayloads`), so no metal reads back as Other, never as Gold.
+  return found ?? 'Other';
 }
 
 /** The order's live lines as the items editor's cards, each remembering its `order_items` row. */
@@ -52,7 +64,7 @@ export function saleItemsFromEdit(items: EditItem[], products: InStoreProduct[])
     const base = newSaleItem();
     if (item.productId) {
       const selected = products.find((product) => product.id === item.productId) ?? productFromLine(item);
-      return { ...base, lineId: item.id, mode: 'listed', selected, price: String(item.price), photoUrl: item.details?.photoUrl ?? null, bullion: item.bullion, tradeNoTax: item.tradeNoTax };
+      return { ...base, lineId: item.id, mode: 'listed', selected, price: String(item.price), photoUrl: ownPhotoOf(item), bullion: item.bullion, tradeNoTax: item.tradeNoTax };
     }
     return {
       ...base,
@@ -96,10 +108,18 @@ export function editItemsPayload(before: EditItem[], drafts: SaleItemDraft[]): E
       removed: false,
       inventoryNumber: listed && draft.selected?.inventory_number != null ? String(draft.selected.inventory_number) : null,
     };
-    if (!listed) {
+    if (listed) {
+      // Only a changed photo is sent: this sale's own, or back to the listing's. Another piece never inherits the old one's.
+      const untouched = was ? draft.photoUrl === ownPhotoOf(was) : !draft.photoUrl;
+      if (!untouched) {
+        const saved = sameLine && was.details ? was.details : { metal: null, purity: null, gramWeight: null };
+        item.details = { ...saved, photoUrl: draft.photoUrl ?? (sameLine ? listingPhotoOf(was) : null) };
+      }
+    } else {
       const grams = Number(String(draft.gramWeight).replace(/[^0-9.]/g, ''));
       item.details = {
-        metal: draft.metal,
+        // Untouched = exactly as saved; "Other" is no metal, as on a new sale.
+        metal: sameLine && metalOf(was.details?.metal) === draft.metal ? was.details?.metal ?? null : draft.metal === 'Other' ? null : draft.metal,
         purity: draft.purity.trim() || null,
         gramWeight: Number.isFinite(grams) && grams > 0 ? grams : null,
         photoUrl: draft.photoUrl,

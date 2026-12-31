@@ -15,11 +15,19 @@
 - Florida returns are **quarterly** from October 2026 (`FILING_SCHEDULE`). Only a letter from the state changes that.
 - A sale counts the day it was paid; a refund counts the day the money went back. A filed return keeps its own copy of the figures.
 - The report adds up the tax that was **charged**. It never re-figures or changes an order. Anything unclear is listed, never quietly left out.
+- Notifications on Taxes due are worked out from the orders and cleared one by one (owner, 12-31 (11)). ⛔ Clearing only hides the message: never a figure or an order. ⛔ No customer names. A changed amount brings it back.
+- ⛔ Mark Paid fills an empty paid date only, never replaces one: that would move a sale to another tax period.
 - Costs and stock values stay out of this folder and off customer pages.
 - ⛔ Profit and cost of goods are never shown from a guess: a missing cost, stock value or outside sale reads "Not typed yet" or is counted as missing.
 - A sale lost to a PayPal dispute counts as money given back in Sales and Year-end. For sales tax it is only flagged.
 - Refinery and dealer sales are company, date, amount and an optional sheet (owner: "just make it simple"). In Taxes due they are gross and exempt, sold for resale (owner has the certificates, 2026-12-31 (4)), never tax. ⛔ No melt details unless the owner asks.
 - A saved Dec 31 list never changes its pieces. A cost typed later still counts.
+
+## Orders show everything that was saved (2026-12-31 (12), owner)
+
+- Whatever is typed on a sale or a buy receipt must show when an admin opens it, not only on the printed copy, and be there again when it is edited. A blank says it is blank. Specs come from `orderItemSpecs`; the rest from `loadOrderPageFacts`.
+- ⛔ `buy_receipts` is read as the signed-in admin, never with the service client (no grant, it holds ID data). Doing so fails silently and stopped every Trade-in sale from reopening.
+- ⛔ No metal saved means "Other", never Gold.
 
 ## Wording of customer emails (2026-12-30 (6), owner approved)
 
@@ -434,8 +442,9 @@
   - At rest a price is plain text; the moving strips exist only during a roll. Reduced motion = no roll.
 - **Replaces** the `router.refresh()` part of "Live-spot surfaces are tap-to-refresh via SpotRefreshPill" (archive). The pill's DIV root and portaled note still apply.
 
-## Trade-in sale: tax on the full price, unless the owner ticks "Trade-in — no sales tax" on the item (2026-12-20)
+## Trade-in sale: tax on the full price, unless the owner turns on "Tax only the difference" (2026-12-20, one switch since 2026-12-31)
 
+- **Changed (owner, 2026-12-31):** one switch for the whole sale, starting off, replaces the box on each item; bullion is never marked. The rules below hold for the switch.
 - **Decision (owner, mockup 1 → "Yes, build it"):** a per-item box on the Trade-in sale only. Ticked = untaxed up to what the gold on that receipt is worth, 6% on the rest. Starts unticked, so the 2026-11-21 rule stays the default.
 - **Why:** Florida takes the trade-in credit off the taxed price (s. 212.09, F.S.; Rule 12A-1.074). ⚠️ Whether gold sent to melt counts is NOT settled in the rule; the accountant question is open in `TASKS.md`.
 - **Rules:** ⛔ never on In-store or Remote (a separate purchase of gold is not a trade-in); never start it ticked without the owner relaying the accountant's answer; bullion wins if both are sent. The mark lives in `payment_response.trade`, so any code that rewrites that object must keep `no_tax_items` / `no_tax_amount`.
@@ -478,7 +487,7 @@
 - **Payment:** EasyPost takes a card or a US bank account only — ⛔ no PayPal (docs.easypost.com/docs/users/billing, read 2026-12-13). The owner's question "can we pay with PayPal through EasyPost?" = no; the nearest thing is a PayPal Business Debit card added to EasyPost as the card. The USPS EPS account from 2026-12-13 is not charged for these labels.
 - **Insurance:** EasyPost's own (1%, $1 min, $5,000 cap) — chosen because USPS carrier insurance cannot be added on an EasyPost label and the claim is one form by email, paid as account credit within 30 days (terms) / ~10 business days (EasyPost's guide). ⛔ EasyPost excludes **bullion, coins, ingots and unset gems** — the block says so in red; those ship with counter-bought USPS insurance. Compared against USPS: USPS insurance costs more ($7.55 at $500, $15.05 at $1,000, $75.05 at $5,000; Notice 123) and claims need the receipt, proof of value and a 15–60-day window, decided in 5–10 days; no "delivered"-scan claims either side.
 - **Defaults from the order:** Express Overnight Insured → padded flat‑rate envelope + Express + adult signature; Insured Shipping → small flat‑rate box + Priority + signature; $5,000+ → no label (Registered Mail at the counter). Own box = dimensions required. Weight default 8 oz.
-- **Buying = Mark Shipped:** carrier "USPS <service>", tracking number, delivery-email registration, and the SAME shipped-email dialog the owner already clicks; void reverses all of it. ⛔ One live label per order; the buy refuses a shipment whose `reference` is not this order.
+- **Buying = Mark Shipped:** carrier "USPS <service>", tracking number, delivery-email registration, and (since 2026-12-31, owner) the Shipped email sent by itself unless its box is unticked, before that a dialog to click; ⛔ a failed email never fails the purchase; void reverses all of it. ⛔ One live label per order; the buy refuses a shipment whose `reference` is not this order.
 - **Mockup rule honoured:** static mockup 1 (desktop before/after, phone, decisions) sent and approved before any code (CHANGELOG 2026-12-13 (11)).
 
 ## USPS Tracking v3 only answers for packages under YOUR Mailer ID — PayPal labels are out of reach without an EPS account + Tracking Access (2026-12-13)

@@ -1,20 +1,24 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import MarkFiled from '@/components/admin/reports/MarkFiled';
+import Notifications from '@/components/admin/reports/Notifications';
 import { Card, Lines, Tag, money, muted, headline, orders } from '@/components/admin/reports/ui';
 import type { ReportMarketplaceSale } from '@/lib/business-report';
 import { addMonths, dayText, inReportPeriod, parseReportPeriod, type ReportPeriod } from '@/lib/report-periods';
 import { FILING_SCHEDULE, MONTHLY_RETURNS_ABOVE, NO_TAX_LABELS, filingDates, filingPeriods, salesTaxReport, taxChecks, type TaxSale } from '@/lib/sales-tax-report';
 import { outsideSalesReport, type OutsideSale } from '@/lib/outside-sales';
+import { checkNotices, type ClearedNotice, type ReportNotice } from '@/lib/report-notices';
 import type { FiledReturn } from '@/lib/sales-tax-report-server';
 
-export default function TaxesDue({ sales, outside, market, filed, period, today, adminBasePath }: {
+export default function TaxesDue({ sales, outside, market, filed, cleared, period, today, adminBasePath }: {
   sales: readonly TaxSale[];
   /** Null = supabase/reports-year-end-2026-12.sql has not been run. */
   outside: readonly OutsideSale[] | null;
   market: readonly ReportMarketplaceSale[];
   /** Null = supabase/reports-2026-12.sql has not been run. */
   filed: FiledReturn[] | null;
+  /** Null = supabase/report-notices-2026-12.sql has not been run. */
+  cleared: ClearedNotice[] | null;
   period: ReportPeriod;
   today: string;
   adminBasePath: string;
@@ -29,7 +33,19 @@ export default function TaxesDue({ sales, outside, market, filed, period, today,
   const late = Boolean(dates && !filedRow && today > dates.lastDay);
   const onTime = (entry: ReportPeriod, row: FiledReturn | null | undefined) => (row?.filed_on ?? today) <= filingDates(entry).lastDay;
   const report = salesTaxReport(sales, period, Boolean(filing && onTime(filing, filedRow)), log);
-  const checks = taxChecks(sales, period);
+  const notices: ReportNotice[] = checkNotices(taxChecks(sales, period), adminBasePath);
+  // Reminders about the whole period: cleared once for it.
+  notices.push(resale.sales.length > 0
+    ? { key: `resale:${period.key}`, title: `Refinery and dealer sales count as exempt (${money(resale.total)})`, detail: 'Keep each company’s own resale certificate, good on the day of the sale.' }
+    : {
+      key: `no-resale:${period.key}`,
+      title: 'No refinery or dealer sales in this period',
+      detail: `If you had any, add them.${outside ? '' : ' It turns on after reports-year-end-2026-12.sql is run in Supabase.'}`,
+      link: { href: `?tab=outside&period=${encodeURIComponent(period.key)}`, text: 'Refinery and dealers' },
+    });
+  if (filing && report.collected > MONTHLY_RETURNS_ABOVE && FILING_SCHEDULE.at(-1)!.months === 3) {
+    notices.push({ key: `monthly-returns:${period.key}`, title: 'Florida may ask for monthly returns', detail: `It can do that above ${money(MONTHLY_RETURNS_ABOVE)} of tax in a year. Watch for a letter. The dates on this page must then change too.` });
+  }
   const changed = filedRow && (['send', 'gross', 'exempt'] as const).some((key) => Math.abs(Number(filedRow.figures?.[key] ?? 0) - report[key]) > 0.004);
   const marketplaceTotal = market
     .filter((sale) => sale.status === 'sold' && inReportPeriod(sale.day, period))
@@ -110,29 +126,7 @@ export default function TaxesDue({ sales, outside, market, filed, period, today,
                 )}
               </Card>
 
-              <Card title="Needs a look before you file" tone="look">
-                <ul className="mt-2 list-disc space-y-3 pl-5 text-sm">
-                  {checks.map((check) => (
-                    <li key={check.title}>
-                      <b>{check.title}{check.orders.length > 1 ? ` (${check.orders.length})` : ''}.</b> {check.detail}
-                      {check.orders.map((order) => (
-                        <span key={order.id} className="block">
-                          <Link className="font-semibold underline underline-offset-2" style={{ color: 'var(--color-primary)' }} href={`${adminBasePath}/orders/${order.id}`}>{order.number}</Link>
-                          {order.note ? `: ${order.note}` : ''}
-                        </span>
-                      ))}
-                    </li>
-                  ))}
-                  <li>
-                    {resale.sales.length > 0
-                      ? <><b>Refinery and dealer sales count as exempt ({money(resale.total)}).</b> Keep each company’s own resale certificate, good on the day of the sale.</>
-                      : <><b>No refinery or dealer sales in this period.</b> If you had any, add them under <Link className="font-semibold underline underline-offset-2" style={{ color: 'var(--color-primary)' }} href={`?tab=outside&period=${encodeURIComponent(period.key)}`}>Refinery and dealers</Link>.{outside ? '' : ' It turns on after reports-year-end-2026-12.sql is run in Supabase.'}</>}
-                  </li>
-                  {filing && report.collected > MONTHLY_RETURNS_ABOVE && FILING_SCHEDULE.at(-1)!.months === 3 && (
-                    <li><b>Florida may ask for monthly returns.</b> It can do that above {money(MONTHLY_RETURNS_ABOVE)} of tax in a year. Watch for a letter. The dates on this page must then change too.</li>
-                  )}
-                </ul>
-              </Card>
+              <Notifications notices={notices} cleared={cleared} />
             </div>
 
             <div className="grid min-w-0 gap-5">

@@ -3,11 +3,14 @@ import { requireAdmin } from '@/lib/admin-auth';
 import { createServiceClient } from '@/lib/supabase/service';
 import { validateLabelQuote } from '@/lib/order-labels';
 import { buyOrderLabel, voidOrderLabel } from '@/lib/order-labels-server';
+import { sendLabelTrackingEmail } from '@/lib/order-update-email-server';
 
 /**
  * The order page's USPS label (2026-12-13):
  *   POST   — "Buy label": buy the rate chosen from ../label/rates, mark the
- *            order Shipped with the tracking number, register the package.
+ *            order Shipped with the tracking number, register the package,
+ *            and email the customer the number unless `emailCustomer` is
+ *            false (owner, 2026-12-31).
  *   DELETE — "Void this label": ask USPS for the refund and un-ship the order.
  */
 export const runtime = 'nodejs';
@@ -32,9 +35,11 @@ export async function POST(req: Request, { params }: Props) {
   }
 
   try {
-    const result = await buyOrderLabel(createServiceClient(), id, { ...checked.input, shipmentId, rateId }, user.id);
+    const service = createServiceClient();
+    const result = await buyOrderLabel(service, id, { ...checked.input, shipmentId, rateId }, user.id);
     if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
-    return NextResponse.json(result.value);
+    const email = body?.emailCustomer === false ? null : await sendLabelTrackingEmail(service, id, user);
+    return NextResponse.json({ ...result.value, email });
   } catch (err) {
     return NextResponse.json({ error: err instanceof Error ? err.message : 'Could not buy the label.' }, { status: 500 });
   }

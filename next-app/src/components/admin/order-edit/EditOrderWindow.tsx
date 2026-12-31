@@ -6,6 +6,7 @@ import AddressAutocompleteInput, { AutofilledBox, AutofilledNote } from '@/compo
 import type { AddressPick } from '@/lib/address-autocomplete';
 import {
   describeChanges,
+  detailsText,
   EDIT_LIMITS,
   editRefusal,
   editStateFromOrder,
@@ -18,6 +19,7 @@ import {
   totalsChanges,
   type EditableAddress,
   type EditItem,
+  type EditItemDetails,
   type EditTotals,
   type OrderEditState,
   type OrderRowForEdit,
@@ -131,6 +133,11 @@ export default function EditOrderWindow({
   }
   function setRow(key: string, patch: Partial<EditItem>) {
     setRows((current) => current.map((row) => (row.key === key ? { ...row, ...patch } : row)));
+  }
+
+  /** Metal, karat and weight of a typed item (2026-12-31); a listed piece keeps its listing's. */
+  function setDetails(row: Row, patch: Partial<EditItemDetails>) {
+    setRow(row.key, { details: { metal: null, purity: null, gramWeight: null, photoUrl: null, ...row.details, ...patch } });
   }
 
   async function openPicker() {
@@ -323,6 +330,18 @@ export default function EditOrderWindow({
                           className="mb-1 inline-flex h-8 w-8 items-center justify-center rounded-full border text-sm transition-transform hover:-translate-y-px active:translate-y-0" style={{ borderColor: '#e3c4c0', color: 'var(--color-error)' }}>✕</button>
                       )}
                     </div>
+                    {row.productId ? (
+                      row.details && <p className="mt-1.5 text-sm" style={MUTED}>{detailsText(row.details)} <span className="text-[11.5px]">(from the listing)</span></p>
+                    ) : (
+                      <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-[8rem_7rem_7rem]">
+                        <label className="block"><span className="form-label">Metal</span>
+                          <input className="form-field" value={row.details?.metal ?? ''} maxLength={40} disabled={row.removed} onChange={(e) => setDetails(row, { metal: e.target.value || null })} /></label>
+                        <label className="block"><span className="form-label">Karat</span>
+                          <input className="form-field" value={row.details?.purity ?? ''} maxLength={30} placeholder="14K" disabled={row.removed} onChange={(e) => setDetails(row, { purity: e.target.value || null })} /></label>
+                        <label className="block"><span className="form-label">Weight g</span>
+                          <input className="form-field" type="number" min="0" step="any" value={row.details?.gramWeight ?? ''} disabled={row.removed} onChange={(e) => setDetails(row, { gramWeight: Number(e.target.value) || null })} /></label>
+                      </div>
+                    )}
                     <p className="mt-1 text-[11.5px]" style={MUTED}>
                       {row.removed && 'Will be removed. '}
                       {renamed && <>was <s style={{ color: 'var(--color-error)' }}>{was?.title}</s>{row.inventoryNumber || (was && was.price !== row.price) ? ' · ' : ''}</>}

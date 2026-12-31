@@ -18,8 +18,11 @@ import SaleItemsEditor, {
   saleItemsProblem,
   saleItemsTaxFree,
   saleItemsTradeNoTax,
+  tradeTaxSwitchFrom,
+  withTradeTaxSwitch,
   type InStoreProduct,
   type SaleItemDraft,
+  type TradeTaxSwitch,
 } from './SaleItemsEditor';
 import SaleNoteField from './SaleNoteField';
 import SalePaymentsEditor, {
@@ -93,7 +96,10 @@ type SaleState = {
   round: number;
   prices: (number | null)[];
   subtotal: number | null;
-  /** The sale's totals for this much gold: the gold sets how much of a "Trade-in — no sales tax" item is untaxed. */
+  /** "Tax only the difference" (owner, 2026-12-31): one switch for the whole sale. */
+  taxSwitch: TradeTaxSwitch;
+  setTaxSwitch: (next: TradeTaxSwitch) => void;
+  /** The sale's totals for this much gold: the gold sets how much is untaxed when the switch is on. */
   totalsFor: (tradeValue: number) => SaleTotals | null;
   /** A reopened trade (2026-12-11), or null for a new one. */
   edit: SaleEditSource | null;
@@ -113,17 +119,22 @@ function listedItem(): SaleItemDraft {
 
 /** The right-hand column: what they are buying, the difference, and the one save. */
 function TradeSaleSide({ context }: { context: TradeSideContext }) {
-  const { adminBasePath, products, spotData, tradeInPrices, items, setItems, payments, setPayments, note, setNote, discount, setDiscount, round, prices, subtotal, totalsFor, edit } = useSaleState();
+  const { adminBasePath, products, spotData, tradeInPrices, items, setItems, payments, setPayments, note, setNote, discount, setDiscount, taxSwitch, setTaxSwitch, round, prices, subtotal, totalsFor, edit } = useSaleState();
   const totals = totalsFor(context.tradeValue);
-  // "Trade-in — no sales tax" (2026-12-20): bullion and trade-in parts named apart.
+  // Bullion and trade-in parts named apart.
   const bullionFree = totals ? Math.min(saleItemsTaxFree(items), totals.taxFree) : 0;
   const tradeFree = totals ? round2(totals.taxFree - bullionFree) : 0;
-  const tradeRest = totals ? Math.min(round2(saleItemsTradeNoTax(items) - tradeFree), totals.taxable) : 0;
-  const tradeNoTaxNote = tradeRest <= 0
-    ? null
-    : context.tradeValue > 0
-      ? `The gold covers ${formatCurrency(tradeFree)}. Tax on the other ${formatCurrency(tradeRest)}.`
-      : 'No gold on the receipt yet, so this is still taxed.';
+  const taxSwitchHint = taxSwitch === 'mixed'
+    ? 'On for some items only, as saved. Click to turn it on for every item.'
+    : !taxSwitch
+      ? 'Off: tax is on the full price. Turn on to take the gold off first.'
+      : !totals
+        ? 'On: the gold comes off the price before tax.'
+        : totals.taxable <= 0
+          ? tradeFree > 0 ? 'The gold covers it all, so there is no tax.' : 'Nothing on this sale is taxed.'
+          : tradeFree > 0
+            ? `Tax is on ${formatCurrency(totals.taxable)}: ${formatCurrency(round2(totals.taxable + tradeFree))} less ${formatCurrency(tradeFree)} in gold.`
+            : 'No gold on the receipt yet, so the full price is still taxed.';
   const balance = totals && context.tradeValue > 0 ? tradeInBalance(context.tradeValue, totals.total) : null;
   const parts = balance && balance.customerPays > 0 ? salePaymentParts(payments, balance.customerPays) : null;
   const firstName = context.seller.name.trim().split(/\s+/)[0] || 'the seller';
@@ -169,7 +180,6 @@ function TradeSaleSide({ context }: { context: TradeSideContext }) {
           priceLabel="Price sold (before tax)"
           listedNote={edit ? 'a piece removed here goes back on sale; one added is marked sold' : 'marketplace listings end on save'}
           tradeInPrices={tradeInPrices}
-          tradeNoTaxNote={tradeNoTaxNote}
         />
       </section>
 
@@ -179,7 +189,7 @@ function TradeSaleSide({ context }: { context: TradeSideContext }) {
           <div key={item.key} className="flex justify-between gap-3 text-sm">
             <span className="min-w-0 truncate">
               {index + 1} · {saleItemLabel(item)}
-              {(item.bullion || (item.tradeNoTax && !tradeNoTaxNote)) && <span className="ml-1.5 text-[0.6rem] font-bold uppercase tracking-[0.12em]" style={{ color: '#16653c' }}>no tax</span>}
+              {item.bullion && <span className="ml-1.5 text-[0.6rem] font-bold uppercase tracking-[0.12em]" style={{ color: '#16653c' }}>no tax</span>}
             </span>
             <span>{prices[index] != null ? formatCurrency(prices[index] as number) : '—'}</span>
           </div>
@@ -189,6 +199,25 @@ function TradeSaleSide({ context }: { context: TradeSideContext }) {
           <span>{subtotal != null ? formatCurrency(subtotal) : '—'}</span>
         </div>
         <SaleDiscountRow draft={discount} onChange={setDiscount} subtotal={subtotal} totals={totals} disabled={working} />
+        <button
+          type="button"
+          role="switch"
+          aria-checked={taxSwitch === true}
+          aria-labelledby="trade-tax-switch"
+          aria-describedby="trade-tax-switch-hint"
+          disabled={working}
+          onClick={() => setTaxSwitch(taxSwitch !== true)}
+          className="flex cursor-pointer items-start gap-3 rounded-xl border-[1.5px] px-3 py-2.5 text-left transition-shadow hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-[0.99] disabled:cursor-default disabled:opacity-60"
+          style={taxSwitch ? { borderColor: '#16653c', background: '#eef7f1' } : { ...cardStyle, background: '#fff' }}
+        >
+          <span aria-hidden="true" className="relative mt-0.5 h-6 w-[42px] flex-shrink-0 rounded-full transition-colors duration-150" style={{ background: taxSwitch === true ? '#16653c' : '#8d8674' }}>
+            <span className="absolute top-[3px] h-[18px] w-[18px] rounded-full bg-white transition-[left] duration-150" style={{ left: taxSwitch === true ? 21 : taxSwitch === 'mixed' ? 12 : 3 }} />
+          </span>
+          <span className="grid gap-0.5">
+            <span id="trade-tax-switch" className="text-sm font-bold" style={{ color: 'var(--color-on-surface)' }}>Tax only the difference</span>
+            <span id="trade-tax-switch-hint" className="text-xs" style={hintStyle}>{taxSwitchHint}</span>
+          </span>
+        </button>
         <div className="flex justify-between gap-3 text-sm">
           {totals && (totals.taxFree > 0 || totals.discount > 0) ? (
             <span>
@@ -197,7 +226,7 @@ function TradeSaleSide({ context }: { context: TradeSideContext }) {
               {tradeFree > 0 && <span className="text-xs" style={hintStyle}> (trade-in {formatCurrency(tradeFree)} · <strong style={{ color: '#16653c' }}>no tax</strong>)</span>}
             </span>
           ) : (
-            <span>FL sales tax · 6% <span className="text-xs" style={hintStyle}>(full price, as on every pickup)</span></span>
+            <span>FL sales tax · 6% <span className="text-xs" style={hintStyle}>(full price)</span></span>
           )}
           <span>{totals ? formatCurrency(totals.tax) : '—'}</span>
         </div>
@@ -395,7 +424,10 @@ export default function TradeInSaleForm({
   edit?: SaleEditSource | null;
 }) {
   const before = edit?.state ?? null;
-  const [items, setItems] = useState<SaleItemDraft[]>(() => (before ? saleItemsFromEdit(before.items, products) : [listedItem()]));
+  const [cards, setItems] = useState<SaleItemDraft[]>(() => (before ? saleItemsFromEdit(before.items, products) : [listedItem()]));
+  // "Tax only the difference" (owner, 2026-12-31): off on every new sale; a reopened one as saved.
+  const [taxSwitch, setTaxSwitch] = useState<TradeTaxSwitch>(() => tradeTaxSwitchFrom(cards));
+  const items = withTradeTaxSwitch(cards, taxSwitch);
   const [payments, setPayments] = useState(() => (before ? salePaymentsFromEdit(before.payments, before.wire, 'zettle') : newSalePayments('zettle')));
   const [note, setNote] = useState(edit?.note ?? '');
   // "Discount" (owner, mockup 1 approved 2026-12-11): dollars or a percent off the items, before tax.
@@ -407,7 +439,7 @@ export default function TradeInSaleForm({
   const subtotal = prices.every((value) => value != null) ? round2(prices.reduce<number>((sum, value) => sum + (value ?? 0), 0)) : null;
   // "Bullion — no sales tax" items (2026-11-24) are left out of the 6%.
   const discountAmount = saleDiscountAmount(discount, subtotal);
-  // "Trade-in — no sales tax" items (2026-12-20) too, up to what the gold is worth.
+  // With "Tax only the difference" on, the rest too, up to what the gold is worth.
   const totalsFor = (tradeValue: number) => (subtotal != null && discountAmount != null
     ? tradeInSaleTotals(subtotal, round2(saleItemsTaxFree(items) + tradeNoTaxAmount(saleItemsTradeNoTax(items), tradeValue)), discountAmount)
     : null);
@@ -417,6 +449,7 @@ export default function TradeInSaleForm({
     setPayments(newSalePayments('zettle'));
     setNote('');
     setDiscount(newSaleDiscount());
+    setTaxSwitch(false);
     setRound((value) => value + 1);
   }
 
@@ -457,7 +490,7 @@ export default function TradeInSaleForm({
   };
 
   const state: SaleState = {
-    adminBasePath, products, spotData, tradeInPrices, items, setItems, payments, setPayments, note, setNote, discount, setDiscount, round, prices, subtotal, totalsFor, edit,
+    adminBasePath, products, spotData, tradeInPrices, items, setItems, payments, setPayments, note, setNote, discount, setDiscount, taxSwitch, setTaxSwitch, round, prices, subtotal, totalsFor, edit,
   };
   return (
     <SaleStateContext.Provider value={state}>

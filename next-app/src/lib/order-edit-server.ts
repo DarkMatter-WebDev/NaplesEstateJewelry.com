@@ -301,13 +301,13 @@ export async function applyOrderEdit(
       if (was.quantity !== item.quantity) update.quantity = item.quantity;
       if (was.discount !== item.discount) update.discount = item.discount;
       if (was.bullion !== item.bullion) update.tax_free_bullion = item.bullion;
-      // An unlisted piece's description, when the reopened form sent it (a listed piece keeps the listing's).
-      if (item.details !== undefined && !was.productId) {
+      // When the form sent them. A listed piece keeps the listing's description; its photo can be this sale's own.
+      if (item.details !== undefined) {
         const d = item.details;
         const w = was.details ?? null;
-        if ((d?.metal ?? null) !== (w?.metal ?? null)) update.metal_snapshot = d?.metal ?? null;
-        if ((d?.purity ?? null) !== (w?.purity ?? null)) update.purity_snapshot = d?.purity ?? null;
-        if ((d?.gramWeight ?? null) !== (w?.gramWeight ?? null)) update.gram_weight_snapshot = d?.gramWeight ?? null;
+        if (!was.productId && (d?.metal ?? null) !== (w?.metal ?? null)) update.metal_snapshot = d?.metal ?? null;
+        if (!was.productId && (d?.purity ?? null) !== (w?.purity ?? null)) update.purity_snapshot = d?.purity ?? null;
+        if (!was.productId && (d?.gramWeight ?? null) !== (w?.gramWeight ?? null)) update.gram_weight_snapshot = d?.gramWeight ?? null;
         if ((d?.photoUrl ?? null) !== (w?.photoUrl ?? null)) update.image_snapshot = d?.photoUrl ?? null;
       }
       if (Object.keys(update).length === 0) continue;
@@ -347,7 +347,7 @@ export async function applyOrderEdit(
         metal_snapshot: getProductMetal(p),
         purity_snapshot: p.purity ? String(p.purity) : null,
         gram_weight_snapshot: getProductWeight(p),
-        image_snapshot: getProductImages(p)[0] ?? null,
+        image_snapshot: item.details?.photoUrl ?? getProductImages(p)[0] ?? null,
       };
       addedProductIds.push(p.id);
     }

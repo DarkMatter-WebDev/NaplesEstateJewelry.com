@@ -1,6 +1,6 @@
 # Admin → Reports
 
-Started 2026-12-31 from the owner's mockup 1. Tabs: Taxes due, Year-end, Sales, Buying, Refinery and dealers, Stock and profit. SQL: `supabase/reports-2026-12.sql` (run) and `supabase/reports-year-end-2026-12.sql`.
+Started 2026-12-31 from the owner's mockup 1. Tabs: Taxes due, Year-end, Sales, Buying, Refinery and dealers, Stock and profit. SQL: `supabase/reports-2026-12.sql` and `supabase/reports-year-end-2026-12.sql` (run), `supabase/report-notices-2026-12.sql`.
 
 ## Taxes due
 
@@ -26,6 +26,15 @@ Started 2026-12-31 from the owner's mockup 1. Tabs: Taxes due, Year-end, Sales, 
 ## How often Florida wants a return
 
 Quarterly, form DR-15, first return October to December 2026 (from the owner's Taxes Log in Google Drive, checked there with the state 2026-11-18). It is `FILING_SCHEDULE` in `lib/sales-tax-report.ts`. If Florida writes to change it, add a line, such as `{ from: '2027-04', months: 1 }` for monthly.
+
+## Notifications
+
+Built 2026-12-31 (11), on Taxes due, in place of "Needs a look before you file". SQL: `supabase/report-notices-2026-12.sql`; before it is run the messages show without buttons.
+
+- Checks: `taxChecks` in `lib/sales-tax-report.ts`. `lib/report-notices.ts` makes one row per order.
+- Clear saves a key in `report_notices_cleared`; Put back deletes it. Key = check + order id + the order's amounts, so it stays cleared for any dates and returns when an amount changes. ⛔ Renaming a check's id brings all its cleared ones back.
+- Reminders about a period use the period in the key.
+- Mark Paid on the order page fills `paid_at` when it is empty, so orders marked by hand are no longer flagged. Older ones stay flagged until cleared.
 
 ## Mark as filed
 

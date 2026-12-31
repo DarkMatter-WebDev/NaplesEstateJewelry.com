@@ -7,14 +7,19 @@
 ## 📊 Reports (started 2026-12-31, `features/reports.md`)
 
 - ✅ `supabase/reports-2026-12.sql` run 12-31.
-- 🔴 12-31 (7): past date on a buy receipt (`features/buy-receipts.md`). ◻ **Owner: run `supabase/buy-receipts-past-date-2026-12.sql` and push**, then type in one old receipt; check its date in the Log and on the printed copy. 📅 2027-01-20: do the old receipts sit in the right months in Reports → Buying?
-- 🔴 12-31 (6): Paid by, check number and split payments in Refinery and dealers. ◻ **Owner: run `supabase/outside-sales-payments-2026-12.sql`, then push**, then Edit one sale and choose how it was paid. 📅 2027-01-20: does every sale since then show how it was paid?
+- 🔴 12-31 (12): order specs and details, Trade-in reopen fixed. ◻ **Owner: push** (no SQL). 📅 2027-01-07: first ✎ Edit order saved on a Trade-in sale: both records right? ✅ (13) Listed-piece photo gap fixed; 📅 2027-01-07: first real photo added that way shows on the order and receipt?
+- 🔴 12-31 (11): notifications you can clear. ✅ SQL run 12-31. ◻ **Owner: push.** ◻ Then clear the one on NEJ-20261020-DDPR9. 📅 2027-01-07: is it still cleared? 📅 2027-01-20: does the first order marked paid by hand since then have a paid date (no new "No paid date is saved")?
+- 🔴 12-31 (10): tracking email sent when a label is bought. ◻ **Owner: send the missing one on NEJ-20261229-BPSYL** (Edit Shipping Details → confirm → Send Update Email). ◻ **Owner: push** (no SQL). 📅 2027-01-07: first label after the push: green "Tracking email sent" line, and the email in Email History.
+- 🔴 12-31 (9): "NEJ" on the label's return address. ◻ **Owner: push** (no SQL). ◻ After it: get USPS and UPS rates on a paid order (nothing bought) to see both carriers take the name. 📅 2027-01-07: look at the first printed label.
+- 🔴 12-31 (8): "Tax only the difference" switch on the Trade-in sale. ◻ **Owner: push** (no SQL). ◻ Owner: ask the accountant before using it (block 2026-12-20 (3)). 📅 2027-01-14: first trade with the switch on: tax line on both papers, order page, one ✎ Edit order.
+- ✅ LIVE 12-31 (7): past date on a buy receipt (`features/buy-receipts.md`). ◻ Owner: type in one old receipt; check its date in the Log and on the printed copy. 📅 2027-01-20: do the old receipts sit in the right months in Reports → Buying?
+- ✅ LIVE 12-31 (6): Paid by, check number and split payments in Refinery and dealers. ◻ Owner: Edit one sale and choose how it was paid (50 have none). 📅 2027-01-20: does every sale since then show how it was paid?
 - ✅ 12-31 (5): company dropdown, LIVE, checked by the owner; real sales added.
 - ✅ `supabase/reports-year-end-2026-12.sql` run 12-31, stock list saved. Pushed and checked live 12-31. ◻ Not tried yet: a refinery sheet, a piece cost, year-end numbers, Mark as filed.
 - ◻ Owner, Reports → Stock and profit: type what each piece cost (74 have none). Then Year-end → Type the rest here: stock on Jan 1 and Dec 31.
 - ◻ Owner, Reports → Refinery and dealers: add this year's melts and dealer sales, October to December first.
 - ◻ After the push, first real saves, never tried live: one cost, the year-end numbers, one refinery sale with its sheet (then open the sheet), Mark as filed.
-- ◻ **By 2027-01-19, 5 PM: pay and file October to December 2026** (late after 01-20). First look at the page's "Needs a look" box and add sales made outside the site. Then try "Mark as filed" for real: never tried live.
+- ◻ **By 2027-01-19, 5 PM: pay and file October to December 2026** (late after 01-20). First look at the page's Notifications and add sales made outside the site. Then try "Mark as filed" for real: never tried live.
 - ◻ Owner: fill the yellow "What I paid" column in the year-end stock list (kept outside this folder: `Documents/NEJ Year-End 2026`). It lists website pieces only; add the rest.
 - ✅ Year-end, Sales, Buying, Stock and profit built 12-31 (2).
 - ◻ Owner: a resale certificate from each refinery and dealer (theirs, not ours), good on the sale date; ask for the 2027 ones in January.

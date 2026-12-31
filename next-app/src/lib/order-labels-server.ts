@@ -1,7 +1,7 @@
 import 'server-only';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { ADDRESS, BUSINESS_NAME } from '@/lib/business-location';
+import { ADDRESS } from '@/lib/business-location';
 import {
   buyShipment,
   createShipment,
@@ -52,7 +52,11 @@ import type { OrderTrackingRow } from '@/lib/shipment-tracking';
 
 const TABLE = 'order_labels';
 const SHOP_PHONE = '2394048505';
-const SHOP_EMAIL = 'info@naplesestatejewelry.com';
+/**
+ * The sender printed on the label (owner, 2026-12-31). ⛔ Never the business
+ * name, or any word that says there is jewelry inside.
+ */
+const LABEL_SENDER = 'NEJ';
 
 const ORDER_COLUMNS = 'id, order_number, customer_name, customer_email, customer_phone, payment_status, fulfillment_status, shipping_method, shipping_carrier, tracking_number, shipping_address, subtotal, discount, deleted_at';
 
@@ -117,10 +121,10 @@ function toAddress(order: LabelOrderRow): EasyPostAddress {
   };
 }
 
-function fromAddress(): EasyPostAddress {
+/** The return address on the label. Company only: carriers take a short company, and a name as well would print twice. */
+export function labelFromAddress(): EasyPostAddress {
   return {
-    name: BUSINESS_NAME,
-    company: BUSINESS_NAME,
+    company: LABEL_SENDER,
     street1: ADDRESS.street,
     street2: ADDRESS.suite,
     city: ADDRESS.locality,
@@ -128,7 +132,6 @@ function fromAddress(): EasyPostAddress {
     zip: ADDRESS.postalCode,
     country: ADDRESS.country,
     phone: SHOP_PHONE,
-    email: SHOP_EMAIL,
   };
 }
 
@@ -210,7 +213,7 @@ export async function quoteOrderLabel(service: SupabaseClient, orderId: string, 
   try {
     shipment = await createShipment({
       to_address: toAddress(order),
-      from_address: fromAddress(),
+      from_address: labelFromAddress(),
       parcel: {
         predefined_package: packageOption.predefinedPackage,
         weight: input.weightOz,
@@ -276,8 +279,8 @@ function insuranceFeeFrom(shipment: EasyPostShipment): number {
 /**
  * Buy the label the owner chose. Marks the order Shipped with the carrier and
  * tracking number, registers the package for the delivery emails (best-effort)
- * and returns the new row. The shipped email itself is the owner's click on
- * the order page, the same dialog Mark Shipped opens.
+ * and returns the new row. The label route then emails the customer the
+ * number (`sendLabelTrackingEmail`), unless the owner unticked it.
  */
 export async function buyOrderLabel(service: SupabaseClient, orderId: string, input: BuyLabelInput, boughtBy: string | null): Promise<LabelOutcome<BuyLabelResult>> {
   if (!easyPostApiKey()) return fail('EasyPost is not connected (EASYPOST_API_KEY is not set).', 503);

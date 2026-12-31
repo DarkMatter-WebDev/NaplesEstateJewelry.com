@@ -425,6 +425,8 @@ function EditSheet({
               <td className="brs-num">{index + 1}</td>
               <td className="brs-desc">
                 <input className="sheet-input" value={item.description} placeholder="Description" aria-label={`Row ${index + 1} description`} onChange={(e) => setItem(index, { description: e.target.value })} />
+                {/* The form has no quantity box; an older receipt's count prints, so it shows here too (2026-12-31). */}
+                {Number(item.qty) > 1 && <span className="text-xs">Quantity {item.qty}</span>}
               </td>
               <td className="brs-type">
                 <select className="sheet-input" value={item.type} aria-label={`Row ${index + 1} type`} onChange={(e) => setItem(index, { type: e.target.value })}>

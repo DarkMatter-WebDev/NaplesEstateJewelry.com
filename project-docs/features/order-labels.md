@@ -30,8 +30,8 @@ Admin → Orders → a **paid shipping order** → Fulfillment → **USPS label*
 5. **Buy label · $x** → the label is bought, the order is marked **Shipped**
    with Carrier "USPS Priority Mail Express" (etc.) and the tracking number,
    the package is registered for the delivery emails, the label PDF opens in a
-   new tab, and the **same shipped-email dialog Mark Shipped opens** appears
-   (the owner still clicks Send — one email path, unchanged).
+   new tab, and the **customer gets the Shipped email**
+   with the tracking number (untick the box beside Buy label to skip it).
 6. After: a **Bought** badge with the time and charge, *Open label (PDF)*,
    *Copy tracking number*, the label's details, and **Void this label** (asks
    USPS for the refund through EasyPost, clears the number, un-ships the order).
@@ -81,13 +81,18 @@ Void           ─► DELETE /api/admin/orders/[id]/label     ─► voidOrderLa
   service, tracking number, label URL, postage, insurance, signature, package,
   weight/size, ship date, the verified to-address, who bought it, refund
   status. Service-role writes; admins read via RLS.
+- **Return address (2026-12-31):** the sender is "NEJ" (`LABEL_SENDER`), sent as the
+  company only. ⛔ Never the business name or any word that hints at jewelry.
 - **Safety:** the buy re-reads the shipment from EasyPost and refuses unless
   its `reference` is this order's id, the shipment is unbought and the rate id
   is one of its rates; a second label for an order that already has a live one
   is refused (void first). If the buy succeeds but the row or the order update
   fails, the error names the tracking number and says *do not buy again*.
-- **Shipped email:** unchanged — `labelBought` in `OrderDetailPanel.tsx` opens
-  the existing "Update customer via email" dialog for status `shipped`.
+- **Shipped email (2026-12-31):** the label route sends it right after the buy
+  (`sendLabelTrackingEmail`, `lib/order-update-email-server.ts`) unless the box
+  "Email the tracking number to the customer" is unticked. The Bought label says
+  sent, not sent, or failed, with a button that opens the "Update customer via
+  email" window.
 - **Test key:** with an `EZTK…` key the block shows "EasyPost test key · labels
   are not real" and the rows are stored with `mode = 'test'`.
 

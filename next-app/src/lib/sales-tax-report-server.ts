@@ -1,6 +1,7 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { easternDayKey } from '@/lib/buy-receipts';
+import type { ClearedNotice } from '@/lib/report-notices';
 import { round2 } from '@/lib/checkout-pricing';
 import { SPLIT_PAYMENTS_COLUMN, TRADE_IN_COLUMN, readSalePaymentParts, readSaleTradeIn } from '@/lib/in-store-sale';
 import { returnedByDisputes, type PayPalDispute } from '@/lib/paypal-disputes';
@@ -154,4 +155,14 @@ export async function loadFiledReturns(supabase: SupabaseClient): Promise<FiledR
     throw new Error(`Filed returns could not be read: ${error.message}`);
   }
   return data as FiledReturn[];
+}
+
+/** Null = the SQL has not been run yet. */
+export async function loadClearedNotices(supabase: SupabaseClient): Promise<ClearedNotice[] | null> {
+  const { data, error } = await supabase.from('report_notices_cleared').select('key, cleared_at');
+  if (error) {
+    if (isMissingTable(error)) return null;
+    throw new Error(`Cleared notifications could not be read: ${error.message}`);
+  }
+  return data as ClearedNotice[];
 }

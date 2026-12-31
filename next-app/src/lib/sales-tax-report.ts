@@ -193,11 +193,13 @@ export function salesTaxReport(
   };
 }
 
-// ---- Needs a look ----------------------------------------------------------
+// ---- Notifications (each order is cleared on its own, lib/report-notices.ts) -
 export interface TaxCheck {
+  id: string;
   title: string;
   detail: string;
-  orders: { id: string; number: string; note?: string }[];
+  /** `facts`: the amounts behind it. When they change, a cleared one shows again. */
+  orders: { id: string; number: string; facts: string; note?: string }[];
 }
 
 /** Collier ZIP codes: 341xx but Bonita Springs (34133 to 34136), which is Lee County. */
@@ -209,31 +211,31 @@ export function taxChecks(sales: readonly TaxSale[], period: Pick<ReportPeriod, 
   const undated = (sale: TaxSale) => round2(sale.refunded - sale.refunds.reduce((sum, refund) => sum + refund.amount, 0));
   const money = (amount: number) => amount.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
   const list = (rows: readonly TaxSale[], note?: (sale: TaxSale) => string) =>
-    rows.map((sale) => ({ id: sale.id, number: sale.number, ...(note ? { note: note(sale) } : {}) }));
+    rows.map((sale) => ({ id: sale.id, number: sale.number, facts: [sale.gross, sale.tax, sale.total, sale.refunded, note?.(sale)].filter((part) => part != null).join('|'), ...(note ? { note: note(sale) } : {}) }));
   const checks: TaxCheck[] = [];
-  const add = (rows: readonly TaxSale[], title: string, detail: string, note?: (sale: TaxSale) => string) => {
-    if (rows.length > 0) checks.push({ title, detail, orders: list(rows, note) });
+  const add = (rows: readonly TaxSale[], id: string, title: string, detail: string, note?: (sale: TaxSale) => string) => {
+    if (rows.length > 0) checks.push({ id, title, detail, orders: list(rows, note) });
   };
 
   add(counted.filter((sale) => (splitSale(sale).exempt.unknown ?? 0) > 0),
-    'No tax was charged and no reason is saved', 'Counted as exempt for now. Open the order and check it.', (sale) => money(splitSale(sale).exempt.unknown ?? 0));
+    'no-reason', 'No tax was charged and no reason is saved', 'Counted as exempt for now. Open the order and check it.', (sale) => money(splitSale(sale).exempt.unknown ?? 0));
   add(counted.filter((sale) => splitSale(sale).mismatch),
-    'The tax is not exactly 6%', 'The total above uses the tax that was really charged.', (sale) => `${money(sale.tax)} charged on ${money(splitSale(sale).taxable)}`);
+    'not-6', 'The tax is not exactly 6%', 'The total above uses the tax that was really charged.', (sale) => `${money(sale.tax)} charged on ${money(splitSale(sale).taxable)}`);
   add(counted.filter((sale) => sale.shipped && isFloridaState(sale.state) && sale.tax > 0 && !isCollierZip(sale.zip)),
-    'County tax was not charged', 'Shipped inside Florida, where the county may add its own tax. Checkout charges 6% only. Not in the total above.',
+    'county', 'County tax was not charged', 'Shipped inside Florida, where the county may add its own tax. Checkout charges 6% only. Not in the total above.',
     (sale) => `${[sale.city, sale.zip].filter(Boolean).join(' ')}, ${money(splitSale(sale).taxable)}`);
   add(counted.filter((sale) => sale.certificate && sale.tax <= 0 && !sale.certificateCopy),
-    'Tax-exempt sale with no certificate copy', 'Florida can ask to see it. Add a photo or file the paper copy.');
+    'certificate', 'Tax-exempt sale with no certificate copy', 'Florida can ask to see it. Add a photo or file the paper copy.');
   // Every undated refund, whichever month the sale was in: nobody knows which return it belongs to.
   add(sales.filter((sale) => !sale.deleted && sale.tax > 0 && undated(sale) > 0.004),
-    'Refund with no date', 'Its tax is not taken off above, because the day is not known.', (sale) => `${money(undated(sale))} given back`);
+    'refund-date', 'Refund with no date', 'Its tax is not taken off above, because the day is not known.', (sale) => `${money(undated(sale))} given back`);
   add(counted.filter((sale) => sale.disputeLost && sale.tax > 0),
-    'PayPal gave the money back after a dispute', 'Its tax is still in the total above. Ask your accountant before taking it off.', (sale) => `${money(sale.tax)} tax`);
+    'dispute', 'PayPal gave the money back after a dispute', 'Its tax is still in the total above. Ask your accountant before taking it off.', (sale) => `${money(sale.tax)} tax`);
   add(counted.filter((sale) => sale.cancelled && sale.refunded < 0.005),
-    'Cancelled, but still marked paid', 'Counted as a sale above. If the money went back, mark it refunded.');
+    'cancelled', 'Cancelled, but still marked paid', 'Counted as a sale above. If the money went back, mark it refunded.');
   add(counted.filter((sale) => !sale.dayKnown),
-    'No paid date is saved', 'Counted on the day the order was made.', (sale) => money(sale.gross));
+    'paid-date', 'No paid date is saved', 'Counted on the day the order was made.', (sale) => money(sale.gross));
   add(inside.filter((sale) => sale.deleted && sale.total - sale.refunded > 0.004),
-    'Paid sale in the Recycle Bin', 'Not counted above. Restore it if it was a real sale.', (sale) => `${money(sale.gross)}, ${money(sale.tax)} tax`);
+    'recycle-bin', 'Paid sale in the Recycle Bin', 'Not counted above. Restore it if it was a real sale.', (sale) => `${money(sale.gross)}, ${money(sale.tax)} tax`);
   return checks;
 }

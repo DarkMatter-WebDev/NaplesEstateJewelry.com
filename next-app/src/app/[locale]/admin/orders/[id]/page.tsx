@@ -25,6 +25,7 @@ import type { Order, OrderItem } from '@/types/sales';
 import { loadIdFileForContact } from '@/lib/customer-lookup-server';
 import { loadOrderChanges } from '@/lib/order-edit-server';
 import { loadSaleFormKind } from '@/lib/sale-edit-server';
+import { loadOrderPageFacts } from '@/lib/order-page-facts-server';
 import { loadThankYouNote } from '@/lib/thank-you-note-server';
 import type { Product } from '@/types/product';
 import { calcSpotMeltValue } from '@/lib/pricing';
@@ -302,6 +303,7 @@ export default async function AdminOrderDetailPage({ params }: Props) {
         idFile={idFile}
         paymentChecks={paymentChecks}
         disputes={disputes}
+        facts={await loadOrderPageFacts(supabase, createServiceClient(), id, contact.trade_in).catch(() => null)}
         initialOrder={order as unknown as Order & { order_items: OrderItem[] }}
         itemMeltValues={itemMeltValues}
         initialInvoices={(invoices ?? []) as Invoice[]}

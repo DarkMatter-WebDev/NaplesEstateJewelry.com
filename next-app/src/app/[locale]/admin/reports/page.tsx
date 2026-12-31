@@ -16,7 +16,7 @@ import { loadLabelCosts, loadMarketSales, loadOutsideSales, loadPurchases, loadS
 import { easternDayKey } from '@/lib/buy-receipts';
 import { parseReportPeriod, type ReportPeriod } from '@/lib/report-periods';
 import { filingDates, filingPeriods } from '@/lib/sales-tax-report';
-import { loadFiledReturns, loadTaxSales, type FiledReturn } from '@/lib/sales-tax-report-server';
+import { loadClearedNotices, loadFiledReturns, loadTaxSales, type FiledReturn } from '@/lib/sales-tax-report-server';
 import { createClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = { title: 'Admin - Reports' };
@@ -59,7 +59,7 @@ export default async function AdminReportsPage({ params, searchParams }: Props) 
 
   const tab = TABS.find((entry) => entry.key === query.tab) ?? TABS[0];
   const only = <T,>(tabs: readonly string[], load: () => Promise<T>) => (tabs.includes(tab.key) ? load() : Promise.resolve(null));
-  const [{ count: unreadMessagesCount }, sales, market, filed, purchases, outside, stock, saved] = await Promise.all([
+  const [{ count: unreadMessagesCount }, sales, market, filed, purchases, outside, stock, saved, cleared] = await Promise.all([
     supabase.from('admin_notifications').select('id', { count: 'exact', head: true }).eq('is_read', false),
     loadTaxSales(supabase),
     loadMarketSales(),
@@ -68,6 +68,7 @@ export default async function AdminReportsPage({ params, searchParams }: Props) 
     only(['taxes', 'year-end', 'outside'], () => loadOutsideSales(supabase)),
     only(['year-end', 'stock'], loadStock),
     only(['year-end', 'stock'], () => loadYearEndSaved(supabase)),
+    only(['taxes'], () => loadClearedNotices(supabase)),
   ]);
 
   const today = easternDayKey(new Date());
@@ -114,7 +115,7 @@ export default async function AdminReportsPage({ params, searchParams }: Props) 
           </nav>
           <ReportPeriodPicker key={`${tab.key}${period.key}`} tab={tab.key} period={period.key} today={today} firstYear={firstYear} yearsOnly={tab.key === 'year-end'} />
 
-          {tab.key === 'taxes' && <TaxesDue sales={sales} outside={outside} market={market} filed={filed} period={period} today={today} adminBasePath={adminBasePath} />}
+          {tab.key === 'taxes' && <TaxesDue sales={sales} outside={outside} market={market} filed={filed} cleared={cleared} period={period} today={today} adminBasePath={adminBasePath} />}
           {tab.key === 'sales' && <Sales sales={sales} market={market} period={period} today={today} />}
           {tab.key === 'buying' && purchases && <Buying purchases={purchases} period={period} today={today} />}
           {tab.key === 'outside' && <OutsideSales sales={outside} period={period} today={today} />}

@@ -3,6 +3,7 @@ import Link from 'next/link';
 import AdminHeader from '@/components/admin/AdminHeader';
 import TradeInSaleForm from '@/components/admin/instant-sale/TradeInSaleForm';
 import { loadInstantSalePage } from '@/components/admin/instant-sale/load-instant-sale-page';
+import { createClient } from '@/lib/supabase/server';
 import { createServiceClient } from '@/lib/supabase/service';
 import { createPublicClient } from '@/lib/supabase/public';
 import { fetchSpecialPriceDefault } from '@/lib/shop-settings';
@@ -69,7 +70,7 @@ export default async function AdminTradeInSalePage({ params, searchParams }: Pro
   const page = await loadInstantSalePage(locale, { products: true });
   const [tradeInPrices, edit] = await Promise.all([
     loadTradeInPrices(page.spotData),
-    editId ? loadSaleForEdit(createServiceClient(), editId) : Promise.resolve(null),
+    editId ? loadSaleForEdit(createServiceClient(), editId, await createClient()) : Promise.resolve(null),
   ]);
   // Not an Instant Sale order → its order page (the small Edit order window); another form's sale → that form.
   if (editId && !edit) redirect(`${page.adminBasePath}/orders/${encodeURIComponent(editId)}`);

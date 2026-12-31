@@ -50,6 +50,9 @@ import ThankYouNoteCard from '@/components/admin/ThankYouNoteCard';
 import type { ThankYouNoteState } from '@/lib/thank-you-note';
 import type { OrderChangeRow } from '@/lib/order-edit-server';
 import type { OrderRowForEdit } from '@/lib/order-edit';
+import { NO_ITEM_SPECS, orderItemSpecs } from '@/lib/order-item-specs';
+import { dayText } from '@/lib/report-periods';
+import type { OrderPageFacts } from '@/lib/order-page-facts';
 import { SALE_FORM_PATH, type SaleFormKind } from '@/lib/sale-edit';
 
 const GOLD = '#735c00';
@@ -148,6 +151,8 @@ interface Props {
   paymentChecks?: PaymentChecks | null;
   /** PayPal disputes on this order, newest first (2026-12-27). */
   disputes?: PayPalDispute[];
+  /** Paid date, discount code, offer, trade-in pieces and invoice (2026-12-31). */
+  facts?: OrderPageFacts | null;
 }
 
 export default function OrderDetailPanel({
@@ -179,6 +184,7 @@ export default function OrderDetailPanel({
   idFile,
   paymentChecks = null,
   disputes = [],
+  facts = null,
 }: Props) {
   const hasId = hasIdFile(idFile);
   const router = useRouter();
@@ -381,9 +387,13 @@ export default function OrderDetailPanel({
   async function markPaid() {
     const ok = await updateOrder({ payment_status: 'paid', order_status: 'completed' }, 'paid');
     if (ok) {
+      // Reports counts a sale on the day it was paid (2026-12-31). Only an empty date is filled:
+      // a refunded order marked paid again must stay in its own tax period.
+      const { error: dateError } = await supabase.from('orders').update({ paid_at: new Date().toISOString() }).eq('id', order.id).is('paid_at', null);
+      if (dateError) console.error('[orders] paid date was not saved', dateError);
       await updateProducts('sold');
       await generateInvoiceRecord({ silent: true });
-      setMessage({ text: 'Order marked paid and products marked sold.', ok: true });
+      setMessage({ text: dateError ? 'Order marked paid and products marked sold, but the paid date was not saved.' : 'Order marked paid and products marked sold.', ok: !dateError });
     }
   }
 
@@ -564,15 +574,24 @@ export default function OrderDetailPanel({
     }
   }
 
-  /** "Buy label" done (OrderLabelPurchase): the order is Shipped with the number; offer the shipped email as Mark Shipped does. */
+  /** "Buy label" done (OrderLabelPurchase): the order is Shipped with the number, and the tracking email went out unless its box was unticked. */
   function labelBought(result: BoughtLabel) {
     setOrder((current) => ({ ...current, ...result.order }));
     setShippingCarrier(result.order.shipping_carrier);
     setTrackingNumber(result.order.tracking_number);
     setDeliveryTracking(result.tracking);
     setPendingFulfillmentStatus(null);
-    setMessage({ text: `Label bought — ${result.order.shipping_carrier}, tracking ${result.order.tracking_number}. The order is marked Shipped.`, ok: true });
+    if (result.email?.sent) recordSentEmail(result.email.email);
+    const emailText = !result.email ? 'The customer was not emailed.' : result.email.sent ? `Tracking email sent to ${result.email.email.recipient}.` : `The tracking email did not go out: ${result.email.error}`;
+    setMessage({
+      text: `Label bought — ${result.order.shipping_carrier}, tracking ${result.order.tracking_number}. The order is marked Shipped. ${emailText}`,
+      ok: result.email?.sent !== false,
+    });
     router.refresh();
+  }
+
+  /** The Shipped email window, to send it by hand (the label block's button). */
+  function openShippedEmail() {
     setEmailUpdateStatus('shipped');
     setEmailUpdateRecipient(order.customer_email ?? '');
     setEmailUpdateMessage(null);
@@ -620,6 +639,7 @@ export default function OrderDetailPanel({
       recipient,
       subject: emailUpdateContent?.subject ?? null,
       status: emailUpdateStatus,
+      created_at: result?.email?.created_at,
     });
     setEmailUpdateMessage({ text: `Update email sent to ${recipient}.`, ok: true });
   }
@@ -757,7 +777,7 @@ export default function OrderDetailPanel({
 
   // Prepend a just-sent email to the on-page history so it shows immediately.
   // (The server also persists it; a reload reflects the stored record.)
-  function recordSentEmail(entry: { id?: string | null; email_type: string; recipient: string; subject: string | null; status: string | null }) {
+  function recordSentEmail(entry: { id?: string | null; email_type: string; recipient: string; subject: string | null; status: string | null; created_at?: string }) {
     setOrderEmails((prev) => [
       {
         // The server's row id (2026-11-21) lets the viewer open it at once; `local-` = reload first.
@@ -767,7 +787,7 @@ export default function OrderDetailPanel({
         subject: entry.subject,
         status: entry.status,
         sent_by_email: adminEmail,
-        created_at: new Date().toISOString(),
+        created_at: entry.created_at ?? new Date().toISOString(),
       },
       ...prev,
     ]);
@@ -1269,6 +1289,10 @@ export default function OrderDetailPanel({
                               {tradeNoTax.partial ? 'Trade-in · part taxed' : 'Trade-in · no tax'}
                             </span>
                           )}
+                          {/* Metal, karat, weight and year as saved on the sale (owner, 2026-12-31). */}
+                          <span className="mt-0.5 block text-pretty font-normal" style={{ color: 'var(--color-on-surface-variant)' }}>
+                            {orderItemSpecs(item) || NO_ITEM_SPECS}
+                          </span>
                           {!order.deleted_at && (
                             <FixItemName
                               order={editableOrder}
@@ -1380,6 +1404,8 @@ export default function OrderDetailPanel({
                   keyMode={easyPostKeyMode}
                   onBought={labelBought}
                   onVoided={labelVoided}
+                  emails={orderEmails}
+                  onSendEmail={openShippedEmail}
                 />
               )}
               {(order.shipping_carrier || order.tracking_number) && (
@@ -1615,10 +1641,32 @@ export default function OrderDetailPanel({
                 <div>
                   Trade-in: {formatCurrency(tradeIn.value)} of gold on{' '}
                   <Link href={`${adminBasePath}/buy-receipts/${tradeIn.buy_receipt_id}`} className="font-bold underline-offset-4 hover:underline" style={{ color: 'var(--color-primary)' }}>{tradeIn.receipt_number} ›</Link>
-                  {tradeIn.description ? <span className="block text-xs">{tradeIn.description}</span> : null}
+                  {facts && facts.tradeItems.length > 0 ? (
+                    <ul className="my-1 grid gap-1 border-l-2 pl-2 text-xs" style={{ borderColor: '#dcc98f' }}>
+                      {facts.tradeItems.map((piece, index) => (
+                        <li key={index}>
+                          <span style={{ color: 'var(--color-on-surface)' }}>{piece.title}</span>, {formatCurrency(piece.amount)}
+                          <span className="block">{piece.specs || NO_ITEM_SPECS}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : tradeIn.description ? <span className="block text-xs">{tradeIn.description}</span> : null}
                 </div>
               )}
               <div>Reference: {order.payment_reference || '-'}</div>
+              {facts && (facts.wireDay || facts.paidAt || (facts.paidAt === null && orderIsPaid)) && (
+                <div>Paid on: {facts.wireDay ? dayText(facts.wireDay) : facts.paidAt ? formatOrderDate(facts.paidAt) : 'no date saved'}</div>
+              )}
+              {facts?.discountCode && <div>Discount code: {facts.discountCode}</div>}
+              {facts?.fromOffer && <div>From an <Link href={`${adminBasePath}/offers`} className="font-bold underline-offset-4 hover:underline" style={{ color: 'var(--color-primary)' }}>accepted offer ›</Link></div>}
+              {facts?.invoice && (
+                <div className="mt-1">
+                  Invoice sent {facts.invoice.sentCount} {facts.invoice.sentCount === 1 ? 'time' : 'times'}{facts.invoice.lastSentAt ? `, last ${formatOrderDate(facts.invoice.lastSentAt)}` : ''}
+                  <span className="block text-xs">Ways to pay: {facts.invoice.ways.join(', ') || 'none ticked'}</span>
+                  <span className="block text-xs">Link good until {formatOrderDate(facts.invoice.expiresAt)}</span>
+                  {facts.invoice.message && <span className="block whitespace-pre-line break-words text-xs">Message: “{facts.invoice.message}”</span>}
+                </div>
+              )}
               {(() => {
                 // Which SERVICE was bought (Priority vs Express vs Registered) —
                 // the DB only stores 'shipping'; the fee is the fingerprint.
