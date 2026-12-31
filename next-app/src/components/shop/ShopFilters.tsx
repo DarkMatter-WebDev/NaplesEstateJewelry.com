@@ -372,17 +372,18 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
   // One button, two places (computer: the bar on top of the panel; phones: beside
   // Filters). Grey, not hidden, when nothing is picked, so nothing jumps. aria-disabled
   // rather than disabled keeps the keyboard's place after clearing.
-  const clearFiltersButton = (
+  const clearFiltersButton = (label: string) => (
     <button
       type="button"
       className="shop-clear-button"
       aria-disabled={!hasFilters}
+      aria-label={isEs ? 'Limpiar filtros' : 'Clear filters'}
       onClick={() => {
         if (hasFilters) clearAll();
       }}
     >
       <AppIcon name="close" aria-hidden="true" />
-      {isEs ? 'Limpiar filtros' : 'Clear filters'}
+      {label}
     </button>
   );
   const isModern = variant === 'modern';
@@ -395,7 +396,22 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
       return true;
     });
   })();
-  const visibleItemTypeOptions = allItemTypeOptions;
+  const pickedItemType = allItemTypeOptions.find((option) => option.value === visibleItemType);
+  const itemTypeSelectOptions = (
+    <>
+      <option value="">{isEs ? 'Todos' : 'All items'}</option>
+      {allItemTypeOptions.map((option) => (
+        <option key={option.value} value={option.value}>{isEs ? option.labelEs : option.label}</option>
+      ))}
+    </>
+  );
+  const metalOptions = (
+    <>
+      {!silverwareOnlyMetal && <option value="">{isEs ? 'Todos los metales' : 'All metals'}</option>}
+      {!silverwareOnlyMetal && <option value="gold">{isEs ? 'Oro' : 'Gold'}</option>}
+      <option value="silver">{isEs ? 'Plata' : 'Silver'}</option>
+    </>
+  );
   const itemGroupOptions = [
     { value: 'jewelry' as const, label: isEs ? 'Joyería y relojes' : 'Jewelry & Watches' },
     { value: 'everything-else' as const, label: isEs ? 'Todo lo demás' : 'Everything Else' },
@@ -517,6 +533,13 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
     appliedRef.current = false;
     scrollToShopCatalog();
   }, [filtersOpen]);
+  const openPriceFilter = () => {
+    setFiltersOpen(true);
+    // Once the panel is drawn, or its slider has no place to go to yet.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      rootRef.current?.querySelector('.shop-price-filter')?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }));
+  };
   const applyAndCloseFilters = useCallback(() => {
     if (priceRange) commitPriceRange(draftPriceMin, draftPriceMax);
     appliedRef.current = true;
@@ -543,44 +566,49 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
   return (
     <div ref={rootRef} className={`shop-filters${isModern ? ' shop-filters-modern' : ''}`} style={{ marginBottom: '1.5rem' }} data-filters-open={filtersOpen ? 'true' : 'false'}>
 
-      {/* Filters toggle — always visible on mobile/tablet, hidden on desktop */}
-      <div className="shop-filter-toggle-row" style={{ display: 'flex', justifyContent: 'center', marginBottom: filtersOpen ? '0.85rem' : '0.5rem' }}>
-        <button
-          type="button"
-          aria-expanded={filtersOpen}
-          aria-controls="shop-filter-panel"
-          onClick={() => setFiltersOpen((open) => !open)}
-          className="outline-button text-xs"
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '0.45rem',
-            minHeight: '2.25rem',
-            paddingInline: '0.95rem',
-          }}
-        >
-          <AppIcon name="filter_list"  aria-hidden="true" style={{ fontSize: '17px' }} />
-          {isEs ? 'Filtros' : 'Filters'}
-          {activeDrawerFilterCount > 0 && (
-            <span
-              style={{
-                minWidth: '1.15rem',
-                height: '1.15rem',
-                borderRadius: '999px',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                background: 'var(--color-primary)',
-                color: 'var(--color-on-primary)',
-                fontSize: '0.65rem',
-                lineHeight: 1,
-              }}
-            >
-              {activeDrawerFilterCount}
-            </span>
+      {/* Phones and tablets: one row of buttons under the search bar (owner, 2026-12-31,
+          shop rows mockup 3). Sort, Metal and Type are the phone's own picker laid over
+          the words, like the toolbar's sort box; Price opens the panel at its slider. */}
+      <div className="shop-filter-toggle-row">
+        <div className="shop-pills">
+          <button
+            type="button"
+            className="shop-pill"
+            aria-expanded={filtersOpen}
+            aria-controls="shop-filter-panel"
+            data-active={filtersOpen || activeDrawerFilterCount > 0 ? '' : undefined}
+            onClick={() => setFiltersOpen((open) => !open)}
+          >
+            {isEs ? 'Filtros' : 'Filters'}
+            {activeDrawerFilterCount > 0 && <span className="shop-pill-count">{activeDrawerFilterCount}</span>}
+          </button>
+          <ShopSortSelect locale={locale} currentSort={currentFilters.sort} appearance="pill" />
+          {priceRange && priceCeiling > priceFloor && (
+            <button type="button" className="shop-pill" data-active={priceFilterActive ? '' : undefined} onClick={openPriceFilter}>
+              {priceFilterActive ? `${formatPrice(selectedPriceMin)} - ${formatPrice(selectedPriceMax)}` : (isEs ? 'Precio' : 'Price')}
+              <AppIcon name="arrow_drop_down" aria-hidden="true" />
+            </button>
           )}
-        </button>
-        {clearFiltersButton}
+          {showMetalFilter && (
+            <label className="shop-pill" data-active={currentFilters.metal ? '' : undefined}>
+              <span aria-hidden="true">
+                {currentFilters.metal === 'gold' ? (isEs ? 'Oro' : 'Gold') : currentFilters.metal === 'silver' ? (isEs ? 'Plata' : 'Silver') : 'Metal'}
+              </span>
+              <AppIcon name="arrow_drop_down" aria-hidden="true" />
+              <select value={currentFilters.metal ?? ''} aria-label="Metal" onChange={(e) => updateMetalFilter(e.target.value)}>
+                {metalOptions}
+              </select>
+            </label>
+          )}
+          <label className="shop-pill" data-active={visibleItemType ? '' : undefined}>
+            <span aria-hidden="true">{pickedItemType ? (isEs ? pickedItemType.labelEs : pickedItemType.label) : (isEs ? 'Tipo' : 'Type')}</span>
+            <AppIcon name="arrow_drop_down" aria-hidden="true" />
+            <select value={visibleItemType} aria-label={isEs ? 'Artículo' : 'Item Type'} onChange={(e) => updateItemTypeFilter(e.target.value)}>
+              {itemTypeSelectOptions}
+            </select>
+          </label>
+        </div>
+        {clearFiltersButton(isEs ? 'Limpiar' : 'Clear')}
       </div>
 
       <div id="shop-filter-panel" className={`shop-filter-panel${filtersOpen ? ' is-open' : ''}`}>
@@ -589,7 +617,7 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
             {isEs ? 'Filtros' : 'Filters'}
             {activeFilterCount > 0 && ` (${activeFilterCount})`}
           </span>
-          {clearFiltersButton}
+          {clearFiltersButton(isEs ? 'Limpiar filtros' : 'Clear filters')}
         </div>
 
         {/* Search + live metal prices */}
@@ -708,12 +736,7 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
                 aria-label={isEs ? 'Artículo' : 'Item Type'}
                 style={selectStyle}
               >
-                <option value="">{isEs ? 'Todos' : 'All items'}</option>
-                {visibleItemTypeOptions.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {isEs ? option.labelEs : option.label}
-                  </option>
-                ))}
+                {itemTypeSelectOptions}
               </select>
             </div>
 
@@ -913,9 +936,7 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
                   aria-label={isEs ? 'Metal' : 'Metal'}
                   style={selectStyle}
                 >
-                  {!silverwareOnlyMetal && <option value="">{isEs ? 'Todos los metales' : 'All metals'}</option>}
-                  {!silverwareOnlyMetal && <option value="gold">{isEs ? 'Oro' : 'Gold'}</option>}
-                  <option value="silver">{isEs ? 'Plata' : 'Silver'}</option>
+                  {metalOptions}
                 </select>
               </div>
             )}
@@ -1214,8 +1235,145 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
           }
         }
         .shop-filter-toggle-row {
-          flex-wrap: wrap;
-          gap: 0.6rem;
+          display: flex;
+          align-items: center;
+          gap: 0.5rem;
+        }
+        /* The row scrolls sideways under the finger; Clear stays put beside it. */
+        .shop-pills {
+          display: flex;
+          flex: 1;
+          gap: 0.5rem;
+          min-width: 0;
+          overflow-x: auto;
+          padding: 3px 1.25rem 3px 3px;
+          margin-left: -3px;
+          scrollbar-width: none;
+          -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 1.25rem), transparent);
+          mask-image: linear-gradient(90deg, #000 calc(100% - 1.25rem), transparent);
+        }
+        .shop-pills::-webkit-scrollbar {
+          display: none;
+        }
+        .shop-pill {
+          position: relative;
+          display: inline-flex;
+          flex: none;
+          align-items: center;
+          gap: 0.25rem;
+          min-height: 2.5rem;
+          padding: 0 0.9rem;
+          border: 1px solid #b9b19a;
+          border-radius: 999px;
+          background: #ffffff;
+          color: var(--color-on-surface);
+          cursor: pointer;
+          font-family: var(--font-label);
+          font-size: 0.9375rem;
+          font-weight: 500;
+          line-height: 1;
+          white-space: nowrap;
+          transition: transform 120ms ease, background-color 120ms ease;
+        }
+        .shop-pill .app-icon {
+          margin-right: -0.2rem;
+          font-size: 1rem;
+        }
+        .shop-pill[data-active] {
+          border-color: #b5890c;
+          background: #f8ecc4;
+          color: #4d3d00;
+        }
+        .shop-pill:active {
+          transform: scale(0.95);
+        }
+        .shop-pill:focus-visible,
+        .shop-pill:has(select:focus-visible) {
+          outline: 2px solid ${GOLD};
+          outline-offset: 1px;
+        }
+        @media (hover: hover) {
+          .shop-pill:hover {
+            background: #fbf3da;
+          }
+        }
+        .shop-pill select {
+          position: absolute;
+          inset: 0;
+          width: 100%;
+          height: 100%;
+          opacity: 0;
+          cursor: pointer;
+          appearance: none;
+        }
+        .shop-pill-count {
+          display: grid;
+          place-items: center;
+          min-width: 1.25rem;
+          height: 1.25rem;
+          margin-right: -0.3rem;
+          padding: 0 0.3rem;
+          border-radius: 999px;
+          background: var(--color-primary);
+          color: #ffffff;
+          font-size: 0.78rem;
+        }
+        /* Phones and tablets: search bar first, then the buttons, then the open panel. */
+        @media (max-width: 1023.98px) {
+          .shop-filters {
+            display: flex;
+            flex-direction: column;
+          }
+          .shop-filters.shop-filters-modern > .shop-filters-meta {
+            order: -1;
+            margin: 0 0 0.75rem;
+            padding: 0;
+            border: 0;
+          }
+          .shop-filters .shop-filters-meta-search input[type='search'] {
+            min-height: 2.75rem;
+            border-color: transparent !important;
+            border-radius: 999px !important;
+            background: #f3f2ed !important;
+            box-shadow: none;
+          }
+          .shop-filters .shop-filters-meta-search input[type='search']:focus-visible {
+            outline: 2px solid ${GOLD};
+            outline-offset: 1px;
+          }
+          /* The search bar above does this job. */
+          .shop-filter-panel .shop-search-spot-row {
+            display: none;
+          }
+          .shop-filter-panel.is-open {
+            margin-top: 0.9rem;
+          }
+          .shop-filter-toggle-row .shop-clear-button {
+            flex: none;
+            min-height: 2.5rem;
+            padding-inline: 0.8rem;
+          }
+          .shop-filter-toggle-row .shop-clear-button .app-icon {
+            display: none;
+          }
+        }
+        /* Phones: tight enough that part of the next button shows, so the row reads as scrollable. */
+        @media (max-width: 480px) {
+          .shop-pills {
+            gap: 0.375rem;
+            -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 0.75rem), transparent);
+            mask-image: linear-gradient(90deg, #000 calc(100% - 0.75rem), transparent);
+          }
+          .shop-pill {
+            gap: 0.15rem;
+            padding: 0 0.7rem;
+          }
+          .shop-filter-toggle-row {
+            gap: 0.375rem;
+          }
+          .shop-filter-toggle-row .shop-clear-button {
+            padding-inline: 0.6rem;
+          }
         }
         .shop-clear-bar {
           display: none;
@@ -1275,16 +1433,6 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
             transform: translateY(-1px);
             background: #f6e6b4;
             box-shadow: 0 6px 16px rgba(115, 92, 0, 0.2);
-          }
-        }
-        /* Smallest phones: shrink in place so it stays beside Filters. */
-        @media (max-width: 359.98px) {
-          .shop-clear-button {
-            letter-spacing: 0.04em;
-            padding-inline: 0.65rem;
-          }
-          .shop-clear-button .app-icon {
-            display: none;
           }
         }
         /* Computer: stays in view while the panel scrolls inside itself. */

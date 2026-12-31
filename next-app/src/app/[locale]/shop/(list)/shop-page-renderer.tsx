@@ -308,12 +308,13 @@ const SHOP_PRODUCT_COLUMNS = [
   'sort_order',
   'created_at',
   'confirm_availability',
+  'accepts_offers',
   'short_title',
   'short_title_es',
 ].join(', ');
 const SHOP_PRODUCT_COLUMNS_WITHOUT_ITEM_YEAR = SHOP_PRODUCT_COLUMNS
   .split(', ')
-  .filter((column) => column !== 'item_year' && column !== 'quantity' && column !== 'sold_price' && column !== 'width_mm' && column !== 'confirm_availability' && !column.startsWith('short_title'))
+  .filter((column) => column !== 'item_year' && column !== 'quantity' && column !== 'sold_price' && column !== 'width_mm' && column !== 'confirm_availability' && column !== 'accepts_offers' && !column.startsWith('short_title'))
   .join(', ');
 
 // Narrow column set for the facet-only catalog fetch (Brand + Item Type dropdown
@@ -1211,20 +1212,6 @@ export async function renderShopPage({
               border-radius: var(--radius-xl) !important;
             }
             @media (max-width: 767px) {
-              .shop-gallery-sort {
-                flex: 1;
-                min-width: 0;
-                justify-content: space-between;
-              }
-              /* Higher specificity so this wins over the later base
-                 .shop-gallery-sort-control min-width rule (min 11.5rem / 56vw) —
-                 otherwise the box can't shrink and overflows beside the
-                 piece count in the toolbar. The choice sits at the right end. */
-              .shop-gallery-toolbar .shop-gallery-sort-control {
-                min-width: 0;
-                flex: 1;
-                justify-content: flex-end;
-              }
               /* Merge the hero and the filter card into one seamless card */
               .modern-shop-hero {
                 min-height: 0;
@@ -1317,6 +1304,20 @@ export async function renderShopPage({
               color: var(--color-on-surface-variant);
               white-space: nowrap;
             }
+            /* Phones and tablets sort from the button row under the search bar. */
+            @media (max-width: 1023.98px) {
+              .shop-gallery-toolbar {
+                margin-top: 0.75rem;
+              }
+              .shop-gallery-toolbar > :not(.shop-toolbar-left) {
+                display: none;
+              }
+              .shop-gallery-toolbar .shop-toolbar-left {
+                flex: 1;
+                flex-direction: row-reverse;
+                justify-content: space-between;
+              }
+            }
             .shop-gallery-sort {
               display: inline-flex;
               align-items: center;
@@ -1385,26 +1386,6 @@ export async function renderShopPage({
             .shop-gallery-sort:has(select:focus-visible) {
               outline: 2px solid color-mix(in srgb, var(--color-primary) 72%, transparent);
               outline-offset: 2px;
-            }
-            @media (max-width: 440px) {
-              .shop-gallery-toolbar {
-                align-items: stretch;
-                flex-wrap: wrap;
-              }
-              .shop-toolbar-left {
-                flex: 1 1 100%;
-                justify-content: space-between;
-                width: 100%;
-              }
-              .shop-gallery-sort {
-                flex: 1 1 100%;
-                width: 100%;
-              }
-              .shop-gallery-toolbar .shop-gallery-sort-control {
-                min-width: 0;
-                width: auto;
-                flex: 1;
-              }
             }
             .shop-filter-sidebar {
               min-width: 0;

@@ -1,3 +1,4 @@
+import { sellerPersonName } from '@/lib/buy-receipt-business';
 import { billingNotProvided } from '@/lib/order-billing';
 import { NextResponse } from 'next/server';
 import { saveOrderLanguage } from '@/lib/order-language-server';
@@ -223,7 +224,7 @@ export async function POST(req: Request) {
   }
   let mailingList: 'added' | 'failed' | null = null;
   if (trade.mailingList && receipt.seller_email) {
-    const added = await addSellerToMailingList({ email: receipt.seller_email, name: receipt.seller_name, locale: buyReceiptLanguage(receipt) });
+    const added = await addSellerToMailingList({ email: receipt.seller_email, name: sellerPersonName(receipt), locale: buyReceiptLanguage(receipt) });
     mailingList = added.ok ? 'added' : 'failed';
   }
 

@@ -1,12 +1,10 @@
 'use client';
 
-import { useMemo } from 'react';
-import Image from 'next/image';
+import { Fragment, useMemo } from 'react';
 import PieceLink from '@/components/shop/PieceLink';
 import type { PieceToOpen } from '@/lib/open-piece';
 import {
   formatProductItemYear,
-  inferProductJewelryType,
   isProductPurchasable,
   isProductSold,
   normalizeProductQuantity,
@@ -14,23 +12,22 @@ import {
   productImagePaddingBackground,
   productImagePaddingForImage,
   productLengthSizeDisplay,
-  productMetalVariantLabel,
   productStatusLabel,
-  productSupportsLinkType,
   productWidthDisplay,
   type Product,
   type SpotData,
 } from '@/types/product';
 import RollingPrice from '@/components/shop/RollingPrice';
 import { useLiveSpot } from '@/lib/live-spot';
-import { getStorefrontDisplayPrice } from '@/lib/pricing';
-import { formatLengthChip, formatPurity, formatWeight, getPurityChipStyle } from '@/lib/product-spec-chips';
+import { getProductPriceValue, getStorefrontDisplayPrice } from '@/lib/pricing';
+import { DEFAULT_SHIPPING_METHOD, getCheckoutShippingFee } from '@/lib/checkout-shipping';
+import { formatLengthChip, formatPurity, formatWeight } from '@/lib/product-spec-chips';
 import WishlistButton from '@/components/shop/WishlistButton';
 import type { WishlistItem } from '@/context/WishlistContext';
 import CartButton from '@/components/shop/CartButton';
 import type { CartItem } from '@/context/CartContext';
 import { normalizeLegacyLocalImageUrl } from '@/lib/image-url';
-import { AppIcon } from '@/components/AppIcon';
+import ShopListPhoto from '@/components/shop/ShopListPhoto';
 
 interface Props {
   product: Product;
@@ -43,12 +40,10 @@ interface Props {
 export default function ProductListRow({ product, spotData, locale, hideSoldItemPrices = false, prioritizeImage = false }: Props) {
   const isEs = locale === 'es';
   const title = isEs && product.title_es ? product.title_es : product.title;
-  const price = getStorefrontDisplayPrice(product, useLiveSpot(spotData), hideSoldItemPrices, locale);
-  const metalLabel = productMetalVariantLabel(product.metal_variant, product.category, locale);
-  const purityLabel = formatPurity(product, isEs);
-  const purityChipStyle = getPurityChipStyle(product);
-  const weightLabel = formatWeight(product.gram_weight ?? product.weight_grams);
-  const lengthLabel = formatLengthChip(productLengthSizeDisplay(product), isEs);
+  const liveSpot = useLiveSpot(spotData);
+  const price = getStorefrontDisplayPrice(product, liveSpot, hideSoldItemPrices, locale);
+  const weight = product.gram_weight ?? product.weight_grams;
+  const lengthLabel = formatLengthChip(productLengthSizeDisplay(product), isEs)?.replace(/^Sz /, 'Size ');
   const widthLabel = productWidthDisplay(product);
   const itemDateLabel = formatProductItemYear(product.item_year);
   const images = useMemo(
@@ -72,11 +67,28 @@ export default function ProductListRow({ product, spotData, locale, hideSoldItem
   };
   const normalizedStatus = normalizeProductStatus(product.status);
   const isSold = isProductSold(product.status);
-  const isSoldPriceHidden = isSold && hideSoldItemPrices;
   const isPurchasable = isProductPurchasable(product.status, product.quantity);
   const stockQuantity = normalizeProductQuantity(product.quantity);
-  const brand = product.brand?.trim() ?? '';
-  const linkTypeLabel = getProductLinkTypeLabel(product);
+  const checkFirst = product.confirm_availability === true;
+  const canBuyNow = isPurchasable && !checkFirst;
+  // What checkout charges to send this one piece (the same table and price).
+  const priceValue = canBuyNow ? getProductPriceValue(product, liveSpot) : null;
+  const shippingFee = priceValue ? getCheckoutShippingFee(DEFAULT_SHIPPING_METHOD, priceValue) : null;
+  // Only a piece that cannot simply be bought carries a tag on its photo.
+  const statusTag = isSold
+    ? (isEs ? 'Vendido' : 'Sold')
+    : !isPurchasable
+      ? productStatusLabel(product.status)
+      : checkFirst
+        ? (isEs ? 'Consultar' : 'Inquire')
+        : '';
+  const specs = [
+    { text: product.purity ? formatPurity(product, isEs) : '' },
+    { text: weight ? formatWeight(weight) : '' },
+    { text: lengthLabel ?? '' },
+    { text: widthLabel ?? '', wide: true },
+    { text: itemDateLabel ? `Ca. ${itemDateLabel}` : '' },
+  ].filter((spec) => spec.text);
 
   const cartItem: CartItem = {
     id: product.id,
@@ -125,110 +137,40 @@ export default function ProductListRow({ product, spotData, locale, hideSoldItem
 
   return (
     <article className="shop-list-row" data-piece="">
-      <PieceLink href={href} piece={piece} prefetch={false} data-piece-photo="" data-card-photo={product.id} className="shop-list-thumb" style={{ background: imageFrameBackground }}>
-        {thumb ? (
-          <Image
-            src={thumb}
-            alt={title}
-            fill
-            sizes="(max-width: 640px) 22vw, 120px"
-            className="object-contain object-center"
-            priority={prioritizeImage}
-            loading={prioritizeImage ? undefined : 'lazy'}
-            unoptimized={thumb.startsWith('/assets/')}
-          />
-        ) : (
-          <AppIcon name="image" className="shop-list-thumb-placeholder" aria-hidden="true" />
+      <ShopListPhoto href={href} piece={piece} images={images} background={imageFrameBackground} prioritizeImage={prioritizeImage} isEs={isEs}>
+        {statusTag && (
+          <span className="shop-list-status" data-sold={isSold || undefined} data-pending={(!isSold && !isPurchasable) || undefined}>
+            {statusTag}
+          </span>
         )}
-      </PieceLink>
+        <div className="shop-list-heart">
+          <WishlistButton item={wishlistItem} variant="icon" locale={locale} />
+        </div>
+      </ShopListPhoto>
 
       <div className="shop-list-main">
-        <div className="shop-list-metal-row">
-          <span
-            className="shop-list-status"
-            data-sold={isSold || undefined}
-            data-pending={!isSold && !isPurchasable || undefined}
-          >
-            {isSold
-              ? (isEs ? 'Vendido' : 'Sold')
-              : isPurchasable
-                // Check Availability pieces say "Inquire" (owner, 2026-11-10) — same as the card.
-                ? product.confirm_availability === true
-                  ? (isEs ? 'Consultar' : 'Inquire')
-                  : stockQuantity > 1
-                    ? (isEs ? `${stockQuantity} disponibles` : `${stockQuantity} in stock`)
-                    : (isEs ? 'Disponible' : 'Available')
-                : productStatusLabel(product.status)}
-          </span>
-          <span className="shop-list-metal">{metalLabel}</span>
-        </div>
         <PieceLink href={href} piece={piece} prefetch={false} className="shop-list-title-link">
-          <h3 className="shop-list-title hover-underline-grow">{title}</h3>
+          <h3 className="shop-list-title">{title}</h3>
         </PieceLink>
-        <div className="shop-list-meta">
-          {(brand || linkTypeLabel) && (
-            <span className={`shop-list-flag ${brand ? 'is-brand' : 'is-link'}`}>{brand || linkTypeLabel}</span>
-          )}
-          {itemDateLabel && (
-            <span className="shop-list-circa">
-              <span className="shop-list-circa-prefix">Ca.</span> {itemDateLabel}
-            </span>
-          )}
+        <p className="shop-list-specs">
+          {specs.map((spec, index) => (
+            <Fragment key={spec.text}>
+              {index > 0 && ' '}
+              <span className={spec.wide ? 'shop-list-wide' : undefined}>{index > 0 && '· '}{spec.text}</span>
+            </Fragment>
+          ))}
+        </p>
+        <div className="shop-list-buy">
+          <div>
+            <p className="shop-list-price-value" data-piece-price=""><RollingPrice text={price} /></p>
+            {canBuyNow && product.accepts_offers === true && <p>{isEs ? 'o mejor oferta' : 'or Best Offer'}</p>}
+          </div>
+          {!isSold && <CartButton item={cartItem} variant="list" locale={locale} />}
         </div>
-        <div className="shop-list-chips">
-          <span
-            className="shop-list-chip"
-            style={{ background: purityChipStyle.background, borderColor: purityChipStyle.borderColor, color: purityChipStyle.color }}
-          >
-            {purityLabel}
-          </span>
-          <span
-            className="shop-list-chip"
-            style={{ background: 'rgba(72, 65, 52, 0.07)', borderColor: 'rgba(72, 65, 52, 0.18)', color: 'var(--color-on-surface-variant)' }}
-          >
-            {weightLabel}
-          </span>
-          {lengthLabel && (
-            <span
-              className="shop-list-chip"
-              style={{ background: 'rgba(139, 85, 36, 0.08)', borderColor: 'rgba(139, 85, 36, 0.2)', color: '#7a4a1f' }}
-            >
-              {lengthLabel}
-            </span>
-          )}
-          {widthLabel && (
-            <span
-              className="shop-list-chip"
-              style={{ background: 'rgba(77, 99, 93, 0.08)', borderColor: 'rgba(77, 99, 93, 0.2)', color: '#3f5f56' }}
-              aria-label={`${isEs ? 'Ancho' : 'Width'}: ${widthLabel}`}
-            >
-              {widthLabel}
-            </span>
-          )}
-        </div>
-      </div>
-
-      <div className="shop-list-aside">
-        <div className="shop-list-price">
-          <span className="shop-list-price-label">{isSoldPriceHidden ? (isEs ? 'Estado' : 'Status') : (isEs ? 'Tu precio' : 'Your price')}</span>
-          <span className="shop-list-price-value" data-piece-price=""><RollingPrice text={price} /></span>
-        </div>
-        <div className="shop-list-actions">
-          <WishlistButton item={wishlistItem} variant="icon" locale={locale} />
-          <CartButton item={cartItem} variant="list" locale={locale} />
-        </div>
+        {canBuyNow && stockQuantity > 1 && <p>{isEs ? `${stockQuantity} disponibles` : `${stockQuantity} available`}</p>}
+        {shippingFee !== null && <p className="shop-list-shipping">{isEs ? `+$${shippingFee} envío asegurado` : `+$${shippingFee} insured shipping`}</p>}
+        {canBuyNow && <p>{isEs ? 'Recogida gratis en Naples, FL' : 'Free pickup in Naples, FL'}</p>}
       </div>
     </article>
   );
 }
-
-function getProductLinkTypeLabel(product: Product): string {
-  const jewelryType = inferProductJewelryType(product);
-  if (!productSupportsLinkType(jewelryType)) return '';
-  const linkType = product.chain_type ?? (product.tags ?? []).find((tag) => tag.startsWith('ct:'))?.slice(3) ?? '';
-  return linkType.trim();
-}
-
-
-
-

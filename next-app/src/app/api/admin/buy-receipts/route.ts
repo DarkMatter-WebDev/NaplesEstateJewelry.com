@@ -1,3 +1,4 @@
+import { sellerPersonName } from '@/lib/buy-receipt-business';
 import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/admin-auth';
 import { DRAFT_NOT_SAVED, buyReceiptDraftColumns, normalizeBuyReceiptDraftSave } from '@/lib/buy-receipt-drafts';
@@ -114,7 +115,7 @@ export async function POST(req: Request) {
   // failure never costs the receipt — it is reported.
   let mailingList: 'added' | 'failed' | null = null;
   if (body?.mailingList === true && receipt.seller_email) {
-    const added = await addSellerToMailingList({ email: receipt.seller_email, name: receipt.seller_name, locale: buyReceiptLanguage(receipt) });
+    const added = await addSellerToMailingList({ email: receipt.seller_email, name: sellerPersonName(receipt), locale: buyReceiptLanguage(receipt) });
     mailingList = added.ok ? 'added' : 'failed';
   }
   return NextResponse.json({ receipt, emailed, emailError, mailingList }, { status: 201 });

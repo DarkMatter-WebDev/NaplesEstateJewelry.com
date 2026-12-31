@@ -40,6 +40,7 @@ import {
   normalizeKarat,
   parseGrams,
 } from '@/lib/buy-receipt-details';
+import { BUSINESS_KIND_UNSET, BUSINESS_NAME_MAX, BUSINESS_NUMBER_MAX, businessKind, type BusinessKind } from '@/lib/buy-receipt-business';
 import { round2 } from '@/lib/checkout-pricing';
 import { normalizePersonName } from '@/lib/person-name';
 import { normalizePhoneNumber } from '@/lib/phone';
@@ -257,6 +258,11 @@ export type BuyReceiptDraftPayment = { method: string; reference: string; amount
  * details FinderPawn asks for, kept internally and never printed.
  */
 export type BuyReceiptDraft = {
+  /** '' = a person; a `BUSINESS_KINDS` key, or 'choose' while Business is ticked and no kind is picked (2026-12-31). */
+  sellerBusinessKind: string;
+  sellerBusinessName: string;
+  /** Dealer or resale certificate number (shop copy only). */
+  sellerBusinessNumber: string;
   sellerLastName: string;
   sellerFirstName: string;
   sellerMiddleName: string;
@@ -301,7 +307,11 @@ export type BuyReceiptDraft = {
 
 /** A validated receipt, ready to store. */
 export type BuyReceiptInput = {
-  /** "First Middle Last" — what prints, and what the Log, search and emails use. */
+  /** Null = bought from a person. A business: `sellerName` is the business, first/last the contact. */
+  sellerBusinessKind: BusinessKind | null;
+  sellerBusinessName: string | null;
+  sellerBusinessNumber: string | null;
+  /** "First Middle Last", or the business name — what prints, and what the Log, search and emails use. */
   sellerName: string;
   sellerFirstName: string;
   sellerMiddleName: string | null;
@@ -374,6 +384,10 @@ export type BuyReceiptRow = {
   seller_apt?: string | null;
   seller_work_phone?: string | null;
   seller_marks?: string | null;
+  /** Bought from a business (supabase/buy-receipts-business-2026-12.sql); null = a person. See `buy-receipt-business.ts`. */
+  seller_business_kind?: BusinessKind | null;
+  seller_business_name?: string | null;
+  seller_business_number?: string | null;
   /** The owner ticked "Done in FinderPawn" (the Log's "Not in FinderPawn yet" filter reads it). */
   finderpawn_entered_at?: string | null;
   finderpawn_entered_by?: string | null;
@@ -437,7 +451,9 @@ export const BUY_RECEIPT_COLUMNS =
   + 'seller_gender, seller_race, seller_height_in, seller_weight_lb, seller_hair, seller_eyes, seller_employer, '
   + 'finderpawn_entered_at, finderpawn_entered_by, '
   // ⛔ 2026-12-13: these need supabase/buy-receipts-finderpawn-extra-2026-12.sql run BEFORE the deploy.
-  + 'seller_apt, seller_work_phone, seller_marks';
+  + 'seller_apt, seller_work_phone, seller_marks, '
+  // ⛔ 2026-12-31: these need supabase/buy-receipts-business-2026-12.sql run BEFORE the deploy.
+  + 'seller_business_kind, seller_business_name, seller_business_number';
 
 /** "$1,460", "1460.50", " 1,460 " → 1460 / 1460.5; anything else → null. */
 export function parseBuyAmount(raw: unknown): number | null {
@@ -479,6 +495,9 @@ export function blankDraftItem(): BuyReceiptDraftItem {
 /** The seller boxes of a blank receipt. State starts FL and Country US (the boxes the ID read may replace). */
 export function blankSellerFields(): Omit<BuyReceiptDraft, 'items' | 'payments' | 'notes' | 'sellerLanguage'> {
   return {
+    sellerBusinessKind: '',
+    sellerBusinessName: '',
+    sellerBusinessNumber: '',
     sellerLastName: '',
     sellerFirstName: '',
     sellerMiddleName: '',
@@ -547,8 +566,11 @@ export function composeSellerName(first: string, middle: string, last: string): 
 }
 
 /** The name the draft's boxes make, for the places that show one line (the Log, a trade-in sale, a draft row). */
-export function draftSellerName(draft: Pick<BuyReceiptDraft, 'sellerFirstName' | 'sellerMiddleName' | 'sellerLastName'>): string {
-  return composeSellerName(draft.sellerFirstName, draft.sellerMiddleName, draft.sellerLastName);
+export function draftSellerName(
+  draft: Pick<BuyReceiptDraft, 'sellerFirstName' | 'sellerMiddleName' | 'sellerLastName' | 'sellerBusinessKind' | 'sellerBusinessName'>,
+): string {
+  const business = draft.sellerBusinessKind ? draft.sellerBusinessName.replace(/\s+/g, ' ').trim() : '';
+  return business || composeSellerName(draft.sellerFirstName, draft.sellerMiddleName, draft.sellerLastName);
 }
 
 export function blankBuyReceiptDraft(): BuyReceiptDraft {
@@ -596,6 +618,9 @@ export function draftFromReceipt(row: BuyReceiptRow): BuyReceiptDraft {
   const name = sellerNameParts(row);
 
   return {
+    sellerBusinessKind: row.seller_business_kind ?? '',
+    sellerBusinessName: row.seller_business_name ?? '',
+    sellerBusinessNumber: row.seller_business_number ?? '',
     sellerLastName: name.last,
     sellerFirstName: name.first,
     sellerMiddleName: name.middle,
@@ -718,6 +743,14 @@ export function normalizeBuyReceiptInput(
 ): { value: BuyReceiptInput } | { error: string } {
   const source = (body ?? {}) as Record<string, unknown>;
 
+  // Business (2026-12-31). Unticked, anything left in its boxes is not saved.
+  const kindText = collapse(source.sellerBusinessKind);
+  const business = businessKind(kindText);
+  if (kindText && kindText !== BUSINESS_KIND_UNSET && !business) return { error: 'Pick the kind of business from the list.' };
+  const businessName = collapse(source.sellerBusinessName).slice(0, BUSINESS_NAME_MAX);
+  if (kindText && !/[\p{L}\d]/u.test(businessName)) return { error: 'Enter the business name.' };
+  if (kindText && !business) return { error: 'Choose the kind of business.' };
+
   // The name in three boxes (2026-12-04). A body with only `sellerName` (a page
   // still open from before the change) is split the way an old receipt is.
   const hasNameParts = ['sellerFirstName', 'sellerMiddleName', 'sellerLastName'].some((key) => typeof source[key] === 'string');
@@ -725,10 +758,11 @@ export function normalizeBuyReceiptInput(
   const firstName = (legacyName ? legacyName.first : collapse(source.sellerFirstName)).slice(0, SELLER_NAME_PART_MAX);
   const middleName = (legacyName ? legacyName.middle : collapse(source.sellerMiddleName)).slice(0, SELLER_NAME_PART_MAX);
   const lastName = (legacyName ? legacyName.last : collapse(source.sellerLastName)).slice(0, SELLER_NAME_PART_MAX);
-  const sellerName = normalizePersonName(composeSellerName(firstName, middleName, lastName));
-  if (!sellerName || !/\p{L}/u.test(firstName) || !/\p{L}/u.test(lastName)) {
-    return { error: "Enter the seller's first and last name." };
+  const personName = normalizePersonName(composeSellerName(firstName, middleName, lastName));
+  if (!personName || !/\p{L}/u.test(firstName) || !/\p{L}/u.test(lastName)) {
+    return { error: business ? "Enter the contact's first and last name." : "Enter the seller's first and last name." };
   }
+  const sellerName = business ? businessName : personName;
 
   const phoneText = collapse(source.sellerPhone);
   const sellerPhone = phoneText ? normalizePhoneNumber(phoneText) : null;
@@ -880,13 +914,17 @@ export function normalizeBuyReceiptInput(
 
   return {
     value: {
+      sellerBusinessKind: business?.key ?? null,
+      sellerBusinessName: business ? businessName : null,
+      sellerBusinessNumber: business ? optionalText(source.sellerBusinessNumber, BUSINESS_NUMBER_MAX) : null,
       sellerName,
       sellerFirstName: firstName,
       sellerMiddleName: middleName || null,
       sellerLastName: lastName,
       sellerPhone,
       sellerEmail: emailText || null,
-      sellerStreet: optionalText(source.sellerStreet, 120),
+      // The short form has no Apt box: a suite left over from a person's form joins the street it prints with.
+      sellerStreet: optionalText(business ? streetWithApt(collapse(source.sellerStreet), collapse(source.sellerApt)) : source.sellerStreet, 120),
       sellerCity: optionalText(source.sellerCity, 80),
       sellerState: stateText || null,
       sellerZip: zipText || null,
@@ -902,7 +940,7 @@ export function normalizeBuyReceiptInput(
       sellerHair: hairText || null,
       sellerEyes: eyesText || null,
       sellerEmployer: optionalText(source.sellerEmployer, SELLER_EMPLOYER_MAX),
-      sellerApt: optionalText(source.sellerApt, SELLER_APT_MAX),
+      sellerApt: business ? null : optionalText(source.sellerApt, SELLER_APT_MAX),
       sellerWorkPhone: optionalText(source.sellerWorkPhone, SELLER_WORK_PHONE_MAX),
       sellerMarks: optionalText(source.sellerMarks, SELLER_MARKS_MAX),
       sellerDob: dobText || null,
@@ -918,6 +956,9 @@ export function normalizeBuyReceiptInput(
 /** The content columns of a row, for both the insert and the update. */
 export function buyReceiptContentColumns(input: BuyReceiptInput) {
   return {
+    seller_business_kind: input.sellerBusinessKind,
+    seller_business_name: input.sellerBusinessName,
+    seller_business_number: input.sellerBusinessNumber,
     seller_name: input.sellerName,
     seller_phone: input.sellerPhone,
     seller_email: input.sellerEmail,

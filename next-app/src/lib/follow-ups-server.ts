@@ -1,3 +1,4 @@
+import { sellerPersonName } from '@/lib/buy-receipt-business';
 import 'server-only';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -202,6 +203,9 @@ type ReceiptSource = {
   id: string;
   receipt_number: string | null;
   seller_name: string | null;
+  seller_business_name: string | null;
+  seller_first_name: string | null;
+  seller_last_name: string | null;
   seller_email: string | null;
   seller_language: string | null;
   total: number | null;
@@ -222,7 +226,8 @@ type OrderSource = {
   created_at: string;
 };
 
-const RECEIPT_COLUMNS = 'id, receipt_number, seller_name, seller_email, seller_language, total, status, created_at';
+// The names of a business receipt are granted by supabase/buy-receipts-business-2026-12.sql.
+const RECEIPT_COLUMNS = 'id, receipt_number, seller_name, seller_business_name, seller_first_name, seller_last_name, seller_email, seller_language, total, status, created_at';
 const ORDER_COLUMNS = 'id, order_number, customer_name, customer_email, payment_status, order_status, fulfillment_status, shipping_method, deleted_at, created_at';
 
 async function loadOrderStates(client: SupabaseClient, orders: OrderSource[]): Promise<Map<string, BuyerOrderState>> {
@@ -387,7 +392,7 @@ export async function reconcileFollowUps(client: SupabaseClient, settings: Follo
         const sendAt = computeSendAt(eventAt, delayFor(settings, 'seller'), now);
         const row: NewRow = {
           email,
-          name: receipt.seller_name,
+          name: sellerPersonName(receipt),
           audience: 'seller',
           step: 1,
           source_type: 'buy_receipt',
@@ -1014,7 +1019,7 @@ async function personRowFor(client: SupabaseClient, normalized: string, visit: P
   if (visit.kind === 'receipt') {
     return {
       email: normalized,
-      name: visit.receipt.seller_name,
+      name: sellerPersonName(visit.receipt),
       audience: 'seller',
       step: 1,
       source_type: 'buy_receipt',
@@ -1196,7 +1201,7 @@ export async function loadFollowUpsPage(client: SupabaseClient): Promise<FollowU
 
 async function loadPeople(client: SupabaseClient, upcoming: FollowUpMessageRow[]): Promise<FollowUpPersonRow[]> {
   const [receiptsResult, buyersResult, sentResult, optOuts, orderLanguages] = await Promise.all([
-    client.from('buy_receipts').select('seller_email, seller_name, seller_phone, seller_language, total, created_at').eq('status', 'recorded').not('seller_email', 'is', null).order('created_at', { ascending: true }).limit(10000),
+    client.from('buy_receipts').select('seller_email, seller_name, seller_business_name, seller_first_name, seller_last_name, seller_phone, seller_language, total, created_at').eq('status', 'recorded').not('seller_email', 'is', null).order('created_at', { ascending: true }).limit(10000),
     client.from('buyers').select('email, name, phone, order_count, total_spent, last_order_at').limit(10000),
     client.from(MESSAGES).select('email, sent_at').eq('step', 1).eq('status', 'sent').order('sent_at', { ascending: true }).limit(10000),
     loadOptOutMap(client),
@@ -1215,14 +1220,14 @@ async function loadPeople(client: SupabaseClient, upcoming: FollowUpMessageRow[]
     }
     return row;
   };
-  for (const receipt of (receiptsResult.data ?? []) as Array<{ seller_email: string | null; seller_name: string | null; seller_phone: string | null; seller_language: string | null; total: number | null; created_at: string }>) {
+  for (const receipt of (receiptsResult.data ?? []) as Array<{ seller_email: string | null; seller_name: string | null; seller_business_name: string | null; seller_first_name: string | null; seller_last_name: string | null; seller_phone: string | null; seller_language: string | null; total: number | null; created_at: string }>) {
     const email = normalizeEmail(receipt.seller_email);
     if (!isValidEmail(email)) continue;
     const row = person(email);
     row.isSeller = true;
     row.sellerCount += 1;
     row.sellerTotal += Number(receipt.total ?? 0) || 0;
-    row.name = receipt.seller_name || row.name;
+    row.name = sellerPersonName(receipt) || row.name;
     row.phone = receipt.seller_phone || row.phone;
     if (!row.lastVisitAt || receipt.created_at > row.lastVisitAt) row.lastVisitAt = receipt.created_at;
     row.sellerLanguage = receipt.seller_language === 'es' ? 'es' : 'en';

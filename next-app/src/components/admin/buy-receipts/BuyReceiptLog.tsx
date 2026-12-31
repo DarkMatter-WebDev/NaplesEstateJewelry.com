@@ -1,5 +1,6 @@
 'use client';
 
+import { isExemptBusiness } from '@/lib/buy-receipt-business';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import AdminModal from '@/components/admin/AdminModal';
@@ -432,7 +433,8 @@ export default function BuyReceiptLog({
                         ) : (
                           <Tag tone={row.print_count > 0 ? 'green' : 'grey'}>{receiptPrintLabel(row)}</Tag>
                         )}
-                        {!row.seller_id_photo_path && <Tag tone="grey">No ID photo</Tag>}
+                        {row.seller_business_kind && <Tag tone="grey">Business</Tag>}
+                        {!row.seller_id_photo_path && !isExemptBusiness(row.seller_business_kind) && <Tag tone="grey">No ID photo</Tag>}
                         {row.emailed_at && <Tag tone="green">Emailed</Tag>}
                         {row.finderpawn_entered_at && <Tag tone="green">In FinderPawn</Tag>}
                       </div>

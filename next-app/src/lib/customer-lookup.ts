@@ -28,6 +28,8 @@ export type LookupReceipt = {
   seller_name: string;
   seller_first_name: string | null;
   seller_last_name: string | null;
+  /** Set on a receipt from a business: first/last are then its contact (2026-12-31). */
+  seller_business_name?: string | null;
   seller_phone: string | null;
   seller_email: string | null;
   seller_id_photo_path: string | null;
@@ -71,6 +73,8 @@ export type LookupPerson = {
   /** "Lopez, Maria Teresa" for the list; `first` / `last` for the boxes. */
   first: string;
   last: string;
+  /** The business they sold for, newest first found; null for a person. */
+  business?: string | null;
   phone: string | null;
   email: string | null;
   /** Their newest visit first. */
@@ -131,6 +135,7 @@ type Seed = {
   key: string;
   first: string;
   last: string;
+  business?: string | null;
   phone: string | null;
   email: string | null;
   at: string;
@@ -158,6 +163,7 @@ function receiptSeed(row: LookupReceipt): Seed {
     key: phone ?? email ?? nameKey(split.first, split.last) ?? `receipt:${row.id}`,
     first: split.first,
     last: split.last,
+    business: row.seller_business_name ?? null,
     phone: row.seller_phone?.trim() || null,
     email: row.seller_email?.trim() || null,
     at: row.created_at,
@@ -254,7 +260,7 @@ export function mergePeople(receipts: LookupReceipt[], orders: LookupOrder[], ke
     let person = people.get(found);
     let known = contacts.get(found);
     if (!person || !known) {
-      person = { key: found, first: seed.first, last: seed.last, phone: seed.phone, email: seed.email, visits: [], lastReceipt: null, idFile: EMPTY_ID_FILE, address: null, lastAt: seed.at };
+      person = { key: found, first: seed.first, last: seed.last, business: seed.business ?? null, phone: seed.phone, email: seed.email, visits: [], lastReceipt: null, idFile: EMPTY_ID_FILE, address: null, lastAt: seed.at };
       known = { phones: new Set(), emails: new Set(), receiptAddress: false };
       people.set(found, person);
       contacts.set(found, known);
@@ -264,6 +270,7 @@ export function mergePeople(receipts: LookupReceipt[], orders: LookupOrder[], ke
       if (!person.email && seed.email) person.email = seed.email;
       if (!person.first && seed.first) person.first = seed.first;
       if (!person.last && seed.last) person.last = seed.last;
+      if (!person.business && seed.business) person.business = seed.business;
     }
     if (seed.visit) person.visits.push(seed.visit);
     if (seed.receipt && !person.lastReceipt) person.lastReceipt = seed.receipt;
@@ -293,13 +300,14 @@ export function filterPeople(people: LookupPerson[], query: string): LookupPerso
   if (digits) return people.filter((p) => (p.phone ?? '').replace(/\D/g, '').includes(digits));
   if (words.length === 0) return people;
   return people.filter((p) => {
-    const hay = `${p.first} ${p.last} ${p.email ?? ''}`.toLowerCase();
+    const hay = `${p.first} ${p.last} ${p.business ?? ''} ${p.email ?? ''}`.toLowerCase();
     return words.every((w) => hay.includes(w));
   });
 }
 
-/** "Lopez, Maria Teresa" — the list's name line. */
-export function listName(person: Pick<LookupPerson, 'first' | 'last'>): string {
-  if (person.last && person.first) return `${person.last}, ${person.first}`;
-  return person.last || person.first || 'No name';
+/** "Lopez, Maria Teresa" — the list's name line; "Gulf Coins (Lopez, Maria Teresa)" for a business. */
+export function listName(person: Pick<LookupPerson, 'first' | 'last' | 'business'>): string {
+  const name = person.last && person.first ? `${person.last}, ${person.first}` : person.last || person.first;
+  if (person.business) return name ? `${person.business} (${name})` : person.business;
+  return name || 'No name';
 }

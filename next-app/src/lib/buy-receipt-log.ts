@@ -19,7 +19,7 @@ export const BUY_RECEIPT_LOG_PER_PAGE_DEFAULT = 25;
 const SUMMARY_CHUNK = 1000;
 
 const LOG_FIELDS = [
-  'id', 'receipt_number', 'status', 'seller_name', 'seller_id_photo_path', 'seller_thumbprint_path', 'items', 'total', 'payments',
+  'id', 'receipt_number', 'status', 'seller_name', 'seller_business_kind', 'seller_id_photo_path', 'seller_thumbprint_path', 'items', 'total', 'payments',
   'print_requested_at', 'printed_at', 'print_count', 'emailed_at', 'finderpawn_entered_at', 'created_at', 'updated_at',
 ] as const satisfies readonly (keyof BuyReceiptRow)[];
 
@@ -69,10 +69,12 @@ export async function loadBuyReceiptLogPage(client: SupabaseClient, view: BuyRec
   const range = buyReceiptPeriodRange(view.period, today);
   const select = (columns: string, head: boolean) => {
     let query = client.from('buy_receipts').select(columns, { count: 'exact', head });
-    if (view.q) query = query.or(`receipt_number.ilike.%${view.q}%,seller_name.ilike.%${view.q}%,seller_phone.ilike.%${view.q}%`);
+    if (view.q) query = query.or(`receipt_number.ilike.%${view.q}%,seller_name.ilike.%${view.q}%,seller_first_name.ilike.%${view.q}%,seller_last_name.ilike.%${view.q}%,seller_phone.ilike.%${view.q}%`);
     // "Not in FinderPawn yet" (2026-12-04): recorded receipts from Dec 5, 2026 on (owner: nothing older is
     // entered) that nobody has marked "Done in FinderPawn".
-    if (view.notEntered) query = query.eq('status', 'recorded').is('finderpawn_entered_at', null).gte('created_at', FINDERPAWN_START_ISO);
+    if (view.notEntered) query = query.eq('status', 'recorded').is('finderpawn_entered_at', null).gte('created_at', FINDERPAWN_START_ISO)
+      // The same rule as finderPawnApplies(): a dealer, auction house, charity or executor has no ticket.
+      .or('seller_business_kind.is.null,seller_business_kind.eq.other');
     if (range) query = query.gte('created_at', range.from);
     if (range?.before) query = query.lt('created_at', range.before);
     return query;

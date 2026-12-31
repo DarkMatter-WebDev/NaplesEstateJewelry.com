@@ -213,6 +213,8 @@ describe('normalizeBuyReceiptInput', () => {
         // FinderPawn (2026-12-04)
         'seller_first_name', 'seller_middle_name', 'seller_last_name', 'seller_id_number', 'seller_id_issued_by', 'seller_country',
         'seller_gender', 'seller_race', 'seller_height_in', 'seller_weight_lb', 'seller_hair', 'seller_eyes', 'seller_employer', 'seller_apt', 'seller_work_phone', 'seller_marks',
+        // From a business (2026-12-31)
+        'seller_business_kind', 'seller_business_name', 'seller_business_number',
       ].sort(),
     );
   });
@@ -438,7 +440,7 @@ describe('print sets', () => {
     expect(readFileSync(join(process.cwd(), 'src', 'lib', 'signature-font.ts'), 'utf8')).toContain('Alex_Brush');
     // Field labels sit UNDER their line, on screen and on paper (owner, 2026-10-01).
     expect(sheet).not.toMatch(/<span className="brs-label">[^<]+<\/span>\s*<(input|select|Value|AutoGrowTextarea)/);
-    expect(sheet).toContain('<Value>{receipt.seller_name}</Value><span className="brs-label">{w.name}</span>');
+    expect(sheet).toContain('<Value>{receipt.seller_name}</Value><span className="brs-label">{business ? w.businessName : w.name}</span>');
     expect(sheet).toContain('<span>Email copy</span>');
   });
 });
@@ -775,7 +777,8 @@ describe('buy receipts: the seller copy by email', () => {
 describe('buy receipts: the paper, printing and the station', () => {
   it('prints the attestation from the one constant and no LLC line', () => {
     const sheet = components('BuyReceiptSheet.tsx');
-    expect(sheet).toContain('{BUY_RECEIPT_ATTESTATION}');
+    expect(sheet).toContain("return language === 'es' ? BUY_RECEIPT_ATTESTATION_ES : BUY_RECEIPT_ATTESTATION;");
+    expect(sheet).toContain("{attestation('en', business)}");
     expect(sheet).toContain('{BUSINESS_NAME}');
     expect(sheet).not.toContain('LLC');
     expect(BUY_RECEIPT_ATTESTATION).toMatch(/lawful owner/);

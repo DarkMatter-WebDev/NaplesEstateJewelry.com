@@ -19,7 +19,8 @@ const SORT_OPTIONS = [
 interface Props {
   locale: string;
   currentSort?: string;
-  appearance?: 'filter' | 'gallery';
+  /** 'pill' = the button row under the search bar on phones and tablets (ShopFilters). */
+  appearance?: 'filter' | 'gallery' | 'pill';
   labelStyle?: CSSProperties;
   selectStyle?: CSSProperties;
 }
@@ -76,6 +77,24 @@ export default function ShopSortSelect({
   // ⛔ Never make the visible select itself smaller than 16px on a phone.
   const current = SORT_OPTIONS.find((option) => option.value === (currentSort ?? '')) ?? SORT_OPTIONS[0];
 
+  const options = SORT_OPTIONS.map((option) => (
+    <option key={option.value || 'inventory'} value={option.value}>
+      {isEs ? option.labelEs : option.label}
+    </option>
+  ));
+
+  if (appearance === 'pill') {
+    return (
+      <label className="shop-pill" data-active={current.value ? '' : undefined}>
+        <span aria-hidden="true">{isEs ? 'Ordenar' : 'Sort'}</span>
+        <AppIcon name="arrow_drop_down" aria-hidden="true" />
+        <select value={current.value} aria-label={isEs ? 'Ordenar' : 'Sort'} onChange={(event) => updateSort(event.target.value)}>
+          {options}
+        </select>
+      </label>
+    );
+  }
+
   return (
     <label className="shop-gallery-sort">
       <span className="shop-gallery-sort-label">{isEs ? 'Ordenar' : 'Sort'}</span>
@@ -83,11 +102,7 @@ export default function ShopSortSelect({
         <span className="shop-gallery-sort-value" aria-hidden="true">{isEs ? current.labelEs : current.label}</span>
         <AppIcon name="arrow_drop_down" className="shop-gallery-sort-chevron" strokeWidth={2.4} />
         <select value={currentSort ?? ''} onChange={(event) => updateSort(event.target.value)}>
-          {SORT_OPTIONS.map((option) => (
-            <option key={option.value || 'inventory'} value={option.value}>
-              {isEs ? option.labelEs : option.label}
-            </option>
-          ))}
+          {options}
         </select>
       </span>
     </label>

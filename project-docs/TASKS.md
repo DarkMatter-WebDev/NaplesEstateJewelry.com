@@ -4,9 +4,14 @@
 > [`archive/TASKS-to-2026-12-20.md`](archive/TASKS-to-2026-12-20.md). History is in `CHANGELOG.md`.
 > Remove a block when it is done; do not let finished blocks pile up here.
 
+## 🛍️ Shop list view (2026-12-31 (15))
+
+- 🔴 ◻ **Owner: push** (after the (14) SQL below). ◻ Then on the iPhone: list view, swipe a photo, tap Add to Cart, try Sort, Price, Metal and Type, and once with Larger Text on. 📅 2027-01-14: is the list view easy to use, and does the shipping line put anyone off?
+
 ## 📊 Reports (started 2026-12-31, `features/reports.md`)
 
 - ✅ `supabase/reports-2026-12.sql` run 12-31.
+- 🔴 12-31 (14): Business box on the buy receipt (`features/buy-receipts.md`). ◻ **Owner: run `supabase/buy-receipts-business-2026-12.sql` FIRST** (one row, all true), then push. ◻ Owner: ask the attorney or the sheriff's office which businesses need no ID, and to check the business statement. 📅 2027-01-14: first business receipt: right on paper, in the Log and in Previous customer? Exempt kind absent from "Not in FinderPawn yet"?
 - 🔴 12-31 (12): order specs and details, Trade-in reopen fixed. ◻ **Owner: push** (no SQL). 📅 2027-01-07: first ✎ Edit order saved on a Trade-in sale: both records right? ✅ (13) Listed-piece photo gap fixed; 📅 2027-01-07: first real photo added that way shows on the order and receipt?
 - 🔴 12-31 (11): notifications you can clear. ✅ SQL run 12-31. ◻ **Owner: push.** ◻ Then clear the one on NEJ-20261020-DDPR9. 📅 2027-01-07: is it still cleared? 📅 2027-01-20: does the first order marked paid by hand since then have a paid date (no new "No paid date is saved")?
 - 🔴 12-31 (10): tracking email sent when a label is bought. ◻ **Owner: send the missing one on NEJ-20261229-BPSYL** (Edit Shipping Details → confirm → Send Update Email). ◻ **Owner: push** (no SQL). 📅 2027-01-07: first label after the push: green "Tracking email sent" line, and the email in Email History.

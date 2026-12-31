@@ -18,6 +18,7 @@
 // ⛔ The ticket holds the full ID number and the FinderPawn details. It only
 // ever goes to the clipboard on the owner's own computer; it is never logged,
 // emailed or sent to any server of ours.
+import { isExemptBusiness } from '@/lib/buy-receipt-business';
 import {
   SELLER_COUNTRIES,
   finderPawnHeightCode,
@@ -49,8 +50,9 @@ export const FINDERPAWN_EMPLOYEE = BUY_RECEIPT_SIGNER_NAME;
 export const FINDERPAWN_START_ISO = '2026-12-05T05:00:00.000Z';
 export const FINDERPAWN_START_LABEL = 'Dec 5, 2026';
 
-/** Whether this receipt goes to FinderPawn: saved on or after {@link FINDERPAWN_START_ISO}. */
-export function finderPawnApplies(row: Pick<BuyReceiptRow, 'created_at'>): boolean {
+/** Whether this receipt goes to FinderPawn: saved on or after {@link FINDERPAWN_START_ISO}, and not from an exempt business (2026-12-31). */
+export function finderPawnApplies(row: Pick<BuyReceiptRow, 'created_at' | 'seller_business_kind'>): boolean {
+  if (isExemptBusiness(row.seller_business_kind)) return false;
   const saved = Date.parse(row.created_at);
   return Number.isFinite(saved) && saved >= Date.parse(FINDERPAWN_START_ISO);
 }

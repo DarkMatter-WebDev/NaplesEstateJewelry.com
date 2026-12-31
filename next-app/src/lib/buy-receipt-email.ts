@@ -20,6 +20,7 @@
 // Spanish (owner, 2026-11-19): a receipt whose seller's copy is Spanish
 // (`seller_language = 'es'`) emails in Spanish too — the same layout, the words
 // from `BUY_RECEIPT_EMAIL_WORDS.es`. English is unchanged, word for word.
+import { BUSINESS_ATTESTATION_SELLER, businessContact } from '@/lib/buy-receipt-business';
 import { BUSINESS_NAME, addressOneLine } from '@/lib/business-location';
 import {
   BUY_RECEIPT_ATTESTATION_SELLER_ES,
@@ -60,6 +61,8 @@ function detailLines(row: BuyReceiptRow, w: BuyReceiptEmailWords): { label: stri
   // ID type, the last 4 or the date of birth. The full ID number and the FinderPawn details are never sent.
   return [
     { label: w.seller, value: row.seller_name },
+    // ⛔ The certificate number stays on the shop copy.
+    { label: w.contact, value: businessContact(row) ?? '' },
     { label: w.phone, value: row.seller_phone ?? '' },
     { label: w.email, value: row.seller_email ?? '' },
     { label: w.address, value: address },
@@ -80,7 +83,7 @@ export function buildBuyReceiptEmail(row: BuyReceiptRow): BuyReceiptEmail {
   const siteUrl = getSiteUrl();
   const isVoid = row.status === 'void';
   const itemsHeading = language === 'es' ? `Artículos comprados por ${BUSINESS_NAME}` : `Items purchased by ${BUSINESS_NAME}`;
-  const attestation = language === 'es' ? BUY_RECEIPT_ATTESTATION_SELLER_ES : BUY_RECEIPT_ATTESTATION_SELLER;
+  const attestation = row.seller_business_name ? BUSINESS_ATTESTATION_SELLER[language] : language === 'es' ? BUY_RECEIPT_ATTESTATION_SELLER_ES : BUY_RECEIPT_ATTESTATION_SELLER;
 
   const subject = w.subject(BUSINESS_NAME, number, isVoid);
 

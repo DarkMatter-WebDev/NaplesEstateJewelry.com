@@ -3,6 +3,31 @@
 
 > Entries from 2026-12-13 on. Older ones are word for word in the monthly files listed at the end.
 
+## 2026-12-31 (15) — 🛍️ Shop list view laid out like eBay — BUILT, NOT PUSHED, no SQL of its own, no env vars
+
+- **Owner:** asked for a row form "that kind of models the format of eBay"; after mockups 1 to 3: "Build a3".
+- **Before:** boxed rows, 92px photo, status tag, metal line, colored spec chips, price and a large cart button on their own line. **Now, list view:** no boxes; photo 136px on phones, 200px wider up, with the heart on it, swipe and dots (arrows under a cursor); title, one gray spec line, large dark price, "or Best Offer" (only pieces that take offers), the checkout shipping fee for that price, "Free pickup in Naples, FL". Small Add to Cart (29px tall, 45px tap area) beside the price; full size above 640px.
+- Sold, Inquire and pending pieces keep a tag on the photo and show no shipping or offer line. A sold row has no button.
+- **Phones and tablets, both views:** search bar first, then one sideways-scrolling button row: Filters, Sort, Price, Metal, Type, with Clear fixed at the end. Replaces the centered Filters button and the Sort box below. Computer filter column and Sort box unchanged. Gallery cards unchanged.
+- The list view's Check Availability button went from solid gold with white words to the green outline the item page uses.
+- No longer in the list rows: brand or link tag, metal line (both are usually in the title). Width shows above 640px only.
+- **Files:** new `ShopListPhoto.tsx`, `shop-list-row-css.ts`, `shop-list-rows.test.ts`; `ProductListRow.tsx`, `ShopProductGrid.tsx`, `ShopFilters.tsx`, `ShopSortSelect.tsx`, `CartButton.tsx`, `PieceLink.tsx`, `shop-page-renderer.tsx`, `larger-text.css`; three tests.
+- **Verified:** headless Chrome at 320, 390, 768 and 1280: no sideways overflow; swipe, add to cart, Metal, Price, open a piece, a sold row, Spanish. tsc 0; vitest 293 files, 3,474 tests; lint 0 errors (4 old warnings); build OK. **Not tried:** a real iPhone, the phone's own Larger Text setting.
+- **To reverse:** put these files back.
+
+## 2026-12-31 (14) — 🏢 Buy receipt: a Business box with a short form — BUILT, NOT PUSHED, 🔴 SQL `supabase/buy-receipts-business-2026-12.sql` must be run BEFORE the push, no env vars
+
+- **Owner:** "add a checkbox that says "business", and then opens up a condesned form with business name, etc.. in case we buy from a business and dont need the full compliant form"; approved mockup 2 ("Build it").
+- **Before:** every receipt used the person's form. **Now:** tick Business under Seller: business name, kind of business, contact, phone, email, address, certificate number (optional). Unticked, the form is as before.
+- **Kinds:** jeweler or secondhand dealer, auction house, charity, estate executor or trustee = no ID boxes and no sheriff's ticket. **Other business** = a yellow reminder with "Open the full ID boxes", and the ticket stays. The reminder never blocks a save.
+- **Nothing hidden:** ID details or pictures already on the receipt keep the ID boxes on screen for any kind.
+- **Paper:** business name and contact on both copies; certificate number on the shop copy only; no empty ID lines; "Signature for the business" under its own statement (English and Spanish). The emailed copy follows the seller's copy.
+- **Elsewhere:** the Log shows a Business tag, searches contact names too, and leaves exempt kinds out of "Not in FinderPawn yet". Previous customer finds a business by name or contact. Thank-you emails, the mailing list and a trade-in's sale use the contact's name, never the business's.
+- **Columns:** `seller_business_kind`, `seller_business_name`, `seller_business_number`; `seller_name` holds the business name. The service role may read only the business name and the contact's two names.
+- **Files:** new `lib/buy-receipt-business.ts` and its test; `buy-receipts.ts`, `buy-receipt-language.ts`, `buy-receipt-email.ts`, `buy-receipt-log.ts`, `buy-receipt-id-read.ts`, `finderpawn.ts`, `trade-in-sale.ts`, `customer-fill.ts`, `customer-lookup.ts`, `customer-lookup-server.ts`, `customer-id-keep-server.ts`, `follow-ups-server.ts`, `BuyReceiptSheet.tsx`, `buy-receipt-sheet-css.ts`, `BuyReceiptForm.tsx`, `BuyReceiptDetail.tsx`, `BuyReceiptLog.tsx`, `CustomerPicker.tsx`, three admin routes.
+- **Verified:** SQL run twice in a throwaway database, with its rules (7 checks). On dev with saves blocked: tick, each note, the full ID boxes, what Save sends, the untouched person's form; phone and tablet widths from a copy of the form. Both printed copies drawn from the real component with made-up data. tsc 0; vitest 292 files, 3,470 tests; lint 0 errors (4 old warnings); build OK. **Not tried:** a real save, a draft, the Log and an opened business receipt (they need the SQL), real paper, a real email.
+- **To reverse:** put the files back. The three columns can stay; they are empty for a person.
+
 ## 2026-12-31 (13) — A photo added to a listed piece stays when a saved sale is edited — BUILT, NOT PUSHED, no SQL, no env vars
 
 - **Owner:** "Fix the photo gap" (found in (12)).

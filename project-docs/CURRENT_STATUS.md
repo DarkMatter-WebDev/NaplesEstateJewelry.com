@@ -7,6 +7,8 @@
 
 ## Start Here
 
+- **🔴 BUILT 2026-12-31 (15), NOT PUSHED, no SQL of its own:** shop list view laid out like eBay (A3), and a search bar with filter buttons on phones and tablets. Goes up with (8) to (14), so the (14) SQL still comes first.
+- **🔴 BUILT 2026-12-31 (14), NOT PUSHED, 🔴 RUN `supabase/buy-receipts-business-2026-12.sql` BEFORE THE PUSH** (without it the receipts, the Log and the print station stop loading): Buy receipts: a Business box with a short form. (8) to (14) go up in one push.
 - **🔴 BUILT 2026-12-31 (13), NOT PUSHED, no SQL:** a photo added to a listed piece on a reopened sale is now saved; Remove goes back to the listing's.
 - **🔴 BUILT 2026-12-31 (12), NOT PUSHED, no SQL:** order pages show metal, karat, weight, paid date, invoice details and traded pieces; Edit order works again on Trade-in sales (it never opened).
 - **🔴 BUILT 2026-12-31 (11), NOT PUSHED, SQL run 12-31 (`supabase/report-notices-2026-12.sql`):** Reports → Taxes due: Notifications with Clear and Put back; Mark Paid saves the paid date.

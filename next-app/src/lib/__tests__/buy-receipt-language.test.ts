@@ -142,12 +142,12 @@ describe('seller language: the paper and the switch (source guards)', () => {
 
   it('prints the seller copy in its language and keeps the shop copy English', () => {
     expect(sheet).toContain("const language: BuyReceiptLanguage = sellerCopy ? receiptLanguage : 'en';");
-    expect(sheet).toContain("{language === 'es' ? BUY_RECEIPT_ATTESTATION_ES : BUY_RECEIPT_ATTESTATION}");
+    expect(sheet).toContain("{attestation(language, business)}");
   });
 
   it('adds the Spanish statement under the English one on the shop copy and on the form', () => {
-    expect(sheet).toContain("{!sellerCopy && receiptLanguage === 'es' && <SpanishAttestation />}");
-    expect(sheet).toContain("{draft.sellerLanguage === 'es' && <SpanishAttestation />}");
+    expect(sheet).toContain("{!sellerCopy && receiptLanguage === 'es' && <SpanishAttestation business={business} />}");
+    expect(sheet).toContain("{draft.sellerLanguage === 'es' && <SpanishAttestation business={business} />}");
     expect(BUY_RECEIPT_ATTESTATION_ES).not.toBe(BUY_RECEIPT_ATTESTATION);
   });
 

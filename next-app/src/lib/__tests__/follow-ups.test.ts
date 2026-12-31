@@ -427,8 +427,9 @@ describe('wiring', () => {
     // 2026-11-24 (10): buy_receipts has no table grant for service_role on purpose (ID data);
     // supabase/follow-ups-receipts-grant-2026-11.sql grants SELECT on nine columns, and
     // supabase/follow-ups-ai-openings-2026-11.sql adds the item lines + the thank-you note (2026-11-25).
+    // supabase/buy-receipts-business-2026-12.sql adds three names, so a business's contact is greeted (2026-12-31).
     const granted = new Set<string>();
-    for (const file of ['follow-ups-receipts-grant-2026-11.sql', 'follow-ups-ai-openings-2026-11.sql']) {
+    for (const file of ['follow-ups-receipts-grant-2026-11.sql', 'follow-ups-ai-openings-2026-11.sql', 'buy-receipts-business-2026-12.sql']) {
       const grantSql = readFileSync(join(process.cwd(), '..', 'supabase', file), 'utf8');
       for (const match of grantSql.matchAll(/^grant select \(([^)]*)\) on public\.buy_receipts to service_role/gm)) {
         for (const column of match[1].split(',')) granted.add(column.trim());
@@ -436,7 +437,7 @@ describe('wiring', () => {
     }
     expect(granted.has('seller_email')).toBe(true);
     expect(granted.has('items')).toBe(true);
-    for (const secret of ['seller_id_last4', 'seller_dob', 'seller_id_photo_path', 'seller_thumbprint_path', 'seller_street', 'seller_id_type', 'payments', 'notes']) {
+    for (const secret of ['seller_id_last4', 'seller_dob', 'seller_id_photo_path', 'seller_thumbprint_path', 'seller_street', 'seller_id_type', 'seller_business_number', 'payments', 'notes']) {
       expect(granted.has(secret), secret).toBe(false);
     }
 

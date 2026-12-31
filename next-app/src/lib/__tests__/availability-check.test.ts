@@ -229,7 +229,9 @@ describe('wiring guards', () => {
     // Its own class: `shop-card-status-available` is hidden on phones.
     expect(card).toContain('shop-card-status-inquire');
     const row = read('src/components/shop/ProductListRow.tsx');
-    expect(row).toMatch(/product\.confirm_availability === true\s*\? \(isEs \? 'Consultar' : 'Inquire'\)/);
+    expect(row).toMatch(/checkFirst\s*\? \(isEs \? 'Consultar' : 'Inquire'\)/);
+    // A piece that must be asked about is never offered at a price to buy or ship.
+    expect(row).toContain('const canBuyNow = isPurchasable && !checkFirst;');
     const page = read('src/app/[locale]/shop/[id]/product-page.tsx');
     expect(page).toContain("? checkFirst ? (isEs ? 'Consultar' : 'Inquire') : (isEs ? 'Disponible' : 'Available')");
   });

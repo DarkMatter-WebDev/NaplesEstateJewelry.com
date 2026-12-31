@@ -38,7 +38,7 @@ import { certificateIsUsable, certificateSummary, hasCopyOnFile, type Certificat
  * applies the exact rule on the merged person.
  */
 
-const RECEIPT_COLUMNS = 'id, receipt_number, seller_name, seller_first_name, seller_last_name, seller_phone, seller_email, seller_id_photo_path, seller_thumbprint_path, status, seller_street, seller_apt, seller_city, seller_state, seller_zip, created_at';
+const RECEIPT_COLUMNS = 'id, receipt_number, seller_name, seller_first_name, seller_last_name, seller_business_name, seller_phone, seller_email, seller_id_photo_path, seller_thumbprint_path, status, seller_street, seller_apt, seller_city, seller_state, seller_zip, created_at';
 const ORDER_COLUMNS = 'id, order_number, customer_name, customer_email, customer_phone, payment_method, shipping_address, is_gift, created_at';
 /** Read this many at a time. Not a limit: `allRows` keeps reading until it has every match. */
 const CHUNK = 1000;
@@ -87,7 +87,7 @@ export async function searchPreviousCustomers({ admin, service }: LookupClients,
     allRows<LookupReceipt>((from, to) => {
       let query = admin.from('buy_receipts').select(RECEIPT_COLUMNS, { count: 'exact' }).in('status', ['recorded', 'void']);
       if (phone) query = query.ilike('seller_phone', phone);
-      else for (const name of names) query = query.ilike('seller_name', name);
+      else for (const name of names) query = query.or(`seller_name.ilike.${name},seller_first_name.ilike.${name},seller_last_name.ilike.${name}`);
       return query.order('created_at', { ascending: false }).order('id').range(from, to);
     }),
     allRows<LookupOrder>((from, to) => {

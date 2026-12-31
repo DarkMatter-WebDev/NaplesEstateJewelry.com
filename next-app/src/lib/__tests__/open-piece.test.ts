@@ -22,7 +22,7 @@ describe('opening a piece with the photo zoom', () => {
 
   it('every row that opens a piece uses the shared link', () => {
     for (const file of [
-      'shop/ProductListRow', 'shop/RelatedProductCard', 'wishlist/WishlistDrawer',
+      'shop/ShopListPhoto', 'shop/RelatedProductCard', 'wishlist/WishlistDrawer',
       'cart/CartDrawer', 'checkout/OrderSummary', 'account/AccountOrders',
     ]) {
       const source = readFileSync(`src/components/${file}.tsx`, 'utf8');

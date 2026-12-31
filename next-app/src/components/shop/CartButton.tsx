@@ -74,25 +74,7 @@ export default function CartButton({ item, variant = 'card', locale = 'en', incl
     }
     if (variant === 'list') {
       return (
-        <Link
-          href={href}
-          rel="nofollow"
-          className="shop-list-cart-button flex items-center justify-center gap-1.5"
-          style={{
-            borderRadius: '6px',
-            padding: '0.5rem 0.85rem',
-            fontFamily: 'var(--font-label)',
-            fontSize: '0.62rem',
-            fontWeight: 800,
-            letterSpacing: '0.09em',
-            textTransform: 'uppercase',
-            whiteSpace: 'nowrap',
-            border: '1px solid transparent',
-            background: 'linear-gradient(135deg, #dcb336, #b5890c)',
-            color: '#fffdf7',
-            boxShadow: '0 6px 14px rgba(181, 137, 12, 0.18)',
-          }}
-        >
+        <Link href={href} rel="nofollow" className="shop-list-cart-button cart-add-green flex items-center justify-center">
           <span>{isEs ? 'Consultar' : 'Check Availability'}</span>
         </Link>
       );
@@ -163,16 +145,7 @@ export default function CartButton({ item, variant = 'card', locale = 'en', incl
         // only Unavailable keeps its inline look.
         className={`shop-list-cart-button flex items-center justify-center gap-1.5${inCart ? ' cart-in-gold' : canPurchase ? ' cart-add-green' : ''}`}
         style={{
-          borderRadius: '6px',
-          padding: '0.5rem 0.85rem',
-          fontFamily: 'var(--font-label)',
-          fontSize: '0.62rem',
-          fontWeight: 800,
-          letterSpacing: '0.09em',
-          textTransform: 'uppercase',
-          whiteSpace: 'nowrap',
           cursor: canPurchase || inCart ? 'pointer' : 'not-allowed',
-          border: '1px solid transparent',
           ...(!inCart && !canPurchase
             ? { background: 'rgba(115, 92, 0, 0.12)', color: 'var(--color-on-surface-variant)', boxShadow: 'none', opacity: 0.6 }
             : {}),

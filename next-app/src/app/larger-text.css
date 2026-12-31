@@ -139,8 +139,46 @@
     .shop-card-cart-button {
       font-size: 0.90625rem;
     }
+    /* Shop rows (owner, 2026-12-31, "Build a3"): a small button beside the price on
+       phones, a full one on wider screens. */
     .shop-list-cart-button {
-      font-size: max(14.5px, 0.62rem) !important; /* 0.62rem = its Larger Text size */
+      position: relative;
+      gap: 0.25rem;
+      height: 1.8125rem;
+      padding-inline: 0.65rem;
+      border-width: 1.2px !important;
+      border-radius: 999px;
+      box-shadow: none;
+      font-family: var(--font-label);
+      font-size: 0.8125rem;
+      font-weight: 500 !important;
+      line-height: 1;
+      white-space: nowrap;
+    }
+    .shop-list-cart-button .app-icon {
+      font-size: 14px !important;
+    }
+    /* The tap area is taller than the button looks. */
+    .shop-list-cart-button::after {
+      content: '';
+      position: absolute;
+      inset: -8px -4px;
+    }
+    @media (min-width: 641px) {
+      .shop-list-cart-button {
+        gap: 0.4rem;
+        height: 2.625rem;
+        padding-inline: 1.1rem;
+        border-width: 1.5px !important;
+        font-size: 0.9375rem;
+        font-weight: 600 !important;
+      }
+      .shop-list-cart-button .app-icon {
+        font-size: 17px !important;
+      }
+      .shop-list-cart-button::after {
+        content: none;
+      }
     }
     /* Round Call icon in the item page's bottom bar: no side padding, or the
        padding above squeezes the phone icon to nothing. */

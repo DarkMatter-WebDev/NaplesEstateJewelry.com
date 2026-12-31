@@ -1,3 +1,4 @@
+import { BUSINESS_KIND_UNSET, SELLER_ID_FIELDS } from '@/lib/buy-receipt-business';
 import type { BuyReceiptDraft } from '@/lib/buy-receipts';
 import type { LookupAddress, LookupPerson } from '@/lib/customer-lookup';
 
@@ -14,6 +15,9 @@ import type { LookupAddress, LookupPerson } from '@/lib/customer-lookup';
  */
 
 export const SELLER_FILL_KEYS = [
+  'sellerBusinessKind',
+  'sellerBusinessName',
+  'sellerBusinessNumber',
   'sellerLastName',
   'sellerFirstName',
   'sellerMiddleName',
@@ -47,6 +51,8 @@ const DEFAULTED: Partial<Record<SellerFillKey, string>> = { sellerState: 'FL', s
 
 function sellerBoxOpen(draft: BuyReceiptDraft, key: SellerFillKey, filled: ReadonlySet<SellerFillKey>): boolean {
   const value = draft[key].trim();
+  // Business is ticked, no kind picked yet: still an empty box.
+  if (key === 'sellerBusinessKind' && value === BUSINESS_KIND_UNSET) return true;
   if (!value || filled.has(key)) return true;
   const fallback = DEFAULTED[key];
   if (fallback && value.toUpperCase() === fallback) {
@@ -66,7 +72,10 @@ export function fillSellerFromReceipt(
 ): { draft: BuyReceiptDraft; filled: Set<SellerFillKey> } {
   const draft = { ...current };
   const filled = new Set<SellerFillKey>();
+  // Business ticked, a private person picked: their contact boxes fill, their ID stays with their own receipts.
+  const contactOnly = Boolean(current.sellerBusinessKind) && !from.sellerBusinessKind;
   for (const key of SELLER_FILL_KEYS) {
+    if (contactOnly && (SELLER_ID_FIELDS as readonly string[]).includes(key)) continue;
     if (!sellerBoxOpen(current, key, previouslyFilled)) continue;
     const value = from[key].trim();
     if (value) {

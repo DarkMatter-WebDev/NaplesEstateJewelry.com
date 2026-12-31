@@ -363,7 +363,9 @@ export function idReadIsEmpty(fields: IdReadFields): boolean {
 export function applyIdReadToDraft(draft: BuyReceiptDraft, fields: IdReadFields): BuyReceiptDraft {
   const empty = (value: string) => value.trim() === '';
   const fill = (current: string, read: string | null) => (empty(current) && read ? read : current);
-  const addressUntouched = empty(draft.sellerStreet) && empty(draft.sellerCity) && empty(draft.sellerZip);
+  // For a business the address boxes are the company's: the card's home address never goes there.
+  const business = Boolean(draft.sellerBusinessKind);
+  const addressUntouched = !business && empty(draft.sellerStreet) && empty(draft.sellerCity) && empty(draft.sellerZip);
   const stateOpen = empty(draft.sellerState) || (draft.sellerState.trim().toUpperCase() === DEFAULT_STATE && addressUntouched);
   // Country starts "US" the same way; a Canadian or Mexican license may replace it on the same terms.
   const countryOpen = empty(draft.sellerCountry) || (draft.sellerCountry.trim().toUpperCase() === DEFAULT_SELLER_COUNTRY && addressUntouched);
@@ -374,12 +376,12 @@ export function applyIdReadToDraft(draft: BuyReceiptDraft, fields: IdReadFields)
     sellerLastName: fill(draft.sellerLastName, fields.lastName),
     sellerFirstName: fill(draft.sellerFirstName, fields.firstName),
     sellerMiddleName: fill(draft.sellerMiddleName, fields.middleName),
-    sellerStreet: fill(draft.sellerStreet, fields.street),
+    sellerStreet: business ? draft.sellerStreet : fill(draft.sellerStreet, fields.street),
     // The Apt belongs to the street it was read with: filled only when the Street box was empty too.
-    sellerApt: empty(draft.sellerStreet) ? fill(draft.sellerApt, fields.apt) : draft.sellerApt,
-    sellerCity: fill(draft.sellerCity, fields.city),
-    sellerState: stateOpen && fields.state ? fields.state : draft.sellerState,
-    sellerZip: fill(draft.sellerZip, fields.zip),
+    sellerApt: !business && empty(draft.sellerStreet) ? fill(draft.sellerApt, fields.apt) : draft.sellerApt,
+    sellerCity: business ? draft.sellerCity : fill(draft.sellerCity, fields.city),
+    sellerState: !business && stateOpen && fields.state ? fields.state : draft.sellerState,
+    sellerZip: business ? draft.sellerZip : fill(draft.sellerZip, fields.zip),
     sellerIdType: fill(draft.sellerIdType, fields.idType),
     sellerIdNumber: fill(draft.sellerIdNumber, fields.idNumber),
     sellerIdIssuedBy: fill(draft.sellerIdIssuedBy, fields.issuedBy),

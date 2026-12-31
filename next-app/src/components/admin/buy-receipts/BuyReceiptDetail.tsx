@@ -1,5 +1,6 @@
 'use client';
 
+import { isExemptBusiness } from '@/lib/buy-receipt-business';
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { formatCurrency } from '@/types/sales';
@@ -314,7 +315,7 @@ export default function BuyReceiptDetail({
           dateIso={receipt.created_at}
           datePick={isDayOnlyReceipt(receipt.created_at) ? { value: receiptDate, onChange: setReceiptDate } : undefined}
           idPhotoSlot={photoField}
-          thumbprintSlot={thumbprintField}
+          thumbprintSlot={thumbprintField} hasIdPictures={Boolean(receipt.seller_id_photo_path || receipt.seller_thumbprint_path)}
         />
       ) : showPaper ? (
         // The shop copy as it is kept on file: with the thumbprint, when there is one.
@@ -328,7 +329,7 @@ export default function BuyReceiptDetail({
           receiptNumber={receipt.receipt_number}
           dateIso={receipt.created_at}
           idPhotoSlot={photoView}
-          thumbprintSlot={thumbprintView}
+          thumbprintSlot={thumbprintView} hasIdPictures={Boolean(receipt.seller_id_photo_path || receipt.seller_thumbprint_path)}
           trade={viewTrade}
         />
       )}
@@ -441,7 +442,7 @@ export default function BuyReceiptDetail({
             />
           )}
           <div className="flex justify-between gap-3"><span style={hintStyle}>Seller&rsquo;s copy</span><span className="text-right">{buyReceiptLanguage(receipt) === 'es' ? 'Spanish' : 'English'}</span></div>
-          <div className="flex justify-between gap-3"><span style={hintStyle}>FinderPawn</span><span className="text-right">{receipt.finderpawn_entered_at ? `Done · ${formatReceiptDateTime(receipt.finderpawn_entered_at)}${receipt.finderpawn_entered_by ? ` by ${receipt.finderpawn_entered_by}` : ''}` : finderPawnApplies(receipt) ? 'Not entered yet' : `Not needed (before ${FINDERPAWN_START_LABEL})`}</span></div>
+          <div className="flex justify-between gap-3"><span style={hintStyle}>FinderPawn</span><span className="text-right">{receipt.finderpawn_entered_at ? `Done · ${formatReceiptDateTime(receipt.finderpawn_entered_at)}${receipt.finderpawn_entered_by ? ` by ${receipt.finderpawn_entered_by}` : ''}` : finderPawnApplies(receipt) ? 'Not entered yet' : isExemptBusiness(receipt.seller_business_kind) ? 'Not needed for this kind of business' : `Not needed (before ${FINDERPAWN_START_LABEL})`}</span></div>
           <div className="flex justify-between gap-3"><span style={hintStyle}>Printing</span><span className="text-right">{receiptPrintLabel(receipt)}{receipt.printed_at ? ` · last ${formatReceiptDateTime(receipt.printed_at)}` : ''}</span></div>
           {isVoid && (
             <div className="flex justify-between gap-3" style={{ color: 'var(--color-error)' }}><span>Void</span><span className="text-right">{receipt.void_reason}{receipt.voided_at ? ` · ${formatReceiptDateTime(receipt.voided_at)}` : ''}</span></div>

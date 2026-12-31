@@ -46,6 +46,8 @@ export type BuyReceiptPaperWords = {
   sellersCopy: string;
   seller: string;
   name: string;
+  businessName: string;
+  contact: string;
   phone: string;
   email: string;
   street: string;
@@ -74,6 +76,8 @@ export const BUY_RECEIPT_PAPER_WORDS: Record<BuyReceiptLanguage, BuyReceiptPaper
     sellersCopy: "Seller's copy",
     seller: 'Seller',
     name: 'Name',
+    businessName: 'Business name',
+    contact: 'Contact',
     phone: 'Phone',
     email: 'Email',
     street: 'Street',
@@ -100,6 +104,8 @@ export const BUY_RECEIPT_PAPER_WORDS: Record<BuyReceiptLanguage, BuyReceiptPaper
     sellersCopy: 'Copia del vendedor',
     seller: 'Vendedor',
     name: 'Nombre',
+    businessName: 'Nombre de la empresa',
+    contact: 'Contacto',
     phone: 'Teléfono',
     email: 'Correo electrónico',
     street: 'Dirección',
@@ -131,6 +137,7 @@ export type BuyReceiptEmailWords = {
   voidTag: string;
   voidedBecause: string;
   seller: string;
+  contact: string;
   phone: string;
   email: string;
   address: string;
@@ -157,6 +164,7 @@ export const BUY_RECEIPT_EMAIL_WORDS: Record<BuyReceiptLanguage, BuyReceiptEmail
     voidTag: 'VOID',
     voidedBecause: 'This receipt was voided:',
     seller: 'Seller',
+    contact: 'Contact',
     phone: 'Phone',
     email: 'Email',
     address: 'Address',
@@ -181,6 +189,7 @@ export const BUY_RECEIPT_EMAIL_WORDS: Record<BuyReceiptLanguage, BuyReceiptEmail
     voidTag: 'ANULADO',
     voidedBecause: 'Este recibo fue anulado:',
     seller: 'Vendedor',
+    contact: 'Contacto',
     phone: 'Teléfono',
     email: 'Correo electrónico',
     address: 'Dirección',

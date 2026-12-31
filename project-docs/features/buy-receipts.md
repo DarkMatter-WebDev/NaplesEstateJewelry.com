@@ -1,5 +1,6 @@
 # Feature: Buy Receipts (Admin)
 
+> 2026-12-31 (14) — 🏢 **Business box: short form for buying from a company.** BUILT, not pushed; 🔴 run `supabase/buy-receipts-business-2026-12.sql` before the push. Kinds, notes and the exempt rule: `lib/buy-receipt-business.ts`; rules: `DECISIONS.md` *Buying from a business*; record: `CHANGELOG.md` 2026-12-31 (14).
 > 2026-12-22 (4) — 🧾 **Log: Total spent + period filters.** ✅ LIVE 2026-12-23, checked in Chrome; no SQL.
 > 2026-12-20 (10) — 🔓 **A receipt opened from the Log shows the full form, locked** (every box, the ◇ ones too); **Edit** unlocks it; **Printed copy** shows the paper. STAGED, not pushed; no SQL. See *A saved receipt's page* below and `CHANGELOG.md` 2026-12-20 (10).
 > 2026-12-13 (32) — 🪪 **Apt · Work phone · Marks/scars/tattoos** added to the Seller section (FinderPawn's last three customer boxes, all optional). Apt prints with the street; Work phone and Marks are ◇ never printed. Bookmark fields `Suite` / `WorkPhone` / `Marks`. ✅ LIVE 2026-12-13 (33): SQL run, pushed, deployed, checked read-only in Chrome. See `CHANGELOG.md` 2026-12-13 (32).

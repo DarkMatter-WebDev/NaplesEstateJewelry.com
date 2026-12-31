@@ -93,6 +93,7 @@ export const BUY_RECEIPT_SHEET_CSS = `
 .buy-receipt-sheet .brs-c5 { grid-column: span 5; }
 .buy-receipt-sheet .brs-c6 { grid-column: span 6; }
 .buy-receipt-sheet .brs-c8 { grid-column: span 8; }
+.buy-receipt-sheet .brs-c12 { grid-column: span 12; }
 
 .buy-receipt-sheet .sheet-input {
   display: block;
@@ -164,6 +165,19 @@ export const BUY_RECEIPT_SHEET_CSS = `
 .buy-receipt-sheet .is-missing .sheet-input:focus { background: #fffdf3; border-bottom-color: #735c00; }
 /* A box a "Previous customer" pick filled (2026-12-12): gold-tinted until the owner types in it or clears the pick. */
 .buy-receipt-sheet .is-filled .sheet-input { background: #fffdf3; border-bottom-color: #d4af37; }
+
+/* Buying from a business (2026-12-31): the tick, and the note under the short form. */
+.buy-receipt-sheet .brs-biz-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 2px 0 10px; font-size: 13px; color: #4d4635; }
+.buy-receipt-sheet .brs-biz-box { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px 6px 10px; border: 1px solid #d0c5af; border-radius: 999px; background: #fffdf6; color: #1a1c1c; font-weight: 600; cursor: pointer; }
+.buy-receipt-sheet .brs-biz-box:hover { border-color: #735c00; }
+.buy-receipt-sheet .brs-biz-box:has(:checked) { border-color: #735c00; background: #fbf3d6; }
+.buy-receipt-sheet .brs-biz-box:has(:focus-visible) { outline: 2px solid #735c00; outline-offset: 2px; }
+.buy-receipt-sheet .brs-biz-box input { width: 17px; height: 17px; margin: 0; accent-color: #735c00; }
+.buy-receipt-sheet .brs-view-set .brs-biz-box { cursor: default; }
+.buy-receipt-sheet .brs-biz-note { margin: 10px 0 0; padding: 8px 12px; border-radius: 8px; font-size: 12.5px; line-height: 1.45; }
+.buy-receipt-sheet .brs-biz-note.is-ok { background: #eef6ef; color: #16653c; }
+.buy-receipt-sheet .brs-biz-note.is-warn { border: 1px solid #e3c97a; background: #fff6df; color: #4d3b00; }
+.buy-receipt-sheet .brs-biz-id { margin-top: 10px; }
 
 .buy-receipt-sheet .brs-value {
   display: block;
@@ -379,6 +393,14 @@ export const BUY_RECEIPT_SHEET_CSS = `
   .buy-receipt-sheet .brs-seller > .brs-f-weight,
   .buy-receipt-sheet .brs-seller > .brs-f-hair,
   .buy-receipt-sheet .brs-seller > .brs-f-eyes { grid-column: span 3; }
+  /* The business short form: Business · Kind / Last · First · Phone / Email / Street / City · State · ZIP / Number. */
+  .buy-receipt-sheet .brs-biz > .brs-f-bizname,
+  .buy-receipt-sheet .brs-biz > .brs-f-bizkind,
+  .buy-receipt-sheet .brs-biz > .brs-f-city { grid-column: span 6; }
+  .buy-receipt-sheet .brs-biz > .brs-f-zip { grid-column: span 4; }
+  .buy-receipt-sheet .brs-biz > .brs-f-email,
+  .buy-receipt-sheet .brs-biz > .brs-f-street,
+  .buy-receipt-sheet .brs-biz > .brs-f-biznumber { grid-column: span 12; }
 }
 
 /* Under 640px the shop's half of the signature row is narrower than the signature itself (it needs
@@ -408,6 +430,13 @@ export const BUY_RECEIPT_SHEET_CSS = `
   .buy-receipt-sheet .brs-seller > .brs-f-state,
   .buy-receipt-sheet .brs-seller > .brs-f-zip,
   .buy-receipt-sheet .brs-seller > .brs-f-country { grid-column: span 4; }
+  .buy-receipt-sheet .brs-biz > .brs-f-bizname,
+  .buy-receipt-sheet .brs-biz > .brs-f-bizkind,
+  .buy-receipt-sheet .brs-biz > .brs-f-phone,
+  .buy-receipt-sheet .brs-biz > .brs-f-street,
+  .buy-receipt-sheet .brs-biz > .brs-f-city { grid-column: span 12; }
+  .buy-receipt-sheet .brs-biz > .brs-f-state,
+  .buy-receipt-sheet .brs-biz > .brs-f-zip { grid-column: span 6; }
   /* Half a phone is too narrow for "ID number · prints last 4": the hint gives way in place. */
   .buy-receipt-sheet .brs-f-idnumber .brs-hint,
   .buy-receipt-sheet .brs-f-marks .brs-hint { display: none; }

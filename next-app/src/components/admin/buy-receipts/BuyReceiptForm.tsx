@@ -17,6 +17,7 @@ import {
   defaultPrintSet,
   draftFromReceipt,
   draftPaperLines,
+  composeSellerName,
   draftSellerName,
   draftTotal,
   formatReceiptDate,
@@ -240,6 +241,8 @@ export default function BuyReceiptForm({
   const carriedToCopy = carried && !linked
     ? { idPhoto: carried.useIdPhoto && !photo ? carried.idPhoto : null, thumbprint: carried.useThumbprint && !thumbprint ? carried.thumbprint : null }
     : { idPhoto: null, thumbprint: null };
+  /** Any ID picture on this receipt, or going with it on save: never hidden by the business short form. */
+  const hasIdPictures = Boolean(linked?.seller_id_photo_path || linked?.seller_thumbprint_path || photo || thumbprint || carriedToCopy.idPhoto || carriedToCopy.thumbprint);
   const hasPhoto = linked ? Boolean(linked.seller_id_photo_path) : photo !== null || carriedToCopy.idPhoto !== null;
   // A trade: what the gold is worth against what they buy (null until the purchase is priced).
   const tradeValue = draftTotal(draft);
@@ -325,6 +328,9 @@ export default function BuyReceiptForm({
       setFilled(result.filled);
       return result.draft;
     });
+    // A business short form carries no ID: the photo on file stays with their own receipts.
+    const businessKindNow = from.sellerBusinessKind || draft.sellerBusinessKind;
+    if (businessKindNow && businessKindNow !== 'other') next = { ...next, useIdPhoto: false };
     // A saved draft keeps its pictures in storage: the copy is made now, not at save time.
     if (linked && next.useIdPhoto) {
       next = { ...next, useIdPhoto: false };
@@ -851,6 +857,7 @@ export default function BuyReceiptForm({
         )
       }
       filled={filled}
+      hasIdPictures={hasIdPictures}
       idPhotoSlot={
         <IdPhotoField
           previewUrl={linked ? storedPhotoUrl : (photo?.url ?? (carriedToCopy.idPhoto ? carriedPhotoUrl : null))}
@@ -1047,7 +1054,8 @@ export default function BuyReceiptForm({
           <trade.Side
             context={{
               tradeValue,
-              seller: { name: draftSellerName(draft), phone: draft.sellerPhone, email: draft.sellerEmail },
+              // The sale's customer is a person: a business's contact.
+              seller: { name: draft.sellerBusinessKind ? composeSellerName(draft.sellerFirstName, '', draft.sellerLastName) : draftSellerName(draft), phone: draft.sellerPhone, email: draft.sellerEmail },
               emailCopy: emailCopy && Boolean(draft.sellerEmail.trim()),
               busy,
               error,

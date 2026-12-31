@@ -94,7 +94,7 @@ describe('Clear filters is easy to find (2026-12-26 (5))', () => {
   const src = read('components/shop/ShopFilters.tsx');
 
   it('one button in two places: beside Filters on phones, on top of the panel on computers', () => {
-    expect(src.split('{clearFiltersButton}').length - 1).toBe(2);
+    expect(src.split('{clearFiltersButton(').length - 1).toBe(2);
     expect(src.indexOf('className="shop-clear-bar"')).toBeLessThan(src.indexOf('className="shop-search-spot-row"'));
   });
 

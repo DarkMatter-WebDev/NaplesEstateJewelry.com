@@ -149,7 +149,7 @@ export default function CustomerPicker({
   const sheet = variant === 'sheet';
   const hintText = picked
     ? 'filled from the last record; anything you typed first stayed as typed'
-    : 'start typing a first name, last name or phone';
+    : 'start typing a name, business or phone';
   const showList = open && people !== null;
 
   return (

@@ -1,3 +1,4 @@
+import { sellerPersonName } from '@/lib/buy-receipt-business';
 import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/admin-auth';
 import { DRAFT_NOT_SAVED, buyReceiptDraftColumns, normalizeBuyReceiptDraftSave } from '@/lib/buy-receipt-drafts';
@@ -163,7 +164,7 @@ export async function PUT(req: Request, context: Context) {
   }
   let mailingList: 'added' | 'failed' | null = null;
   if (body?.mailingList === true && receipt.seller_email) {
-    const added = await addSellerToMailingList({ email: receipt.seller_email, name: receipt.seller_name, locale: buyReceiptLanguage(receipt) });
+    const added = await addSellerToMailingList({ email: receipt.seller_email, name: sellerPersonName(receipt), locale: buyReceiptLanguage(receipt) });
     mailingList = added.ok ? 'added' : 'failed';
   }
   return NextResponse.json({ receipt, emailed, emailError, mailingList });
@@ -177,7 +178,7 @@ export async function DELETE(req: Request, context: Context) {
 
   const { data: current } = await admin.supabase
     .from('buy_receipts')
-    .select('id, receipt_number, status, payments, seller_name, seller_first_name, seller_last_name, seller_phone, seller_email, seller_id_photo_path, seller_thumbprint_path, created_at')
+    .select('id, receipt_number, status, payments, seller_name, seller_first_name, seller_last_name, seller_business_name, seller_phone, seller_email, seller_id_photo_path, seller_thumbprint_path, created_at')
     .eq('id', id)
     .maybeSingle();
   if (!current) return notFound();

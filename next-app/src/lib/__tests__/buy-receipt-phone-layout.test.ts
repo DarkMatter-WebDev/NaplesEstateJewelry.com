@@ -61,7 +61,8 @@ describe('buy receipt phone layout', () => {
     const sheet = read('BuyReceiptSheet.tsx');
     for (const name of ['brs-f-last', 'brs-f-first', 'brs-f-email', 'brs-f-street', 'brs-f-city', 'brs-f-state', 'brs-f-zip', 'brs-f-country', 'brs-f-idnumber', 'brs-f-apt', 'brs-f-workphone', 'brs-f-marks']) {
       // Exactly one cell carries each, and only on the form (the paper keeps its own classes).
-      expect(sheet.split(`${name}`).length - 1, name).toBe(1);
+      // The Street box has two: the business short form has no Apt beside it (2026-12-31).
+      expect(sheet.split(`${name}`).length - 1, name).toBe(name === 'brs-f-street' ? 2 : 1);
     }
   });
 

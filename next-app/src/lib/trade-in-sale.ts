@@ -23,6 +23,7 @@ import {
   BUY_RECEIPT_MAX_PAYMENTS,
   BUY_RECEIPT_PAYMENT_METHODS,
   BUY_RECEIPT_TRADE_CREDIT,
+  composeSellerName,
   normalizeBuyReceiptInput,
   parseBuyAmount,
   type BuyReceiptInput,
@@ -197,7 +198,8 @@ export function normalizeTradeInSaleInput(body: unknown, now: Date = new Date())
       receipt: receipt.value,
       sale: {
         items: items.value,
-        customer: { name: receipt.value.sellerName, phone: receipt.value.sellerPhone, email },
+        // A business: the sale is in the contact's name, so its emails greet a person.
+        customer: { name: receipt.value.sellerBusinessName ? composeSellerName(receipt.value.sellerFirstName, '', receipt.value.sellerLastName) : receipt.value.sellerName, phone: receipt.value.sellerPhone, email },
         collect,
         note: noteText ? noteText.slice(0, IN_STORE_NOTE_MAX) : null,
         ...totals,

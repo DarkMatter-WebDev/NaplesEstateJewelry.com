@@ -30,8 +30,10 @@ function fakeClient(rows: Row[], cap = 1000): SupabaseClient {
       };
       const builder = {
         or(filter: string) {
-          const parts = filter.split(',').map((part) => part.split('.ilike.'));
-          return keep((row) => parts.some(([column, pattern]) => like(row[column], pattern)));
+          const parts = filter.split(',').map((part) => /^(\w+)\.(ilike|is|eq)\.(.*)$/.exec(part)!);
+          return keep((row) => parts.some(([, column, op, value]) => (
+            op === 'ilike' ? like(row[column], value) : op === 'is' ? (row[column] ?? null) === null : row[column] === value
+          )));
         },
         ilike: (column: string, pattern: string) => keep((row) => like(row[column], pattern)),
         eq: (column: string, value: unknown) => keep((row) => row[column] === value),
@@ -101,6 +103,9 @@ describe('Buy Receipts log pages', () => {
     expect(found.total).toBe(1);
     // Before Dec 5 and already entered are both left out.
     expect((await loadBuyReceiptLogPage(client, { ...BUY_RECEIPT_LOG_FIRST_VIEW, notEntered: true })).total).toBe(241);
+    // A dealer has no sheriff's ticket; an ordinary company still does (2026-12-31).
+    const business = receipts(3).map((row, i) => ({ ...row, seller_business_kind: [null, 'dealer', 'other'][i] }));
+    expect((await loadBuyReceiptLogPage(fakeClient(business), { ...BUY_RECEIPT_LOG_FIRST_VIEW, notEntered: true })).total).toBe(2);
   });
 
   it('gives the last page when the one asked for no longer exists', async () => {

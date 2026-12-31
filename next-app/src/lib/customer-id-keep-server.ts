@@ -1,3 +1,4 @@
+import { sellerPersonName } from '@/lib/buy-receipt-business';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { BUY_RECEIPT_ID_BUCKET } from '@/lib/buy-receipts';
 import { keptIdFolder } from '@/lib/customer-id-file';
@@ -17,6 +18,7 @@ type Source = {
   seller_name: string;
   seller_first_name: string | null;
   seller_last_name: string | null;
+  seller_business_name?: string | null;
   seller_phone: string | null;
   seller_email: string | null;
   seller_id_photo_path: string | null;
@@ -61,7 +63,8 @@ export async function keepIdFromReceipt(
 
   const { error } = await admin.from('customer_id_files').insert({
     id,
-    name: receipt.seller_name,
+    // The ID is the person's, not the business's.
+    name: sellerPersonName(receipt) ?? receipt.seller_name,
     first_name: receipt.seller_first_name,
     last_name: receipt.seller_last_name,
     phone: receipt.seller_phone,

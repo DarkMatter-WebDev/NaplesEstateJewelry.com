@@ -28,7 +28,9 @@ export default function PieceLink({ href, piece, overPanel, onOpen, ...link }: P
     const price = row?.querySelector<HTMLElement>('[data-piece-price]');
     openPiece(event, piece, {
       frame,
-      photo: frame?.querySelector('img'),
+      // A row can be swiped to another photo; that one leaves, not the first.
+      photo: frame?.querySelector<HTMLImageElement>('img[data-showing]') ?? frame?.querySelector('img'),
+      firstPhoto: Number(frame?.dataset.photoIndex ?? 0) === 0,
       // Mid-roll the changing digits are stacked in the page; a bar stands in.
       price: price && !price.querySelector('.rolling-price') ? price.textContent?.trim() : '',
       overPanel,

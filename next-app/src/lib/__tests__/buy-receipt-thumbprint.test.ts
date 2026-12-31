@@ -73,7 +73,7 @@ describe('thumbprint: stored privately, with the receipt', () => {
     expect(sampleBuyReceipt('2026-10-06T15:00:00Z').seller_thumbprint_path).toBeNull();
 
     const route = read('src', 'app', 'api', 'admin', 'buy-receipts', '[id]', 'route.ts');
-    expect(route).toContain(".select('id, receipt_number, status, payments, seller_name, seller_first_name, seller_last_name, seller_phone, seller_email, seller_id_photo_path, seller_thumbprint_path, created_at')");
+    expect(route).toContain(".select('id, receipt_number, status, payments, seller_name, seller_first_name, seller_last_name, seller_business_name, seller_phone, seller_email, seller_id_photo_path, seller_thumbprint_path, created_at')");
     expect(route).toContain('if (current.seller_thumbprint_path) paths.add(current.seller_thumbprint_path);');
     // Still pictures first, the row second.
     expect(route.indexOf('bucket.remove([...paths])')).toBeLessThan(route.indexOf(".from('buy_receipts').delete().eq('id', id)"));
@@ -127,7 +127,7 @@ describe('thumbprint: on the form and on paper', () => {
 
   it('is the owner’s part of the form: under the ID photo strip, switched off in the seller’s view', () => {
     const ownerPart = sheet.slice(sheet.indexOf('const ownerPart = ('), sheet.indexOf('<h2 className="sheet-section-title">Items purchased by'));
-    expect(ownerPart).toMatch(/\{idPhotoSlot\}\s+\{thumbprintSlot\}/);
+    expect(ownerPart).toMatch(/\{showIdBoxes && idPhotoSlot\}\s+\{showIdBoxes && thumbprintSlot\}/);
     expect(components('BuyReceiptForm.tsx')).toMatch(/thumbprintSlot=\{\s*<ThumbprintField/);
     expect(components('BuyReceiptDetail.tsx')).toContain('thumbprintSlot={thumbprintField}');
   });
@@ -137,19 +137,19 @@ describe('thumbprint: on the form and on paper', () => {
     expect(sheet).toContain('<span className="brs-label brs-sign-label">Seller thumbprint</span>');
     // The seller's copy is the SignedBlock alone: no seller line, no pictures.
     expect(sheet).toContain('{sellerCopy && <SignedBlock dateIso={receipt.created_at} words={w} language={language} />}');
-    expect(sheet).toContain('{!sellerCopy && <SignatureBlock dateIso={receipt.created_at} />}');
+    expect(sheet).toContain('{!sellerCopy && <SignatureBlock dateIso={receipt.created_at} business={business} />}');
   });
 
   it('shop copy: signatures side by side on one level, the pictures side by side under them (owner, 2026-10-06, mockup 2)', () => {
     // One signature row for every shop copy and for the form — never the two stacked lines again.
     const block = sheet.slice(sheet.indexOf('function SignatureBlock('), sheet.indexOf('function Value('));
     expect(block).toContain('<div className="brs-sign-row">');
-    expect(block.indexOf('<SellerSignAndDate />')).toBeLessThan(block.indexOf('<SignedReceivedBy dateIso={dateIso} />'));
+    expect(block.indexOf('<SellerSignAndDate business={business} />')).toBeLessThan(block.indexOf('<SignedReceivedBy dateIso={dateIso} />'));
     expect(sheet).not.toContain('brs-sign-stack');
     expect(sheet).not.toContain('brs-sign-with-id');
     // The pictures come AFTER the signatures and last on the sheet, so they are what moves to a second page first.
     const print = sheet.slice(sheet.indexOf('function PrintSheet('));
-    const signAt = print.indexOf('<SignatureBlock dateIso={receipt.created_at} />');
+    const signAt = print.indexOf('<SignatureBlock dateIso={receipt.created_at} business={business} />');
     const picturesAt = print.indexOf('<div className="brs-pictures">');
     expect(signAt).toBeGreaterThan(-1);
     expect(picturesAt).toBeGreaterThan(signAt);
