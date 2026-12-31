@@ -4,7 +4,7 @@ Started 2026-12-27. A customer said the phone buttons were hard to read. Four
 versions were mocked up side by side. **Owner chose Version 4 (2026-12-27).**
 Versions 2 and 3 are kept here so the owner can switch back to either.
 
-**Status: Version 4 with banner option B is built (2026-12-27), staged, not live.**
+**Status: Version 4 with banner option B is LIVE (2026-12-27); banner size A LIVE 2026-12-31.**
 It lives in one file, `next-app/src/app/larger-text.css`. ⛔ That file wins over
 the sizes written in the components: change customer text sizes there. The code
 blocks further down are the mockup values, kept as the reference.

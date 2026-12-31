@@ -4,6 +4,21 @@
 > [`archive/TASKS-to-2026-12-20.md`](archive/TASKS-to-2026-12-20.md). History is in `CHANGELOG.md`.
 > Remove a block when it is done; do not let finished blocks pile up here.
 
+## 📊 Reports (started 2026-12-31, `features/reports.md`)
+
+- ✅ `supabase/reports-2026-12.sql` run 12-31.
+- ✅ `supabase/reports-year-end-2026-12.sql` run 12-31, stock list saved. ◻ **Owner: push.**
+- ◻ Owner, Reports → Stock and profit: type what each piece cost (74 have none). Then Year-end → Type the rest here: stock on Jan 1 and Dec 31.
+- ◻ Owner, Reports → Refinery and dealers: add this year's melts and dealer sales, October to December first.
+- ◻ After the push, first real saves, never tried live: one cost, the year-end numbers, one refinery sale with its sheet (then open the sheet), Mark as filed.
+- ◻ **By 2027-01-19, 5 PM: pay and file October to December 2026** (late after 01-20). First look at the page's "Needs a look" box and add sales made outside the site. Then try "Mark as filed" for real: never tried live.
+- ◻ Owner: fill the yellow "What I paid" column in the year-end stock list (kept outside this folder: `Documents/NEJ Year-End 2026`). It lists website pieces only; add the rest.
+- ✅ Year-end, Sales, Buying, Stock and profit built 12-31 (2).
+- ◻ Owner: a resale certificate from each refinery and dealer (theirs, not ours), good on the sale date; ask for the 2027 ones in January.
+- ◻ Ask the accountant: county tax on Florida deliveries; out-of-state sales in the Exempt column.
+- 📅 2028-01-02: did the Dec 31, 2027 stock list save itself?
+- 📅 2027-01-21: is the return marked filed, and does the amount match what was sent? Did the first hand-marked refund get a date (`order_refunds`)? Did Florida write about monthly returns?
+
 ## 💡 Next ideas (owner) — not started; do these in a later session, mockup first
 
 Owner asked 2026-12-20 (after the (10)–(20) push) to note these for a later session. Same steps as always: mockup with real tokens → owner says yes → build → checks → real click → docs → staging.
@@ -21,11 +36,11 @@ Owner asked 2026-12-20 (after the (10)–(20) push) to note these for a later se
 
 **✅ 2026-12-27 (8), LIVE, SQL run:** 🏠 billing address on every order (`features/billing-address.md`). ◻ After the next real card order: its page shows Billing address and AVS / CVV; same after the next accepted offer. 📅 2027-01-10: does every order since the push have a billing address or a reason, are payment review scores sensible, did pickup card orders drop?
 
-**⏳ 2026-12-30 (5), STAGED, not pushed, no SQL:** new automatic reply to the inquiry forms. ◻ After the push: send one free evaluation request with your own email; check the wording, the hours, and that Reply goes to info@. 📅 2027-01-13: do customers reply or stop in more, and does any greeting look wrong?
+**✅ 2026-12-30 (5), LIVE, owner looked at the live site 12-31, no real email seen yet, no SQL:** new automatic reply to the inquiry forms. ◻ Send one free evaluation request with your own email; check the wording, the hours, and that Reply goes to info@. 📅 2027-01-13: do customers reply or stop in more, and does any greeting look wrong?
 
-**⏳ 2026-12-30 (7), STAGED, not pushed, no SQL:** homepage banner size A. ◻ After the push: look at it once on the iPhone. 📅 2027-01-13: still easy to read, and visits to /free-evaluation no lower than the two weeks before?
+**✅ 2026-12-30 (7), LIVE, checked by the owner 12-31, no SQL:** homepage banner size A. 📅 2027-01-13: still easy to read, and visits to /free-evaluation no lower than the two weeks before?
 
-**⏳ 2026-12-30 (6), STAGED, not pushed, no SQL:** kinder wording in the offer, order, receipt, invoice and tax certificate emails. ◻ After the push: look at the next real receipt and order update (greeting, ending). 📅 2027-01-13: any greeting that looks wrong, any customer confused?
+**✅ 2026-12-30 (6), LIVE, owner looked at the live site 12-31, no real email seen yet, no SQL:** kinder wording in the offer, order, receipt, invoice and tax certificate emails. ◻ Look at the next real receipt and order update (greeting, ending). 📅 2027-01-13: any greeting that looks wrong, any customer confused?
 
 **✅ 2026-12-30, LIVE in Supabase:** new sign-up and password reset emails. ◻ Owner: use Forgot password once with your own email; check the wording and that the button opens the page to choose a new password. 📅 2027-01-13: did new accounts get confirmed as usual?
 

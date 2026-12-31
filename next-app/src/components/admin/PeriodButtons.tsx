@@ -51,12 +51,12 @@ export default function PeriodButtons({
           ))}
         </select>
       </span>
-      <style>{CSS}</style>
+      <style>{PERIOD_BUTTONS_CSS}</style>
     </div>
   );
 }
 
-const CSS = `
+export const PERIOD_BUTTONS_CSS = `
 .period-row{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .75rem}
 .period-label{font-family:var(--font-label);font-size:.65rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--color-on-surface-variant)}
 .period-button{position:relative;display:inline-flex;align-items:center;gap:.2rem;min-height:2.35rem;padding:0 .9rem;border:1px solid var(--color-outline-variant);border-radius:999px;background:#fff;color:var(--color-on-surface);font-family:var(--font-label);font-size:.875rem;font-weight:600;white-space:nowrap;cursor:pointer;transition:border-color .16s ease,background .16s ease,box-shadow .16s ease,transform .16s ease}

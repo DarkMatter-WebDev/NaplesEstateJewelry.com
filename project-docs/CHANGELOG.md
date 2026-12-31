@@ -3,7 +3,46 @@
 
 > Entries from 2026-12-13 on. Older ones are word for word in the monthly files listed at the end.
 
-## 2026-12-30 (7) — Homepage banner words a little smaller — STAGED, not pushed, no SQL, no env vars
+## 2026-12-31 (4) — Taxes due counts refinery and dealer sales as exempt — BUILT, NOT PUSHED, no new SQL, no env vars
+
+- **Owner:** refinery and bullion sales are tax exempt and the resale certificates are on file; "Add them as exempt".
+- **Before → now:** the log was left out of Taxes due → it is in gross and in exempt sales, with its own line "Refineries and dealers, for resale". Tax, allowance and amount to send never change. Also in the year table, the sales and tax-by-month downloads, and the copy kept by Mark as filed. "Changed after you filed" now also watches gross and exempt.
+- **Files:** `sales-tax-report.ts` (`salesTaxReport` needs the log as its fourth part), `TaxesDue.tsx`, `OutsideSales.tsx`, `reports/page.tsx`, the `sales-tax`, `download` and `tax-return` routes, tests.
+- **Verified:** dev page with $57,459.26 of made-up log sales (taken out again): gross $74,459.60 → $131,918.86, exempt $56,763.00 → $114,222.26, to send $1,035.25 before and after; both downloads the same; phone width OK. tsc 0; lint 0 errors (4 old warnings); vitest 286 files / 3414; build OK.
+- **To reverse:** give `salesTaxReport` an empty list in those places.
+
+## 2026-12-31 (3) — Admin → Reports: Refinery and dealers — BUILT, NOT PUSHED, SQL run 12-31, no env vars
+
+- **Owner:** a way to add each refinery melt receipt; after mockup 1: "just make it simple.. company.. date, amount". Taxes due stays off.
+- **Before → now:** these sales had one typed box on Year-end → a log: company (remembers names), date, amount, and an optional photo or PDF of their sheet. Edit and Delete. Year-end adds the log in by itself; the typed box is now "Other sales not on this site", and blank means none once the log has sales in that year. Download, and a file in the accountant pack.
+- **Left out on purpose:** weights, purity, spot price, certificates.
+- **🗄️ SQL:** added to `supabase/reports-year-end-2026-12.sql` (safe to re-run): table `outside_sales`, private bucket `sale-sheets`.
+- **Files:** new `lib/outside-sales.ts`, `components/admin/reports/{OutsideSales,OutsideSalesLog}.tsx`, `api/admin/reports/outside-sales/route.ts`, `outside-sales.test.ts`; changed `business-report.ts`, `business-report-server.ts`, `year-end.ts`, `YearEnd.tsx`, `YearEndNumbersForm.tsx`, `reports/page.tsx`, `download/route.ts`.
+- **Verified:** dev page with made-up rows (taken out again): log, form, Year-end, download; phone width, no side scroll; bad amounts, signed-out requests and wrong file names refused. SQL run twice in a throwaway database: customers refused, table and folder. tsc 0; lint 0 errors (4 old warnings); vitest 286 files / 3413; build OK. **Not tried:** a real save, upload or delete, because the table does not exist until the SQL is run.
+- **To reverse:** remove `outside` from `TABS` in `reports/page.tsx`. The table and bucket can stay.
+
+## 2026-12-31 (2) — Admin → Reports: Year-end, Sales, Buying, Stock and profit — BUILT, NOT PUSHED, SQL run 12-31, no env vars
+
+- **Owner:** "build it all, then I'll push" (mockup 1).
+- **Before → now:** Reports showed only Taxes due → five tabs that keep the same period. Year-end is always a whole year. Each tab has Download and Print; Year-end has five files for the accountant.
+- **Changed from the mockup:** a box for **sales not on this site**. Buy Receipts hold $321,691.97 of buying against $86,044.62 of recorded sales, because dealer and refiner sales are not in Orders; without the box "Left before other expenses" would be a large false loss. It stays "Not typed yet" until that box and both stock values are filled.
+- **🗄️ SQL:** `supabase/reports-year-end-2026-12.sql` (safe to re-run): `stock_lists`, `year_end_numbers`, yearly job `nej-year-end-stock-list`. Reads products, changes none.
+- **Files:** new `lib/business-report.ts` (sums), `lib/business-report-server.ts` (reading), `lib/year-end.ts`, `lib/csv.ts`, `components/admin/reports/{Sales,Buying,Stock,CostList,YearEnd,YearEndNumbersForm,TaxesDue,ui}.tsx`, `api/admin/reports/{cost,year-end,download}`, `business-report.test.ts`; changed `sales-tax-report-server.ts`, `reports/page.tsx`, `ReportPeriodPicker.tsx`, the sales download (Where, Paid with).
+- **Verified:** live records, view only. Buying = the Buy Receipts Log total ($321,691.97, 132). December sales less the disputed one, plus tax, = the Orders page ($49,948.85). Every list adds up to its total; downloads match the page. 375px: no side scroll on any tab. Signed-out requests refused, bad numbers refused. SQL run twice in a throwaway database: the list stops changing after midnight, customers refused. tsc 0; lint 0 errors (4 old warnings); vitest 285 files / 3399; build OK. **Not tried:** a real save of a cost or of the year-end numbers.
+- **To reverse:** remove the tabs from `TABS` in `reports/page.tsx`; in Supabase `select cron.unschedule('nej-year-end-stock-list');`. The two tables can stay.
+
+## 2026-12-31 (1) — Admin → Reports: Taxes due — BUILT, NOT PUSHED, SQL run 12-31, no env vars
+
+- **Owner:** a Reports tab for year-end taxes and totals, taxes due first; use the tax notes in Google Drive, then go ahead as recommended.
+- **Before → now:** no report existed → `/admin/reports` shows the tax to send, the due date, the DR-15 lines, why sales had no tax, what needs a look, and the year by month. Download (CSV) and Print. Menu item after Buy Receipts.
+- **From the owner's notes:** returns are quarterly; the first covers October to December 2026.
+- **🗄️ SQL:** `supabase/reports-2026-12.sql` (safe to re-run): `sales_tax_returns`, `order_refunds`, one trigger on `orders`. Changes no order.
+- **Files:** new `lib/report-periods.ts`, `lib/sales-tax-report.ts`, `lib/sales-tax-report-server.ts`, `components/admin/reports/*`, `admin/reports/page.tsx`, `api/admin/reports/*`, `sales-tax-report.test.ts`, `features/reports.md`; changed `AdminHeader.tsx`, `PeriodButtons.tsx` (its CSS is exported).
+- **Also:** the Dec 31 stock list was saved outside this folder, because it is for costs.
+- **Verified:** dev page with the live records, view only: tax collected equals a separate sum of the orders and of the download; 375px wide, no side scroll; the filed form seen with a test date, not saved. SQL run twice in a throwaway database: customers refused, refunds still save if the log breaks. tsc 0; lint 0 errors (4 old warnings); vitest 284 files / 3386; build OK.
+- **To reverse:** remove the Reports item in `AdminHeader.tsx`; in Supabase `drop trigger orders_log_refund on public.orders;`. The two tables can stay.
+
+## 2026-12-30 (7) — Homepage banner words a little smaller — LIVE, checked by the owner 2026-12-31, no SQL, no env vars
 
 - **Owner:** shrink the banner text a little on the normal site, not for phones set to larger text. Picked **A** from the picture (now, A, B, C).
 - **Before → now, letter size:** 390 phone 12.5 → 11.5px (Spanish 11.5 → 10.6), tablet 16 → 14.7px, computer 15 → 14px. Room beside the words at 390: 14.5 → 29px.
@@ -12,7 +51,7 @@
 - **Verified:** measured on the dev site at 320, 390, 440, 820, 1279, 1280, 1440, EN and ES: one line, no side scroll; Larger Text at 1.1 and 1.4 uses its own size. tsc 0; lint 0 errors (4 old warnings); vitest 283 files / 3372; build OK.
 - **To reverse:** computers back to `0.9375rem`; phones and tablets back to `min(var(--banner-fit, 2.8) * 1vw, 1rem)`.
 
-## 2026-12-30 (6) — Kinder wording in the other customer emails; old business name removed — STAGED, not pushed, no SQL, no env vars (one Supabase setting changed, live)
+## 2026-12-30 (6) — Kinder wording in the other customer emails; old business name removed — LIVE, owner looked at the live site 12-31, no real email seen yet, no SQL, no env vars (one Supabase setting changed, live)
 
 - **Owner:** "Yes" to the two now / new pictures, and: the old business name must go everywhere it occurs.
 - **Before → now, EN + ES:** offer not accepted, not answered or sold: thanks and an apology first. Withdrawn counter-offer or Buy link: "We are sorry to let you know". Payment review step 3 and order not approved: full sentences, thanks and sorry. Order being prepared, packed, cancelled: warmer lines. Receipt and invoice: new opening line. Tax certificate: thanks first; the refusal's heading is "About your tax-exempt certificate".
@@ -23,7 +62,7 @@
 - **Verified:** tsc 0; lint 0 errors (4 old warnings); vitest 283 files / 3372; build ✅; three emails rendered and looked at. No real email was sent.
 - **To reverse:** put the old sentences back in those files and tests; the account emails are in Supabase → Authentication → Emails. Before: sign-up "Follow the link below to confirm this email address and finish signing up." + link "Confirm email address"; password, subject "Reset your password", "We received a request to reset your password. Follow the link below to choose a new one." + link "Reset password" + "If you didn't request this, you can safely ignore this email." ⛔ Keep `{{ .ConfirmationURL }}` as the link in both.
 
-## 2026-12-30 (5) — Kinder automatic reply to the inquiry forms — STAGED, not pushed, no SQL, no env vars
+## 2026-12-30 (5) — Kinder automatic reply to the inquiry forms — LIVE, owner looked at the live site 12-31, no real email seen yet, no SQL, no env vars
 
 - **Owner:** the reply to a free evaluation request read a little off. Approved the mockup.
 - **Before:** one sentence for everything: "Thank you for your interest in **Free Evaluation Request**. We will be in touch with you shortly." Subject "We received your inquiry about: Free Evaluation Request". Full name in the greeting. Replies went to noreply@ (an alias of info@).

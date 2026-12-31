@@ -9,7 +9,7 @@ import { readKeptSale } from '@/lib/in-store-sale-keep';
 
 const GOLD = '#735c00';
 
-export type AdminSection = 'products' | 'social-queues' | 'orders' | 'offers' | 'instant-sale' | 'tax-exempt' | 'buy-receipts' | 'buyers' | 'follow-ups' | 'messages' | 'subscribers' | 'text-deals' | 'marketing' | 'insights' | 'discount-codes' | 'users' | 'settings';
+export type AdminSection = 'products' | 'social-queues' | 'orders' | 'offers' | 'instant-sale' | 'tax-exempt' | 'buy-receipts' | 'reports' | 'buyers' | 'follow-ups' | 'messages' | 'subscribers' | 'text-deals' | 'marketing' | 'insights' | 'discount-codes' | 'users' | 'settings';
 
 const SECTION_LABELS: Record<AdminSection, string> = {
   products: 'Products',
@@ -19,6 +19,7 @@ const SECTION_LABELS: Record<AdminSection, string> = {
   'instant-sale': 'Instant Sale',
   'tax-exempt': 'Tax Exempt',
   'buy-receipts': 'Buy Receipts',
+  reports: 'Reports',
   buyers: 'Buyers',
   'follow-ups': 'Follow-ups',
   messages: 'Messages',
@@ -267,6 +268,9 @@ export default function AdminHeader({
       </AdminNavItem>
       <AdminNavItem href={`${adminBasePath}/buy-receipts`} active={active === 'buy-receipts'}>
         Buy Receipts
+      </AdminNavItem>
+      <AdminNavItem href={`${adminBasePath}/reports`} active={active === 'reports'}>
+        Reports
       </AdminNavItem>
       <AdminNavItem href={`${adminBasePath}/buyers`} active={active === 'buyers'}>
         Buyers
