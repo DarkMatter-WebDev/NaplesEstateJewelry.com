@@ -49,6 +49,16 @@ Admin → **Buy Receipts** has three tabs:
 A saved receipt has its own page, `/admin/buy-receipts/<id>`: print it again,
 edit it, duplicate it, void it, add or replace the ID photo.
 
+## A past date (2026-12-31 (7))
+
+For paper receipts from before this system. "Change" beside the date on New receipt opens a date box; left alone, the receipt gets the real time of saving.
+
+- `created_at` is the receipt's date everywhere. A picked day is stored as **exactly noon in Naples** = "the day is known, the time is not": no time is shown (`isDayOnlyReceipt`, `readReceiptDate` in `lib/buy-receipts.ts`).
+- ⛔ A receipt saved with the real clock can never be re-dated: the route and the database guard both refuse. Only a draft, or a noon date, can be corrected (`supabase/buy-receipts-past-date-2026-12.sql`).
+- The number is the next free one, so numbers and dates are not in the same order. The Log lists by number; its period buttons go by date.
+- `updated_at` keeps the day it was typed in ("Last change" on its page).
+- Not on a trade-in sale: the receipt and the sale share one day.
+
 ## A saved receipt's page (2026-12-20 (10))
 
 - **Opens as the form, locked** (owner: *"when they open it, we should see everything like we do when we are originally filling it out"*). Every box the New receipt form has, filled in from the saved row — name in three boxes, full ID number, Issued by, Country, Gender, Race, Height, Weight, Hair, Eyes, Employer, Work phone, Marks, item type/metal/karat/weight — none editable. The ID photo and thumbprint show (tap to enlarge) without their buttons. A grey box is still empty, as on the form.

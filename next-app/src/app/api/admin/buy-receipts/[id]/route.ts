@@ -11,8 +11,11 @@ import {
   buyReceiptLanguage,
   buyReceiptTrade,
   buyReceiptIdPhotoFolder,
+  easternDayKey,
+  isDayOnlyReceipt,
   isReceiptId,
   normalizeBuyReceiptInput,
+  readReceiptDate,
   type BuyReceiptRow,
 } from '@/lib/buy-receipts';
 
@@ -42,6 +45,9 @@ export const runtime = 'nodejs';
 type Context = { params: Promise<{ id: string }> };
 
 // A Response body can be read once, so these are built per request, never shared.
+const DATE_SQL_NEEDED = 'The date was not changed, and nothing was saved. Run buy-receipts-past-date-2026-12.sql in Supabase first, then save again.';
+/** The database's own guard said no to the date. */
+const dateRefused = (error: { message: string } | null) => Boolean(error?.message.includes('creation details cannot be changed'));
 const notFound = () => NextResponse.json({ error: 'Receipt not found.' }, { status: 404 });
 
 export async function GET(_req: Request, context: Context) {
@@ -63,7 +69,7 @@ export async function PUT(req: Request, context: Context) {
 
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
 
-  const { data: current } = await admin.supabase.from('buy_receipts').select('id, status, payments').eq('id', id).maybeSingle();
+  const { data: current } = await admin.supabase.from('buy_receipts').select('id, status, payments, created_at').eq('id', id).maybeSingle();
   if (!current) return notFound();
   if (current.status === 'void') {
     return NextResponse.json({ error: 'A void receipt cannot be edited. Duplicate it instead.' }, { status: 409 });
@@ -77,6 +83,18 @@ export async function PUT(req: Request, context: Context) {
     );
   }
 
+  // The date moves only on a draft, or on a receipt whose past date was picked by hand (owner, 2026-12-31).
+  // One saved with the real clock keeps it; the database guard holds the same rule.
+  let newDate: { created_at: string } | Record<string, never> = {};
+  if (body?.receiptDate != null && body.receiptDate !== easternDayKey(current.created_at)) {
+    const dated = readReceiptDate(body.receiptDate);
+    if ('error' in dated) return NextResponse.json({ error: dated.error }, { status: 400 });
+    if (current.status !== 'draft' && !isDayOnlyReceipt(current.created_at)) {
+      return NextResponse.json({ error: 'This receipt was saved on the day itself, so its date cannot be changed.' }, { status: 409 });
+    }
+    newDate = { created_at: dated.createdAt ?? new Date().toISOString() };
+  }
+
   // "Save draft" again: only the name is checked, and the form as typed replaces the stored one.
   if (body?.asDraft === true) {
     if (current.status !== 'draft') {
@@ -86,14 +104,14 @@ export async function PUT(req: Request, context: Context) {
     if ('error' in draft) return NextResponse.json({ error: draft.error }, { status: 400 });
     const { data: saved, error: draftError } = await admin.supabase
       .from('buy_receipts')
-      .update({ ...buyReceiptDraftColumns(draft.value), updated_by_email: admin.user.email ?? null })
+      .update({ ...buyReceiptDraftColumns(draft.value), ...newDate, updated_by_email: admin.user.email ?? null })
       .eq('id', id)
       .eq('status', 'draft')
       .select(BUY_RECEIPT_COLUMNS)
       .single();
     if (draftError || !saved) {
       console.error('[buy-receipts] draft update failed', draftError?.message);
-      return NextResponse.json({ error: DRAFT_NOT_SAVED }, { status: 500 });
+      return NextResponse.json({ error: dateRefused(draftError) ? DATE_SQL_NEEDED : DRAFT_NOT_SAVED }, { status: 500 });
     }
     return NextResponse.json({ receipt: saved as unknown as BuyReceiptRow });
   }
@@ -108,6 +126,7 @@ export async function PUT(req: Request, context: Context) {
     .from('buy_receipts')
     .update({
       ...buyReceiptContentColumns(normalized.value),
+      ...newDate,
       ...(finishing ? { status: 'recorded', draft_form: null } : {}),
       updated_by_email: admin.user.email ?? null,
     })
@@ -117,6 +136,7 @@ export async function PUT(req: Request, context: Context) {
 
   if (error || !data) {
     console.error('[buy-receipts] update failed', error?.message);
+    if (dateRefused(error)) return NextResponse.json({ error: DATE_SQL_NEEDED }, { status: 500 });
     return NextResponse.json({ error: finishing ? 'Could not save the receipt. It is still a draft.' : 'Could not save the changes.' }, { status: 500 });
   }
   let receipt = data as unknown as BuyReceiptRow;

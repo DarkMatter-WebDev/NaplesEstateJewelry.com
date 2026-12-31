@@ -46,6 +46,7 @@ import {
   buyReceiptShowsQty,
   draftTotal,
   formatDob,
+  easternDayKey,
   formatReceiptDate,
   formatReceiptDateTime,
   paymentsBalance,
@@ -97,6 +98,8 @@ type EditProps = {
   /** `BUY-00042`, or null while the receipt has not been saved yet. */
   receiptNumber: string | null;
   dateIso: string;
+  /** "Change" beside the date (owner, 2026-12-31), for a receipt from before this system. Screen only; absent = the date is fixed. */
+  datePick?: ReceiptDatePick;
   /** "Previous customer" (2026-12-12): the search line under the Seller title. Screen only, never printed. */
   pickerSlot?: ReactNode;
   /** The seller boxes a "Previous customer" pick filled: drawn gold-tinted (`is-filled`). */
@@ -124,6 +127,9 @@ type EditProps = {
    */
   locked?: boolean;
 };
+
+/** `value`: the day picked by hand, '' while it is being typed, null while the date is left alone. */
+export type ReceiptDatePick = { value: string | null; onChange: (value: string | null) => void };
 
 type PrintProps = {
   mode: 'print';
@@ -176,12 +182,14 @@ const EN = BUY_RECEIPT_PAPER_WORDS.en;
 function Header({
   receiptNumber,
   dateIso,
+  datePick,
   copyTag,
   words = EN,
   language = 'en',
 }: {
   receiptNumber: string | null;
   dateIso: string;
+  datePick?: ReceiptDatePick;
   copyTag?: string;
   /** A Spanish seller's copy (2026-11-19); everything else is English. */
   words?: BuyReceiptPaperWords;
@@ -205,7 +213,17 @@ function Header({
       <div className="brs-meta">
         <div className="brs-doc">{words.purchaseReceipt}</div>
         <div>{words.numberPrefix} {receiptNumber ?? <span className="brs-muted">assigned on save</span>}</div>
-        <div>{words.datePrefix} {formatReceiptDateTime(dateIso, language)}</div>
+        {datePick && datePick.value != null ? (
+          <div className="brs-date-pick">
+            <label>{words.datePrefix} <input type="date" autoFocus className="sheet-input" min="2000-01-01" max={easternDayKey(new Date())} value={datePick.value} onChange={(event) => datePick.onChange(event.target.value)} /></label>
+            <button type="button" className="brs-link" onClick={() => datePick.onChange(null)}>Undo</button>
+          </div>
+        ) : (
+          <div>
+            {words.datePrefix} {formatReceiptDateTime(dateIso, language)}
+            {datePick && <button type="button" className="brs-link" aria-label="Change the receipt date" onClick={() => datePick.onChange(easternDayKey(dateIso))}>Change</button>}
+          </div>
+        )}
         {copyTag && <div className="brs-copy-tag">{copyTag}</div>}
       </div>
     </div>
@@ -328,6 +346,7 @@ function EditSheet({
   onChange,
   receiptNumber,
   dateIso,
+  datePick,
   pickerSlot,
   filled,
   idPhotoSlot,
@@ -552,7 +571,7 @@ function EditSheet({
 
   return (
     <div className="buy-receipt-sheet">
-      <Header receiptNumber={receiptNumber} dateIso={dateIso} />
+      <Header receiptNumber={receiptNumber} dateIso={dateIso} datePick={datePick} />
 
       <h2 className="sheet-section-title brs-seller-title">
         <span>Seller</span>

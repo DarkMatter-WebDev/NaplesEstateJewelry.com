@@ -7,8 +7,10 @@
 ## 📊 Reports (started 2026-12-31, `features/reports.md`)
 
 - ✅ `supabase/reports-2026-12.sql` run 12-31.
-- 🟡 12-31 (5): company dropdown in Refinery and dealers. ◻ **Owner: push**, then add two real sales; 📅 2027-01-20: the second opens with the company filled in?
-- ✅ `supabase/reports-year-end-2026-12.sql` run 12-31, stock list saved. Pushed and checked live 12-31. ◻ Not tried yet: a real refinery sale with its sheet, a piece cost, year-end numbers, Mark as filed.
+- 🔴 12-31 (7): past date on a buy receipt (`features/buy-receipts.md`). ◻ **Owner: run `supabase/buy-receipts-past-date-2026-12.sql` and push**, then type in one old receipt; check its date in the Log and on the printed copy. 📅 2027-01-20: do the old receipts sit in the right months in Reports → Buying?
+- 🔴 12-31 (6): Paid by, check number and split payments in Refinery and dealers. ◻ **Owner: run `supabase/outside-sales-payments-2026-12.sql`, then push**, then Edit one sale and choose how it was paid. 📅 2027-01-20: does every sale since then show how it was paid?
+- ✅ 12-31 (5): company dropdown, LIVE, checked by the owner; real sales added.
+- ✅ `supabase/reports-year-end-2026-12.sql` run 12-31, stock list saved. Pushed and checked live 12-31. ◻ Not tried yet: a refinery sheet, a piece cost, year-end numbers, Mark as filed.
 - ◻ Owner, Reports → Stock and profit: type what each piece cost (74 have none). Then Year-end → Type the rest here: stock on Jan 1 and Dec 31.
 - ◻ Owner, Reports → Refinery and dealers: add this year's melts and dealer sales, October to December first.
 - ◻ After the push, first real saves, never tried live: one cost, the year-end numbers, one refinery sale with its sheet (then open the sheet), Mark as filed.

@@ -130,7 +130,8 @@ create trigger buy_receipts_updated_at
 -- 4. Guard: what may change after a receipt exists ----------------------------
 -- The Print Station tab holds direct UPDATE rights through RLS, so these rules
 -- live in the database and not only in the routes.
---   * the number and the creation facts never change;
+--   * the number and the creation facts never change (but a draft's date, or a past
+--     date picked by hand = noon exactly, may be corrected: buy-receipts-past-date-2026-12.sql);
 --   * a VOID receipt is frozen (duplicate it instead) — only the print
 --     bookkeeping columns may still move, so a void copy can be reprinted;
 --   * voiding needs a reason.
@@ -140,7 +141,10 @@ language plpgsql
 as $$
 begin
   if new.seq is distinct from old.seq
-     or new.created_at is distinct from old.created_at
+     or (new.created_at is distinct from old.created_at
+         and not (new.created_at <= now()
+                  and (old.status = 'draft'
+                       or (old.status = 'recorded' and (old.created_at at time zone 'America/New_York')::time = time '12:00:00'))))
      or new.created_by is distinct from old.created_by then
     raise exception 'A buy receipt''s number and creation details cannot be changed';
   end if;

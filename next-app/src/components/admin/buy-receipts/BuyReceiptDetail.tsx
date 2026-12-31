@@ -11,7 +11,9 @@ import {
   buyReceiptTrade,
   draftFromReceipt,
   formatReceiptDateTime,
+  isDayOnlyReceipt,
   normalizeBuyReceiptInput,
+  readReceiptDate,
   receiptPrintLabel,
   type BuyReceiptDraft,
   type BuyReceiptRow,
@@ -68,6 +70,8 @@ export default function BuyReceiptDetail({
   /** The "Emailed to …" viewer pop-up (2026-11-21). */
   const [viewingEmail, setViewingEmail] = useState(false);
   const [draft, setDraft] = useState<BuyReceiptDraft | null>(null);
+  /** Only a receipt whose past date was picked by hand can have it corrected (2026-12-31). */
+  const [receiptDate, setReceiptDate] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
@@ -100,13 +104,14 @@ export default function BuyReceiptDetail({
   async function saveEdit() {
     if (!draft || saving) return;
     const check = normalizeBuyReceiptInput(draft);
-    if ('error' in check) {
-      setError(check.error);
+    const dated = readReceiptDate(receiptDate);
+    if ('error' in check || 'error' in dated) {
+      setError('error' in check ? check.error : 'error' in dated ? dated.error : null);
       return;
     }
     setSaving(true);
     setError(null);
-    const result = await updateReceipt(receipt.id, draft);
+    const result = await updateReceipt(receipt.id, draft, receiptDate);
     setSaving(false);
     if ('error' in result) {
       setError(result.error);
@@ -252,6 +257,7 @@ export default function BuyReceiptDetail({
 
   const startEdit = () => {
     setDraft(draftFromReceipt(receipt));
+    setReceiptDate(null);
     setError(null);
     setShowPaper(false);
   };
@@ -306,6 +312,7 @@ export default function BuyReceiptDetail({
           onChange={setDraft}
           receiptNumber={receipt.receipt_number}
           dateIso={receipt.created_at}
+          datePick={isDayOnlyReceipt(receipt.created_at) ? { value: receiptDate, onChange: setReceiptDate } : undefined}
           idPhotoSlot={photoField}
           thumbprintSlot={thumbprintField}
         />
@@ -409,7 +416,7 @@ export default function BuyReceiptDetail({
               </span>
             </div>
           )}
-          <div className="flex justify-between gap-3"><span style={hintStyle}>Recorded</span><span className="text-right">{formatReceiptDateTime(receipt.created_at)}{receipt.created_by_email ? ` by ${receipt.created_by_email}` : ''}</span></div>
+          <div className="flex justify-between gap-3"><span style={hintStyle}>{isDayOnlyReceipt(receipt.created_at) ? 'Receipt date, typed in later' : 'Recorded'}</span><span className="text-right">{formatReceiptDateTime(receipt.created_at)}{receipt.created_by_email ? ` by ${receipt.created_by_email}` : ''}</span></div>
           {receipt.updated_at !== receipt.created_at && (
             <div className="flex justify-between gap-3"><span style={hintStyle}>Last change</span><span className="text-right">{formatReceiptDateTime(receipt.updated_at)}{receipt.updated_by_email ? ` by ${receipt.updated_by_email}` : ''}</span></div>
           )}

@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { requireAdmin } from '@/lib/admin-auth';
 import { costsOf, loadLabelCosts, loadMarketSales, loadOutsideSales, loadPurchases, loadStock, loadYearEndSaved } from '@/lib/business-report-server';
 import { csvResponse } from '@/lib/csv';
-import { outsideSalesReport } from '@/lib/outside-sales';
+import { outsideSalesReport, paidByText } from '@/lib/outside-sales';
 import { dayText, inReportPeriod, isDay, parseReportPeriod } from '@/lib/report-periods';
 import { salesTaxReport } from '@/lib/sales-tax-report';
 import { loadTaxSales } from '@/lib/sales-tax-report-server';
@@ -65,8 +65,8 @@ async function makeFile(supabase: SupabaseClient, params: URLSearchParams): Prom
   if (file === 'outside') {
     const { sales } = outsideSalesReport((await loadOutsideSales(supabase)) ?? [], period);
     return csvResponse(`refineries-and-dealers-${period.key}`, [
-      ['Date', 'Company', 'Amount', 'Sheet saved'],
-      ...sales.map((sale) => [sale.soldOn, sale.company, sale.amount, sale.sheet ? 'Yes' : 'No']),
+      ['Date', 'Company', 'Amount', 'Paid by', 'Sheet saved'],
+      ...sales.map((sale) => [sale.soldOn, sale.company, sale.amount, paidByText(sale.payments), sale.sheet ? 'Yes' : 'No']),
     ]);
   }
 

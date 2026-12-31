@@ -258,8 +258,8 @@ describe('drafts: the form, the Log and the pages', () => {
   });
 
   it('finishes a linked draft instead of making a second receipt', () => {
-    expect(form).toContain('? await finishDraftReceipt(linked.id, draft, wantsEmail, wantsList)');
-    expect(form).toContain(': await createReceipt(draft, duplicatedFrom?.id ?? null, wantsEmail, wantsList);');
+    expect(form).toContain('? await finishDraftReceipt(linked.id, draft, wantsEmail, wantsList, receiptDate)');
+    expect(form).toContain(': await createReceipt(draft, duplicatedFrom?.id ?? null, wantsEmail, wantsList, receiptDate);');
   });
 
   it('stores a picture at once on a saved draft', () => {

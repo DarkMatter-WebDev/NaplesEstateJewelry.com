@@ -7,7 +7,9 @@
 
 ## Start Here
 
-- **🟡 BUILT 2026-12-31 (5), NOT PUSHED, no SQL:** Reports → Refinery and dealers: company dropdown, most used chosen, New company at the end.
+- **🔴 BUILT 2026-12-31 (7), NOT PUSHED, SQL NOT RUN:** Buy receipts: "Change" beside the date for a receipt from before this system. `supabase/buy-receipts-past-date-2026-12.sql` is only for correcting such a date later.
+- **🔴 BUILT 2026-12-31 (6), NOT PUSHED, SQL NOT RUN:** Reports → Refinery and dealers: Paid by (cash, check, wire), check number, up to 4 payments a sale. Run `supabase/outside-sales-payments-2026-12.sql` first, then push.
+- **✅ LIVE 2026-12-31 (5), checked by the owner 12-31, no SQL; the owner has added the real sales:** Reports → Refinery and dealers: company dropdown, most used chosen, New company at the end.
 - **✅ LIVE 2026-12-31 (1) to (4), checked live 12-31, no real save tried yet:** Admin → Reports, six tabs: Taxes due, Year-end, Sales, Buying, Refinery and dealers, Stock and profit (`features/reports.md`). `supabase/reports-2026-12.sql` is run. First Florida return October to December 2026: due by Jan 20, 2027, pay online by 5 PM Jan 19.
 - **✅ SQL run 2026-12-31, checked:** `supabase/reports-year-end-2026-12.sql`. The 2026 stock list is saved (57 pieces, 61 in all, no costs typed yet).
 - **✅ LIVE 2026-12-30 (7), checked by the owner 12-31, no SQL:** homepage banner words about 8% smaller (owner picked A). Larger Text phones unchanged.

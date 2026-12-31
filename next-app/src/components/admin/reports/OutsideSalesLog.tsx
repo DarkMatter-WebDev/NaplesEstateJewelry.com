@@ -4,13 +4,15 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Card, money, muted } from '@/components/admin/reports/ui';
 import { LEAD_PHOTO_TIERS, shrinkPhotoFile } from '@/lib/lead-photo-prep';
-import { SALE_SHEET_BUCKET, SALE_SHEET_MAX_BYTES, SALE_SHEET_TYPES, sameCompany, type OutsideSale } from '@/lib/outside-sales';
+import { PAID_BY_LABELS, SALE_MAX_PAYMENTS, SALE_SHEET_BUCKET, SALE_SHEET_MAX_BYTES, SALE_SHEET_TYPES, paidByText, sameCompany, type OutsideSale } from '@/lib/outside-sales';
+import { parseTypedAmount } from '@/lib/business-report';
 import { dayText } from '@/lib/report-periods';
 import { createClient } from '@/lib/supabase/client';
 
 const ROUTE = '/api/admin/reports/outside-sales';
 /** Not a name anyone can save: names are trimmed. */
 const NEW_COMPANY = ' new';
+const NO_PAYMENT = { method: '', reference: '', amount: '' };
 const gold = { color: 'var(--color-primary)' };
 
 /** The answer's error text, or null when it worked. */
@@ -52,6 +54,9 @@ function SaleForm({ sale, companies, today, onDone }: { sale: OutsideSale | null
   const [switched, setSwitched] = useState(false);
   const [soldOn, setSoldOn] = useState(sale?.soldOn ?? '');
   const [amount, setAmount] = useState(sale?.amount.toFixed(2) ?? '');
+  const [payments, setPayments] = useState<{ method: string; reference: string; amount: string }[]>(() => (sale?.payments.length
+    ? sale.payments.map((payment) => ({ method: payment.method, reference: payment.reference ?? '', amount: payment.amount.toFixed(2) }))
+    : [NO_PAYMENT]));
   const [sheet, setSheet] = useState(sale?.sheet ?? null);
   const [file, setFile] = useState<File | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -73,7 +78,7 @@ function SaleForm({ sale, companies, today, onDone }: { sale: OutsideSale | null
     const problem = await send(ROUTE, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id, company: typing ? sameCompany(company, companies, sale?.company) : company, soldOn, amount, sheet: uploaded?.path ?? sheet }),
+      body: JSON.stringify({ id, company: typing ? sameCompany(company, companies, sale?.company) : company, soldOn, amount, payments, sheet: uploaded?.path ?? sheet }),
     });
     // Kept when the answer was lost on the way: the sale may point at it.
     if (problem && uploaded && !problem.startsWith('No connection')) void createClient().storage.from(SALE_SHEET_BUCKET).remove([uploaded.path]);
@@ -89,6 +94,11 @@ function SaleForm({ sale, companies, today, onDone }: { sale: OutsideSale | null
     setSwitched(true);
   };
   const backToList = () => { setCompany(sale?.company ?? companies[0]); setTyping(false); };
+
+  const split = payments.length > 1;
+  const setPayment = (index: number, patch: Partial<typeof NO_PAYMENT>) => setPayments(payments.map((payment, i) => (i === index ? { ...payment, ...patch } : payment)));
+  const paid = payments.reduce((total, payment) => total + Math.round((parseTypedAmount(payment.amount) ?? 0) * 100), 0) / 100;
+  const matches = paid > 0 && paid === parseTypedAmount(amount);
 
   const inputClass = 'mt-1 w-full min-w-0 rounded-lg border bg-white px-3 py-2 text-sm font-normal';
   const border = { borderColor: 'var(--color-outline-variant)' };
@@ -115,6 +125,33 @@ function SaleForm({ sale, companies, today, onDone }: { sale: OutsideSale | null
           <input required inputMode="decimal" placeholder="$" autoComplete="off" className={inputClass} style={border} value={amount} onChange={(event) => setAmount(event.target.value)} />
         </label>
       </div>
+      {payments.map((payment, index) => (
+        <div key={index} className="mt-3 grid gap-3 sm:grid-cols-3">
+          <label className="min-w-0 text-sm font-semibold">{split ? `Payment ${index + 1}` : 'Paid by'}
+            <select required className={inputClass} style={border} value={payment.method} onChange={(event) => setPayment(index, { method: event.target.value })}>
+              <option value="" disabled>Choose</option>
+              {Object.entries(PAID_BY_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </label>
+          {payment.method === 'check'
+            ? (
+              <label className="min-w-0 text-sm font-semibold">Check number
+                <input inputMode="numeric" maxLength={30} placeholder="Optional" autoComplete="off" className={inputClass} style={border} value={payment.reference} onChange={(event) => setPayment(index, { reference: event.target.value })} />
+              </label>
+            )
+            : split && <span className="hidden sm:block" />}
+          {split && (
+            <div className="min-w-0">
+              <label className="block text-sm font-semibold">Amount
+                <input required inputMode="decimal" placeholder="$" autoComplete="off" className={inputClass} style={border} value={payment.amount} onChange={(event) => setPayment(index, { amount: event.target.value })} />
+              </label>
+              <button type="button" className="mt-1 text-sm font-semibold underline underline-offset-2" style={gold} aria-label={`Remove payment ${index + 1}`} onClick={() => setPayments(payments.filter((_, i) => i !== index))}>Remove</button>
+            </div>
+          )}
+        </div>
+      ))}
+      {split && <p role="status" className="mt-2 text-sm font-semibold" style={{ color: matches ? '#235c2a' : '#a3261b' }}>Payments add up to {money(paid)}{matches ? '' : `, but the sale is ${money(parseTypedAmount(amount) ?? 0)}`}.</p>}
+      {payments.length < SALE_MAX_PAYMENTS && <button type="button" className="mt-2 text-sm font-semibold underline underline-offset-2" style={gold} onClick={() => setPayments([...payments, NO_PAYMENT])}>+ Another payment</button>}
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
         <label className="outline-button relative cursor-pointer text-sm focus-within:outline focus-within:outline-2 focus-within:outline-offset-2">
           {file || sheet ? 'Change their sheet' : 'Add their sheet'}
@@ -173,7 +210,7 @@ export default function OutsideSalesLog({ sales, elsewhere, companies, today }: 
               <div className="flex items-start gap-3 tabular-nums">
                 <div className="min-w-0 flex-1">
                   <p className="break-words font-semibold">{sale.company}</p>
-                  <p style={muted}>{dayText(sale.soldOn)}</p>
+                  <p className="break-words" style={muted}>{[dayText(sale.soldOn), paidByText(sale.payments)].filter(Boolean).join(' · ')}</p>
                 </div>
                 <div className="shrink-0 text-right">
                   <p className="font-semibold">{money(sale.amount)}</p>

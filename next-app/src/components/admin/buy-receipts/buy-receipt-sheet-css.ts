@@ -62,6 +62,8 @@ export const BUY_RECEIPT_SHEET_CSS = `
   color: #735c00;
   margin-bottom: 4px;
 }
+.buy-receipt-sheet .brs-date-pick input.sheet-input { display: inline-block; width: auto; }
+.buy-receipt-sheet .brs-link { margin-left: 8px; padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: #735c00; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .buy-receipt-sheet .brs-muted { color: #746b5b; }
 .buy-receipt-sheet .brs-copy-tag { margin-top: 3px; font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; color: #746b5b; }
 

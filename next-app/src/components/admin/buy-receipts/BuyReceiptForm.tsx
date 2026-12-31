@@ -23,6 +23,7 @@ import {
   formatReceiptDateTime,
   normalizeBuyReceiptInput,
   paymentsLine,
+  readReceiptDate,
   type BuyReceiptDraft,
   type BuyReceiptPrintSetKey,
   type BuyReceiptRow,
@@ -191,6 +192,8 @@ export default function BuyReceiptForm({
   const [draft, setDraft] = useState<BuyReceiptDraft>(() => draftForm?.draft ?? initialDraft ?? (trade?.edit ? draftFromReceipt(trade.edit.receipt) : blankBuyReceiptDraft()));
   /** The saved draft this form belongs to — or, on a reopened trade, the recorded receipt (its pictures are already stored). */
   const [linked, setLinked] = useState<BuyReceiptRow | null>(draftReceipt ?? trade?.edit?.receipt ?? null);
+  /** "Change" beside the date (owner, 2026-12-31): the day of a receipt from before this system. Null = today, or the draft's own date. */
+  const [receiptDate, setReceiptDate] = useState<string | null>(null);
   const [draftBusy, setDraftBusy] = useState(false);
   /** Said under the draft line after a save: only when something did not go with it. */
   const [draftNote, setDraftNote] = useState<string | null>(null);
@@ -459,14 +462,15 @@ export default function BuyReceiptForm({
   async function saveDraft() {
     if (busy || draftBusy) return;
     const check = normalizeBuyReceiptDraftSave({ ...draft, emailCopy, mailingList });
-    if ('error' in check) {
-      setError(check.error);
+    const dated = readReceiptDate(receiptDate);
+    if ('error' in check || 'error' in dated) {
+      setError('error' in check ? check.error : 'error' in dated ? dated.error : null);
       return;
     }
     setDraftBusy(true);
     setError(null);
     setDraftNote(null);
-    const result = await saveDraftReceipt(draft, { id: linked?.id ?? null, duplicatedFrom: duplicatedFrom?.id ?? null, emailCopy, mailingList });
+    const result = await saveDraftReceipt(draft, { id: linked?.id ?? null, duplicatedFrom: duplicatedFrom?.id ?? null, emailCopy, mailingList, receiptDate });
     if ('error' in result) {
       setError(`${result.error} ${linked ? 'The draft is as it was last saved.' : 'Try again.'}`);
       setDraftBusy(false);
@@ -499,6 +503,7 @@ export default function BuyReceiptForm({
       showAddress(draftContinuePath(adminBasePath, receipt.id));
     }
     setLinked(receipt);
+    setReceiptDate(null);
     setDraftNote(missed.length > 0 ? `The ${missed.join(' and the ')} did not upload — add ${missed.length > 1 ? 'them' : 'it'} again.` : null);
     setDraftBusy(false);
   }
@@ -506,6 +511,7 @@ export default function BuyReceiptForm({
   function startOver() {
     if (linked) showAddress(`${adminBasePath}/buy-receipts`);
     setLinked(null);
+    setReceiptDate(null);
     setDraftNote(null);
     setPhotoNote(null);
     setThumbprintNote(null);
@@ -735,8 +741,9 @@ export default function BuyReceiptForm({
   async function submit(action: Action) {
     if (busy || draftBusy) return;
     const check = normalizeBuyReceiptInput(draft);
-    if ('error' in check) {
-      setError(check.error);
+    const dated = readReceiptDate(receiptDate);
+    if ('error' in check || 'error' in dated) {
+      setError('error' in check ? check.error : 'error' in dated ? dated.error : null);
       return;
     }
     const wantsEmail = emailCopy && Boolean(draft.sellerEmail.trim());
@@ -746,8 +753,8 @@ export default function BuyReceiptForm({
 
     // A saved draft is FINISHED by this save (same number); anything else is a new receipt.
     const created = linked
-      ? await finishDraftReceipt(linked.id, draft, wantsEmail, wantsList)
-      : await createReceipt(draft, duplicatedFrom?.id ?? null, wantsEmail, wantsList);
+      ? await finishDraftReceipt(linked.id, draft, wantsEmail, wantsList, receiptDate)
+      : await createReceipt(draft, duplicatedFrom?.id ?? null, wantsEmail, wantsList, receiptDate);
     if ('error' in created) {
       setError(linked ? created.error : `${created.error} Nothing was saved.`);
       setBusy(null);
@@ -819,6 +826,8 @@ export default function BuyReceiptForm({
     setSaved({ ...saved, receipt: result.receipt });
   }
 
+  const picked = readReceiptDate(receiptDate);
+
   // THE paper.
   const sheet = () => (
     <BuyReceiptSheet
@@ -826,7 +835,9 @@ export default function BuyReceiptForm({
       draft={draft}
       onChange={changeDraft}
       receiptNumber={linked?.receipt_number ?? null}
-      dateIso={linked?.created_at ?? nowIso}
+      dateIso={('createdAt' in picked && picked.createdAt) || (linked?.created_at ?? nowIso)}
+      // Not on a trade: its receipt and its sale share one day.
+      datePick={trade ? undefined : { value: receiptDate, onChange: setReceiptDate }}
       // Not on a reopened trade or a copy: those come filled in already.
       pickerSlot={
         trade?.edit || duplicatedFrom ? null : (
@@ -910,6 +921,7 @@ export default function BuyReceiptForm({
         </div>
 
         <div className="grid gap-2 rounded-[1.25rem] border bg-white p-5 text-sm" style={cardStyle}>
+          <div className="flex justify-between gap-3"><span style={hintStyle}>Date</span><span className="text-right">{formatReceiptDateTime(receipt.created_at)}</span></div>
           <div className="flex justify-between gap-3"><span style={hintStyle}>Seller</span><span className="text-right">{receipt.seller_name}</span></div>
           <div className="flex justify-between gap-3"><span style={hintStyle}>Items</span><span className="text-right">{receipt.items.length}</span></div>
           <div className="flex justify-between gap-3"><span style={hintStyle}>Paid by</span><span className="text-right">{paymentsLine(receipt.payments)}</span></div>

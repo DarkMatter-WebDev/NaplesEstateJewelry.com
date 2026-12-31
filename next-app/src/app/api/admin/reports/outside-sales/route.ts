@@ -25,13 +25,15 @@ export async function POST(request: Request) {
   if ('error' in auth) return auth.error;
   const read = readOutsideSale(await request.json().catch(() => null), easternDayKey(new Date()));
   if ('error' in read) return refuse(read.error);
-  const { id, soldOn, company, amount, sheet } = read.sale;
+  const { id, soldOn, company, amount, payments, sheet } = read.sale;
 
   const before = await auth.supabase.from('outside_sales').select('sheet_path').eq('id', id).maybeSingle();
   const saved = before.error ? before : await auth.supabase.from('outside_sales')
-    .upsert({ id, sold_on: soldOn, company, amount, sheet_path: sheet, saved_by: auth.user.id });
+    .upsert({ id, sold_on: soldOn, company, amount, payments, sheet_path: sheet, saved_by: auth.user.id });
   if (saved.error) {
     console.error('[reports] outside sale not saved', saved.error);
+    // PGRST204 = a column that is not there yet.
+    if (saved.error.code === 'PGRST204') return refuse('Run outside-sales-payments-2026-12.sql in Supabase first, then save again.', 503);
     return refuse('It was not saved. Please try again.', 500);
   }
   const old = before.data?.sheet_path as string | null | undefined;

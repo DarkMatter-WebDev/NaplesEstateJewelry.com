@@ -80,16 +80,17 @@ export async function loadLabelCosts(supabase: SupabaseClient, period: ReportPer
   return { postage: total('postage'), insurance: total('insurance_fee') };
 }
 
-/** Refinery and dealer sales, newest first. Null = supabase/reports-year-end-2026-12.sql has not been run. */
+/** Refinery and dealer sales, newest first. Null = supabase/reports-year-end-2026-12.sql has not been run.
+ *  `*`: a small table, and it still reads before supabase/outside-sales-payments-2026-12.sql is run. */
 export async function loadOutsideSales(supabase: SupabaseClient): Promise<OutsideSale[] | null> {
   const { data, error } = await readAllRows((from, to) =>
-    supabase.from('outside_sales').select('id, sold_on, company, amount, sheet_path').order('sold_on', { ascending: false }).order('id').range(from, to));
+    supabase.from('outside_sales').select('*').order('sold_on', { ascending: false }).order('id').range(from, to));
   if (error) {
     if (isMissingTable(error)) return null;
     throw new Error(`Refinery and dealer sales could not be read: ${error.message}`);
   }
-  return (data as { id: string; sold_on: string; company: string; amount: number; sheet_path: string | null }[])
-    .map((row) => ({ id: row.id, soldOn: row.sold_on, company: row.company, amount: Number(row.amount), sheet: row.sheet_path }));
+  return (data as { id: string; sold_on: string; company: string; amount: number; payments?: OutsideSale['payments']; sheet_path: string | null }[])
+    .map((row) => ({ id: row.id, soldOn: row.sold_on, company: row.company, amount: Number(row.amount), payments: row.payments ?? [], sheet: row.sheet_path }));
 }
 
 export interface SavedStockList { day: string; pieces: SavedStockPiece[] }

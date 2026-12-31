@@ -667,6 +667,36 @@ export function easternDayKey(value: string | Date): string {
   }).format(date);
 }
 
+const easternClock = new Intl.DateTimeFormat('en-US', { timeZone: BUY_RECEIPT_TIME_ZONE, hour: 'numeric', minute: 'numeric', second: 'numeric', hourCycle: 'h23' });
+
+/**
+ * A past date (owner, 2026-12-31): a paper receipt from before this system, typed
+ * in later. `created_at` IS the receipt's date everywhere (paper, Log, Reports,
+ * FinderPawn), so the picked day is stored there as noon in Naples, to the
+ * millisecond. That exact noon means "the day is known, the time is not": no time
+ * is shown, and the database lets only these dates be corrected
+ * (supabase/buy-receipts-past-date-2026-12.sql).
+ */
+export function isDayOnlyReceipt(createdAt: string | Date): boolean {
+  const date = new Date(createdAt);
+  return date.getTime() % 60_000 === 0 && easternClock.format(date) === '12:00:00';
+}
+
+/** Noon in Naples on that day, summer or winter. */
+function noonOf(day: string): string {
+  const summer = new Date(`${day}T16:00:00.000Z`);
+  return (isDayOnlyReceipt(summer) ? summer : new Date(`${day}T17:00:00.000Z`)).toISOString();
+}
+
+/** The form's date box: null = not touched, or today (saved with the real time, as always). */
+export function readReceiptDate(value: unknown, now: Date = new Date()): { createdAt: string | null } | { error: string } {
+  if (value == null) return { createdAt: null };
+  if (typeof value !== 'string' || !isRealDate(value) || value < '2000-01-01') return { error: 'Choose the date of the receipt.' };
+  const today = easternDayKey(now);
+  if (value > today) return { error: 'The receipt date cannot be in the future.' };
+  return { createdAt: value === today ? null : noonOf(value) };
+}
+
 function isRealDate(text: string): boolean {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
   if (!match) return false;
@@ -969,9 +999,9 @@ export function formatReceiptDate(value: string | Date | null | undefined, langu
   }).format(typeof value === 'string' ? new Date(value) : value);
 }
 
-/** "2:14 PM" in Eastern time. */
+/** "2:14 PM" in Eastern time; nothing when only the day is known. */
 export function formatReceiptTime(value: string | Date | null | undefined): string {
-  if (!value) return '';
+  if (!value || isDayOnlyReceipt(value)) return '';
   return new Intl.DateTimeFormat('en-US', {
     timeZone: BUY_RECEIPT_TIME_ZONE,
     hour: 'numeric',
@@ -982,6 +1012,7 @@ export function formatReceiptTime(value: string | Date | null | undefined): stri
 /** "Sep 29, 2026 · 2:14 PM" in Eastern time. */
 export function formatReceiptDateTime(value: string | Date | null | undefined, language: BuyReceiptLanguage = 'en'): string {
   if (!value) return '';
+  if (isDayOnlyReceipt(value)) return formatReceiptDate(value, language);
   if (language === 'es') return `${formatReceiptDate(value, 'es')} · ${spanishTimeFromEnglish(formatReceiptTime(value))}`;
   return `${formatReceiptDate(value)} · ${formatReceiptTime(value)}`;
 }

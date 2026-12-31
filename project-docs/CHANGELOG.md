@@ -3,7 +3,27 @@
 
 > Entries from 2026-12-13 on. Older ones are word for word in the monthly files listed at the end.
 
-## 2026-12-31 (5) — Refinery and dealers: company dropdown — BUILT, NOT PUSHED, no SQL, no env vars
+## 2026-12-31 (7) — Buy receipts: a past date — BUILT, NOT PUSHED, 🔴 SQL NOT RUN (only needed to correct a date), no env vars
+
+- **Owner:** "input a buy receipt and choose a past date.. only for filling in receipts from before this system was in place, so most of the time we'll still want to autofill the current date".
+- **Before → now:** the date was always the moment of saving → still so, with a small "Change" beside the date on New receipt that opens a date box (2000 to today; "Undo" goes back). The past date is the receipt's date on the paper, email, Log, Reports and totals, with no time shown. The number is still the next one.
+- **How:** `created_at` is set to noon in Naples on that day; exactly noon means "day only" (`isDayOnlyReceipt`). A saved past date, or a draft's date, can be corrected. A receipt saved with the real clock keeps its date for good. Not on a trade-in sale.
+- **Follows by itself:** before Dec 5, 2026 no FinderPawn card; more than 14 days old, no automatic thank-you email.
+- **🗄️ SQL:** `supabase/buy-receipts-past-date-2026-12.sql` (safe to re-run, before or after the push): lets the database accept a corrected date. Adding a past receipt works without it. `buy-receipts-2026-09.sql` carries the same rule.
+- **Files:** `lib/buy-receipts.ts`, `BuyReceiptForm.tsx`, `BuyReceiptDetail.tsx`, `BuyReceiptSheet.tsx`, `buy-receipt-sheet-css.ts`, `buy-receipt-client.ts`, the two `buy-receipts` routes, new `buy-receipt-past-date.test.ts`.
+- **Verified:** dev page with saving blocked: change, undo, the day sent, nothing sent for today. SQL in a throwaway database: past dates and drafts can move; real-clock, void and future dates refused. tsc 0; lint 0 errors (4 old warnings); vitest 287 files / 3436; build OK on the second try (the first could not download a Google font). **Not tried:** a real save, a print, correcting a saved date on the page.
+- **To reverse:** put these files back; receipts already typed in keep their dates.
+
+## 2026-12-31 (6) — Refinery and dealers: how they paid, one or more payments — BUILT, NOT PUSHED, 🔴 SQL NOT RUN, no env vars
+
+- **Owner:** "a field to choose how the receipt was paid to me.. cash/check/wire.. if check, check number field too", then "multiple payment methods too... similar to the buy receipts".
+- **Before → now:** how they paid was not kept → "Paid by" (Cash, Check, Wire; must be chosen), with an optional check number on a check. "+ Another payment" splits a sale over up to 4 payments, each with its amount; they must add up to the sale. Shown beside the date in the log ("Check #1042 $700.00, Cash $300.00") and in the Refinery and dealers and the sales downloads. Sales saved before this stay as they are until edited.
+- **🗄️ SQL, run BEFORE the push:** `supabase/outside-sales-payments-2026-12.sql` (safe to re-run): `payments` on `outside_sales`. Without it the log still opens, but saving says to run it. It replaces `outside-sales-paid-by-2026-12.sql`, which was never pushed; its two columns do no harm if it was run.
+- **Files:** `outside-sales.ts`, `business-report-server.ts`, `OutsideSalesLog.tsx`, the `outside-sales`, `download` and `sales-tax` routes, tests.
+- **Verified:** dev page with saving blocked: one payment, a split, the adding-up line, the values sent; 390px layout. tsc 0; lint 0 errors (4 old warnings); vitest 286 files / 3423; build OK. SQL run twice in a throwaway database: old sales kept. **Not tried:** a real save.
+- **To reverse:** put these files back; the column can stay.
+
+## 2026-12-31 (5) — Refinery and dealers: company dropdown — LIVE (checked by the owner 12-31), no SQL, no env vars
 
 - **Owner:** pick a company already typed once instead of typing it each time; chose A of mockup 1.
 - **Before → now:** a text box with browser suggestions → a dropdown, most used company chosen and on top, "+ New company" last (turns into a text box, "Back to the list"). Text box only while the log is empty. A saved name typed again keeps its saved spelling. Editing: New company keeps the name in the box, to fix a typo.

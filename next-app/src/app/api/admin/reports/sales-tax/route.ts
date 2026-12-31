@@ -3,7 +3,7 @@ import { requireAdmin } from '@/lib/admin-auth';
 import { WHERE_LABELS, methodLabel } from '@/lib/business-report';
 import { loadOutsideSales } from '@/lib/business-report-server';
 import { csvResponse } from '@/lib/csv';
-import { outsideSalesReport } from '@/lib/outside-sales';
+import { outsideSalesReport, paidByText } from '@/lib/outside-sales';
 import { inReportPeriod, parseReportPeriod } from '@/lib/report-periods';
 import { NO_TAX_LABELS, splitSale, taxInRefund, type NoTaxReason } from '@/lib/sales-tax-report';
 import { loadTaxSales } from '@/lib/sales-tax-report-server';
@@ -39,7 +39,7 @@ export async function GET(request: Request) {
   }
   for (const sale of outside) {
     const amount = sale.amount.toFixed(2);
-    rows.push({ day: sale.soldOn, cells: ['Refinery or dealer', sale.company, amount, amount, '0.00', '0.00', NO_TAX_LABELS.outside, 'Outside the shop', ''] });
+    rows.push({ day: sale.soldOn, cells: ['Refinery or dealer', sale.company, amount, amount, '0.00', '0.00', NO_TAX_LABELS.outside, 'Outside the shop', paidByText(sale.payments)] });
   }
   rows.sort((a, b) => a.day.localeCompare(b.day));
   return csvResponse(`sales-${period.key}`, [

@@ -9,6 +9,7 @@ import {
   buyReceiptLanguage,
   isReceiptId,
   normalizeBuyReceiptInput,
+  readReceiptDate,
   type BuyReceiptRow,
 } from '@/lib/buy-receipts';
 import { loadBuyReceiptLogPage, parseBuyReceiptLogQuery } from '@/lib/buy-receipt-log';
@@ -35,6 +36,10 @@ export async function POST(req: Request) {
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   const duplicatedFrom = isReceiptId(body?.duplicatedFrom) ? body.duplicatedFrom : null;
   const email = admin.user.email ?? null;
+  // A receipt from before this system (owner, 2026-12-31). Not picked, or today: the database's own clock, as always.
+  const dated = readReceiptDate(body?.receiptDate);
+  if ('error' in dated) return NextResponse.json({ error: dated.error }, { status: 400 });
+  const pastDate = dated.createdAt ? { created_at: dated.createdAt } : {};
 
   // "Save draft" (owner, 2026-10-09): the seller's name is all it needs. The row
   // takes its BUY number now; the form as typed waits in `draft_form` until the
@@ -47,6 +52,7 @@ export async function POST(req: Request) {
       .from('buy_receipts')
       .insert({
         ...buyReceiptDraftColumns(draft.value),
+        ...pastDate,
         status: 'draft',
         duplicated_from: duplicatedFrom,
         created_by: admin.user.id,
@@ -69,6 +75,7 @@ export async function POST(req: Request) {
     .from('buy_receipts')
     .insert({
       ...buyReceiptContentColumns(normalized.value),
+      ...pastDate,
       duplicated_from: duplicatedFrom,
       created_by: admin.user.id,
       created_by_email: email,

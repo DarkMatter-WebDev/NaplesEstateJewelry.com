@@ -45,16 +45,18 @@ export type CreateReceiptResult =
 /**
  * `emailCopy` asks the server to email the seller their copy as part of the
  * save; `mailingList` asks it to add the seller's email to the mailing list
- * (the "Mailing list" box is ticked on the form).
+ * (the "Mailing list" box is ticked on the form). `receiptDate`, here and below:
+ * the day picked by hand (YYYY-MM-DD), or null when the date was left alone.
  */
 export async function createReceipt(
   draft: BuyReceiptDraft,
   duplicatedFrom: string | null,
   emailCopy = false,
   mailingList = false,
+  receiptDate: string | null = null,
 ): Promise<CreateReceiptResult> {
   try {
-    return await recorded(await fetch('/api/admin/buy-receipts', json('POST', { ...draft, duplicatedFrom, emailCopy, mailingList })));
+    return await recorded(await fetch('/api/admin/buy-receipts', json('POST', { ...draft, duplicatedFrom, emailCopy, mailingList, receiptDate })));
   } catch {
     return { error: OFFLINE };
   }
@@ -86,18 +88,18 @@ async function recorded(res: Response): Promise<CreateReceiptResult> {
  */
 export function saveDraftReceipt(
   draft: BuyReceiptDraft,
-  options: { id: string | null; duplicatedFrom: string | null; emailCopy: boolean; mailingList: boolean },
+  options: { id: string | null; duplicatedFrom: string | null; emailCopy: boolean; mailingList: boolean; receiptDate: string | null },
 ): Promise<ReceiptResult> {
-  const body = { ...draft, asDraft: true, emailCopy: options.emailCopy, mailingList: options.mailingList };
+  const body = { ...draft, asDraft: true, emailCopy: options.emailCopy, mailingList: options.mailingList, receiptDate: options.receiptDate };
   return options.id
     ? call(`/api/admin/buy-receipts/${options.id}`, json('PUT', body), DRAFT_NOT_SAVED)
     : call('/api/admin/buy-receipts', json('POST', { ...body, duplicatedFrom: options.duplicatedFrom }), DRAFT_NOT_SAVED);
 }
 
 /** Finish a draft: the full check on the server, then it is a recorded receipt under the number it already has. */
-export async function finishDraftReceipt(id: string, draft: BuyReceiptDraft, emailCopy = false, mailingList = false): Promise<CreateReceiptResult> {
+export async function finishDraftReceipt(id: string, draft: BuyReceiptDraft, emailCopy = false, mailingList = false, receiptDate: string | null = null): Promise<CreateReceiptResult> {
   try {
-    return await recorded(await fetch(`/api/admin/buy-receipts/${id}`, json('PUT', { ...draft, emailCopy, mailingList })));
+    return await recorded(await fetch(`/api/admin/buy-receipts/${id}`, json('PUT', { ...draft, emailCopy, mailingList, receiptDate })));
   } catch {
     return { error: OFFLINE };
   }
@@ -107,8 +109,8 @@ export function emailReceipt(id: string): Promise<ReceiptResult> {
   return call(`/api/admin/buy-receipts/${id}/email`, json('POST', {}), 'The receipt could not be emailed.');
 }
 
-export function updateReceipt(id: string, draft: BuyReceiptDraft): Promise<ReceiptResult> {
-  return call(`/api/admin/buy-receipts/${id}`, json('PUT', draft), 'Could not save the changes.');
+export function updateReceipt(id: string, draft: BuyReceiptDraft, receiptDate: string | null = null): Promise<ReceiptResult> {
+  return call(`/api/admin/buy-receipts/${id}`, json('PUT', { ...draft, receiptDate }), 'Could not save the changes.');
 }
 
 export function requestPrint(id: string, copies: BuyReceiptCopies): Promise<ReceiptResult> {
