@@ -4,11 +4,13 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Card, money, muted } from '@/components/admin/reports/ui';
 import { LEAD_PHOTO_TIERS, shrinkPhotoFile } from '@/lib/lead-photo-prep';
-import { SALE_SHEET_BUCKET, SALE_SHEET_MAX_BYTES, SALE_SHEET_TYPES, type OutsideSale } from '@/lib/outside-sales';
+import { SALE_SHEET_BUCKET, SALE_SHEET_MAX_BYTES, SALE_SHEET_TYPES, sameCompany, type OutsideSale } from '@/lib/outside-sales';
 import { dayText } from '@/lib/report-periods';
 import { createClient } from '@/lib/supabase/client';
 
 const ROUTE = '/api/admin/reports/outside-sales';
+/** Not a name anyone can save: names are trimmed. */
+const NEW_COMPANY = ' new';
 const gold = { color: 'var(--color-primary)' };
 
 /** The answer's error text, or null when it worked. */
@@ -44,7 +46,10 @@ async function uploadSheet(file: File): Promise<{ path: string } | { error: stri
 
 function SaleForm({ sale, companies, today, onDone }: { sale: OutsideSale | null; companies: string[]; today: string; onDone: (saved: boolean) => void }) {
   const [id] = useState(() => sale?.id ?? crypto.randomUUID());
-  const [company, setCompany] = useState(sale?.company ?? '');
+  // Opens on the company used most; a typed name only for a new one.
+  const [company, setCompany] = useState(sale?.company ?? companies[0] ?? '');
+  const [typing, setTyping] = useState(companies.length === 0);
+  const [switched, setSwitched] = useState(false);
   const [soldOn, setSoldOn] = useState(sale?.soldOn ?? '');
   const [amount, setAmount] = useState(sale?.amount.toFixed(2) ?? '');
   const [sheet, setSheet] = useState(sale?.sheet ?? null);
@@ -68,22 +73,41 @@ function SaleForm({ sale, companies, today, onDone }: { sale: OutsideSale | null
     const problem = await send(ROUTE, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id, company, soldOn, amount, sheet: uploaded?.path ?? sheet }),
+      body: JSON.stringify({ id, company: typing ? sameCompany(company, companies, sale?.company) : company, soldOn, amount, sheet: uploaded?.path ?? sheet }),
     });
     // Kept when the answer was lost on the way: the sale may point at it.
     if (problem && uploaded && !problem.startsWith('No connection')) void createClient().storage.from(SALE_SHEET_BUCKET).remove([uploaded.path]);
     return problem;
   });
 
+  const listed = sale && !companies.includes(sale.company) ? [sale.company, ...companies] : companies;
+  const pick = (value: string) => {
+    if (value !== NEW_COMPANY) return setCompany(value);
+    // On a saved sale the name stays in the box, so a typo can be fixed.
+    if (!sale) setCompany('');
+    setTyping(true);
+    setSwitched(true);
+  };
+  const backToList = () => { setCompany(sale?.company ?? companies[0]); setTyping(false); };
+
   const inputClass = 'mt-1 w-full min-w-0 rounded-lg border bg-white px-3 py-2 text-sm font-normal';
   const border = { borderColor: 'var(--color-outline-variant)' };
   return (
     <form className="mt-3 print:hidden" onSubmit={(event) => { event.preventDefault(); void save(); }}>
       <div className="grid gap-3 sm:grid-cols-3">
-        <label className="min-w-0 text-sm font-semibold">Company
-          <input required maxLength={80} list="outside-sale-companies" autoComplete="off" className={inputClass} style={border} value={company} onChange={(event) => setCompany(event.target.value)} />
-        </label>
-        <datalist id="outside-sale-companies">{companies.map((name) => <option key={name} value={name} />)}</datalist>
+        <div className="min-w-0">
+          <label className="block text-sm font-semibold">Company
+            {typing
+              ? <input required autoFocus={switched} maxLength={80} autoComplete="off" className={inputClass} style={border} value={company} onChange={(event) => setCompany(event.target.value)} />
+              : (
+                <select autoFocus={switched} className={inputClass} style={border} value={company} onChange={(event) => pick(event.target.value)}>
+                  {listed.map((name) => <option key={name} value={name}>{name}</option>)}
+                  <option value={NEW_COMPANY}>+ New company</option>
+                </select>
+              )}
+          </label>
+          {typing && companies.length > 0 && <button type="button" className="mt-1 text-sm font-semibold underline underline-offset-2" style={gold} onClick={backToList}>Back to the list</button>}
+        </div>
         <label className="min-w-0 text-sm font-semibold">Date
           <input type="date" required max={today} className={inputClass} style={border} value={soldOn} onChange={(event) => setSoldOn(event.target.value)} />
         </label>

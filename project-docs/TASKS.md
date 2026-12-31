@@ -7,7 +7,8 @@
 ## 📊 Reports (started 2026-12-31, `features/reports.md`)
 
 - ✅ `supabase/reports-2026-12.sql` run 12-31.
-- ✅ `supabase/reports-year-end-2026-12.sql` run 12-31, stock list saved. ◻ **Owner: push.**
+- 🟡 12-31 (5): company dropdown in Refinery and dealers. ◻ **Owner: push**, then add two real sales; 📅 2027-01-20: the second opens with the company filled in?
+- ✅ `supabase/reports-year-end-2026-12.sql` run 12-31, stock list saved. Pushed and checked live 12-31. ◻ Not tried yet: a real refinery sale with its sheet, a piece cost, year-end numbers, Mark as filed.
 - ◻ Owner, Reports → Stock and profit: type what each piece cost (74 have none). Then Year-end → Type the rest here: stock on Jan 1 and Dec 31.
 - ◻ Owner, Reports → Refinery and dealers: add this year's melts and dealer sales, October to December first.
 - ◻ After the push, first real saves, never tried live: one cost, the year-end numbers, one refinery sale with its sheet (then open the sheet), Mark as filed.

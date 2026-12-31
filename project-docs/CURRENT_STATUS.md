@@ -7,7 +7,8 @@
 
 ## Start Here
 
-- **🟡 BUILT 2026-12-31 (1) to (4), NOT PUSHED:** Admin → Reports, six tabs: Taxes due, Year-end, Sales, Buying, Refinery and dealers, Stock and profit (`features/reports.md`). `supabase/reports-2026-12.sql` is run. First Florida return October to December 2026: due by Jan 20, 2027, pay online by 5 PM Jan 19.
+- **🟡 BUILT 2026-12-31 (5), NOT PUSHED, no SQL:** Reports → Refinery and dealers: company dropdown, most used chosen, New company at the end.
+- **✅ LIVE 2026-12-31 (1) to (4), checked live 12-31, no real save tried yet:** Admin → Reports, six tabs: Taxes due, Year-end, Sales, Buying, Refinery and dealers, Stock and profit (`features/reports.md`). `supabase/reports-2026-12.sql` is run. First Florida return October to December 2026: due by Jan 20, 2027, pay online by 5 PM Jan 19.
 - **✅ SQL run 2026-12-31, checked:** `supabase/reports-year-end-2026-12.sql`. The 2026 stock list is saved (57 pieces, 61 in all, no costs typed yet).
 - **✅ LIVE 2026-12-30 (7), checked by the owner 12-31, no SQL:** homepage banner words about 8% smaller (owner picked A). Larger Text phones unchanged.
 - **✅ LIVE 2026-12-30 (6), owner looked at the live site 12-31, no real email seen yet, no SQL:** kinder wording in the offer, payment review, order, receipt, invoice and tax certificate emails (owner approved). Live in Supabase already: new sign-up and password reset emails, old business name gone.

@@ -3,15 +3,24 @@
 
 > Entries from 2026-12-13 on. Older ones are word for word in the monthly files listed at the end.
 
-## 2026-12-31 (4) — Taxes due counts refinery and dealer sales as exempt — BUILT, NOT PUSHED, no new SQL, no env vars
+## 2026-12-31 (5) — Refinery and dealers: company dropdown — BUILT, NOT PUSHED, no SQL, no env vars
+
+- **Owner:** pick a company already typed once instead of typing it each time; chose A of mockup 1.
+- **Before → now:** a text box with browser suggestions → a dropdown, most used company chosen and on top, "+ New company" last (turns into a text box, "Back to the list"). Text box only while the log is empty. A saved name typed again keeps its saved spelling. Editing: New company keeps the name in the box, to fix a typo.
+- **Files:** `outside-sales.ts` (`savedCompanies`, `sameCompany`), `OutsideSalesLog.tsx`, `OutsideSales.tsx`, tests.
+- **Verified:** dev page with made-up sales (taken out again) and saving blocked: list order, new, back, retyped name, edit, 390px. tsc 0; lint 0 errors (4 old warnings); vitest 286 files / 3416; build OK. Not tried: a real save.
+- **To reverse:** put the text box and `<datalist>` back in `OutsideSalesLog.tsx`.
+
+## 2026-12-31 (4) — Taxes due counts refinery and dealer sales as exempt — LIVE (checked 12-31), no new SQL, no env vars
 
 - **Owner:** refinery and bullion sales are tax exempt and the resale certificates are on file; "Add them as exempt".
 - **Before → now:** the log was left out of Taxes due → it is in gross and in exempt sales, with its own line "Refineries and dealers, for resale". Tax, allowance and amount to send never change. Also in the year table, the sales and tax-by-month downloads, and the copy kept by Mark as filed. "Changed after you filed" now also watches gross and exempt.
 - **Files:** `sales-tax-report.ts` (`salesTaxReport` needs the log as its fourth part), `TaxesDue.tsx`, `OutsideSales.tsx`, `reports/page.tsx`, the `sales-tax`, `download` and `tax-return` routes, tests.
 - **Verified:** dev page with $57,459.26 of made-up log sales (taken out again): gross $74,459.60 → $131,918.86, exempt $56,763.00 → $114,222.26, to send $1,035.25 before and after; both downloads the same; phone width OK. tsc 0; lint 0 errors (4 old warnings); vitest 286 files / 3414; build OK.
+- **Live check:** six tabs and three downloads load; signed-out visitors get 401 or the sign-in page; to send $1,035.25; gross $74,989.60 on the page and in the download.
 - **To reverse:** give `salesTaxReport` an empty list in those places.
 
-## 2026-12-31 (3) — Admin → Reports: Refinery and dealers — BUILT, NOT PUSHED, SQL run 12-31, no env vars
+## 2026-12-31 (3) — Admin → Reports: Refinery and dealers — LIVE (checked 12-31), SQL run 12-31, no env vars
 
 - **Owner:** a way to add each refinery melt receipt; after mockup 1: "just make it simple.. company.. date, amount". Taxes due stays off.
 - **Before → now:** these sales had one typed box on Year-end → a log: company (remembers names), date, amount, and an optional photo or PDF of their sheet. Edit and Delete. Year-end adds the log in by itself; the typed box is now "Other sales not on this site", and blank means none once the log has sales in that year. Download, and a file in the accountant pack.
@@ -21,7 +30,7 @@
 - **Verified:** dev page with made-up rows (taken out again): log, form, Year-end, download; phone width, no side scroll; bad amounts, signed-out requests and wrong file names refused. SQL run twice in a throwaway database: customers refused, table and folder. tsc 0; lint 0 errors (4 old warnings); vitest 286 files / 3413; build OK. **Not tried:** a real save, upload or delete, because the table does not exist until the SQL is run.
 - **To reverse:** remove `outside` from `TABS` in `reports/page.tsx`. The table and bucket can stay.
 
-## 2026-12-31 (2) — Admin → Reports: Year-end, Sales, Buying, Stock and profit — BUILT, NOT PUSHED, SQL run 12-31, no env vars
+## 2026-12-31 (2) — Admin → Reports: Year-end, Sales, Buying, Stock and profit — LIVE (checked 12-31), SQL run 12-31, no env vars
 
 - **Owner:** "build it all, then I'll push" (mockup 1).
 - **Before → now:** Reports showed only Taxes due → five tabs that keep the same period. Year-end is always a whole year. Each tab has Download and Print; Year-end has five files for the accountant.
@@ -31,7 +40,7 @@
 - **Verified:** live records, view only. Buying = the Buy Receipts Log total ($321,691.97, 132). December sales less the disputed one, plus tax, = the Orders page ($49,948.85). Every list adds up to its total; downloads match the page. 375px: no side scroll on any tab. Signed-out requests refused, bad numbers refused. SQL run twice in a throwaway database: the list stops changing after midnight, customers refused. tsc 0; lint 0 errors (4 old warnings); vitest 285 files / 3399; build OK. **Not tried:** a real save of a cost or of the year-end numbers.
 - **To reverse:** remove the tabs from `TABS` in `reports/page.tsx`; in Supabase `select cron.unschedule('nej-year-end-stock-list');`. The two tables can stay.
 
-## 2026-12-31 (1) — Admin → Reports: Taxes due — BUILT, NOT PUSHED, SQL run 12-31, no env vars
+## 2026-12-31 (1) — Admin → Reports: Taxes due — LIVE (checked 12-31), SQL run 12-31, no env vars
 
 - **Owner:** a Reports tab for year-end taxes and totals, taxes due first; use the tax notes in Google Drive, then go ahead as recommended.
 - **Before → now:** no report existed → `/admin/reports` shows the tax to send, the due date, the DR-15 lines, why sales had no tax, what needs a look, and the year by month. Download (CSV) and Print. Menu item after Buy Receipts.

@@ -1,6 +1,6 @@
 import OutsideSalesLog from '@/components/admin/reports/OutsideSalesLog';
 import { Card, NotRun, Stats, money, muted } from '@/components/admin/reports/ui';
-import { outsideSalesReport, type OutsideSale } from '@/lib/outside-sales';
+import { outsideSalesReport, savedCompanies, type OutsideSale } from '@/lib/outside-sales';
 import type { ReportPeriod } from '@/lib/report-periods';
 
 export default function OutsideSales({ sales, period, today }: {
@@ -19,7 +19,7 @@ export default function OutsideSales({ sales, period, today }: {
       <OutsideSalesLog
         sales={report.sales}
         elsewhere={sales.length - report.sales.length}
-        companies={[...new Set(sales.map((sale) => sale.company))].sort((a, b) => a.localeCompare(b))}
+        companies={savedCompanies(sales)}
         today={today}
       />
       <p className="text-sm" style={muted}>These count in Year-end, and in Taxes due as exempt sales. Keep each company’s own resale certificate. Leave out a sale that is already in Orders, or it counts twice.</p>

@@ -63,6 +63,7 @@ Address: `?tab=year-end|sales|buying|stock&period=…`. Sums: `lib/business-repo
 `?tab=outside`. Rules: `lib/outside-sales.ts`. Table `outside_sales`: company, date, amount, optional `sheet_path`. Counts by its date in Year-end, and in Taxes due as gross and exempt (never tax). Not in the Sales tab. ⛔ A sale already in Orders must not be added here: it would count twice.
 
 - The browser uploads the sheet straight to the private bucket `sale-sheets` (WebP, JPEG or PDF, 10 MB), because a scanned PDF can be over Netlify's request limit. It opens through a five-minute link, admins only.
+- Company is a dropdown made from the saved sales (`savedCompanies`): most used first and chosen, "+ New company" last. No list to keep up: a name on no sale is gone from it. ⛔ Capitals or spaces must not make a second company (`sameCompany`).
 - The form makes the sale's id, so sending it twice saves it once. Replacing a sheet or deleting a sale removes the old file.
 - Storage GC only reads `product-images`, so it never touches these files.
 

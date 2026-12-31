@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { outsideSalesReport, readOutsideSale, type OutsideSale } from '@/lib/outside-sales';
+import { outsideSalesReport, readOutsideSale, sameCompany, savedCompanies, type OutsideSale } from '@/lib/outside-sales';
 import { parseReportPeriod } from '@/lib/report-periods';
 import { yearEndOf } from '@/lib/year-end';
 
@@ -19,6 +19,18 @@ describe('refinery and dealer sales', () => {
     ['a path outside the folder', { sheet: `../${id}.pdf` }], ['another kind of file', { sheet: `${id}.html` }], ['a made-up id', { id: '1' }],
   ])('refuses %s', (_, over) => {
     expect(readOutsideSale({ ...body, ...over }, today)).toHaveProperty('error');
+  });
+  it('lists each company once, the most used first', () => {
+    const on = (company: string, soldOn: string) => ({ company, soldOn });
+    expect(savedCompanies([])).toEqual([]);
+    expect(savedCompanies([on('Dealer C', '2026-12-30'), on('refinery a', '2026-10-01'), on('Refinery A', '2026-11-01'), on('Refinery B', '2026-12-31')]))
+      .toEqual(['Refinery A', 'Refinery B', 'Dealer C']);
+  });
+  it('keeps the saved spelling, but lets a saved sale correct its own', () => {
+    expect(sameCompany(' REFINERY  a', ['Refinery A'])).toBe('Refinery A');
+    expect(sameCompany('Refinery D', ['Refinery A'])).toBe('Refinery D');
+    expect(sameCompany('Refinery A', ['refinery a'], 'refinery a')).toBe('Refinery A');
+    expect(sameCompany('dealer c', ['Refinery A', 'Dealer C'], 'Refinery A')).toBe('Dealer C');
   });
   it('adds up one period, to the cent', () => {
     const report = outsideSalesReport([sale(), sale({ amount: 200.2 }), sale({ soldOn: '2026-09-30' })], parseReportPeriod('2026-Q4')!);

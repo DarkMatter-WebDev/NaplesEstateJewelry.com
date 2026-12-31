@@ -37,6 +37,28 @@ export function readOutsideSale(body: unknown, today: string): { sale: OutsideSa
   return { sale: { id: source.id, soldOn: source.soldOn, company, amount, sheet } };
 }
 
+const nameKey = (company: string) => company.trim().replace(/\s+/g, ' ').toLowerCase();
+
+/** Each company once, the most used first; a tie goes to the latest sale. Capitals do not make a new company. */
+export function savedCompanies(sales: readonly Pick<OutsideSale, 'company' | 'soldOn'>[]): string[] {
+  const groups = new Map<string, { company: string; count: number; last: string }>();
+  for (const { company, soldOn } of sales) {
+    const group = groups.get(nameKey(company));
+    if (!group) groups.set(nameKey(company), { company, count: 1, last: soldOn });
+    else {
+      group.count += 1;
+      if (soldOn > group.last) { group.company = company; group.last = soldOn; }
+    }
+  }
+  return [...groups.values()]
+    .sort((a, b) => b.count - a.count || b.last.localeCompare(a.last) || a.company.localeCompare(b.company))
+    .map((group) => group.company);
+}
+
+/** A saved name typed again keeps its saved spelling. `own` = the name on the sale being edited: its capitals may be corrected. */
+export const sameCompany = (typed: string, companies: readonly string[], own?: string) =>
+  own !== undefined && nameKey(typed) === nameKey(own) ? typed : companies.find((name) => nameKey(name) === nameKey(typed)) ?? typed;
+
 export function outsideSalesReport(sales: readonly OutsideSale[], period: Pick<ReportPeriod, 'ranges'>) {
   const inside = sales.filter((sale) => inReportPeriod(sale.soldOn, period));
   return { sales: inside, total: inside.reduce((total, sale) => total + Math.round(sale.amount * 100), 0) / 100 };
