@@ -2,7 +2,7 @@ import type { Order, OrderItem } from '@/types/sales';
 import { formatCurrency, formatPublicPurity, orderStatusLabel } from '@/types/sales';
 import { formatProductItemYear } from '@/types/product';
 import { normalizeLegacyLocalImageUrl } from '@/lib/image-url';
-import { BUSINESS_PHONE, buildOrderEmailFooterHtml, buildOrderEmailFooterTextLines, pinPhoneToOneLine } from '@/lib/order-email-branding';
+import { buildOrderEmailFooterHtml, buildOrderEmailFooterTextLines, orderQuestionsLine, orderSignOff, pinPhoneToOneLine } from '@/lib/order-email-branding';
 import {
   byAppointmentLabel,
   cityLine,
@@ -12,6 +12,7 @@ import {
   streetLine,
   type StoreHoursSchedule,
 } from '@/lib/business-location';
+import { inquiryGreetingName } from '@/lib/inquiry-confirmation';
 import { describeOrderShippingService } from '@/lib/checkout-shipping';
 import { chrisSignatureHtml, chrisSignatureText } from '@/lib/email-signature';
 import { BULLION_LAW_LINE, BULLION_LINE_LABEL, CUSTOMER_LABEL_TEXT, IN_STORE_PAYMENT_LABELS, formatSalePayments, orderBullionTaxFree, orderTradeNoTax, readSalePaymentParts, readSaleTradeIn, saleTaxLabel, salePaymentPartLabel, tradeInReceiptLine, type SalePaymentMethod } from '@/lib/in-store-sale';
@@ -218,7 +219,7 @@ export function buildInvoiceEmailContent(
     : paid
       ? `Receipt for order ${order.order_number} from Naples Estate Jewelry`
       : `Invoice ${invoiceNumber} from Naples Estate Jewelry`;
-  const customerName = order.customer_name || 'there';
+  const hello = inquiryGreetingName(order.customer_name ?? '');
   // Items ticked "Trade-in — no sales tax" (2026-12-20).
   const tradeNoTax = opts?.taxExempt ? null : orderTradeNoTax(order);
   const items = order.order_items.map((item) => {
@@ -261,18 +262,14 @@ export function buildInvoiceEmailContent(
     shipping: formatCurrency(order.shipping_fee),
     total: formatCurrency(order.total),
   };
-  const greeting = es ? (order.customer_name ? `Hola, ${order.customer_name}:` : 'Hola:') : `Hi ${customerName},`;
+  const greeting = es ? (hello ? `Hola, ${hello}:` : 'Hola:') : `Hi ${hello || 'there'},`;
   const intro = es
     ? paid
-      ? `Gracias por su compra en Naples Estate Jewelry. Recibimos su pago; este es su recibo del pedido ${order.order_number}.`
-      : payment
-        ? `Esta es su factura de Naples Estate Jewelry del pedido ${order.order_number}.`
-        : `Gracias por su pedido en Naples Estate Jewelry. La factura ${invoiceNumber} del pedido ${order.order_number} está lista para su revisión.`
+      ? `Gracias por su compra en Naples Estate Jewelry. Hemos recibido su pago y este es su recibo del pedido ${order.order_number}.`
+      : `Gracias por elegir Naples Estate Jewelry. Esta es su factura del pedido ${order.order_number}.`
     : paid
-      ? `Thank you for your order with Naples Estate Jewelry. Your payment has been received — here is your receipt for order ${order.order_number}.`
-      : payment
-        ? `Here is your invoice from Naples Estate Jewelry for order ${order.order_number}.`
-        : `Thank you for your order with Naples Estate Jewelry. Invoice ${invoiceNumber} for ${order.order_number} is ready for review.`;
+      ? `Thank you for your order with Naples Estate Jewelry. We have received your payment, and this is your receipt for order ${order.order_number}.`
+      : `Thank you for choosing Naples Estate Jewelry. Here is your invoice for order ${order.order_number}.`;
   // A pickup buyer is TOLD WHERE TO GO. Until 2026-08-17 this email said only
   // "call or text with any questions about pickup" — someone who had just paid
   // several thousand dollars had to phone up to learn the address. The showroom
@@ -312,18 +309,8 @@ export function buildInvoiceEmailContent(
     tradeIn ? (es ? tradeInReceiptLineEs(tradeIn) : tradeInReceiptLine(tradeIn)) : '',
     opts?.gift ? giftReceiptNoteIn(opts.gift, language) : '',
   ].filter(Boolean).join(' ');
-  const contactNote = es
-    ? carriedOut
-      ? `Llame o envíe un texto al ${BUSINESS_PHONE} si tiene alguna pregunta.`
-      : paid
-        ? `Llame o envíe un texto al ${BUSINESS_PHONE} si tiene preguntas sobre la recogida, la entrega o el envío.`
-        : `Llame o envíe un texto al ${BUSINESS_PHONE} si tiene preguntas sobre el pago, la recogida, la entrega o el envío.`
-    : carriedOut
-      ? `Call or text us at ${BUSINESS_PHONE} with any questions.`
-      : paid
-        ? `Call or text us at ${BUSINESS_PHONE} with any questions about pickup, delivery, or shipping.`
-        : `Call or text us at ${BUSINESS_PHONE} with any questions about payment, pickup, delivery, or shipping.`;
-  const closing = es ? 'Gracias, NaplesEstateJewelry.com' : 'Thank you, NaplesEstateJewelry.com';
+  const contactNote = orderQuestionsLine(language);
+  const closing = orderSignOff(language);
   const shipToLines = formatAddressLines(order.shipping_address);
   const shipToLabel = es ? (isPickup ? 'Dirección' : 'Enviar a') : (isPickup ? 'Address' : 'Ship to');
 
@@ -541,7 +528,7 @@ function buildInvoiceEmailHtml({
                   ${note ? `<p style="margin:0 0 18px;font-size:15px;line-height:1.55;">${pinPhoneToOneLine(escapeHtml(note))}</p>` : ''}
                   ${pickup ? pickupBlockHtml(pickup) : ''}
                   <p style="margin:0 0 18px;font-size:15px;line-height:1.55;">${pinPhoneToOneLine(escapeHtml(contactNote))}</p>
-                  <p style="margin:0;font-size:15px;line-height:1.55;">${escapeHtml(closing)}</p>
+                  <p style="margin:0;font-size:15px;line-height:1.55;">${escapeHtml(closing).replace('\n', '<br>')}</p>
                   ${payment?.message ? chrisSignatureHtml(es ? 'es' : 'en', { marginTop: 22 }) : ''}
                   ${buildOrderEmailFooterHtml(orderNumber, language)}
                 </td>

@@ -754,12 +754,12 @@ export async function emailBuyerDecision(service: SupabaseClient, request: TaxEx
     const heading = isEs ? 'Aprobado para comprar sin impuesto' : "You're approved to buy tax-exempt";
     const paragraphs = isEs
       ? [
-        `Hola ${firstName}: aprobamos su certificado de Florida ${tag}${request.business_name ? ` de ${request.business_name}` : ''}.`,
+        `Hola ${firstName}: gracias por enviar su certificado. Aprobamos su certificado de Florida ${tag}${request.business_name ? ` de ${request.business_name}` : ''}.`,
         'Si todavía tiene abierta la página de pago, su total ya se actualizó. Si la cerró, use el botón para terminar su pedido sin impuesto.',
         `La aprobación es válida por ${TAX_EXEMPT_APPROVAL_HOURS} horas. Cada pieza es única y sigue a la venta hasta que se pague.`,
       ]
       : [
-        `Hi ${firstName}, we approved Florida certificate ${tag}${request.business_name ? ` for ${request.business_name}` : ''}.`,
+        `Hi ${firstName}, thank you for sending your certificate. We have approved your Florida certificate ${tag}${request.business_name ? ` for ${request.business_name}` : ''}.`,
         'If your checkout page is still open, your total has already updated. If you closed it, use the button to finish your order with no sales tax.',
         `This approval is good for ${TAX_EXEMPT_APPROVAL_HOURS} hours. Each piece is one of a kind and stays for sale until it is paid for.`,
       ];
@@ -772,17 +772,17 @@ export async function emailBuyerDecision(service: SupabaseClient, request: TaxEx
       idempotencyKey: `tax-exempt-${request.id}-approved`,
     });
   } else if (request.status === 'declined') {
-    const heading = isEs ? 'No pudimos aprobar su certificado' : "We couldn't approve your certificate";
+    const heading = isEs ? 'Sobre su certificado de exención' : 'About your tax-exempt certificate';
     const paragraphs = isEs
       ? [
-        `Hola ${firstName}: no pudimos aprobar el certificado que envió.`,
+        `Hola ${firstName}: gracias por enviar su certificado. Lo sentimos, pero no pudimos aprobarlo.`,
         ...(request.decline_reason ? [`Motivo: ${request.decline_reason}`] : []),
-        `Puede pagar con el impuesto, subir otro certificado en la página de pago, o enviarnos un mensaje de texto al ${STORE_TEXT_NUMBER}.`,
+        `Con gusto puede pagar con el impuesto, subir otro certificado en la página de pago, o enviarnos un mensaje de texto al ${STORE_TEXT_NUMBER}.`,
       ]
       : [
-        `Hi ${firstName}, we couldn't approve the certificate you sent.`,
+        `Hi ${firstName}, thank you for sending your certificate. We are sorry, but we were not able to approve it.`,
         ...(request.decline_reason ? [`Reason: ${request.decline_reason}`] : []),
-        `You can pay with tax, upload another certificate at checkout, or text us at ${STORE_TEXT_NUMBER}.`,
+        `You are welcome to pay with tax, upload another certificate at checkout, or text us at ${STORE_TEXT_NUMBER}.`,
       ];
     sent = await sendEmail({
       to: request.customer_email,
@@ -828,17 +828,17 @@ async function emailAccountDecision(service: SupabaseClient, request: TaxExemptR
       idempotencyKey: `tax-exempt-${request.id}-approved`,
     });
   } else if (request.status === 'declined') {
-    const heading = isEs ? 'No pudimos aprobar su certificado' : "We couldn't approve your certificate";
+    const heading = isEs ? 'Sobre su certificado de exención' : 'About your tax-exempt certificate';
     const paragraphs = isEs
       ? [
-        `Hola ${firstName}: no pudimos aprobar el certificado que envió desde su cuenta.`,
+        `Hola ${firstName}: gracias por enviar su certificado. Lo sentimos, pero no pudimos aprobarlo.`,
         ...(request.decline_reason ? [`Motivo: ${request.decline_reason}`] : []),
         `Puede enviar otro desde Mi Cuenta, o enviarnos un mensaje de texto al ${STORE_TEXT_NUMBER}.`,
       ]
       : [
-        `Hi ${firstName}, we couldn't approve the certificate you sent from your account.`,
+        `Hi ${firstName}, thank you for sending your certificate. We are sorry, but we were not able to approve it.`,
         ...(request.decline_reason ? [`Reason: ${request.decline_reason}`] : []),
-        `You can send another one from My Account, or text us at ${STORE_TEXT_NUMBER}.`,
+        `You are welcome to send another one from My Account, or text us at ${STORE_TEXT_NUMBER}.`,
       ];
     const label = isEs ? 'Ir a Mi Cuenta' : 'Go to My Account';
     sent = await sendEmail({

@@ -40,7 +40,7 @@ emails in Spanish. Rules: `DECISIONS.md` → "Spanish subscribers"; files:
   everyone. Spanish footer + `/es/unsubscribe`.
 - **Lead forms (2026-11-22 (3)):** the Free Evaluation / Sell by Mail / shop
   inquiry forms send `locale`; the customer's confirmation email comes back in
-  that language (`lib/inquiry-confirmation.ts`).
+  that language (`lib/inquiry-confirmation.ts`; new wording 2026-12-30 (5)).
 - **Still English:** Supabase account emails (sign-up confirmation, password
   reset) — dashboard templates; open in `TASKS.md`.
 - ⚠️ The Spanish wording is Claude's draft — the owner's translator confirms it.

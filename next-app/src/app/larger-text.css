@@ -191,10 +191,12 @@
     /* ── 3. HOMEPAGE BANNER ──────────────────────────────────────────────
        One line at every width. On phones the size follows the length of the
        wording: --banner-fit is worked out in lib/home-banner.ts
-       (`bannerPhoneFit`), so long or Spanish copy keeps clear of the edges. */
+       (`bannerPhoneFit`), so long or Spanish copy keeps clear of the edges.
+       Size A (owner, 2026-12-30): 8% smaller than Version 4, hence the 0.92.
+       Phones set to larger text keep their own size (phone-larger-text.css). */
     .home-announcement-item,
     .home-announcement-arrow {
-      font-size: 0.9375rem;
+      font-size: 0.875rem;
       letter-spacing: 0.1em;
     }
 
@@ -219,7 +221,7 @@
       }
       .home-announcement-item,
       .home-announcement-arrow {
-        font-size: min(var(--banner-fit, 2.8) * 1vw, 1rem);
+        font-size: calc(min(var(--banner-fit, 2.8) * 1vw, 1rem) * 0.92);
         letter-spacing: 0;
       }
       .mobile-contact-bar a {

@@ -1,7 +1,8 @@
 import type { FulfillmentStatus, Order } from '@/types/sales';
 import { orderStatusLabel } from '@/types/sales';
-import { BUSINESS_PHONE, buildOrderEmailFooterHtml, buildOrderEmailFooterTextLines, pinPhoneToOneLine } from '@/lib/order-email-branding';
+import { BUSINESS_PHONE, buildOrderEmailFooterHtml, buildOrderEmailFooterTextLines, orderQuestionsLine, orderSignOff, pinPhoneToOneLine } from '@/lib/order-email-branding';
 import { GOOGLE_REVIEW_URL } from '@/lib/business-location';
+import { inquiryGreetingName } from '@/lib/inquiry-confirmation';
 import { trackingUrl } from '@/lib/order-lookup';
 import { compactTrackingNumber, dayKeyDifference, formatExpectedDate, formatTrackingNumber, type ScanTimeParts } from '@/lib/shipment-tracking';
 import { orderStatusLabelEs, spanishClock, spanishExpectedDay, spanishScanDate, type OrderLanguage } from '@/lib/order-language';
@@ -18,36 +19,31 @@ type FulfillmentEmailOrder = Pick<
 >;
 
 const STATUS_MESSAGES: Record<FulfillmentStatus, string> = {
-  pending: 'Your order is being prepared.',
-  packed: 'Your order has been packed and is being prepared for its next step.',
+  pending: 'Thank you for your order. We are preparing it with care.',
+  packed: 'Your order has been carefully packed and is almost ready for you.',
   shipped: 'Your order has shipped!',
   picked_up: 'Your order has been picked up. Thank you for shopping with us!',
-  cancelled: 'Your order has been cancelled.',
+  cancelled: 'We are writing to confirm that your order has been cancelled. We hope to help you find another piece soon.',
 };
 
 /** The same, for a customer whose receipts are in Spanish (2026-11-21). */
 const STATUS_MESSAGES_ES: Record<FulfillmentStatus, string> = {
-  pending: 'Estamos preparando su pedido.',
-  packed: 'Su pedido está empacado y listo para el siguiente paso.',
+  pending: 'Gracias por su pedido. Lo estamos preparando con cuidado.',
+  packed: 'Hemos empacado su pedido con cuidado y está casi listo para usted.',
   shipped: '¡Su pedido fue enviado!',
   picked_up: 'Su pedido fue recogido. ¡Gracias por comprar con nosotros!',
-  cancelled: 'Su pedido fue cancelado.',
+  cancelled: 'Le escribimos para confirmar que su pedido fue cancelado. Esperamos poder ayudarle a encontrar otra pieza pronto.',
 };
 
 const GOLD = '#735c00';
 const INK = '#1d1a14';
 const MUTED = '#746b5b';
-// Sent from a no-reply address, so don't invite replies — direct to phone/text.
-const NOTE = `Call or text us at ${BUSINESS_PHONE} with any questions.`;
-const CLOSING = 'Thank you, NaplesEstateJewelry.com';
-const NOTE_ES = `Llame o envíe un texto al ${BUSINESS_PHONE} si tiene alguna pregunta.`;
-const CLOSING_ES = 'Gracias, NaplesEstateJewelry.com';
 
-function noteFor(language: OrderLanguage) { return language === 'es' ? NOTE_ES : NOTE; }
-function closingFor(language: OrderLanguage) { return language === 'es' ? CLOSING_ES : CLOSING; }
+/** First name only; a title, couple or company stays whole. */
 function greetingFor(name: string | null | undefined, language: OrderLanguage) {
-  if (language === 'es') return name ? `Hola, ${name}:` : 'Hola:';
-  return `Hi ${name || 'there'},`;
+  const hello = inquiryGreetingName(name ?? '');
+  if (language === 'es') return hello ? `Hola, ${hello}:` : 'Hola:';
+  return `Hi ${hello || 'there'},`;
 }
 
 export interface FulfillmentEmailOptions {
@@ -111,8 +107,8 @@ export function buildFulfillmentUpdateEmailContent(
     `${es ? 'Estado' : 'Status'}: ${statusLabel}`,
     ...shipmentText,
     '',
-    noteFor(language),
-    closingFor(language),
+    orderQuestionsLine(language),
+    orderSignOff(language),
     '',
     ...buildOrderEmailFooterTextLines(order.order_number, language),
   ].join('\n');
@@ -194,8 +190,8 @@ function buildShippedEmailContent(order: FulfillmentEmailOrder, options: Fulfill
     ...shipmentTextLines(parts, language),
     ...(promiseUpdates ? ['', followUp] : []),
     '',
-    noteFor(language),
-    closingFor(language),
+    orderQuestionsLine(language),
+    orderSignOff(language),
     '',
     ...buildOrderEmailFooterTextLines(order.order_number, language),
   ].join('\n');
@@ -273,8 +269,8 @@ export function buildDeliveryUpdateEmailContent(
       '',
       `${signatureLead} ${signatureRest}`,
       '',
-      noteFor(language),
-      closingFor(language),
+      orderQuestionsLine(language),
+      orderSignOff(language),
       '',
       ...buildOrderEmailFooterTextLines(order.order_number, language),
     ].join('\n');
@@ -336,8 +332,8 @@ export function buildDeliveryUpdateEmailContent(
       '',
       `${reviewLead} Déjenos una reseña: ${GOOGLE_REVIEW_URL}`,
       '',
-      NOTE_ES,
-      CLOSING_ES,
+      orderQuestionsLine('es'),
+      orderSignOff('es'),
       '',
       ...buildOrderEmailFooterTextLines(order.order_number, 'es'),
     ].join('\n')
@@ -356,8 +352,8 @@ export function buildDeliveryUpdateEmailContent(
       '',
       `${reviewLead} Leave us a review: ${GOOGLE_REVIEW_URL}`,
       '',
-      NOTE,
-      CLOSING,
+      orderQuestionsLine(),
+      orderSignOff(),
       '',
       ...buildOrderEmailFooterTextLines(order.order_number),
     ].join('\n');
@@ -451,8 +447,8 @@ function buildExpectedDeliveryEmail(
     '',
     closingLine,
     '',
-    noteFor(language),
-    closingFor(language),
+    orderQuestionsLine(language),
+    orderSignOff(language),
     '',
     ...buildOrderEmailFooterTextLines(order.order_number, language),
   ].join('\n');
@@ -577,8 +573,8 @@ function buildDateUpdatedEmail(
     '',
     closingLine,
     '',
-    noteFor(language),
-    closingFor(language),
+    orderQuestionsLine(language),
+    orderSignOff(language),
     '',
     ...buildOrderEmailFooterTextLines(order.order_number, language),
   ].join('\n');
@@ -622,8 +618,8 @@ function emailShell({ title, orderNumber, statusLabel, bodyHtml, language = 'en'
               <tr>
                 <td style="padding:26px 30px;text-align:left;">
                   ${bodyHtml}
-                  <p style="margin:0 0 18px;font-size:15px;line-height:1.55;">${pinPhoneToOneLine(escapeHtml(noteFor(language)))}</p>
-                  <p style="margin:0;font-size:15px;line-height:1.55;">${escapeHtml(closingFor(language))}</p>
+                  <p style="margin:0 0 18px;font-size:15px;line-height:1.55;">${pinPhoneToOneLine(escapeHtml(orderQuestionsLine(language)))}</p>
+                  <p style="margin:0;font-size:15px;line-height:1.55;">${escapeHtml(orderSignOff(language)).replace('\n', '<br>')}</p>
                   ${buildOrderEmailFooterHtml(orderNumber, language)}
                 </td>
               </tr>

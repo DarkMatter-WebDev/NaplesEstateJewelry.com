@@ -129,22 +129,26 @@ export function buildOfferBuyerEmail(input: OfferEmailInput): BuiltEmail {
     case 'expired':
     case 'item_sold': {
       const heading = input.kind === 'declined'
-        ? (isEs ? 'Su oferta no fue aceptada esta vez' : "Your offer wasn't accepted this time")
+        ? (isEs ? 'Gracias por su oferta' : 'Thank you for your offer')
         : input.kind === 'expired'
-          ? (isEs ? 'Su oferta venció' : 'Your offer expired')
+          ? (isEs ? 'Lamentamos no haber respondido a tiempo' : 'We are sorry we missed your offer')
           : (isEs ? 'Esta pieza se vendió' : 'This piece has sold');
-      const subject = `${heading} — ${input.productTitle}`;
+      const subject = input.kind === 'declined'
+        ? (isEs ? `Su oferta por ${input.productTitle}` : `Your offer on ${input.productTitle}`)
+        : input.kind === 'expired'
+          ? (isEs ? `Lamentamos no haber respondido a tiempo a su oferta por ${input.productTitle}` : `We are sorry we missed your offer on ${input.productTitle}`)
+          : `${heading} — ${input.productTitle}`;
       const why = input.kind === 'declined'
         ? (isEs
-            ? `Gracias por su oferta de <strong>${escapeHtml(amount)}</strong> por <strong>${item}</strong>. No podemos aceptarla esta vez.`
-            : `Thank you for your offer of <strong>${escapeHtml(amount)}</strong> on <strong>${item}</strong>. We aren't able to accept it this time.`)
+            ? `Gracias por su oferta de <strong>${escapeHtml(amount)}</strong> por <strong>${item}</strong>. No podemos aceptarla en esta ocasión, pero agradecemos mucho su interés.`
+            : `Thank you for your offer of <strong>${escapeHtml(amount)}</strong> on <strong>${item}</strong>. We are not able to accept it this time, but we truly appreciate your interest.`)
         : input.kind === 'expired'
           ? (isEs
-              ? `No pudimos responder a su oferta de <strong>${escapeHtml(amount)}</strong> por <strong>${item}</strong> a tiempo.`
-              : `We weren't able to answer your offer of <strong>${escapeHtml(amount)}</strong> on <strong>${item}</strong> in time.`)
+              ? `Lamentamos no haber podido responder a tiempo a su oferta de <strong>${escapeHtml(amount)}</strong> por <strong>${item}</strong>. Si todavía le interesa, llámenos o envíenos un mensaje de texto.`
+              : `We are sorry that we were not able to answer your offer of <strong>${escapeHtml(amount)}</strong> on <strong>${item}</strong> in time. If you are still interested, please call or text us.`)
           : (isEs
-              ? `<strong>${item}</strong> se vendió mientras su oferta de <strong>${escapeHtml(amount)}</strong> estaba abierta.`
-              : `<strong>${item}</strong> sold while your offer of <strong>${escapeHtml(amount)}</strong> was open.`);
+              ? `Gracias por su oferta de <strong>${escapeHtml(amount)}</strong> por <strong>${item}</strong>. Lo sentimos, pero la pieza se vendió mientras su oferta estaba abierta.`
+              : `Thank you for your offer of <strong>${escapeHtml(amount)}</strong> on <strong>${item}</strong>. We are sorry, but the piece sold while your offer was open.`);
       const released = isEs
         ? '<strong>La retención de PayPal se liberó — no se le cobró nada.</strong> Su banco puede tardar unos días en mostrarlo.'
         : "<strong>PayPal's hold has been released — you were not charged.</strong> Your bank may take a few days to show it.";
@@ -447,8 +451,8 @@ export function buildLinkCancelledEmail(input: LinkCancelledEmailInput): BuiltEm
   const lines = [
     isEs ? `Hola ${name},` : `Hi ${name},`,
     isEs
-      ? `Le escribimos para avisarle que ${what} ya no está disponible, así que su enlace se cerró.`
-      : `We're writing to let you know ${what} is no longer available, so its link has been closed.`,
+      ? `Lamentamos informarle que ${what} ya no está disponible.`
+      : `We are sorry to let you know that ${what} is no longer available.`,
     isEs
       ? '<strong>No se le cobró nada.</strong> Si desea hablar de esta u otra pieza, llámenos o envíenos un texto.'
       : '<strong>You have not been charged.</strong> If you would like to talk about this or another piece, call or text us.',

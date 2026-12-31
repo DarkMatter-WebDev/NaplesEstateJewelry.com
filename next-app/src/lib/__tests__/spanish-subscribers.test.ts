@@ -36,7 +36,8 @@ import {
   spanishTranslationPlan,
 } from '@/lib/text-alerts/deal-input';
 import { dealMediaPathsEs, dealPhotoUpdate } from '@/lib/text-alerts/deal-photos';
-import { inquiryConfirmationEmail, inquiryLanguage } from '@/lib/inquiry-confirmation';
+import { INQUIRY_REPLY_TO, inquiryConfirmationEmail, inquiryGreetingName, inquiryLanguage } from '@/lib/inquiry-confirmation';
+import { DEFAULT_STORE_HOURS, hoursSentence } from '@/lib/business-location';
 import { translateDealWordsToSpanish, translateEmailToSpanish, EMAIL_TRANSLATE_MAX_HTML } from '@/lib/ai-translate';
 
 /**
@@ -282,27 +283,73 @@ describe('the translations (Anthropic, mocked)', () => {
 });
 
 describe('the inquiry confirmation email (2026-11-22 (3))', () => {
-  it('English is byte-identical to before; only an exact "es" is Spanish', () => {
+  const text = (html: string) => html.replace(/<br>/g, '\n').replace(/<[^>]+>/g, '').replace(/\u00a0/g, ' ');
+  const email = (title: string, name: string, language: 'en' | 'es') => inquiryConfirmationEmail(title, name, language, DEFAULT_STORE_HOURS);
+
+  it('only an exact "es" is Spanish', () => {
     expect(inquiryLanguage('es')).toBe('es');
     expect(inquiryLanguage(' ES ')).toBe('es');
     expect(inquiryLanguage(undefined)).toBe('en');
     expect(inquiryLanguage(null)).toBe('en');
     expect(inquiryLanguage('fr')).toBe('en');
-    const en = inquiryConfirmationEmail('Free Evaluation Request', 'Ana <b>', 'en');
-    expect(en.subject).toBe('We received your inquiry about: Free Evaluation Request');
-    expect(en.html).toBe(`<p>Hi Ana &lt;b&gt;,</p>
-               <p>Thank you for your interest in <strong>Free Evaluation Request</strong>. We will be in touch with you shortly.</p>
-               <p>For urgent questions, call us at <a href="tel:2394048505">(239) 404-8505</a>.</p>
-               <p>— Naples Estate Jewelry</p>`);
   });
 
-  it('Spanish: the lead forms get a Spanish title; a shop item keeps its own name', () => {
-    const lead = inquiryConfirmationEmail('Free Evaluation Request', 'Ana', 'es');
-    expect(lead.subject).toBe('Recibimos su consulta sobre: Solicitud de evaluación gratuita');
-    expect(lead.html).toContain('<p>Hola Ana,</p>');
+  it('free evaluation: the wording the owner approved 2026-12-30', () => {
+    const en = email('Free Evaluation Request', 'Andrea Woods', 'en');
+    expect(en.subject).toBe('We received your free evaluation request');
+    expect(text(en.html)).toBe(`Hi Andrea,
+Thank you for reaching out to us. We have received your free evaluation request. We will look it over personally and be in touch soon.
+You are also welcome to bring your piece to our showroom at 6240 Shirley St, Ste 104, Naples, FL 34109. We are open Monday to Saturday, 10 AM to 4 PM.
+If you would like to add details or photos, simply reply to this email. You can also call or text us at (239) 404-8505.
+Warm regards,
+Naples Estate Jewelry`);
+  });
+
+  it('shop item and sell by mail: their own words, no showroom invitation', () => {
+    const item = email('14K Gold Rope Chain', 'Andrea', 'en');
+    expect(item.subject).toBe('Your inquiry: 14K Gold Rope Chain');
+    expect(item.html).toContain('Thank you for your interest in <strong>14K Gold Rope Chain</strong>. We have received your message and will be in touch soon.');
+    const mail = email('Sell by Mail Request', 'Andrea', 'en');
+    expect(mail.subject).toBe('We received your sell by mail request');
+    expect(mail.html).toContain('be in touch soon with the next steps.');
+    for (const { html } of [item, mail]) expect(html).not.toContain('showroom');
+  });
+
+  it('greets by first name, and keeps titles, initials and couples whole; escapes everything typed', () => {
+    expect(inquiryGreetingName('  ANDREA   WOODS ')).toBe('Andrea');
+    expect(inquiryGreetingName('Dr. Woods')).toBe('Dr. Woods');
+    expect(inquiryGreetingName('Mrs Woods')).toBe('Mrs Woods');
+    expect(inquiryGreetingName('J. Woods')).toBe('J. Woods');
+    expect(inquiryGreetingName('Ann and Bob Woods')).toBe('Ann and Bob Woods');
+    expect(inquiryGreetingName('Andy Woods')).toBe('Andy');
+    const bad = email('<i>Ring</i>', '<b>Ana', 'en').html;
+    expect(bad).toContain('&lt;b&gt;Ana');
+    expect(bad).toContain('&lt;i&gt;Ring&lt;/i&gt;');
+  });
+
+  it('Spanish: the same emails; a shop item keeps its own name', () => {
+    const lead = email('Free Evaluation Request', 'Ana Ruiz', 'es');
+    expect(lead.subject).toBe('Recibimos su solicitud de evaluación gratuita');
+    expect(text(lead.html)).toContain('Hola Ana:');
+    expect(text(lead.html)).toContain('Abrimos de lunes a sábado, de 10 a.m. a 4 p.m.\n');
     expect(lead.html).toContain('(239) 404-8505');
-    expect(inquiryConfirmationEmail('Sell by Mail Request', 'Ana', 'es').subject).toContain('Solicitud de venta por correo');
-    expect(inquiryConfirmationEmail('Cadena de oro 14K', 'Ana', 'es').subject).toBe('Recibimos su consulta sobre: Cadena de oro 14K');
+    expect(email('Sell by Mail Request', 'Ana', 'es').subject).toBe('Recibimos su solicitud de venta por correo');
+    expect(email('Cadena de oro 14K', 'Ana', 'es').subject).toBe('Su consulta: Cadena de oro 14K');
+  });
+
+  it('the hours follow the Store Hours setting', () => {
+    const split = {
+      ...DEFAULT_STORE_HOURS,
+      Saturday: { open: true, opens: '11:00', closes: '14:30' },
+    };
+    expect(hoursSentence(split, false).replace(/\u00a0/g, ' ')).toBe('We are open Monday to Friday, 10 AM to 4 PM; Saturday, 11 AM to 2:30 PM.');
+    const closed = Object.fromEntries(Object.entries(DEFAULT_STORE_HOURS).map(([d, h]) => [d, { ...h, open: false }])) as typeof DEFAULT_STORE_HOURS;
+    expect(hoursSentence(closed, false)).toContain('by appointment');
+  });
+
+  it('replies go to info@', () => {
+    expect(INQUIRY_REPLY_TO).toBe('info@naplesestatejewelry.com');
+    expect(read('app/api/inquire/route.ts')).toContain('replyTo: INQUIRY_REPLY_TO');
   });
 
   it('both forms send their language and both route paths read it', () => {

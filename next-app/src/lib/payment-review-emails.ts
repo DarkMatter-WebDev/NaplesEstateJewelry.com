@@ -50,12 +50,12 @@ export function buildPendingReviewEmail(input: {
     ? [
         `Pago autorizado. Su banco puede mostrar ${amount} como un cargo pendiente o retención temporal.`,
         'Revisamos su pedido personalmente, normalmente en un día hábil.',
-        'Si lo aprobamos, se completa el pago y le enviamos su confirmación y luego su número de seguimiento. Si no podemos aprobarlo, la retención se libera y no se le cobra.',
+        'Una vez aprobado su pedido, se completa el pago y le enviamos su confirmación y luego su número de seguimiento. Si no podemos aprobarlo, la retención se libera y no se le cobra.',
       ]
     : [
         `Payment authorized. Your bank may show ${amount} as a pending or temporary hold.`,
         'We review your order personally, usually within one business day.',
-        'Approved: the payment is completed and we email your confirmation, then your tracking number. If we cannot approve it, the hold is released and you are not charged.',
+        'Once your order is approved, the payment is completed and we email your confirmation, then your tracking number. If we are not able to approve it, the hold is released and you are not charged.',
       ];
   const html = frame(
     isEs ? 'Pedido recibido · pendiente de revisión' : 'Order received · pending review',
@@ -104,8 +104,8 @@ export function buildHoldReleasedEmail(input: {
     ? `Pedido ${input.orderNumber} cancelado — retención liberada`
     : `Order ${input.orderNumber} cancelled — hold released`;
   const line = isEs
-    ? `No pudimos aprobar este pedido y la retención de ${amount} en su ${method} fue liberada. No se le cobró. Los bancos normalmente retiran la retención en unos días hábiles.`
-    : `We were unable to approve this order, and the ${amount} hold on your ${method} has been released. You were not charged. Banks usually remove the hold within a few business days.`;
+    ? `Gracias por su pedido. Lo sentimos, pero no pudimos aprobarlo. La retención de ${amount} en su ${method} fue liberada y no se le cobró nada. Los bancos normalmente retiran la retención en unos días hábiles.`
+    : `Thank you for your order. We are sorry, but we were not able to approve it. The ${amount} hold on your ${method} has been released, and you were not charged. Banks usually remove the hold within a few business days.`;
   const html = frame(
     isEs ? 'Cancelado · no cobrado' : 'Cancelled · not charged',
     isEs ? 'Su pedido fue cancelado' : 'Your order was cancelled',

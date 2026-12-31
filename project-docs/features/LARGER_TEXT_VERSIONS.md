@@ -56,6 +56,8 @@ test text keeps at least 9px a side); C = two lines on phones, strip about 12-24
 Measured on the built page: English 8.8px a side at 280, 14.5 at 390; Spanish 7.5
 at 280, 12.8 at 390. Always one line. Text gets small on very thin phones
 (Spanish 9.5px at 320); shorter wording in the admin makes it larger.
+**2026-12-30: 8% smaller (size A, owner):** 11.5px at 390, 14.7px tablets, 14px computers.
+Room beside the words at 390: English 29px, Spanish 27px.
 
 ## Version 2 styles
 

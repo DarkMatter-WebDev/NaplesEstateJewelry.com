@@ -126,7 +126,7 @@
   SuretteSystems.com", linking to `https://surettesystems.com` in a new tab
   with `rel="noopener"`. It uses the footer's label typography, muted color,
   top border, and the standard underline-grow hover affordance. The owner
-  confirmed the earlier Dark Matter references were removed deliberately;
+  confirmed the earlier references to the old business name were removed deliberately;
   `PROJECT_OVERVIEW.md` now records the current credit instead of the stale
   badge claim.
 - Gave the root `app/not-found.tsx` its own metadata (`Page Not Found` through

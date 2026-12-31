@@ -21,7 +21,17 @@ Owner asked 2026-12-20 (after the (10)–(20) push) to note these for a later se
 
 **✅ 2026-12-27 (8), LIVE, SQL run:** 🏠 billing address on every order (`features/billing-address.md`). ◻ After the next real card order: its page shows Billing address and AVS / CVV; same after the next accepted offer. 📅 2027-01-10: does every order since the push have a billing address or a reason, are payment review scores sensible, did pickup card orders drop?
 
-**🟡 2026-12-30 (4), BUILT, not pushed, no SQL:** Zelle number. ◻ Owner: push BEFORE sending the payment link on NEJ-20261229-BPSYL. 📅 2027-01-13: did any Zelle payment go to the old number?
+**⏳ 2026-12-30 (5), STAGED, not pushed, no SQL:** new automatic reply to the inquiry forms. ◻ After the push: send one free evaluation request with your own email; check the wording, the hours, and that Reply goes to info@. 📅 2027-01-13: do customers reply or stop in more, and does any greeting look wrong?
+
+**⏳ 2026-12-30 (7), STAGED, not pushed, no SQL:** homepage banner size A. ◻ After the push: look at it once on the iPhone. 📅 2027-01-13: still easy to read, and visits to /free-evaluation no lower than the two weeks before?
+
+**⏳ 2026-12-30 (6), STAGED, not pushed, no SQL:** kinder wording in the offer, order, receipt, invoice and tax certificate emails. ◻ After the push: look at the next real receipt and order update (greeting, ending). 📅 2027-01-13: any greeting that looks wrong, any customer confused?
+
+**✅ 2026-12-30, LIVE in Supabase:** new sign-up and password reset emails. ◻ Owner: use Forgot password once with your own email; check the wording and that the button opens the page to choose a new password. 📅 2027-01-13: did new accounts get confirmed as usual?
+
+**◻ Owner's call, GitHub account name:** it still has the old business name. Renaming it changes the repo address; Netlify and the local repo folder need checking after.
+
+**✅ 2026-12-30 (4), LIVE, checked by the owner, no SQL:** Zelle number. 📅 2027-01-13: did any Zelle payment go to the old number?
 
 **✅ 2026-12-30 (3), LIVE, no SQL:** Send payment link. ◻ Owner: open NEJ-20261229-BPSYL and send the link (first real one). Check it arrives, opens and shows $188.00. ◻ Try Text the link once on the iPhone. ◻ When it is paid: Payment review shows it, Approve works, the box is gone. 📅 2027-01-13: how many links were sent and how many were paid?
 

@@ -90,7 +90,7 @@ describe('the in-store receipt email (2026-10-21)', () => {
     expect(c.text).not.toContain('Shipping:');
     expect(c.html).not.toContain('No inventory');
     expect(c.text).toContain('- 14K rope chain - $1,460.00');
-    expect(c.contactNote).toBe('Call or text us at (239) 404-8505 with any questions.');
+    expect(c.contactNote).toBe('If you have any questions, please call or text us at (239) 404-8505.');
   });
 
   it('keeps shipping on a SHIPPED in-store sale, and leaves web orders as they were', () => {

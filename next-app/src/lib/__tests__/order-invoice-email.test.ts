@@ -210,6 +210,6 @@ describe('buildInvoiceEmailContent - pickup block layout', () => {
     expect(content.note).toBe('');
     expect(content.pickup?.addressLines).toHaveLength(2);
     expect(content.html).toContain('>Pickup Location<');
-    expect(content.contactNote).toContain('payment');
+    expect(content.contactNote).toBe('If you have any questions, please call or text us at (239) 404-8505.');
   });
 });

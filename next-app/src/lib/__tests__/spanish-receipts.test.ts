@@ -106,7 +106,7 @@ describe('the receipt email', () => {
   it('Spanish subject, greeting, note, footer', () => {
     const email = buildInvoiceEmailContent(order, null, { language: 'es', spanishTitles: titles });
     expect(email.subject).toBe('Recibo del pedido NEJ-20261121-7KQ2M de Naples Estate Jewelry');
-    expect(email.greeting).toBe('Hola, María Alvarez:');
+    expect(email.greeting).toBe('Hola, María:');
     expect(email.note).toBe('Pagado en su totalidad con Crédito por intercambio · BUY-00142 $900.00 y Tarjeta · Zettle $1,909.00 el 21 de noviembre de 2026. ¡Gracias! Su intercambio: 14K scrap · 18.2 g (recibo BUY-00142, $900.00).');
     expect(email.items[0].title).toBe('Anillo solitario de diamante en oro de 18K');
     expect(email.html).toContain('Pagado en su totalidad');

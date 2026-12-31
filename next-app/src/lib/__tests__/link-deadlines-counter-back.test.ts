@@ -251,7 +251,7 @@ describe('Cancel Buy link', () => {
     const base = { isEs: false, customerName: 'Mary Smith', productTitle: '14K Rope Chain', productUrl: 'https://x/shop/1', price: 1450 };
     const counter = buildLinkCancelledEmail({ ...base, kind: 'offer' });
     expect(counter.subject).toBe('This counter-offer is no longer available — 14K Rope Chain');
-    expect(counter.text).toContain("We're writing to let you know the counter-offer of $1,450.00 we sent you on 14K Rope Chain is no longer available, so its link has been closed.");
+    expect(counter.text).toContain("We are sorry to let you know that the counter-offer of $1,450.00 we sent you on 14K Rope Chain is no longer available.");
     expect(counter.text).toContain('You have not been charged.');
     const availability = buildLinkCancelledEmail({ ...base, kind: 'availability' });
     expect(availability.subject).toBe('This Buy link is no longer available — 14K Rope Chain');

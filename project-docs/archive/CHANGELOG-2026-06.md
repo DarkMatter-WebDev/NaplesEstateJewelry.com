@@ -2372,9 +2372,9 @@
   legacy.
 - Added `project-docs/` persistent memory system (overview, current status,
   architecture, decisions, tasks, changelog, features, meeting notes).
-- Added `CLIENTS.md` for Dark Matter Web Services client/maintenance tracking.
-- Added Dark Matter Web Services footer credit badge to all pages; bumped theme
-  cache version to `darkmatter-credit-20260601`.
+- Added `CLIENTS.md` for Surette Systems client/maintenance tracking.
+- Added the web business's footer credit badge to all pages; bumped theme
+  cache version with it.
 
 ## Earlier (pre-memory-system, approximate)
 

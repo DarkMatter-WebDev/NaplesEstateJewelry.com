@@ -1843,7 +1843,7 @@ export default function OrderDetailPanel({
                     </div>
                   )}
                   <p className="mt-5">{emailContent.contactNote}</p>
-                  <p className="mt-3">{emailContent.closing}</p>
+                  <p className="mt-3 whitespace-pre-line">{emailContent.closing}</p>
                 </div>
               </section>
 

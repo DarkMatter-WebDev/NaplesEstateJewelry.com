@@ -163,7 +163,7 @@ describe('the invoice email carries the pay link only when a remote sale sends i
     expect(content.text).not.toMatch(/^— Chris$/m);
     expect(content.text).toContain(payment.payUrl);
     expect(content.text).toContain('OTHER WAYS TO PAY');
-    expect(content.intro).toBe('Here is your invoice from Naples Estate Jewelry for order NEJ-20261021-K7QM2.');
+    expect(content.intro).toBe('Thank you for choosing Naples Estate Jewelry. Here is your invoice for order NEJ-20261021-K7QM2.');
   });
 
   it('leaves every other invoice and receipt as it was', () => {

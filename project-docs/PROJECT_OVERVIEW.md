@@ -144,6 +144,6 @@ pages are marketing/trust content. The dynamic surfaces are:
 
 Site credit: every page's footer ends with a thin full-width banner linking
 "Website built by SuretteSystems.com" (localized in Spanish) to
-`https://surettesystems.com` (added 2026-07-31). The earlier Dark Matter Web
-Services references were deliberately removed from the app before that;
+`https://surettesystems.com` (added 2026-07-31). References to the owner's
+old business name were removed from the app before that;
 `CLIENTS.md` retains the historical client/hosting tracking context.

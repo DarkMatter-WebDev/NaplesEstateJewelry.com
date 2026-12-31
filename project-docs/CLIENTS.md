@@ -1,8 +1,8 @@
 # Clients — Surette Systems
 
 > Client/hosting/maintenance reference for Surette Systems
-> (`surettesystems.com`). Historical account and repository names may still use
-> `DarkMatter-WebDev`; those are factual identifiers, not current site branding.
+> (`surettesystems.com`). The GitHub account address below still has the
+> owner's old business name; it is a working address until the account is renamed.
 > Never store passwords, tokens, secret keys, or service-role values here.
 
 ## Naples Estate Jewelry
@@ -29,8 +29,8 @@
 - `.co` redirects path-preservingly to `.com`. (`naplesantiquesllc.com` left this
   project 2026-09-20 — see Related domains.)
   `.co/api/*` remains available for backward-compatible external callbacks.
-- Site credit and current public branding name Surette Systems. Dark Matter
-  remains only in historical account/repository identifiers.
+- Site credit and current public branding name Surette Systems. The
+  old business name remains only in the GitHub account address and one Google login.
 
 ## Third-Party Services
 

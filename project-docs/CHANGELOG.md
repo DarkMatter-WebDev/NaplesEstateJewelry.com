@@ -3,7 +3,36 @@
 
 > Entries from 2026-12-13 on. Older ones are word for word in the monthly files listed at the end.
 
-## 2026-12-30 (4) — Zelle goes to (239) 404-8505 — BUILT, not pushed, no SQL, no env vars
+## 2026-12-30 (7) — Homepage banner words a little smaller — STAGED, not pushed, no SQL, no env vars
+
+- **Owner:** shrink the banner text a little on the normal site, not for phones set to larger text. Picked **A** from the picture (now, A, B, C).
+- **Before → now, letter size:** 390 phone 12.5 → 11.5px (Spanish 11.5 → 10.6), tablet 16 → 14.7px, computer 15 → 14px. Room beside the words at 390: 14.5 → 29px.
+- **Unchanged:** phones set to larger text (`phone-larger-text.css` has its own size).
+- **File:** `app/larger-text.css`, section 3.
+- **Verified:** measured on the dev site at 320, 390, 440, 820, 1279, 1280, 1440, EN and ES: one line, no side scroll; Larger Text at 1.1 and 1.4 uses its own size. tsc 0; lint 0 errors (4 old warnings); vitest 283 files / 3372; build OK.
+- **To reverse:** computers back to `0.9375rem`; phones and tablets back to `min(var(--banner-fit, 2.8) * 1vw, 1rem)`.
+
+## 2026-12-30 (6) — Kinder wording in the other customer emails; old business name removed — STAGED, not pushed, no SQL, no env vars (one Supabase setting changed, live)
+
+- **Owner:** "Yes" to the two now / new pictures, and: the old business name must go everywhere it occurs.
+- **Before → now, EN + ES:** offer not accepted, not answered or sold: thanks and an apology first. Withdrawn counter-offer or Buy link: "We are sorry to let you know". Payment review step 3 and order not approved: full sentences, thanks and sorry. Order being prepared, packed, cancelled: warmer lines. Receipt and invoice: new opening line. Tax certificate: thanks first; the refusal's heading is "About your tax-exempt certificate".
+- **Every order email:** first name only (titles, initials, couples and company names stay whole), "If you have any questions, please call or text us at (239) 404-8505.", "Warm regards, Naples Estate Jewelry". Was: full name, "Call or text us ... with any questions", "Thank you, NaplesEstateJewelry.com".
+- **Supabase (live at once):** the sign-up confirmation email's subject was "DARKMATTER Portal: Confirm your email address". Then both account emails got the approved warmer wording (owner "Yes"): sign-up "Welcome to Naples Estate Jewelry. Please confirm your email", password "Reset your Naples Estate Jewelry password", each with a gold button, the phone number and "Warm regards". English only: Supabase keeps one version. The sender name was already right; the other four templates are never sent by the site and were left.
+- **Old name in this folder:** none in the app. Prose in the docs reworded. It stays in the GitHub account address (a working address) and in this entry.
+- **Files:** `offer-emails`, `payment-review-emails`, `order-email-branding` (`orderQuestionsLine`, `orderSignOff`), `order-fulfillment-email`, `order-invoice-email`, `tax-exempt-server`, `inquiry-confirmation` (company names), `OrderDetailPanel` (sign-off on two lines); `graceful-emails.test.ts` new, five tests updated.
+- **Verified:** tsc 0; lint 0 errors (4 old warnings); vitest 283 files / 3372; build ✅; three emails rendered and looked at. No real email was sent.
+- **To reverse:** put the old sentences back in those files and tests; the account emails are in Supabase → Authentication → Emails. Before: sign-up "Follow the link below to confirm this email address and finish signing up." + link "Confirm email address"; password, subject "Reset your password", "We received a request to reset your password. Follow the link below to choose a new one." + link "Reset password" + "If you didn't request this, you can safely ignore this email." ⛔ Keep `{{ .ConfirmationURL }}` as the link in both.
+
+## 2026-12-30 (5) — Kinder automatic reply to the inquiry forms — STAGED, not pushed, no SQL, no env vars
+
+- **Owner:** the reply to a free evaluation request read a little off. Approved the mockup.
+- **Before:** one sentence for everything: "Thank you for your interest in **Free Evaluation Request**. We will be in touch with you shortly." Subject "We received your inquiry about: Free Evaluation Request". Full name in the greeting. Replies went to noreply@ (an alias of info@).
+- **Now:** free evaluation, sell by mail and shop item questions each have their own words, EN and ES. Free evaluation also invites the customer to the showroom, with the address (map link) and the hours from Store Hours. First name only; "Dr. Woods", "J. Woods" and "Ann and Bob Woods" stay whole. Replies go to info@.
+- **Files:** `lib/inquiry-confirmation.ts`, `lib/business-location.ts` (`hoursSentence`), `api/inquire/route.ts`, `spanish-subscribers.test.ts`.
+- **Verified:** tsc 0; lint 0 errors (4 old warnings); vitest 282 files / 3367; build ✅. No real email was sent.
+- **To reverse:** put back the old `inquiryConfirmationEmail` (one sentence with the form title), and take out `replyTo` and `getStoreHours()` in the route.
+
+## 2026-12-30 (4) — Zelle goes to (239) 404-8505 — LIVE, number checked on the live site by the owner 2026-12-30, no SQL, no env vars
 
 - **Owner:** Zelle should go to 239 404 8505.
 - **Before:** (239) 304-6229, the owner's own number, used since 2026-10-21. **Now:** (239) 404-8505.

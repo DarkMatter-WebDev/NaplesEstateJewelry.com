@@ -30,6 +30,18 @@ export function pinPhoneToOneLine(escapedHtml: string): string {
     .join(`<span style="white-space:nowrap;">${BUSINESS_PHONE}</span>`);
 }
 
+/** Every order email's question line and sign-off (owner, 2026-12-30). No-reply sender: call or text, never "reply". */
+export function orderQuestionsLine(language: 'en' | 'es' = 'en'): string {
+  return language === 'es'
+    ? `Si tiene alguna pregunta, llámenos o envíenos un mensaje de texto al ${BUSINESS_PHONE}.`
+    : `If you have any questions, please call or text us at ${BUSINESS_PHONE}.`;
+}
+
+/** Two lines: HTML callers turn the line break into <br>. */
+export function orderSignOff(language: 'en' | 'es' = 'en'): string {
+  return `${language === 'es' ? 'Atentamente,' : 'Warm regards,'}\nNaples Estate Jewelry`;
+}
+
 export function getSiteUrl(): string {
   return (process.env.NEXT_PUBLIC_SITE_URL || DEFAULT_SITE_URL).replace(/\/$/, '');
 }

@@ -8,7 +8,8 @@ import { encodeLeadPhoto } from '@/lib/lead-photo-encode';
 import { LEAD_PHOTO_MAX } from '@/lib/lead-photo-limits';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { checkSubmissionForSpam } from '@/lib/spam-heuristics';
-import { inquiryConfirmationEmail, inquiryLanguage, type InquiryLanguage } from '@/lib/inquiry-confirmation';
+import { INQUIRY_REPLY_TO, inquiryConfirmationEmail, inquiryLanguage, type InquiryLanguage } from '@/lib/inquiry-confirmation';
+import { getStoreHours } from '@/lib/store-hours';
 import { normalizePhoneNumber, phoneErrorMessage } from '@/lib/phone';
 import {
   formatLocation,
@@ -178,10 +179,11 @@ async function sendEmails({ itemTitle, name, phone, email, message, imageUrls, p
 
     // Confirm to customer — in the language of the page they sent from.
     if (email) {
-      const confirmation = inquiryConfirmationEmail(itemTitle, name, language);
+      const confirmation = inquiryConfirmationEmail(itemTitle, name, language, await getStoreHours());
       await resend.emails.send({
         from: FROM,
         to: email,
+        replyTo: INQUIRY_REPLY_TO,
         subject: confirmation.subject,
         html: confirmation.html,
       });

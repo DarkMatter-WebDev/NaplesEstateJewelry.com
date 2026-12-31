@@ -526,6 +526,35 @@ export function hoursSegmentsFull(schedule: StoreHoursSchedule, isEs: boolean): 
 }
 
 /**
+ * The hours as a full sentence for a letter-style email:
+ * `We are open Monday to Saturday, 10 AM to 4 PM.` /
+ * `Abrimos de lunes a sábado, de 10 a.m. a 4 p.m.` Split weeks join with `;`.
+ * The space inside a time does not break. An all-closed week reads as by appointment.
+ */
+export function hoursSentence(schedule: StoreHoursSchedule, isEs: boolean): string {
+  const segments = openSegments(schedule);
+  if (segments.length === 0) {
+    return isEs
+      ? 'Atendemos con cita; por favor llámenos antes de venir.'
+      : 'We are open by appointment, so please call us before you come.';
+  }
+  const time = (hhmm: string) =>
+    (isEs ? formatTime(hhmm, 'es-compact') : formatTime(hhmm, 'en-full').replace(':00', '')).replace(' ', '\u00a0');
+  const parts = segments.map(({ days, opens, closes }) => {
+    const first = days[0];
+    const last = days[days.length - 1];
+    if (isEs) {
+      const from = DAY_LABELS_ES[first].toLowerCase();
+      const label = days.length === 1 ? `el ${from}` : `de ${from} a ${DAY_LABELS_ES[last].toLowerCase()}`;
+      return `${label}, de ${time(opens)} a ${time(closes)}`;
+    }
+    return `${days.length === 1 ? first : `${first} to ${last}`}, ${time(opens)} to ${time(closes)}`;
+  });
+  const sentence = `${isEs ? 'Abrimos' : 'We are open'} ${parts.join('; ')}`;
+  return sentence.endsWith('.') ? sentence : `${sentence}.`;
+}
+
+/**
  * All seven days, each with its own time or "Closed" — the Google-Maps-style
  * list. Closed days are DERIVED from the schedule, never listed separately, so
  * changing the open days changes the list and the schema together.
