@@ -60,7 +60,7 @@ export default function ShowroomTodayBadge({
 
   return (
     <span
-      className="ml-2 inline-block rounded-sm px-1.5 py-0.5 align-[1px] text-[0.55rem] font-bold uppercase tracking-[0.12em]"
+      className="ml-1.5 inline-block rounded-[3px] px-1 py-[3px] align-[2px] hours-today-tag font-bold uppercase leading-none tracking-[0.06em]"
       style={{
         background: 'var(--color-primary)',
         color: 'var(--color-on-primary)',

@@ -3,7 +3,25 @@
 
 > Entries from 2026-12-13 on. Older ones are word for word in the monthly files listed at the end.
 
-## 2026-12-31 (18) — 📅 The closed day reads "Closed" in the hours list too — BUILT, NOT PUSHED, no SQL, no env vars
+## 2026-12-31 (20) — 📅 Hours list: one line per day, small TODAY tag, gold stripe on a holiday — BUILT, NOT PUSHED, no SQL, no env vars
+
+- **Owner:** "I don't like how it looks wrapped too much"; picked from mockups 6 and 7 ("Build it that way").
+- **Before:** on a phone, a holiday that is today wrapped onto a second line beside a large TODAY tag. **Now:** ordinary day = a small TODAY tag. Today is a closed or short day = no tag, a gold stripe, and "Closed today" or "10 AM – 1 PM today". Each line shares its own width, so a holiday's name uses the room a short "Closed" leaves.
+- **Where:** tag and stripe on the homepage and contact page. Names and "Closed today" also on the city pages, About and the footer.
+- **Files:** `ShowroomHours.tsx`, `ShowroomTodayBadge.tsx`, `ClosureNotice.tsx`, `globals.css` (`.hours-row*`), `larger-text.css` (`.hours-today-tag`).
+- **Verified:** dev server with stand-in entries at 320, 375 and 1440, EN and ES, footer, About, a city page, the phone Larger Text setting at 1.6: no wrapped holiday line at normal text size, no sideways overflow. tsc 0; vitest 295 files, 3,517 tests; lint 0 errors (4 old warnings); build OK. **Not tried:** a real phone.
+- **Known:** the longest names can still take a second line on small phones (Spanish Thanksgiving) or with Larger Text.
+- **To reverse:** put the files back.
+
+## 2026-12-31 (19) — 📅 The holiday's name after the closed day — BUILT, NOT PUSHED, no SQL, no env vars
+
+- **Owner:** "put New Year's Day right after Friday, so they know that it's the particular Friday".
+- **Before:** "Friday … Closed". **Now:** "Friday (New Year's Day) … Closed", also on short days; Spanish uses the Spanish label. No label, no parentheses. On the day itself the TODAY tag stays beside the day, the name after it. A long name goes to its own line.
+- **Files:** `ClosureNotice.tsx` (`ClosureDayLabel`), `ShowroomHours.tsx`, `lib/store-closures.ts`, `globals.css`, `larger-text.css`, one test.
+- **Verified:** dev server with stand-in entries at 320, 375 and 1440, EN and ES, footer, a 38-letter name; very large text is no wider than before. tsc 0; vitest 295 files, 3,517 tests; lint 0 errors (4 old warnings); build OK.
+- **To reverse:** put the files back.
+
+## 2026-12-31 (18) — 📅 The closed day reads "Closed" in the hours list too — pushed and deployed 12-31 (owner's word, not checked live by Claude), no SQL, no env vars
 
 - **Owner:** the notice said closed Friday while the list below still gave Friday hours: "we will change the hours to closed".
 - **Before:** only today's line changed. **Now:** each line follows that weekday's next date, today to six days ahead: "Closed" in red (today: "Closed today"), or the short hours in gold. It goes back by itself the day after. Homepage, footer, contact; English and Spanish. Sunday keeps its quiet "Closed". The weekly hours setting and Google's regular hours are unchanged.

@@ -7,7 +7,9 @@
 
 ## Start Here
 
-- **🔴 BUILT 2026-12-31 (18), ON STAGING, NOT PUSHED, no SQL:** in the week of a closure, that day reads "Closed" in the hours list (short days show their short hours).
+- **🔴 BUILT 2026-12-31 (20), ON STAGING, NOT PUSHED, no SQL:** hours list on one line per day: small TODAY tag; gold stripe and "Closed today" when today is the holiday.
+- **🔴 BUILT 2026-12-31 (19), ON STAGING, push not confirmed, no SQL:** the holiday's name after the closed day in the hours list: "Friday (New Year's Day)".
+- **✅ PUSHED 2026-12-31 (18) (deployed, owner), no SQL:** in the week of a closure, that day reads "Closed" in the hours list (short days show their short hours).
 - **✅ LIVE 2026-12-31 (17), checked, SQL run 12-31 (`supabase/store-closures-2026-12.sql`):** Closures & special hours under Store Hours, notices beside the hours, AI Spanish buttons there and on the Homepage Banner (`features/store-closures.md`). The SQL added Jan 1, 2027.
 - **✅ PUSHED 2026-12-31 (16) (owner; not checked live), no SQL:** shop filter buttons stay pinned under the header on phones and tablets, as slim ovals; list rows tidied for Larger Text.
 - **✅ PUSHED 2026-12-31 (15) (deployed 12-31, owner), no SQL of its own:** shop list view laid out like eBay (A3), and a search bar with filter buttons on phones and tablets.

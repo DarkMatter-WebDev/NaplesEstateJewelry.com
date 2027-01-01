@@ -199,7 +199,8 @@ export function specialHoursLabel(opens: string, closes: string, isEs: boolean):
   return nb(`${time(opens)} – ${time(closes)}`);
 }
 
-const labelFor = (c: ClosureCore, isEs: boolean) => {
+/** '' when the entry has no label. */
+export const labelFor = (c: ClosureCore, isEs: boolean) => {
   const label = (isEs ? c.labelEs : c.labelEn).trim();
   return label.length <= 20 ? nb(label) : label;
 };

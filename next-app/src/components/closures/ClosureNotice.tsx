@@ -5,6 +5,7 @@ import { showroomTodayIso, weekdayOf } from '@/lib/appointment-request';
 import {
   closureWords,
   currentClosures,
+  labelFor,
   pickupWords,
   shippingWords,
   specialHoursLabel,
@@ -81,13 +82,38 @@ export function ClosureDayTime({ closures, renderedOn, locale, dayKey, time, usu
   const isEs = locale === 'es';
   const entry = dayKey ? weekRowEntry(closures, today, dayKey) : null;
   if (!entry) return <>{time}</>;
+  const isToday = weekdayOf(today) === dayKey;
   if (entry.kind === 'custom' && entry.opens && entry.closes) {
-    return <span style={{ color: 'var(--color-primary)' }}>{specialHoursLabel(entry.opens, entry.closes, isEs)}</span>;
+    const hours = specialHoursLabel(entry.opens, entry.closes, isEs);
+    return <span style={{ color: 'var(--color-primary)' }}>{isToday ? `${hours}\u00a0${isEs ? 'hoy' : 'today'}` : hours}</span>;
   }
   if (usuallyClosed) return <>{time}</>;
-  const isToday = weekdayOf(today) === dayKey;
   const words = isEs ? (isToday ? 'Cerrado hoy' : 'Cerrado') : isToday ? 'Closed today' : 'Closed';
   return <span style={{ color: 'var(--color-error)' }}>{words}</span>;
+}
+
+/**
+ * "(New Year's Day)" after the day name, so it is clear which Friday is meant
+ * (owner, 2026-12-31 (19)). No name for an entry without a label.
+ *
+ * `hours-day-today` marks today's entry: where the list points out today, that
+ * line gets the gold stripe instead of the TODAY tag (owner, (20), globals.css).
+ */
+export function ClosureDayLabel({ closures, renderedOn, locale, dayKey, usuallyClosed }: ClosureProps & {
+  dayKey: string | undefined;
+  usuallyClosed: boolean;
+}) {
+  const today = useShowroomToday(renderedOn);
+  const entry = dayKey ? weekRowEntry(closures, today, dayKey) : null;
+  if (!entry || (usuallyClosed && entry.kind === 'closed')) return null;
+  // Plain spaces: with very large text the name may wrap instead of widening the list.
+  const label = labelFor(entry, locale === 'es').replace(/\u00a0/g, ' ');
+  return (
+    <>
+      {weekdayOf(today) === dayKey && <span className="hours-day-today" hidden />}
+      {label && <>{' '}<span className="hours-day-label">({label})</span></>}
+    </>
+  );
 }
 
 /** Under Local Pickup at checkout and on offers. Spans, because it sits inside a <label>. */

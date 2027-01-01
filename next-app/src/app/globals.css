@@ -4678,6 +4678,41 @@ html:not([data-big-text]) .one-line-link-box .one-line-link {
 
 /* ── Closures & special hours (2026-12-31, mockup 3) ─────────────────────────
    Customer text size: larger-text.css. */
+
+/* "(New Year's Day)" after the day in the hours list: moves to its own line whole when it does not fit. */
+.hours-day-label {
+  display: inline-block;
+  font-weight: 500;
+}
+
+/* One line of the weekly hours table. The hairline keeps its break between the
+   day and the time; --hours-time is the width of "10:00 AM – 4:00 PM". */
+.hours-row {
+  --hours-time: 8.82em;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: 0.5rem;
+}
+.hours-row-es { --hours-time: 9.64em; }
+.hours-row > dt { flex: 1 1 auto; }
+.hours-row > dd { flex: none; }
+.hours-row-line {
+  background: linear-gradient(
+    to right,
+    var(--color-outline-variant) calc(100% - var(--hours-time) - 1.5rem),
+    transparent calc(100% - var(--hours-time) - 1.5rem),
+    transparent calc(100% - var(--hours-time)),
+    var(--color-outline-variant) calc(100% - var(--hours-time))
+  ) left bottom / 100% 1px no-repeat;
+}
+/* Today is a closed or short day: a gold stripe instead of the TODAY tag. */
+.hours-row-marks-today:has(.hours-day-today) {
+  background-color: #f8eed2;
+  box-shadow: -10px 0 0 #f8eed2, 10px 0 0 #f8eed2;
+}
+.hours-row-marks-today:has(.hours-day-today) [data-showroom-today] { display: none; }
+
 .hours-notice {
   /* `em` below is this box's own text size, so a phone set to very large text
      switches to the short dates by itself. */

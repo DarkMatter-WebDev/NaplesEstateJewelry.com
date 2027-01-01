@@ -7,7 +7,7 @@
 ## 📅 Closures & special hours (2026-12-31 (17), `features/store-closures.md`)
 
 - ✅ SQL run, pushed and checked live 12-31: the New Year's Day notice shows in English and Spanish.
-- 🔴 ◻ **(18) "Closed" in the hours list: Owner: push** (no SQL).
+- ✅ (18) "Closed" in the hours list pushed 12-31. 🔴 ◻ **(19) the holiday's name after the day and (20) small tag and gold stripe: Owner: push** (no SQL).
 - ◻ Owner: Google Business Profile → Edit profile → Hours → Special hours: January 1, 2027, closed.
 - ◻ Owner, January 2: change the homepage banner back by hand ("Closed New Year's Day" does not end by itself).
 - 📅 2027-01-02: is the New Year's notice gone from the homepage and footer by itself (the hourly check works)?

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_STORE_HOURS } from '@/lib/business-location';
 import {
-  closureEmailLines, closureFingerprint, closureStatus, closureWords, currentClosures, hoursOn, mentionsTravel, nextOpenDay,
+  closureEmailLines, closureFingerprint, closureStatus, closureWords, currentClosures, hoursOn, labelFor, mentionsTravel, nextOpenDay,
   byPriority, overlappingClosures, pickupWords, readClosureInput, shippingWords, specialHoursSchema, toPublicClosures, weekRowEntry, type StoreClosure,
 } from '@/lib/store-closures';
 
@@ -196,5 +196,13 @@ describe('the weekly list in the week of an entry', () => {
   it('waits for the notice when fewer days are chosen', () => {
     expect(rows([entry({ noticeDays: 1 })], '2026-12-30')).toBe('- - - - - - -');
     expect(rows([entry({ noticeDays: 1 })], '2026-12-31')).toBe('- - - - closed - -');
+  });
+});
+
+describe('the holiday after the day name', () => {
+  const label = (all: StoreClosure[], isEs: boolean) => plain(labelFor(weekRowEntry(toPublicClosures(all, WEEK, '2026-12-31'), '2026-12-31', 'Friday')!, isEs));
+  it('is the public label in each language, and empty without one', () => {
+    expect([label([NEW_YEAR], false), label([NEW_YEAR], true)]).toEqual(["New Year's Day", 'Año Nuevo']);
+    expect(label([entry({})], false)).toBe('');
   });
 });

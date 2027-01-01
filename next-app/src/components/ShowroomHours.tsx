@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import ClosureNotice, { ClosureDayTime } from '@/components/closures/ClosureNotice';
+import ClosureNotice, { ClosureDayLabel, ClosureDayTime } from '@/components/closures/ClosureNotice';
 import ShowroomTodayBadge from '@/components/ShowroomTodayBadge';
 import { byAppointmentLabel, hoursRows } from '@/lib/business-location';
 import { getStoreHours } from '@/lib/store-hours';
@@ -84,66 +84,54 @@ export default async function ShowroomHours({
       <dl
         className={asRows ? 'grid w-full text-left' : 'inline-grid text-left'}
         style={{
-          // `1fr auto` so the time is pinned to the container's right edge
-          // rather than sitting wherever the longest day name leaves it.
-          gridTemplateColumns: asRows ? '1fr auto' : 'auto auto',
-          columnGap: '1.5rem',
+          gridTemplateColumns: asRows ? 'minmax(0, 1fr)' : 'auto auto',
+          // Narrower in the week of an entry: room for the holiday's name.
+          columnGap: closures.length > 0 ? '1rem' : '1.5rem',
           rowGap: asRows ? '0' : '0.3rem',
         }}
       >
         {rows.map((row, index) => {
-          // No rule under the last row: the list ends there, and a trailing
-          // hairline reads as the top of an empty row.
-          const rule = asRows && index < rows.length - 1
-            ? '1px solid var(--color-outline-variant)'
-            : undefined;
-          return (
-          <Fragment key={row.dayKey ?? row.day}>
-            {/* Weight, not colour, carries the emphasis — these render on four
-                surfaces with four different inherited colours, and a hardcoded
-                colour here would fight the footer's muted palette. Days sit a
-                step under their times: the time is the answer, the day is the
-                lookup key. */}
-            {/* 0.8, not lower: closed days are muted by OPACITY over four
-                different surfaces, and axe measured 0.55 at 2.72:1 on the
-                footer's #f3f3f3 and 3.8:1 on the CTA's #f9f9f7 — both under
-                the 4.5:1 WCAG AA floor. 0.8 clears 4.5:1 on the worst surface
-                while the weight step below still reads as muted. */}
-            <dt
-              className={asRows ? 'py-2.5' : undefined}
-              style={{
-                fontWeight: 600,
-                opacity: row.closed ? 0.8 : 1,
-                // The hairline is drawn by BOTH cells of the row, not by the
-                // row (a <dl> grid has no row element to hang it on) and not
-                // by the dt alone, which would stop at the day column's edge.
-                borderBottom: rule,
-              }}
-            >
-              {row.day}
-              {highlightToday && row.dayKey && (
-                <ShowroomTodayBadge dayKey={row.dayKey} label={todayLabel} />
-              )}
-            </dt>
-            <dd
-              className={asRows ? 'py-2.5 text-right' : 'text-right'}
-              style={{
-                borderBottom: rule,
-                // Tabular figures so every time in the column shares a digit
-                // width — without it the colon and the 1s drift and the right
-                // edge only looks aligned by luck.
-                fontVariantNumeric: 'tabular-nums',
-                fontWeight: row.closed ? 500 : 700,
-                opacity: row.closed ? 0.8 : 1, // same 4.5:1 floor as the dt above
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {closures.length > 0
-                ? <ClosureDayTime closures={closures} renderedOn={renderedOn} locale={locale} dayKey={row.dayKey} time={row.time} usuallyClosed={Boolean(row.closed)} />
-                : row.time}
-            </dd>
-          </Fragment>
+          const cells = (
+            <>
+              {/* Weight, not colour, carries the emphasis: these render on
+                  surfaces with different inherited colours. Days sit a step
+                  under their times: the time is the answer. */}
+              {/* 0.8, not lower: axe measured 0.55 at 2.72:1 on the footer's
+                  #f3f3f3, under the 4.5:1 WCAG AA floor. */}
+              <dt className={asRows ? 'py-2.5' : undefined} style={{ fontWeight: 600, opacity: row.closed ? 0.8 : 1 }}>
+                <span className="whitespace-nowrap">{row.day}</span>
+                {highlightToday && row.dayKey && (
+                  <ShowroomTodayBadge dayKey={row.dayKey} label={todayLabel} />
+                )}
+                {closures.length > 0 && (
+                  <ClosureDayLabel closures={closures} renderedOn={renderedOn} locale={locale} dayKey={row.dayKey} usuallyClosed={Boolean(row.closed)} />
+                )}
+              </dt>
+              <dd
+                className={asRows ? 'py-2.5 text-right' : 'text-right'}
+                style={{
+                  // Tabular figures so every time in the column shares a digit
+                  // width and the right edge lines up.
+                  fontVariantNumeric: 'tabular-nums',
+                  fontWeight: row.closed ? 500 : 700,
+                  opacity: row.closed ? 0.8 : 1, // same 4.5:1 floor as the dt above
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {closures.length > 0
+                  ? <ClosureDayTime closures={closures} renderedOn={renderedOn} locale={locale} dayKey={row.dayKey} time={row.time} usuallyClosed={Boolean(row.closed)} />
+                  : row.time}
+              </dd>
+            </>
           );
+          const key = row.dayKey ?? row.day;
+          // Each line of the table shares its own width, so "Thursday (New
+          // Year's Eve)" can use the room a short "Closed" leaves. The hairline
+          // is the row's (globals.css); none under the last one, where it would
+          // read as the top of an empty row.
+          return asRows
+            ? <div key={key} className={`hours-row ${highlightToday ? 'hours-row-marks-today' : ''} ${index < rows.length - 1 ? 'hours-row-line' : ''} ${isEs ? 'hours-row-es' : ''}`}>{cells}</div>
+            : <Fragment key={key}>{cells}</Fragment>;
         })}
       </dl>
 

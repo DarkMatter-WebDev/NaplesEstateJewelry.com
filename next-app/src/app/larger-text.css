@@ -387,6 +387,9 @@
     }
     /* Closures & special hours: the gold box by the hours, and the notes at checkout and on items. */
     .hours-notice { font-size: 0.9375rem; }
+    .hours-day-label { font-size: 0.875em; }
+    /* Small on purpose (owner picked it from pictures, 2026-12-31 (20)). */
+    .hours-today-tag { font-size: 0.5rem; }
     .closure-note { font-size: 0.9375rem; }
     /* Notes set in `em` beside the hours: the same size as the hours. */
     .text-\[0\.9em\] { font-size: 1em; }
