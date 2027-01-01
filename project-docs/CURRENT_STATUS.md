@@ -7,8 +7,9 @@
 
 ## Start Here
 
-- **🔴 BUILT 2026-12-31 (17), ON STAGING, NOT PUSHED. Run `supabase/store-closures-2026-12.sql` FIRST, then push:** Closures & special hours under Store Hours, notices beside the hours, AI Spanish buttons there and on the Homepage Banner (`features/store-closures.md`). The SQL adds Jan 1, 2027. Goes up with (16).
-- **🔴 BUILT 2026-12-31 (16), NOT PUSHED, no SQL:** shop filter buttons stay pinned under the header on phones and tablets, as slim ovals; list rows tidied for Larger Text.
+- **🔴 BUILT 2026-12-31 (18), ON STAGING, NOT PUSHED, no SQL:** in the week of a closure, that day reads "Closed" in the hours list (short days show their short hours).
+- **✅ LIVE 2026-12-31 (17), checked, SQL run 12-31 (`supabase/store-closures-2026-12.sql`):** Closures & special hours under Store Hours, notices beside the hours, AI Spanish buttons there and on the Homepage Banner (`features/store-closures.md`). The SQL added Jan 1, 2027.
+- **✅ PUSHED 2026-12-31 (16) (owner; not checked live), no SQL:** shop filter buttons stay pinned under the header on phones and tablets, as slim ovals; list rows tidied for Larger Text.
 - **✅ PUSHED 2026-12-31 (15) (deployed 12-31, owner), no SQL of its own:** shop list view laid out like eBay (A3), and a search bar with filter buttons on phones and tablets.
 - **✅ PUSHED 2026-12-31 (14) (deployed 12-31, owner), SQL run**: Buy receipts: a Business box with a short form. (8) to (14) go up in one push.
 - **✅ PUSHED 2026-12-31 (13) (deployed 12-31, owner), no SQL:** a photo added to a listed piece on a reopened sale is now saved; Remove goes back to the listing's.

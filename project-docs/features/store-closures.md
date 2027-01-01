@@ -13,6 +13,7 @@ Built 2026-12-31 (17). Admin → Settings → Store Hours → Closures & special
 - Closed beats special hours on a shared day; then the last saved wins.
 - The notice starts "days before" (default 7, 0 to 90) and ends after the last day, or at once with Reopen now / End now.
 - The reopening day is the next day that is open by the weekly hours and every other entry.
+- Hours list: each line follows that weekday's next date, today to six days ahead: "Closed", or the short hours. It goes back by itself.
 - Blank label = "Temporarily closed" / "Cerrado temporalmente". A blank Spanish label is translated on Save; if that fails, the entry still saves.
 - Special hours on a normally closed day open the store that day (the form says so).
 - Shipping paused: "Orders ship starting ..." from the last open day before the closure to its end.

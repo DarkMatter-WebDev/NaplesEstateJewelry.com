@@ -16,6 +16,7 @@
 - ⛔ The weekly hours never change for a holiday. An entry changes its own dates only. Overlap: Closed wins, then the last saved.
 - ⛔ Never say travel or vacation in the public label (safety); the form warns.
 - Full day and month names for customers; short ones only in tight places (very large text on phones, admin list).
+- The hours list must never contradict the notice: each line follows that weekday's next date (owner, 12-31 (18)).
 - The shop stays open online. "Orders ship starting" shows only with Shipping paused ticked, from the last open day before the closure to its end.
 - ⛔ Later closed dates are not revealed early: the calendar greys only dates already announced; the owner's email flags the rest.
 - The homepage banner stays separate and by hand. AI Spanish is a suggestion: read it before saving, typing always works.

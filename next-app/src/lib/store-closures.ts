@@ -150,6 +150,19 @@ export function currentClosures(closures: readonly PublicClosure[], today: strin
     .slice(0, 3);
 }
 
+/**
+ * The entry a line of the weekly hours list must show: the one on that
+ * weekday's next date, today to six days ahead (owner, 2026-12-31 (18)), so the
+ * list never gives hours for a day the notice above it calls closed.
+ */
+export function weekRowEntry(closures: readonly PublicClosure[], today: string, dayKey: string): PublicClosure | null {
+  for (let ahead = 0; ahead < 7; ahead += 1) {
+    const day = addDays(today, ahead);
+    if (weekdayOf(day) === dayKey) return closureOn(closures, day);
+  }
+  return null;
+}
+
 /* ── Wording ──────────────────────────────────────────────────────────────── */
 
 /** Keeps a date, a time or a short label on one line. */

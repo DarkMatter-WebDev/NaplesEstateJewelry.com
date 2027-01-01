@@ -3,7 +3,15 @@
 
 > Entries from 2026-12-13 on. Older ones are word for word in the monthly files listed at the end.
 
-## 2026-12-31 (17) — 📅 Closures & special hours — BUILT, NOT PUSHED, 🔴 run `supabase/store-closures-2026-12.sql` BEFORE pushing, no env vars
+## 2026-12-31 (18) — 📅 The closed day reads "Closed" in the hours list too — BUILT, NOT PUSHED, no SQL, no env vars
+
+- **Owner:** the notice said closed Friday while the list below still gave Friday hours: "we will change the hours to closed".
+- **Before:** only today's line changed. **Now:** each line follows that weekday's next date, today to six days ahead: "Closed" in red (today: "Closed today"), or the short hours in gold. It goes back by itself the day after. Homepage, footer, contact; English and Spanish. Sunday keeps its quiet "Closed". The weekly hours setting and Google's regular hours are unchanged.
+- **Files:** `lib/store-closures.ts` (`weekRowEntry`), `ClosureNotice.tsx`, `ShowroomHours.tsx`, one test.
+- **Verified:** dev server with stand-in entries, 375 and 1440: one closed day, a short day, a closure across a whole week, Spanish. tsc 0; vitest 3516 passed; lint 0 errors (4 old warnings); build OK.
+- **To reverse:** put the files back.
+
+## 2026-12-31 (17) — 📅 Closures & special hours — LIVE, checked 12-31 8:25 PM (homepage, contact, free evaluation, checkout and shop pages; EN and ES homepage and contact; Google data), SQL `supabase/store-closures-2026-12.sql` run by the owner 12-31, no env vars
 
 - **Owner:** asked for one list of closed days and short days under Store Hours that shows customers a notice by itself, then AI Spanish buttons (also on the Homepage Banner) and full day names; approved mockup 3 ("Build it all").
 - **Before:** a holiday meant changing the weekly hours or the homepage banner by hand, and the calendar, checkout and emails still offered closed days. Banner Spanish was typed by hand.
@@ -17,7 +25,7 @@
 - **Verified:** dev server with a stand-in for the two new tables (nothing written to the live ones), headless Chrome at 320, 375 and 1440 plus Larger Text: New Year's Day; Dec 31 to Jan 2 with shipping paused (reopens Monday Jan 4, past Sunday); closed today; special hours today and later; English and Spanish; no sideways overflow; private note not in the page. In the owner's Chrome: add, overlap, travel warning, Reopen now, Delete, real AI translations, shorter, Undo (Save Banner not pressed). The SQL run twice in a throwaway database, customers refused. tsc 0; vitest 295 files, 3,511 tests; lint 0 errors (4 old warnings); build OK. **Not tried:** the live hourly job, a real email, a real phone.
 - **To reverse:** put the files back, then run `select cron.unschedule('nej-store-closures');`. The two tables can stay.
 
-## 2026-12-31 (16) — 📌 Shop filter buttons stay pinned on phones and tablets — BUILT, NOT PUSHED, no SQL, no env vars
+## 2026-12-31 (16) — 📌 Shop filter buttons stay pinned on phones and tablets — pushed 12-31 (owner's word, not checked live by Claude), no SQL, no env vars
 
 - **Owner:** "make the new filter bar sticky to the top so when the user scrolls up, they always see it just like on eBay".
 - **Before:** the search bar and filter buttons ((15)) scrolled away with the page, in a bordered box. **Now, below 1024px, both views:** the button row (Filters, Sort, Price, Metal, Type, Clear) sticks right under the header from the search bar to the end of the shop list, about 49px tall, full width, white. The buttons are slim ovals, 30px tall with a 44px tap area, words the same size (owner approved from pictures; they were 40px, Clear 44px). The search bar scrolls away; the box around them is gone. Computers unchanged (the filter column was already sticky).

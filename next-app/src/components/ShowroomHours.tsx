@@ -139,7 +139,7 @@ export default async function ShowroomHours({
               }}
             >
               {closures.length > 0
-                ? <ClosureDayTime closures={closures} renderedOn={renderedOn} locale={locale} dayKey={row.dayKey} time={row.time} />
+                ? <ClosureDayTime closures={closures} renderedOn={renderedOn} locale={locale} dayKey={row.dayKey} time={row.time} usuallyClosed={Boolean(row.closed)} />
                 : row.time}
             </dd>
           </Fragment>

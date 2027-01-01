@@ -6,7 +6,8 @@
 
 ## 📅 Closures & special hours (2026-12-31 (17), `features/store-closures.md`)
 
-- 🔴 ◻ **Owner, in this order, tonight if possible: 1. run `supabase/store-closures-2026-12.sql`** (every value in the last row must be true; it adds New Year's Day). **2. push** (with (16)).
+- ✅ SQL run, pushed and checked live 12-31: the New Year's Day notice shows in English and Spanish.
+- 🔴 ◻ **(18) "Closed" in the hours list: Owner: push** (no SQL).
 - ◻ Owner: Google Business Profile → Edit profile → Hours → Special hours: January 1, 2027, closed.
 - ◻ Owner, January 2: change the homepage banner back by hand ("Closed New Year's Day" does not end by itself).
 - 📅 2027-01-02: is the New Year's notice gone from the homepage and footer by itself (the hourly check works)?
@@ -14,7 +15,7 @@
 
 ## 🛍️ Shop list view (2026-12-31 (15))
 
-- ✅ (15) pushed 12-31. 🔴 ◻ **(16) pinned filter buttons: Owner: push** (no SQL). ◻ Then on the iPhone: list view, swipe a photo, tap Add to Cart, scroll far down (the buttons stay on top), open Filters from there, try Sort, Price, Metal and Type, and once with Larger Text on. 📅 2027-01-14: is the list view easy to use, and does the shipping line put anyone off?
+- ✅ (15) pushed 12-31. ✅ (16) pinned filter buttons pushed 12-31. ◻ On the iPhone: list view, swipe a photo, tap Add to Cart, scroll far down (the buttons stay on top), open Filters from there, try Sort, Price, Metal and Type, and once with Larger Text on. 📅 2027-01-14: is the list view easy to use, and does the shipping line put anyone off?
 
 ## 📊 Reports (started 2026-12-31, `features/reports.md`)
 

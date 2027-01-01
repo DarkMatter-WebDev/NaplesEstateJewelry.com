@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_STORE_HOURS } from '@/lib/business-location';
 import {
   closureEmailLines, closureFingerprint, closureStatus, closureWords, currentClosures, hoursOn, mentionsTravel, nextOpenDay,
-  byPriority, overlappingClosures, pickupWords, readClosureInput, shippingWords, specialHoursSchema, toPublicClosures, type StoreClosure,
+  byPriority, overlappingClosures, pickupWords, readClosureInput, shippingWords, specialHoursSchema, toPublicClosures, weekRowEntry, type StoreClosure,
 } from '@/lib/store-closures';
 
 // Mon–Sat 10:00–16:00, Sunday closed.
@@ -165,5 +165,36 @@ describe('the admin form', () => {
   it('gives no reopening day when the shop never opens', () => {
     const shut = Object.fromEntries(Object.entries(WEEK).map(([day, hours]) => [day, { ...hours, open: false }])) as typeof WEEK;
     expect(nextOpenDay('2027-01-01', shut, [])).toBeNull();
+  });
+});
+
+describe('the weekly list in the week of an entry', () => {
+  const rows = (all: StoreClosure[], today: string) => {
+    const shown = toPublicClosures(all, WEEK, today);
+    return ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((day) => {
+      const e = weekRowEntry(shown, today, day);
+      return !e ? '-' : e.kind === 'closed' ? 'closed' : `${e.opens}-${e.closes}`;
+    }).join(' ');
+  };
+  it('changes only the closed day, and changes it back the day after', () => {
+    expect(rows([NEW_YEAR], '2026-12-31')).toBe('- - - - closed - -');
+    expect(rows([NEW_YEAR], '2027-01-01')).toBe('- - - - closed - -');
+    expect(rows([NEW_YEAR], '2027-01-02')).toBe('- - - - - - -');
+  });
+  it('leaves the same weekday a week earlier alone', () => {
+    expect(rows([NEW_YEAR], '2026-12-25')).toBe('- - - - - - -');
+    expect(rows([NEW_YEAR], '2026-12-26')).toBe('- - - - closed - -');
+  });
+  it('follows a longer closure day by day', () => {
+    expect(rows([WEEK_OFF], '2027-02-05')).toBe('closed closed closed closed - - -');
+    expect(rows([WEEK_OFF], '2027-02-10')).toBe('- - closed closed closed closed -');
+  });
+  it('shows special hours, and closed wins over them', () => {
+    expect(rows([CHRISTMAS_EVE], '2026-12-22')).toBe('- - - 10:00-13:00 - - -');
+    expect(rows([CHRISTMAS_EVE, entry({ startDate: '2026-12-24', endDate: '2026-12-24' })], '2026-12-22')).toBe('- - - closed - - -');
+  });
+  it('waits for the notice when fewer days are chosen', () => {
+    expect(rows([entry({ noticeDays: 1 })], '2026-12-30')).toBe('- - - - - - -');
+    expect(rows([entry({ noticeDays: 1 })], '2026-12-31')).toBe('- - - - closed - -');
   });
 });

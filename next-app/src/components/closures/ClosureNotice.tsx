@@ -3,12 +3,12 @@
 import { useSyncExternalStore } from 'react';
 import { showroomTodayIso, weekdayOf } from '@/lib/appointment-request';
 import {
-  closureOn,
   closureWords,
   currentClosures,
   pickupWords,
   shippingWords,
   specialHoursLabel,
+  weekRowEntry,
   type PublicClosure,
 } from '@/lib/store-closures';
 
@@ -67,19 +67,27 @@ export default function ClosureNotice({ closures, renderedOn, locale, className 
   );
 }
 
-/** The time beside one weekday; only today's row can differ from the weekly hours. */
-export function ClosureDayTime({ closures, renderedOn, locale, dayKey, time }: ClosureProps & {
+/**
+ * One day's time in the weekly list. In the week of a closure that day reads
+ * "Closed" (or its short hours), then goes back to `time` by itself.
+ */
+export function ClosureDayTime({ closures, renderedOn, locale, dayKey, time, usuallyClosed }: ClosureProps & {
   dayKey: string | undefined;
   time: string;
+  /** A day the shop never opens keeps its own quiet "Closed". */
+  usuallyClosed: boolean;
 }) {
   const today = useShowroomToday(renderedOn);
   const isEs = locale === 'es';
-  const entry = dayKey && weekdayOf(today) === dayKey ? closureOn(closures, today) : null;
+  const entry = dayKey ? weekRowEntry(closures, today, dayKey) : null;
   if (!entry) return <>{time}</>;
   if (entry.kind === 'custom' && entry.opens && entry.closes) {
     return <span style={{ color: 'var(--color-primary)' }}>{specialHoursLabel(entry.opens, entry.closes, isEs)}</span>;
   }
-  return <span style={{ color: 'var(--color-error)' }}>{isEs ? 'Cerrado hoy' : 'Closed today'}</span>;
+  if (usuallyClosed) return <>{time}</>;
+  const isToday = weekdayOf(today) === dayKey;
+  const words = isEs ? (isToday ? 'Cerrado hoy' : 'Cerrado') : isToday ? 'Closed today' : 'Closed';
+  return <span style={{ color: 'var(--color-error)' }}>{words}</span>;
 }
 
 /** Under Local Pickup at checkout and on offers. Spans, because it sits inside a <label>. */
