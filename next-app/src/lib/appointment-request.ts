@@ -43,9 +43,9 @@ const DAY_BY_INDEX: readonly WeekDay[] = [
   'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday',
 ];
 
-const MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const MONTHS_ES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-const DAYS_ES: Record<WeekDay, string> = {
+export const MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+export const MONTHS_ES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+export const DAYS_ES: Record<WeekDay, string> = {
   Sunday: 'domingo', Monday: 'lunes', Tuesday: 'martes', Wednesday: 'miércoles',
   Thursday: 'jueves', Friday: 'viernes', Saturday: 'sábado',
 };
@@ -99,15 +99,21 @@ function hhmm(total: number): string {
  */
 export const APPOINTMENT_HOURS = { opens: '10:00', closes: '17:00' } as const;
 
+/** `special`: this date has its own hours (Closures & special hours), and only those times are offered. */
+export type AppointmentDayHours = StoreDayHours & { special?: boolean };
+/** What the showroom does on one date; the default is the weekly schedule. */
+export type DayHoursLookup = (iso: string) => AppointmentDayHours;
+
 /**
  * Start times on an open day, every 30 minutes, the last one a full slot
  * before closing (10:00–17:00 → 10:00 … 16:30). Closed day → none.
  */
-export function appointmentSlots(day: StoreDayHours): string[] {
+export function appointmentSlots(day: AppointmentDayHours): string[] {
   if (!day.open) return [];
   const slots: string[] = [];
-  const last = minutes(APPOINTMENT_HOURS.closes) - APPOINTMENT_SLOT_MINUTES;
-  for (let t = minutes(APPOINTMENT_HOURS.opens); t <= last; t += APPOINTMENT_SLOT_MINUTES) slots.push(hhmm(t));
+  const { opens, closes } = day.special ? day : APPOINTMENT_HOURS;
+  const last = minutes(closes) - APPOINTMENT_SLOT_MINUTES;
+  for (let t = minutes(opens); t <= last; t += APPOINTMENT_SLOT_MINUTES) slots.push(hhmm(t));
   return slots;
 }
 
@@ -170,6 +176,7 @@ export function appointmentMonth(
   todayIso: string,
   schedule: StoreHoursSchedule,
   key: MonthKey,
+  hoursFor: DayHoursLookup = (iso) => schedule[weekdayOf(iso)],
 ): (AppointmentCalendarDay | null)[] {
   const last = appointmentLastDate(todayIso);
   const start = monthStartIso(key);
@@ -177,7 +184,7 @@ export function appointmentMonth(
   const cells: (AppointmentCalendarDay | null)[] = Array(DAY_BY_INDEX.indexOf(weekdayOf(start))).fill(null);
   for (let iso = start; iso <= end; iso = addDays(iso, 1)) {
     const weekday = weekdayOf(iso);
-    const closed = !schedule[weekday].open || appointmentSlots(schedule[weekday]).length === 0;
+    const closed = appointmentSlots(hoursFor(iso)).length === 0;
     const outside = iso <= todayIso || iso > last;
     cells.push({
       iso,
@@ -276,14 +283,15 @@ export function appointmentIssue(
   request: AppointmentRequest,
   todayIso: string,
   schedule: StoreHoursSchedule,
+  hoursFor: DayHoursLookup = (iso) => schedule[weekdayOf(iso)],
 ): string | null {
   if (request.date <= todayIso) return 'that day has already started or passed';
   // +1 day of slack for a browser clock a little ahead of the server's.
   if (request.date > addDays(appointmentLastDate(todayIso), 1)) return 'more than 12 months out';
-  const hours = schedule[weekdayOf(request.date)];
+  const hours = hoursFor(request.date);
   if (!hours.open) return 'the showroom is closed that day';
   if (request.time !== APPOINTMENT_ANY_TIME && !appointmentSlots(hours).includes(request.time)) {
-    return 'that time is outside appointment hours (10 AM–5 PM)';
+    return hours.special ? 'that time is outside the special hours that day' : 'that time is outside appointment hours (10 AM–5 PM)';
   }
   return null;
 }

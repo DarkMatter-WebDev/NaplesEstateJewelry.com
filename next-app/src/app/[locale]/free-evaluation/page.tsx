@@ -13,6 +13,8 @@ import ClayMark, { type ClayMarkName } from '@/components/ClayMark';
 import ShowroomAddress from '@/components/ShowroomAddress';
 import { hoursSegmentsCompact, mapsUrl, phoneHoursLabel } from '@/lib/business-location';
 import { getStoreHours } from '@/lib/store-hours';
+import { getPublicClosures } from '@/lib/store-closures-server';
+import ClosureNotice from '@/components/closures/ClosureNotice';
 import { SERVICE_AREAS } from '@/lib/service-areas';
 import Link from 'next/link';
 import TextUsLink from '@/components/cta/TextUsLink';
@@ -74,6 +76,7 @@ export default async function FreeEvaluationPage({ params }: Props) {
   const isEs = locale === 'es';
   // Live showroom hours (admin-editable) — never hardcode days here.
   const hourSegments = hoursSegmentsCompact(await getStoreHours(), isEs);
+  const { closures, renderedOn } = await getPublicClosures();
   const googleReviews = await getGoogleReviews();
   const serviceCities = SERVICE_AREAS.map((a) => a.city);
   const cityList = isEs
@@ -433,6 +436,7 @@ export default async function FreeEvaluationPage({ params }: Props) {
                       {hourSegments.map((seg) => `${seg.days} ${seg.times}`).join(' · ')}
                     </p>
                   )}
+                  {closures.length > 0 && <ClosureNotice closures={closures} renderedOn={renderedOn} locale={locale} className="mt-3" />}
                 </div>
                 <div className="mt-auto flex flex-wrap gap-3 pt-2">
                   <a href={mapsUrl()} target="_blank" rel="noopener noreferrer" className="gold-button" style={{ gap: '0.5rem' }}>

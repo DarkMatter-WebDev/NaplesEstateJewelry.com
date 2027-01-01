@@ -166,6 +166,7 @@ domain).
 | Blocked scanner probes | `next-app/netlify/edge-functions/blocked-probes.ts` with fallback rules in root `netlify.toml` |
 | Homepage announcement strip (copy, link, visibility) | `next-app/src/lib/home-banner.ts` (pure: shape, default, resolve, parse, the MEASURED length budget) + `home-banner-server.ts` (cached fetch), edited via `/api/admin/home-banner` and `components/admin/AdminHomeBannerPanel.tsx`. ⚠️ The strip is `nowrap` — `BANNER_SAFE_CHARS`/`BANNER_MAX_CHARS` encode the 320px Spanish measurement and are enforced in the parser, not just the panel |
 | Admin-editable weekly store hours | `next-app/src/lib/store-hours.ts` (server-only fetch) over the pure formatters in `business-location.ts`, edited via `/api/admin/store-hours` and `components/admin/AdminStoreHoursPanel.tsx` |
+| Closures & special hours (2026-12-31 (17)) | `next-app/src/lib/store-closures.ts` (pure rules and every customer sentence), `store-closures-server.ts` (reads, page refresh), `store-closures-admin.ts`, `/api/admin/store-closures`, `components/closures/ClosureNotice.tsx`, `components/admin/AdminClosuresPanel.tsx`; SQL `supabase/store-closures-2026-12.sql`. Runbook `features/store-closures.md` |
 | Public-shop cache invalidation | `next-app/src/app/actions/admin-products.ts` |
 | Supabase clients | `next-app/src/lib/supabase/client.ts` and `server.ts` |
 | Translations | `next-app/messages/en.json` and `es.json` |

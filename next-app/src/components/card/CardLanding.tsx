@@ -8,6 +8,7 @@ import { AppIcon } from '@/components/AppIcon';
 import ShowroomAddress from '@/components/ShowroomAddress';
 import CopyAddressButton from '@/components/CopyAddressButton';
 import CardTodayHours from '@/components/card/CardTodayHours';
+import ClosureNotice from '@/components/closures/ClosureNotice';
 import CardJoinListButton from '@/components/card/CardJoinListButton';
 import ScanBeacon from '@/components/ScanBeacon';
 import StorefrontPhoto from '@/components/StorefrontPhoto';
@@ -21,6 +22,7 @@ import {
   phoneHours,
 } from '@/lib/business-location';
 import { getStoreHours } from '@/lib/store-hours';
+import { getPublicClosures } from '@/lib/store-closures-server';
 import GoogleWordmark from '@/components/GoogleWordmark';
 
 /**
@@ -110,6 +112,7 @@ const BIG_BUTTON: CSSProperties = {
 export default async function CardLanding({ locale, holder }: CardLandingProps) {
   const isEs = locale === 'es';
   const schedule = await getStoreHours();
+  const { closures, renderedOn } = await getPublicClosures();
   const rows = hoursRows(schedule, isEs);
   const segments = hoursSegmentsCompact(schedule, isEs);
 
@@ -223,7 +226,10 @@ export default async function CardLanding({ locale, holder }: CardLandingProps) 
             openLabel={isEs ? 'Abierto hoy' : 'Open today'}
             closedLabel={isEs ? 'Cerrado hoy' : 'Closed today'}
             badgeLabel={isEs ? 'Hoy' : 'Today'}
+            closures={closures}
+            isEs={isEs}
           />
+          {closures.length > 0 && <ClosureNotice closures={closures} renderedOn={renderedOn} locale={locale} className="mb-2 mt-1" />}
           <p
             className="mt-1 flex flex-wrap items-center justify-center gap-x-1.5 text-[0.8125rem]"
             style={{ color: 'var(--color-on-surface-variant)' }}

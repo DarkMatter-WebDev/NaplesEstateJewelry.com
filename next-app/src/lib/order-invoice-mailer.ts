@@ -8,6 +8,8 @@ import {
   type InvoicePaymentBlock,
 } from '@/lib/order-invoice-email';
 import { getStoreHours } from '@/lib/store-hours';
+import { getPublicClosures } from '@/lib/store-closures-server';
+import { closureEmailLines } from '@/lib/store-closures';
 import { loadOrderTaxExemption } from '@/lib/tax-exempt-server';
 import { loadOrderGift } from '@/lib/order-gift-server';
 import { SPLIT_PAYMENTS_COLUMN, TRADE_IN_COLUMN, withBullionFlags } from '@/lib/in-store-sale';
@@ -124,12 +126,14 @@ export async function buildOrderInvoiceEmail(
   const spanishTitles = language === 'es'
     ? await loadSpanishItemTitles(supabase, emailOrder.order_items.map((item) => item.product_id))
     : null;
+  const { closures, renderedOn } = await getPublicClosures();
   // Admin-editable hours, resolved at SEND time so the pickup block always
   // prints the current schedule (defaults to Tue–Sat if unconfigured).
   const content = buildInvoiceEmailContent(emailOrder, invoiceNumber, {
     language,
     spanishTitles,
     pickupHours: formatPickupHours(await getStoreHours(), language),
+    pickupClosures: closureEmailLines(closures, renderedOn, language === 'es'),
     payment: opts.payment ?? null,
     // Tax-exempt sales (owner, 2026-10-27) print the certificate line.
     taxExempt: await loadOrderTaxExemption(supabase, orderId),

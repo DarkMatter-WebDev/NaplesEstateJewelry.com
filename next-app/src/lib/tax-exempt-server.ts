@@ -5,7 +5,10 @@ import { encodeProductImageToWebp } from '@/lib/product-image-encode';
 import { getSiteUrl } from '@/lib/order-email-branding';
 import { ownerNotificationRecipient } from '@/lib/order-owner-notification';
 import { getStoreHours } from '@/lib/store-hours';
-import { SHOWROOM_TIME_ZONE, WEEK_ORDER, type WeekDay } from '@/lib/business-location';
+import { getServerClosures } from '@/lib/store-closures-server';
+import { dateLabel, hoursOn, nextOpenDay } from '@/lib/store-closures';
+import { addDays, showroomTodayIso, weekdayOf } from '@/lib/appointment-request';
+import { SHOWROOM_TIME_ZONE, type WeekDay } from '@/lib/business-location';
 import { isPdf } from '@/lib/tax-exempt-ai';
 import {
   CERTIFICATE_COLUMNS,
@@ -602,10 +605,10 @@ export function checkoutExemptionSnapshot(exemption: CheckoutExemption, taxNotCh
 // Store hours: is someone there to approve?
 // ---------------------------------------------------------------------------
 
-function easternParts(now: Date): { day: WeekDay; minutes: number } {
-  const parts = new Intl.DateTimeFormat('en-US', { timeZone: SHOWROOM_TIME_ZONE, weekday: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now);
+function easternParts(now: Date): { minutes: number } {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: SHOWROOM_TIME_ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now);
   const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
-  return { day: get('weekday') as WeekDay, minutes: Number(get('hour')) * 60 + Number(get('minute')) };
+  return { minutes: Number(get('hour')) * 60 + Number(get('minute')) };
 }
 
 const toMinutes = (hhmm: string) => {
@@ -615,21 +618,21 @@ const toMinutes = (hhmm: string) => {
 
 /** Open now, or when it opens next ("11 AM", "11 AM tomorrow", "11 AM Tuesday"). */
 export async function storeApprovalWindow(now: Date = new Date(), isEs = false): Promise<{ open: boolean; opensLabel: string | null }> {
-  const schedule = await getStoreHours();
-  const { day, minutes } = easternParts(now);
-  const today = schedule[day];
-  if (today?.open && minutes >= toMinutes(today.opens) && minutes < toMinutes(today.closes)) return { open: true, opensLabel: null };
-  if (today?.open && minutes < toMinutes(today.opens)) return { open: false, opensLabel: opensAtLabel(today.opens, isEs) };
-  const index = WEEK_ORDER.indexOf(day);
-  for (let step = 1; step <= 7; step += 1) {
-    const next = WEEK_ORDER[(index + step) % 7];
-    if (schedule[next]?.open) {
-      const time = opensAtLabel(schedule[next].opens, isEs);
-      const when = step === 1 ? (isEs ? 'mañana' : 'tomorrow') : (isEs ? ESP_DAYS[next] : next);
-      return { open: false, opensLabel: time ? `${time} ${when}` : null };
-    }
-  }
-  return { open: false, opensLabel: null };
+  const [schedule, closures] = await Promise.all([getStoreHours(), getServerClosures()]);
+  const { minutes } = easternParts(now);
+  const todayIso = showroomTodayIso(now);
+  const today = hoursOn(todayIso, schedule, closures);
+  if (today.open && minutes >= toMinutes(today.opens) && minutes < toMinutes(today.closes)) return { open: true, opensLabel: null };
+  if (today.open && minutes < toMinutes(today.opens)) return { open: false, opensLabel: opensAtLabel(today.opens, isEs) };
+  const nextIso = nextOpenDay(todayIso, schedule, closures);
+  if (!nextIso) return { open: false, opensLabel: null };
+  const time = opensAtLabel(hoursOn(nextIso, schedule, closures).opens, isEs);
+  const next = weekdayOf(nextIso);
+  const when = nextIso === addDays(todayIso, 1)
+    ? (isEs ? 'mañana' : 'tomorrow')
+    // A weekday name alone is clear only inside the coming week.
+    : nextIso <= addDays(todayIso, 6) ? (isEs ? ESP_DAYS[next] : next) : `${isEs ? 'el ' : ''}${dateLabel(nextIso, isEs)}`;
+  return { open: false, opensLabel: time ? `${time} ${when}` : null };
 }
 
 const ESP_DAYS: Record<WeekDay, string> = {

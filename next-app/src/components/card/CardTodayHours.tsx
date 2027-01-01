@@ -1,6 +1,8 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
+import { showroomTodayIso } from '@/lib/appointment-request';
+import { closureOn, specialHoursLabel, type PublicClosure } from '@/lib/store-closures';
 import { SHOWROOM_TIME_ZONE, showroomWeekdayName, type HoursRow } from '@/lib/business-location';
 
 /** The day does not change while someone reads the page — nothing to subscribe to. */
@@ -18,6 +20,9 @@ interface Props {
   closedLabel: string;
   /** "Today" / "Hoy" — the small gold chip. */
   badgeLabel: string;
+  /** Closures & special hours that may be shown today (2026-12-31 (17)). */
+  closures?: PublicClosure[];
+  isEs?: boolean;
 }
 
 /**
@@ -33,9 +38,13 @@ interface Props {
  * ⚠️ Pinned to the SHOWROOM's timezone, never the visitor's — the question is
  * whether the Naples shop is open today in Naples.
  */
-export default function CardTodayHours({ rows, openLabel, closedLabel, badgeLabel }: Props) {
+export default function CardTodayHours({ rows, openLabel, closedLabel, badgeLabel, closures = [], isEs = false }: Props) {
   const todayKey = useSyncExternalStore(NO_SUBSCRIPTION, showroomWeekdayName, SERVER_SNAPSHOT);
-  const today = todayKey ? rows.find((row) => row.dayKey === todayKey) : undefined;
+  const weekly = todayKey ? rows.find((row) => row.dayKey === todayKey) : undefined;
+  const entry = weekly ? closureOn(closures, showroomTodayIso()) : null;
+  const today = weekly && entry
+    ? { closed: entry.kind === 'closed', time: entry.opens && entry.closes ? specialHoursLabel(entry.opens, entry.closes, isEs) : '' }
+    : weekly;
 
   return (
     // Fixed minimum height so the line filling in after mount cannot shove the

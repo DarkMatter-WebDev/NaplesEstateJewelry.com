@@ -10,6 +10,8 @@ import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { checkSubmissionForSpam } from '@/lib/spam-heuristics';
 import { INQUIRY_REPLY_TO, inquiryConfirmationEmail, inquiryLanguage, type InquiryLanguage } from '@/lib/inquiry-confirmation';
 import { getStoreHours } from '@/lib/store-hours';
+import { getPublicClosures } from '@/lib/store-closures-server';
+import { closureEmailLines } from '@/lib/store-closures';
 import { normalizePhoneNumber, phoneErrorMessage } from '@/lib/phone';
 import {
   formatLocation,
@@ -179,7 +181,8 @@ async function sendEmails({ itemTitle, name, phone, email, message, imageUrls, p
 
     // Confirm to customer — in the language of the page they sent from.
     if (email) {
-      const confirmation = inquiryConfirmationEmail(itemTitle, name, language, await getStoreHours());
+      const { closures, renderedOn } = await getPublicClosures();
+      const confirmation = inquiryConfirmationEmail(itemTitle, name, language, await getStoreHours(), closureEmailLines(closures, renderedOn, language === 'es'));
       await resend.emails.send({
         from: FROM,
         to: email,

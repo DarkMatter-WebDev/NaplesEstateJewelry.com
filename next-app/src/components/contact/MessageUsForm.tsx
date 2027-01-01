@@ -18,6 +18,7 @@ import { appendAdClickFields, sendAdsConversion } from '@/lib/ads-tracking-brows
 import { FormGrid, PageContainer, Section } from '@/components/layout/ResponsiveLayout';
 import AppointmentRequestField from '@/components/contact/AppointmentRequestField';
 import type { StoreHoursSchedule } from '@/lib/business-location';
+import type { PublicClosure } from '@/lib/store-closures';
 import {
   appointmentInvalidMessage,
   formatAppointment,
@@ -29,9 +30,11 @@ interface Props {
   locale: string;
   /** Admin showroom hours — the appointment calendar's days and times. */
   storeHours: StoreHoursSchedule;
+  /** Closures & special hours that may be shown today. */
+  closures?: PublicClosure[];
 }
 
-export default function MessageUsForm({ locale, storeHours }: Props) {
+export default function MessageUsForm({ locale, storeHours, closures }: Props) {
   const isEs = locale === 'es';
   const [sending, setSending] = useState(false);
   const [done, setDone] = useState(false);
@@ -256,6 +259,7 @@ export default function MessageUsForm({ locale, storeHours }: Props) {
             <AppointmentRequestField
               locale={locale}
               schedule={storeHours}
+              closures={closures}
               idPrefix="message"
               checked={appointment}
               onCheckedChange={setAppointment}

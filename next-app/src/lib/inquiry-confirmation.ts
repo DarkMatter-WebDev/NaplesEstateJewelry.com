@@ -57,11 +57,14 @@ export function inquiryConfirmationEmail(
   name: string,
   language: InquiryLanguage,
   storeHours: StoreHoursSchedule,
+  /** Closures & special hours coming up (`closureEmailLines`, 2026-12-31 (17)). */
+  closureLines: string[] = [],
 ): { subject: string; html: string } {
   const isEs = language === 'es';
   const request = Object.hasOwn(LEAD_REQUESTS, itemTitle) ? LEAD_REQUESTS[itemTitle][language] : null;
   const byMail = itemTitle === 'Sell by Mail Request';
   const map = `<a href="${esc(mapsUrl())}">${esc(addressOneLine())}</a>`;
+  const closed = closureLines.length ? `<br>${closureLines.map(esc).join('<br>')}` : '';
   const hello = esc(inquiryGreetingName(name));
 
   const paragraphs: string[] = [];
@@ -71,7 +74,7 @@ export function inquiryConfirmationEmail(
       ? `Gracias por comunicarse con nosotros. Hemos recibido ${request}. ${itemTitle === 'Submit Your Item' ? 'Los' : 'La'} revisaremos personalmente y nos comunicaremos con usted pronto${byMail ? ' para indicarle los próximos pasos' : ''}.`
       : `Gracias por su interés en <strong>${esc(itemTitle)}</strong>. Hemos recibido su mensaje y nos comunicaremos con usted pronto.`);
     if (request && !byMail) {
-      paragraphs.push(`También puede traer su pieza a nuestro salón en ${map}. ${esc(hoursSentence(storeHours, true))}`);
+      paragraphs.push(`También puede traer su pieza a nuestro salón en ${map}. ${esc(hoursSentence(storeHours, true))}${closed}`);
     }
     paragraphs.push(`${request ? 'Si desea agregar detalles o fotos' : 'Si tiene otra pregunta'}, simplemente responda a este correo. También puede llamarnos o enviarnos un mensaje de texto al ${PHONE_LINK}.`);
     paragraphs.push('Atentamente,<br>Naples Estate Jewelry');
@@ -81,7 +84,7 @@ export function inquiryConfirmationEmail(
       ? `Thank you for reaching out to us. We have received ${request}. We will look ${itemTitle === 'Submit Your Item' ? 'them' : 'it'} over personally and be in touch soon${byMail ? ' with the next steps' : ''}.`
       : `Thank you for your interest in <strong>${esc(itemTitle)}</strong>. We have received your message and will be in touch soon.`);
     if (request && !byMail) {
-      paragraphs.push(`You are also welcome to bring your piece to our showroom at ${map}. ${esc(hoursSentence(storeHours, false))}`);
+      paragraphs.push(`You are also welcome to bring your piece to our showroom at ${map}. ${esc(hoursSentence(storeHours, false))}${closed}`);
     }
     paragraphs.push(`${request ? 'If you would like to add details or photos' : 'If you have another question'}, simply reply to this email. You can also call or text us at ${PHONE_LINK}.`);
     paragraphs.push('Warm regards,<br>Naples Estate Jewelry');

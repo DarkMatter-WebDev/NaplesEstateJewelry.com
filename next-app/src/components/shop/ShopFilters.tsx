@@ -533,6 +533,26 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
     appliedRef.current = false;
     scrollToShopCatalog();
   }, [filtersOpen]);
+  // The button row stays pinned while the page scrolls, so Filters can be pressed far
+  // down the list: the panel comes into view under the row, and closing it part-way
+  // through goes back to the start of the results.
+  const panelHiddenBy = () => {
+    const row = rootRef.current?.querySelector('.shop-filter-toggle-row');
+    const panel = rootRef.current?.querySelector('.shop-filter-panel');
+    return row && panel ? row.getBoundingClientRect().bottom - panel.getBoundingClientRect().top : 0;
+  };
+  const toggleFilters = () => {
+    if (filtersOpen) {
+      appliedRef.current = panelHiddenBy() > 1;
+      setFiltersOpen(false);
+      return;
+    }
+    setFiltersOpen(true);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const hidden = panelHiddenBy();
+      if (hidden > 1) window.scrollBy({ top: -hidden, behavior: 'instant' });
+    }));
+  };
   const openPriceFilter = () => {
     setFiltersOpen(true);
     // Once the panel is drawn, or its slider has no place to go to yet.
@@ -577,7 +597,7 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
             aria-expanded={filtersOpen}
             aria-controls="shop-filter-panel"
             data-active={filtersOpen || activeDrawerFilterCount > 0 ? '' : undefined}
-            onClick={() => setFiltersOpen((open) => !open)}
+            onClick={toggleFilters}
           >
             {isEs ? 'Filtros' : 'Filters'}
             {activeDrawerFilterCount > 0 && <span className="shop-pill-count">{activeDrawerFilterCount}</span>}
@@ -1246,7 +1266,7 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
           gap: 0.5rem;
           min-width: 0;
           overflow-x: auto;
-          padding: 3px 1.25rem 3px 3px;
+          padding: 0.5rem 1.25rem 0.5rem 3px;
           margin-left: -3px;
           scrollbar-width: none;
           -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 1.25rem), transparent);
@@ -1261,8 +1281,9 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
           flex: none;
           align-items: center;
           gap: 0.25rem;
-          min-height: 2.5rem;
-          padding: 0 0.9rem;
+          /* Slim ovals (owner, 2026-12-31). The tap area below is taller than the oval. */
+          min-height: 1.875rem;
+          padding: 0 0.95rem;
           border: 1px solid #b9b19a;
           border-radius: 999px;
           background: #ffffff;
@@ -1274,6 +1295,12 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
           line-height: 1;
           white-space: nowrap;
           transition: transform 120ms ease, background-color 120ms ease;
+        }
+        button.shop-pill::after,
+        .shop-filter-toggle-row .shop-clear-button::before {
+          content: '';
+          position: absolute;
+          inset: -0.5rem 0;
         }
         .shop-pill .app-icon {
           margin-right: -0.2rem;
@@ -1299,9 +1326,9 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
         }
         .shop-pill select {
           position: absolute;
-          inset: 0;
+          inset: -0.5rem 0;
           width: 100%;
-          height: 100%;
+          height: calc(100% + 1rem);
           opacity: 0;
           cursor: pointer;
           appearance: none;
@@ -1309,9 +1336,9 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
         .shop-pill-count {
           display: grid;
           place-items: center;
-          min-width: 1.25rem;
-          height: 1.25rem;
-          margin-right: -0.3rem;
+          min-width: 1.2rem;
+          height: 1.2rem;
+          margin-right: -0.35rem;
           padding: 0 0.3rem;
           border-radius: 999px;
           background: var(--color-primary);
@@ -1320,13 +1347,23 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
         }
         /* Phones and tablets: search bar first, then the buttons, then the open panel. */
         @media (max-width: 1023.98px) {
+          /* No box of its own, so the button row can stay pinned for the whole catalog
+             (owner, 2026-12-31: "sticky to the top … just like on eBay"). */
           .shop-filters {
-            display: flex;
-            flex-direction: column;
+            display: contents;
+          }
+          .shop-filter-toggle-row {
+            position: sticky;
+            top: var(--site-header-height);
+            z-index: 30;
+            margin-inline: calc(-1 * var(--shop-gutter));
+            padding: 0.0625rem var(--shop-gutter);
+            border-bottom: 1px solid #eae7dc;
+            background: #ffffff;
           }
           .shop-filters.shop-filters-modern > .shop-filters-meta {
             order: -1;
-            margin: 0 0 0.75rem;
+            margin: 0 0 0.25rem;
             padding: 0;
             border: 0;
           }
@@ -1349,9 +1386,10 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
             margin-top: 0.9rem;
           }
           .shop-filter-toggle-row .shop-clear-button {
+            position: relative;
             flex: none;
-            min-height: 2.5rem;
-            padding-inline: 0.8rem;
+            min-height: 1.875rem !important; /* beats the taller Clear in larger-text.css */
+            padding: 0 0.95rem;
           }
           .shop-filter-toggle-row .shop-clear-button .app-icon {
             display: none;
@@ -1366,13 +1404,13 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
           }
           .shop-pill {
             gap: 0.15rem;
-            padding: 0 0.7rem;
+            padding: 0 0.75rem;
           }
           .shop-filter-toggle-row {
             gap: 0.375rem;
           }
           .shop-filter-toggle-row .shop-clear-button {
-            padding-inline: 0.6rem;
+            padding-inline: 0.75rem;
           }
         }
         .shop-clear-bar {

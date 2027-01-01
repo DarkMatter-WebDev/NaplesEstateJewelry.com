@@ -1,5 +1,7 @@
 'use client';
 
+import { PickupClosureNote, ShippingClosureNote } from '@/components/closures/ClosureNotice';
+import type { PublicClosure } from '@/lib/store-closures';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -101,7 +103,7 @@ interface CustomerInfo {
 // on the checkout page (this is a client component, so it cannot read the
 // schedule itself without a second Supabase round-trip and a default-hours
 // flash before hydration).
-export default function CheckoutClient({ locale, paypalClientId, pickupHoursLine }: { locale: string; paypalClientId?: string | null; pickupHoursLine: string }) {
+export default function CheckoutClient({ locale, paypalClientId, pickupHoursLine, closures }: { locale: string; paypalClientId?: string | null; pickupHoursLine: string; closures?: { closures: PublicClosure[]; renderedOn: string } }) {
   const { items, remove, clear, setQuantity, refreshAvailability, stockAlerts, dismissStockAlerts, openDrawer } = useCart();
   const router = useRouter();
   const isEs = locale === 'es';
@@ -788,6 +790,9 @@ export default function CheckoutClient({ locale, paypalClientId, pickupHoursLine
                         <span className="font-bold text-sm" style={{ color: GOLD }}>{formatCheckoutCurrency(fee)}</span>
                       </span>
                       <span className="block text-xs mt-0.5" style={{ color: 'var(--color-on-surface-variant)' }}>{description}</span>
+                      {closures && closures.closures.length > 0 && (option.value === 'local-pickup'
+                        ? <PickupClosureNote {...closures} locale={locale} />
+                        : selected && <ShippingClosureNote {...closures} locale={locale} />)}
                     </span>
                   </label>
                 );

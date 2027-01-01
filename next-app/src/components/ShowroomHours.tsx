@@ -1,7 +1,9 @@
 import { Fragment } from 'react';
+import ClosureNotice, { ClosureDayTime } from '@/components/closures/ClosureNotice';
 import ShowroomTodayBadge from '@/components/ShowroomTodayBadge';
 import { byAppointmentLabel, hoursRows } from '@/lib/business-location';
 import { getStoreHours } from '@/lib/store-hours';
+import { getPublicClosures } from '@/lib/store-closures-server';
 
 interface Props {
   locale?: string;
@@ -71,11 +73,14 @@ export default async function ShowroomHours({
 }: Props) {
   const isEs = locale === 'es';
   const rows = hoursRows(await getStoreHours(), isEs);
+  const { closures, renderedOn } = await getPublicClosures();
   const asRows = layout === 'rows';
   const todayLabel = isEs ? 'Hoy' : 'Today';
 
   return (
     <div className={className}>
+      {/* Closures & special hours (2026-12-31 (17)); nothing when there are none. */}
+      {closures.length > 0 && <ClosureNotice closures={closures} renderedOn={renderedOn} locale={locale} className="mb-4" />}
       <dl
         className={asRows ? 'grid w-full text-left' : 'inline-grid text-left'}
         style={{
@@ -133,7 +138,9 @@ export default async function ShowroomHours({
                 whiteSpace: 'nowrap',
               }}
             >
-              {row.time}
+              {closures.length > 0
+                ? <ClosureDayTime closures={closures} renderedOn={renderedOn} locale={locale} dayKey={row.dayKey} time={row.time} />
+                : row.time}
             </dd>
           </Fragment>
           );

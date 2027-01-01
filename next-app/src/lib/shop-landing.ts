@@ -43,9 +43,14 @@ export function landShopResults(): void {
 /** Brings the start of the results back when it has scrolled away under the header. */
 export function landPassedResults(): boolean {
   const results = document.querySelector<HTMLElement>('.shop-gallery-toolbar');
-  if (!results || results.getBoundingClientRect().top >= headerBottom() - 1) return false;
+  if (!results || results.getBoundingClientRect().top >= headerBottom() + pinnedRowHeight() - 1) return false;
   scrollToShopCatalog();
   return true;
+}
+
+/** Phones and tablets keep the filter buttons pinned under the header (ShopFilters); 0 on computers. */
+function pinnedRowHeight(): number {
+  return document.querySelector<HTMLElement>('.shop-filter-toggle-row')?.offsetHeight ?? 0;
 }
 
 function headerBottom(): number {

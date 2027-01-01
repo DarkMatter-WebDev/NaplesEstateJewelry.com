@@ -385,6 +385,9 @@
     @media (min-width: 48rem) {
       footer .text-\[0\.6rem\]:not(.uppercase) { font-size: 0.90625rem; }
     }
+    /* Closures & special hours: the gold box by the hours, and the notes at checkout and on items. */
+    .hours-notice { font-size: 0.9375rem; }
+    .closure-note { font-size: 0.9375rem; }
     /* Notes set in `em` beside the hours: the same size as the hours. */
     .text-\[0\.9em\] { font-size: 1em; }
 

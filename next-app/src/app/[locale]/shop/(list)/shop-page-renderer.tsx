@@ -1228,11 +1228,6 @@ export async function renderShopPage({
               .modern-shop-page .shop-catalog-layout {
                 margin-top: 0;
               }
-              .modern-shop-page .shop-filter-sidebar {
-                border-top: none;
-                border-top-left-radius: var(--radius-xl);
-                border-top-right-radius: var(--radius-xl);
-              }
               .modern-shop-hero-media {
                 opacity: 0.18;
                 width: 100%;
@@ -1303,6 +1298,19 @@ export async function renderShopPage({
               font-size: 0.75rem;
               color: var(--color-on-surface-variant);
               white-space: nowrap;
+            }
+            /* Phones and tablets: search bar, pinned button row, results, one under the other
+               (ShopFilters has the row). The side column gives up its box, or the row would
+               stop at the end of it. */
+            @media (max-width: 1023.98px) {
+              .modern-shop-page .shop-catalog-layout {
+                --shop-gutter: clamp(1rem, 3vw, 3rem);
+                display: flex;
+                flex-direction: column;
+              }
+              .shop-catalog-layout .shop-filter-sidebar {
+                display: contents;
+              }
             }
             /* Phones and tablets sort from the button row under the search bar. */
             @media (max-width: 1023.98px) {

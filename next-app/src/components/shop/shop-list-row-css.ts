@@ -116,13 +116,24 @@ export const SHOP_LIST_ROW_CSS = `
     line-height: 1.28;
     text-wrap: pretty;
   }
+  /* Every spec has a dot in front of it, and the left edge of the block is cut off by
+     exactly that much. So a dot only shows between two specs on the same line: never
+     at the start or the end of a line, however the specs wrap. */
   .shop-list-specs {
     margin-top: 0.2rem;
+    margin-left: -0.58em;
     font-size: 0.84375rem;
     text-wrap: balance;
+    clip-path: inset(-0.25em -0.25em -0.25em 0.58em);
   }
   .shop-list-specs span {
+    display: inline-block;
     white-space: nowrap;
+  }
+  .shop-list-specs span::before {
+    content: '·';
+    display: inline-block;
+    width: 0.58em;
   }
   .shop-list-buy {
     display: flex;
@@ -143,7 +154,7 @@ export const SHOP_LIST_ROW_CSS = `
     color: var(--color-on-surface);
   }
   @media (max-width: 640px) {
-    .shop-list-wide {
+    .shop-list-specs .shop-list-wide {
       display: none;
     }
   }
@@ -196,7 +207,7 @@ export const SHOP_LIST_ROW_CSS = `
       font-size: 1.25rem;
     }
     .shop-list-specs {
-      margin: 0.3rem 0;
+      margin-block: 0.3rem;
       font-size: 0.9375rem;
     }
     .shop-list-buy {

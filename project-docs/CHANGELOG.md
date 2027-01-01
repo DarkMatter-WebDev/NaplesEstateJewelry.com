@@ -3,7 +3,31 @@
 
 > Entries from 2026-12-13 on. Older ones are word for word in the monthly files listed at the end.
 
-## 2026-12-31 (15) — 🛍️ Shop list view laid out like eBay — BUILT, NOT PUSHED, no SQL of its own, no env vars
+## 2026-12-31 (17) — 📅 Closures & special hours — BUILT, NOT PUSHED, 🔴 run `supabase/store-closures-2026-12.sql` BEFORE pushing, no env vars
+
+- **Owner:** asked for one list of closed days and short days under Store Hours that shows customers a notice by itself, then AI Spanish buttons (also on the Homepage Banner) and full day names; approved mockup 3 ("Build it all").
+- **Before:** a holiday meant changing the weekly hours or the homepage banner by hand, and the calendar, checkout and emails still offered closed days. Banner Spanish was typed by hand.
+- **Now, Admin → Settings → Store Hours → Closures & special hours:** first and last day, Closed or special hours, optional label EN/ES (blank = "Temporarily closed" / "Cerrado temporalmente"), private note, days of notice (7), Shipping paused. Edit, Delete, Reopen now / End now, past entries, a preview of the customer's words, warnings for overlaps, normally closed days and travel words, and a to-do list after saving (Google; eBay and Etsy for 3 days or more).
+- **Customers see** a notice beside the hours: homepage, footer, contact, free evaluation, /card, /kittcard, /magnet, with the reopening day worked out. Today's row reads "Closed today" or the short hours. Pickup notes: checkout, offers, item pages, pickup emails. Shipping paused: item page, checkout, offers, shipping page. The appointment calendar greys closed days and offers only the short hours. The automatic replies to inquiries mention it. Tax-certificate answer times skip closed days.
+- **Google:** `specialOpeningHoursSpecification` in the business data; regular hours unchanged.
+- **Spanish buttons:** Translate to Spanish, Translate shorter, Undo; typing by hand still works. A blank Spanish closure label is translated on Save.
+- **Hourly check:** pg_cron `nej-store-closures` (:05) refreshes pages only when the notice changed.
+- **Left alone:** printed receipts and pickup sheets, phone hours, text replies, the homepage banner's own words.
+- **Files:** `features/store-closures.md` has the list.
+- **Verified:** dev server with a stand-in for the two new tables (nothing written to the live ones), headless Chrome at 320, 375 and 1440 plus Larger Text: New Year's Day; Dec 31 to Jan 2 with shipping paused (reopens Monday Jan 4, past Sunday); closed today; special hours today and later; English and Spanish; no sideways overflow; private note not in the page. In the owner's Chrome: add, overlap, travel warning, Reopen now, Delete, real AI translations, shorter, Undo (Save Banner not pressed). The SQL run twice in a throwaway database, customers refused. tsc 0; vitest 295 files, 3,511 tests; lint 0 errors (4 old warnings); build OK. **Not tried:** the live hourly job, a real email, a real phone.
+- **To reverse:** put the files back, then run `select cron.unschedule('nej-store-closures');`. The two tables can stay.
+
+## 2026-12-31 (16) — 📌 Shop filter buttons stay pinned on phones and tablets — BUILT, NOT PUSHED, no SQL, no env vars
+
+- **Owner:** "make the new filter bar sticky to the top so when the user scrolls up, they always see it just like on eBay".
+- **Before:** the search bar and filter buttons ((15)) scrolled away with the page, in a bordered box. **Now, below 1024px, both views:** the button row (Filters, Sort, Price, Metal, Type, Clear) sticks right under the header from the search bar to the end of the shop list, about 49px tall, full width, white. The buttons are slim ovals, 30px tall with a 44px tap area, words the same size (owner approved from pictures; they were 40px, Clear 44px). The search bar scrolls away; the box around them is gone. Computers unchanged (the filter column was already sticky).
+- Filters pressed far down the list brings the panel in under the row; closing it part-way through goes to the start of the results. A filter picked far down still lands on the results, now counting the pinned row's height.
+- **Phone Larger Text:** the buttons stay on one line (they stacked, which would have covered the screen), and list rows read from the left instead of half centered (a flaw in (15)). The dot between specs shows only between two specs on the same line, never at the start or end of a wrapped line (owner), done in `shop-list-row-css.ts`.
+- **Files:** `ShopFilters.tsx`, `ProductListRow.tsx`, `shop-list-row-css.ts`, `shop-page-renderer.tsx`, `lib/shop-landing.ts`, `phone-larger-text.css`, two tests.
+- **Verified:** headless Chrome at 390, 768 and 1280, plus Larger Text at 1.5: pinned at the header's edge, no sideways overflow, panel opens and closes in place, a Metal pick lands on the results. tsc 0; vitest 3,478 tests; lint 0 errors (4 old warnings); build OK. **Not tried:** a real iPhone.
+- **To reverse:** put these files back.
+
+## 2026-12-31 (15) — 🛍️ Shop list view laid out like eBay — pushed 12-31, deployed (owner's word, not checked live by Claude), no SQL of its own, no env vars
 
 - **Owner:** asked for a row form "that kind of models the format of eBay"; after mockups 1 to 3: "Build a3".
 - **Before:** boxed rows, 92px photo, status tag, metal line, colored spec chips, price and a large cart button on their own line. **Now, list view:** no boxes; photo 136px on phones, 200px wider up, with the heart on it, swipe and dots (arrows under a cursor); title, one gray spec line, large dark price, "or Best Offer" (only pieces that take offers), the checkout shipping fee for that price, "Free pickup in Naples, FL". Small Add to Cart (29px tall, 45px tap area) beside the price; full size above 640px.
@@ -15,7 +39,7 @@
 - **Verified:** headless Chrome at 320, 390, 768 and 1280: no sideways overflow; swipe, add to cart, Metal, Price, open a piece, a sold row, Spanish. tsc 0; vitest 293 files, 3,474 tests; lint 0 errors (4 old warnings); build OK. **Not tried:** a real iPhone, the phone's own Larger Text setting.
 - **To reverse:** put these files back.
 
-## 2026-12-31 (14) — 🏢 Buy receipt: a Business box with a short form — BUILT, NOT PUSHED, 🔴 SQL `supabase/buy-receipts-business-2026-12.sql` must be run BEFORE the push, no env vars
+## 2026-12-31 (14) — 🏢 Buy receipt: a Business box with a short form — pushed 12-31, deployed (owner's word, not checked live by Claude), SQL `supabase/buy-receipts-business-2026-12.sql` run by the owner 12-31, no env vars
 
 - **Owner:** "add a checkbox that says "business", and then opens up a condesned form with business name, etc.. in case we buy from a business and dont need the full compliant form"; approved mockup 2 ("Build it").
 - **Before:** every receipt used the person's form. **Now:** tick Business under Seller: business name, kind of business, contact, phone, email, address, certificate number (optional). Unticked, the form is as before.
@@ -28,7 +52,7 @@
 - **Verified:** SQL run twice in a throwaway database, with its rules (7 checks). On dev with saves blocked: tick, each note, the full ID boxes, what Save sends, the untouched person's form; phone and tablet widths from a copy of the form. Both printed copies drawn from the real component with made-up data. tsc 0; vitest 292 files, 3,470 tests; lint 0 errors (4 old warnings); build OK. **Not tried:** a real save, a draft, the Log and an opened business receipt (they need the SQL), real paper, a real email.
 - **To reverse:** put the files back. The three columns can stay; they are empty for a person.
 
-## 2026-12-31 (13) — A photo added to a listed piece stays when a saved sale is edited — BUILT, NOT PUSHED, no SQL, no env vars
+## 2026-12-31 (13) — A photo added to a listed piece stays when a saved sale is edited — pushed 12-31, deployed (owner's word, not checked live by Claude), no SQL, no env vars
 
 - **Owner:** "Fix the photo gap" (found in (12)).
 - **Before:** on a reopened sale, a photo taken for a LISTED piece was never sent, so it was lost on save. **Now:** it is saved on that order and its receipt, and the Change history says "Photo · <item>". The listing itself is not touched.
@@ -37,7 +61,7 @@
 - **Verified:** on dev on a real in-store sale with uploads and saves blocked: add, Remove and untouched each send the right thing. tsc 0; vitest 291 files, 3,457 tests; lint 0 errors (4 old warnings); build OK. **Not tried:** a real save.
 - **To reverse:** put these files back.
 
-## 2026-12-31 (12) — Orders show every saved detail; a Trade-in sale can be reopened — BUILT, NOT PUSHED, no SQL, no env vars
+## 2026-12-31 (12) — Orders show every saved detail; a Trade-in sale can be reopened — pushed 12-31, deployed (owner's word, not checked live by Claude), no SQL, no env vars
 
 - **Owner:** the specs typed on an Instant Sale showed only on the receipt; "make sure i can see the specs (karat, weight,) etc.. and also that they show up for editing", and sweep orders and buy receipts for any other missing field.
 - **Before → now, order page:** Items showed the name only → metal, karat, weight and year under it ("No metal, karat or weight saved" when blank). Summary now also shows the paid date (a wire's own day first), the discount code, an accepted offer, the invoice sent (ways to pay, link end date, times sent, message), and on a trade-in each piece the customer traded with its karat and weight. The open card in the Orders list shows the specs too.
@@ -50,7 +74,7 @@
 - Photo gap on listed pieces: fixed in (13).
 - **To reverse:** put these files back.
 
-## 2026-12-31 (11) — Reports: notifications you can clear, and Mark Paid saves the date — BUILT, NOT PUSHED, SQL `supabase/report-notices-2026-12.sql` run by the owner 12-31, no env vars
+## 2026-12-31 (11) — Reports: notifications you can clear, and Mark Paid saves the date — pushed 12-31, deployed (owner's word, not checked live by Claude), SQL `supabase/report-notices-2026-12.sql` run by the owner 12-31, no env vars
 
 - **Owner:** a flag showed on NEJ-20261020-DDPR9 (paid the same day by card); then "make the flags section a notifications center that i can manually clear an individual notification in"; picked "Clear and Put back buttons, plus Mark Paid saves the date; no customer names".
 - **Cause of the flag:** the order was marked paid by hand, and Mark Paid never saved a paid date. The order itself was not changed: it already counts on Oct 20.
@@ -60,7 +84,7 @@
 - **Verified:** SQL run twice in a throwaway database (admin can clear, read, put back; others cannot); Reports on dev with every save blocked, count, Clear, Put back, error line, card at 343px. tsc 0; lint 0 errors (4 old warnings); vitest 290 files, 3,452 tests; build OK. **Not tried:** a real Clear, a real Mark Paid.
 - **To reverse:** put these files back; the table can stay, nothing else reads it.
 
-## 2026-12-31 (10) — Buying a label emails the customer the tracking number by itself — BUILT, NOT PUSHED, no SQL, no env vars
+## 2026-12-31 (10) — Buying a label emails the customer the tracking number by itself — pushed 12-31, deployed (owner's word, not checked live by Claude), no SQL, no env vars
 
 - **Owner:** bought a label on NEJ-20261229-BPSYL and "the first email didnt automatically go out"; then "Sends on purchase, with a ticked box to skip and a sent or failed message".
 - **Cause:** by design (12-13) buying opened a "Notify Customer" window that waited for a click, and the label PDF opened in a new tab over it. Email History had no Shipped email.
@@ -70,7 +94,7 @@
 - **Verified:** order page on dev with every save blocked and made-up answers: sent, failed + Send it again, unticked. tsc 0; lint 0 errors (4 old warnings); vitest 289 files; build OK. **Not tried:** a real purchase or a real email; phone width.
 - **To reverse:** put these files back; the window opens after buying again.
 
-## 2026-12-31 (9) — Shipping labels: return address says "NEJ" — BUILT, NOT PUSHED, no SQL, no env vars
+## 2026-12-31 (9) — Shipping labels: return address says "NEJ" — pushed 12-31, deployed (owner's word, not checked live by Claude), no SQL, no env vars
 
 - **Owner:** the label from the order page "still prints naples estate jewelry on the return address".
 - **Cause:** our own code sent the business name to EasyPost as both the name and the company. Not an EasyPost setting.
@@ -79,7 +103,7 @@
 - **Verified:** tsc 0; lint 0 errors (4 old warnings); vitest 288 files / 3439; build OK. **Not tried:** real USPS and UPS rates or a label with the new name (this PC has no EasyPost key; check after the push).
 - **To reverse:** put the old name back in `labelFromAddress`. Labels already bought keep the old name; void and buy again to change one.
 
-## 2026-12-31 (8) — Trade-in sale: one "Tax only the difference" switch — BUILT, NOT PUSHED, no SQL, no env vars
+## 2026-12-31 (8) — Trade-in sale: one "Tax only the difference" switch — pushed 12-31, deployed (owner's word, not checked live by Claude), no SQL, no env vars
 
 - **Owner:** "give admin the option to toggle tax charged on only the difference"; "one switch for the whole sale, starting off; the box on each item goes" (mockup 1).
 - **Before → now:** a "Trade-in — no sales tax" box on every item → one switch above the tax line, for every item except bullion. Same math: no tax up to the gold's value, 6% on the rest. $1,460 chain, $600 gold: tax $87.60 off, $51.60 on. A line under the switch says what is taxed.

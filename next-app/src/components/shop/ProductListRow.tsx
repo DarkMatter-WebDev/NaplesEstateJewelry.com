@@ -156,7 +156,7 @@ export default function ProductListRow({ product, spotData, locale, hideSoldItem
           {specs.map((spec, index) => (
             <Fragment key={spec.text}>
               {index > 0 && ' '}
-              <span className={spec.wide ? 'shop-list-wide' : undefined}>{index > 0 && '· '}{spec.text}</span>
+              <span className={spec.wide ? 'shop-list-wide' : undefined}>{spec.text}</span>
             </Fragment>
           ))}
         </p>

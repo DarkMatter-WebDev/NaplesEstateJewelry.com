@@ -6,6 +6,9 @@
 // fast model (e.g. claude-haiku-4-5-20251001) to keep saves snappy; otherwise falls back
 // to AI_MODEL.
 
+import { BANNER_MAX_CHARS, BANNER_SAFE_CHARS } from '@/lib/home-banner';
+import { CLOSURE_LABEL_MAX } from '@/lib/store-closures';
+
 const TRANSLATE_TIMEOUT_MS = 20000;
 const MAX_TITLE_LENGTH = 180;
 const MAX_DESCRIPTION_LENGTH = 2400;
@@ -160,4 +163,63 @@ export async function translateEmailToSpanish(input: { subject: string; html: st
     subject_es: subject ? cleanTranslated(parsed.subject_es, 180) ?? '' : '',
     html_es: html ? cleanTranslated(parsed.html_es, 100_000) ?? '' : '',
   };
+}
+
+/* ── Short lines: closure labels and the homepage banner (2026-12-31) ─────── */
+
+export type ShortCopyKind = 'closure' | 'banner';
+
+/** Characters for all fields together: what to aim for, and the most that fits. */
+const SHORT_COPY_LIMITS: Record<ShortCopyKind, { aim: number; max: number }> = {
+  closure: { aim: 28, max: CLOSURE_LABEL_MAX },
+  banner: { aim: BANNER_SAFE_CHARS, max: BANNER_MAX_CHARS },
+};
+
+const SHORT_COPY_CONTEXT: Record<ShortCopyKind, string> = {
+  closure: 'The text is the public reason the showroom is closed or has special hours. It is printed after "Cerrado por", so give only the reason, with no article and no final period (New Year\'s Day = Año Nuevo). Capitalize it as Spanish does.',
+  banner: 'The text is a one-line promotion strip at the top of the homepage: a short "eyebrow", then a "message". The two are read together.',
+};
+
+const SHORT_COPY_SYSTEM_PROMPT = `You translate very short website text for a fine estate jewelry shop in Naples, Florida, from English into natural Latin American Spanish. Address the customer formally (usted). Keep brand names, numbers and dates exact. Never add information. Never mention travel or vacation unless the English does. The total length of all your fields together must fit "max_characters" and should be at or under "aim_characters". When "make_it_shorter" is true, write a clearly shorter version than "current_spanish": drop filler words but keep the meaning and stay natural. Respond with a single raw JSON object (no markdown) with the same keys as "english", each a string. Use "" for an empty input.`;
+
+/**
+ * Short English text → Spanish that fits its place. Asks once more when the
+ * answer is too long; `tooLong` says it still is, and the owner shortens it.
+ */
+export async function translateShortCopyToSpanish(input: {
+  kind: ShortCopyKind;
+  fields: Record<string, string>;
+  shorter: boolean;
+  current?: Record<string, string>;
+}): Promise<{ fields: Record<string, string>; tooLong: boolean; shorterFound: boolean }> {
+  const { aim, max } = SHORT_COPY_LIMITS[input.kind];
+  const total = (fields: Record<string, string>) => Object.values(fields).reduce((sum, value) => sum + value.trim().length, 0);
+  const currentLength = total(input.current ?? {});
+  const shorten = input.shorter && currentLength > 0;
+  const fits = (fields: Record<string, string>) => total(fields) <= max && (!shorten || total(fields) < currentLength);
+
+  let target = shorten ? Math.max(8, Math.min(aim, Math.floor(currentLength * 0.8))) : aim;
+  let current = input.current ?? {};
+  let best: Record<string, string> | null = null;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const parsed = await requestTranslationJson(
+      `${SHORT_COPY_SYSTEM_PROMPT} ${SHORT_COPY_CONTEXT[input.kind]}`,
+      JSON.stringify({
+        english: input.fields,
+        make_it_shorter: shorten || attempt > 0,
+        current_spanish: shorten || attempt > 0 ? current : null,
+        aim_characters: target,
+        max_characters: max,
+      }),
+      { maxTokens: 300 },
+    );
+    const fields = Object.fromEntries(Object.entries(input.fields).map(([key, english]) => [key, english ? cleanTranslated(parsed?.[key], 120) ?? '' : '']));
+    const complete = Object.entries(input.fields).every(([key, english]) => !english || fields[key]);
+    if (complete && (!best || total(fields) < total(best))) best = fields;
+    if (best && fits(best)) break;
+    if (complete) current = fields;
+    target = Math.max(8, Math.floor(target * 0.8));
+  }
+  if (!best) throw new Error('The translation came back empty.');
+  return { fields: best, tooLong: total(best) > max, shorterFound: !shorten || total(best) < currentLength };
 }

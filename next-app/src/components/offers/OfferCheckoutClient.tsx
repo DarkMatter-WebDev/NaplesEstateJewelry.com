@@ -1,5 +1,7 @@
 'use client';
 
+import { PickupClosureNote, ShippingClosureNote } from '@/components/closures/ClosureNotice';
+import type { PublicClosure } from '@/lib/store-closures';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { AppIcon } from '@/components/AppIcon';
@@ -99,6 +101,7 @@ export default function OfferCheckoutClient({
   locale,
   paypalClientId,
   pickupHoursLine,
+  closures,
   item,
   counter,
 }: {
@@ -106,6 +109,7 @@ export default function OfferCheckoutClient({
   locale: string;
   paypalClientId: string | null;
   pickupHoursLine: string;
+  closures?: { closures: PublicClosure[]; renderedOn: string };
   item: OfferItem;
   counter?: CounterDetails;
 }) {
@@ -403,6 +407,9 @@ export default function OfferCheckoutClient({
                           <span className="font-bold text-sm" style={{ color: GOLD }}>{formatCheckoutCurrency(fee)}</span>
                         </span>
                         <span className="block text-xs mt-0.5" style={{ color: 'var(--color-on-surface-variant)' }}>{description}</span>
+                        {closures && closures.closures.length > 0 && (option.value === 'local-pickup'
+                          ? <PickupClosureNote {...closures} locale={locale} />
+                          : selected && <ShippingClosureNote {...closures} locale={locale} />)}
                       </span>
                     </label>
                   );

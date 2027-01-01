@@ -7,14 +7,16 @@
 
 ## Start Here
 
-- **🔴 BUILT 2026-12-31 (15), NOT PUSHED, no SQL of its own:** shop list view laid out like eBay (A3), and a search bar with filter buttons on phones and tablets. Goes up with (8) to (14), so the (14) SQL still comes first.
-- **🔴 BUILT 2026-12-31 (14), NOT PUSHED, 🔴 RUN `supabase/buy-receipts-business-2026-12.sql` BEFORE THE PUSH** (without it the receipts, the Log and the print station stop loading): Buy receipts: a Business box with a short form. (8) to (14) go up in one push.
-- **🔴 BUILT 2026-12-31 (13), NOT PUSHED, no SQL:** a photo added to a listed piece on a reopened sale is now saved; Remove goes back to the listing's.
-- **🔴 BUILT 2026-12-31 (12), NOT PUSHED, no SQL:** order pages show metal, karat, weight, paid date, invoice details and traded pieces; Edit order works again on Trade-in sales (it never opened).
-- **🔴 BUILT 2026-12-31 (11), NOT PUSHED, SQL run 12-31 (`supabase/report-notices-2026-12.sql`):** Reports → Taxes due: Notifications with Clear and Put back; Mark Paid saves the paid date.
-- **🔴 BUILT 2026-12-31 (10), NOT PUSHED, no SQL:** buying a label emails the customer the tracking number by itself (box to skip, sent or failed message).
-- **🔴 BUILT 2026-12-31 (9), NOT PUSHED, no SQL:** shipping labels show "NEJ" as the sender, not the business name.
-- **🔴 BUILT 2026-12-31 (8), NOT PUSHED, no SQL:** Trade-in sale: one "Tax only the difference" switch, starts off; the box on each item is gone.
+- **🔴 BUILT 2026-12-31 (17), ON STAGING, NOT PUSHED. Run `supabase/store-closures-2026-12.sql` FIRST, then push:** Closures & special hours under Store Hours, notices beside the hours, AI Spanish buttons there and on the Homepage Banner (`features/store-closures.md`). The SQL adds Jan 1, 2027. Goes up with (16).
+- **🔴 BUILT 2026-12-31 (16), NOT PUSHED, no SQL:** shop filter buttons stay pinned under the header on phones and tablets, as slim ovals; list rows tidied for Larger Text.
+- **✅ PUSHED 2026-12-31 (15) (deployed 12-31, owner), no SQL of its own:** shop list view laid out like eBay (A3), and a search bar with filter buttons on phones and tablets.
+- **✅ PUSHED 2026-12-31 (14) (deployed 12-31, owner), SQL run**: Buy receipts: a Business box with a short form. (8) to (14) go up in one push.
+- **✅ PUSHED 2026-12-31 (13) (deployed 12-31, owner), no SQL:** a photo added to a listed piece on a reopened sale is now saved; Remove goes back to the listing's.
+- **✅ PUSHED 2026-12-31 (12) (deployed 12-31, owner), no SQL:** order pages show metal, karat, weight, paid date, invoice details and traded pieces; Edit order works again on Trade-in sales (it never opened).
+- **✅ PUSHED 2026-12-31 (11) (deployed 12-31, owner), SQL run 12-31 (`supabase/report-notices-2026-12.sql`):** Reports → Taxes due: Notifications with Clear and Put back; Mark Paid saves the paid date.
+- **✅ PUSHED 2026-12-31 (10) (deployed 12-31, owner), no SQL:** buying a label emails the customer the tracking number by itself (box to skip, sent or failed message).
+- **✅ PUSHED 2026-12-31 (9) (deployed 12-31, owner), no SQL:** shipping labels show "NEJ" as the sender, not the business name.
+- **✅ PUSHED 2026-12-31 (8) (deployed 12-31, owner), no SQL:** Trade-in sale: one "Tax only the difference" switch, starts off; the box on each item is gone.
 - **✅ LIVE 2026-12-31 (7), SQL run, checked live 12-31, no real save tried yet:** Buy receipts: "Change" beside the date for a receipt from before this system.
 - **✅ LIVE 2026-12-31 (6), SQL run, checked live 12-31, no real save tried yet:** Reports → Refinery and dealers: Paid by (cash, check, wire), check number, up to 4 payments a sale. The 50 sales typed before it have no payment yet.
 - **✅ LIVE 2026-12-31 (5), checked by the owner 12-31, no SQL; the owner has added the real sales:** Reports → Refinery and dealers: company dropdown, most used chosen, New company at the end.

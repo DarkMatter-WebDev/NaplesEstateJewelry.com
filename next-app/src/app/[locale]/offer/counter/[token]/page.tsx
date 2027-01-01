@@ -10,6 +10,7 @@ import { getProductImages } from '@/lib/sales';
 import { parseFullName } from '@/lib/person-name';
 import { hoursLine } from '@/lib/business-location';
 import { getStoreHours } from '@/lib/store-hours';
+import { getPublicClosures } from '@/lib/store-closures-server';
 
 interface Props {
   params: Promise<{ locale: string; token: string }>;
@@ -52,6 +53,7 @@ export default async function CounterOfferPage({ params }: Props) {
     console.error('Counter page lookup error:', error);
   }
   const pickupHoursLine = hoursLine(await getStoreHours(), isEs);
+  const closures = await getPublicClosures();
 
   let content;
   if (lookup.state === 'live') {
@@ -64,6 +66,7 @@ export default async function CounterOfferPage({ params }: Props) {
         locale={locale}
         paypalClientId={process.env.PAYPAL_CLIENT_ID ?? null}
         pickupHoursLine={pickupHoursLine}
+        closures={closures}
         item={{
           id: product.product.id,
           title: (isEs ? product.product.title_es : null) || product.product.title,

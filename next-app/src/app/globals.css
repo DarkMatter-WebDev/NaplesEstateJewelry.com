@@ -4675,3 +4675,71 @@ html:not([data-big-text]) .one-line-link-box .one-line-link {
   .contact-box[open] { animation: contact-box-in 0.22s ease-out; }
   @keyframes contact-box-in { from { opacity: 0; transform: translateY(10px); } }
 }
+
+/* ── Closures & special hours (2026-12-31, mockup 3) ─────────────────────────
+   Customer text size: larger-text.css. */
+.hours-notice {
+  /* `em` below is this box's own text size, so a phone set to very large text
+     switches to the short dates by itself. */
+  container-type: inline-size;
+  width: 100%;
+  /* Wide enough for full day names where the hours column is narrow (footer). */
+  min-width: min(17.5rem, 100vw - 4rem);
+  max-width: 36rem;
+  margin-inline: auto;
+  border: 1px solid #dcc98f;
+  border-radius: 10px;
+  background: #fbf5e7;
+  padding: 0.75rem 0.875rem;
+  color: var(--color-on-surface);
+  font-size: 0.875rem;
+  line-height: 1.45;
+  text-align: center;
+  text-wrap: balance;
+}
+.hours-notice-entry + .hours-notice-entry {
+  margin-top: 0.625rem;
+  border-top: 1px solid #e6d9b0;
+  padding-top: 0.625rem;
+}
+.hours-notice-main { font-weight: 700; }
+.hours-notice-short { display: none; }
+@container (max-width: 13.5em) {
+  .hours-notice-full { display: none; }
+  .hours-notice-short { display: block; }
+}
+.closure-note {
+  display: block;
+  margin-top: 0.625rem;
+  border: 1px solid #dcc98f;
+  border-radius: 10px;
+  background: #fbf5e7;
+  padding: 0.625rem 0.75rem;
+  color: var(--color-on-surface);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+.closure-note-entry { display: block; }
+.closure-note-entry + .closure-note-entry { margin-top: 0.5rem; }
+.closure-note-entry > * { display: block; }
+
+/* Admin: the square buttons on Closures & special hours and the Spanish buttons. */
+.admin-line-button {
+  border: 1px solid #a98208;
+  background: #fff;
+  padding: 0.45rem 0.9rem;
+  color: var(--color-primary);
+  font-family: var(--font-label);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.1s;
+}
+.admin-line-button[data-solid] { background: #a98208; color: #fff; }
+.admin-line-button:hover:not(:disabled) { background: #f7efd7; }
+.admin-line-button[data-solid]:hover:not(:disabled) { background: #8f6e05; }
+.admin-line-button:active:not(:disabled) { transform: scale(0.97); }
+.admin-line-button:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.admin-line-button:disabled { border-color: var(--color-outline-variant); color: #8b8577; cursor: not-allowed; }
+.admin-line-button[data-solid]:disabled { background: var(--color-outline-variant); color: #fff; }

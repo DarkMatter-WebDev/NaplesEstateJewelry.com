@@ -7,6 +7,7 @@ import InquiryForm from '@/components/contact/InquiryForm';
 import MessageUsForm from '@/components/contact/MessageUsForm';
 import VisitUsPanel from '@/components/contact/VisitUsPanel';
 import { getStoreHours } from '@/lib/store-hours';
+import { getPublicClosures } from '@/lib/store-closures-server';
 
 /** Shared by `/contact` (saved ready-made) and `/contact?item=` (`item/page.tsx`, through the proxy). */
 export default async function ContactPageView({ locale, inquiryItem = null }: { locale: string; inquiryItem?: string | null }) {
@@ -67,7 +68,7 @@ export default async function ContactPageView({ locale, inquiryItem = null }: { 
             </div>
           </>
         ) : (
-          <MessageUsForm locale={locale} storeHours={await getStoreHours()} />
+          <MessageUsForm locale={locale} storeHours={await getStoreHours()} closures={(await getPublicClosures()).closures} />
         )}
 
         {/* Visit Us — the contact page had no address, no hours and no map

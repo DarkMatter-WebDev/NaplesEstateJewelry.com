@@ -17,6 +17,8 @@ import { easyPostKeyMode, isDeliveryTrackingConfigured } from '@/lib/easypost';
 import { loadOrderLabel, orderLabelsReady } from '@/lib/order-labels-server';
 import { formatPickupHours } from '@/lib/order-invoice-email';
 import { getStoreHours } from '@/lib/store-hours';
+import { getPublicClosures } from '@/lib/store-closures-server';
+import { closureEmailLines } from '@/lib/store-closures';
 import { SPLIT_PAYMENTS_COLUMN, TRADE_IN_COLUMN, withBullionFlags } from '@/lib/in-store-sale';
 import { loadBullionLineIds } from '@/lib/bullion-sale-server';
 import { loadCustomerSendsLabel } from '@/lib/customer-label-server';
@@ -285,6 +287,7 @@ export default async function AdminOrderDetailPage({ params }: Props) {
   ]);
   const spanishTitles = Object.fromEntries(await loadSpanishItemTitles(supabase, orderItems.map((item) => item.product_id)));
   const storeHours = await getStoreHours();
+  const { closures, renderedOn } = await getPublicClosures();
 
   return (
     <div style={{ minHeight: '100vh', background: 'var(--color-background, #fafaf8)' }}>
@@ -298,6 +301,7 @@ export default async function AdminOrderDetailPage({ params }: Props) {
       <OrderDetailPanel
         pickupHours={formatPickupHours(storeHours)}
         pickupHoursEs={formatPickupHours(storeHours, 'es')}
+        pickupClosures={{ en: closureEmailLines(closures, renderedOn, false), es: closureEmailLines(closures, renderedOn, true) }}
         customerLanguage={{ value: customerLanguage, ready: languageReady }}
         spanishTitles={spanishTitles}
         idFile={idFile}

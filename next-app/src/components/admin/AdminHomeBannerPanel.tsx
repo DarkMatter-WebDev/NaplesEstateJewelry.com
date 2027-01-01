@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import SpanishTranslateButtons from '@/components/admin/SpanishTranslateButtons';
 import {
   BANNER_MAX_CHARS,
   BANNER_SAFE_CHARS,
@@ -168,6 +169,21 @@ export default function AdminHomeBannerPanel() {
           </div>
         </div>
         {counter(length, localeLabel)}
+        {isEsFields && (
+          <div className="mt-2.5">
+            <SpanishTranslateButtons
+              kind="banner"
+              english={{ eyebrow: banner.eyebrowEn, message: banner.messageEn }}
+              spanish={{ eyebrow: banner.eyebrowEs, message: banner.messageEs }}
+              savedEnglish={{ eyebrow: savedBanner.eyebrowEn, message: savedBanner.messageEn }}
+              disabled={disabled}
+              onChange={(words) => {
+                patch({ eyebrowEs: words.eyebrow, messageEs: words.message });
+                setPreviewEs(true);
+              }}
+            />
+          </div>
+        )}
       </div>
     );
   };

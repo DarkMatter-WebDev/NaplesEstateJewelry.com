@@ -30,6 +30,8 @@ import {
   SAME_AS,
 } from '@/lib/business-location';
 import { getStoreHours } from '@/lib/store-hours';
+import { getPublicClosures } from '@/lib/store-closures-server';
+import { specialHoursSchema } from '@/lib/store-closures';
 import { phoneHoursLabel } from '@/lib/business-location';
 
 interface Props {
@@ -42,7 +44,7 @@ interface Props {
 // A FUNCTION, not a module constant, since hours became admin-editable
 // (2026-08): a module-scope object would freeze `openingHoursSchema()` at
 // import time and the schema would never reflect a saved edit.
-const buildJsonLd = (schedule: StoreHoursSchedule) => ({
+const buildJsonLd = (schedule: StoreHoursSchedule, specialHours: ReturnType<typeof specialHoursSchema>) => ({
   '@context': 'https://schema.org',
   '@type': 'JewelryStore',
   // Shared with the homepage WebSite entity's `publisher` (lib/site-ld.ts).
@@ -96,6 +98,10 @@ const buildJsonLd = (schedule: StoreHoursSchedule) => ({
     const spec = openingHoursSchema(schedule);
     return spec.length > 0 ? { openingHoursSpecification: spec } : {};
   })(),
+  // Closures & special hours, with their dates (2026-12-31 (17)). Google's own
+  // page lists only `openingHoursSpecification`; what people see in Maps comes
+  // from the Business Profile, which the owner sets by hand.
+  ...(specialHours.length > 0 ? { specialOpeningHoursSpecification: specialHours } : {}),
   priceRange: '$$',
   currenciesAccepted: 'USD',
   paymentAccepted: 'Cash, Check, Wire Transfer, PayPal, Credit Card, Debit Card',
@@ -133,7 +139,8 @@ export default async function LocaleLayout({ children, params }: Props) {
   setRequestLocale(locale);
   const messages = await getMessages();
   const hours = await getStoreHours();
-  const jsonLd = buildJsonLd(hours);
+  const { closures, renderedOn } = await getPublicClosures();
+  const jsonLd = buildJsonLd(hours, specialHoursSchema(closures, renderedOn));
   const isEs = locale === 'es';
 
   return (

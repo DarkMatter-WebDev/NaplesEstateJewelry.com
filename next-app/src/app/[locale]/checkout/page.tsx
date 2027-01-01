@@ -5,6 +5,7 @@ import CheckoutClient from '@/components/checkout/CheckoutClient';
 import { alternatesFor } from '@/lib/seo';
 import { hoursLine } from '@/lib/business-location';
 import { getStoreHours } from '@/lib/store-hours';
+import { getPublicClosures } from '@/lib/store-closures-server';
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
@@ -33,12 +34,13 @@ export default async function CheckoutPage({ params }: Props) {
   // Admin-editable hours, formatted here so the client component receives a
   // ready string instead of reading Supabase a second time.
   const pickupHoursLine = hoursLine(await getStoreHours(), locale === 'es');
+  const closures = await getPublicClosures();
 
   return (
     <>
       <SiteHeader />
       <main data-keep-left="" className="site-header-offset">
-        <CheckoutClient locale={locale} paypalClientId={paypalClientId} pickupHoursLine={pickupHoursLine} />
+        <CheckoutClient locale={locale} paypalClientId={paypalClientId} pickupHoursLine={pickupHoursLine} closures={closures} />
       </main>
       <SiteFooter locale={locale} />
     </>

@@ -40,6 +40,7 @@ import ProductBackLink from '@/components/shop/ProductBackLink';
 import WishlistButton from '@/components/shop/WishlistButton';
 import type { WishlistItem } from '@/context/WishlistContext';
 import CartButton from '@/components/shop/CartButton';
+import { ShippingClosureNote } from '@/components/closures/ClosureNotice';
 import type { CartItem } from '@/context/CartContext';
 import { productCartItem } from '@/lib/product-cart-item';
 import { LiveItemPrice, LiveMeltPrice, LiveTradeInPrice } from '@/components/shop/LivePrices';
@@ -47,6 +48,7 @@ import PriceUpdateTicker from '@/components/shop/PriceUpdateTicker';
 import { ProductPolicyAccordions, ProductTrustBadges } from '@/components/shop/ProductTrustSections';
 import { hoursLine } from '@/lib/business-location';
 import { getStoreHours } from '@/lib/store-hours';
+import { getPublicClosures } from '@/lib/store-closures-server';
 import ShareLink from '@/components/shop/ShareLink';
 import RelatedProductsStrip from '@/components/shop/RelatedProductsStrip';
 import RecentlyViewedStrip from '@/components/shop/RecentlyViewedStrip';
@@ -413,13 +415,14 @@ export async function ProductPageView({ locale, id, viewer, returnTo }: ViewProp
   // trips to the database, about 0.6 s of every open. None of the others can
   // reject (each falls back on its own), so a 404 leaves nothing unhandled.
   const publicSettingsClient = createPublicClient();
-  const [{ data: product }, storeHours, spotData, productVideo, visibility, siteTradeInDefault] = await Promise.all([
+  const [{ data: product }, storeHours, spotData, productVideo, visibility, siteTradeInDefault, closures] = await Promise.all([
     fetchPublicProduct(id),
     getStoreHours(),
     fetchSpotData().then((spot) => withMetalsMarket(spot)),
     fetchPublicProductVideo(id),
     fetchShopVisibilitySettings(publicSettingsClient),
     fetchSpecialPriceDefault(publicSettingsClient),
+    getPublicClosures(),
   ]);
 
   if (!product) notFound();
@@ -827,6 +830,7 @@ export async function ProductPageView({ locale, id, viewer, returnTo }: ViewProp
                 )}
                 {isPurchasable ? (
                   <>
+                  <ShippingClosureNote {...closures} locale={locale} className="mt-3" />
                   {/* data-sticky-bar-anchor: the sticky bar (ProductStickyBar) starts to come in once
                       this grid's FIRST button (Add to Cart / Check Availability) is half under the
                       header (owner, 2026-12-21 (11): "a little bit sooner"). */}
@@ -1133,7 +1137,7 @@ export async function ProductPageView({ locale, id, viewer, returnTo }: ViewProp
               )}
 
               {/* Policy accordions (2026-08-04) */}
-              <ProductPolicyAccordions isEs={isEs} prefix={isEs ? '/es' : ''} pickupHoursLine={pickupHoursLine} />
+              <ProductPolicyAccordions isEs={isEs} prefix={isEs ? '/es' : ''} pickupHoursLine={pickupHoursLine} closures={closures} />
 
             </div>
 
@@ -1142,7 +1146,7 @@ export async function ProductPageView({ locale, id, viewer, returnTo }: ViewProp
                 2000px+ included since 2026-10-25 (owner: the same layout as
                 1280–1999px). Placement is entirely in `.product-detail-layout`
                 CSS — do not add position utilities here. */}
-            <ProductTrustBadges isEs={isEs} pickupHoursLine={pickupHoursLine} />
+            <ProductTrustBadges isEs={isEs} pickupHoursLine={pickupHoursLine} closures={closures} />
           </div>
         </div>
 

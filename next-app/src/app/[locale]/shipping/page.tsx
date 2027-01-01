@@ -4,6 +4,8 @@ import { getLegalMetadata } from '@/lib/legal-metadata';
 import { getSpanishLegalCopy, spanishShippingSections } from '@/lib/spanish-legal-copy';
 import { addressOneLine, hoursLine } from '@/lib/business-location';
 import { getStoreHours } from '@/lib/store-hours';
+import { getPublicClosures } from '@/lib/store-closures-server';
+import { ShippingClosureNote } from '@/components/closures/ClosureNotice';
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
@@ -22,6 +24,7 @@ export default async function ShippingPage({ params }: Props) {
   // at import, so rebuild the ES sections with the live schedule here. Never
   // mutate the shared SPANISH_LEGAL_COPY object — the other legal pages read it.
   const schedule = await getStoreHours();
+  const closures = await getPublicClosures();
   const spanishSections = spanishCopy ? spanishShippingSections(hoursLine(schedule, true)) : null;
 
   return (
@@ -72,6 +75,8 @@ export default async function ShippingPage({ params }: Props) {
           ],
         },
       ]}
-    />
+    >
+      <ShippingClosureNote {...closures} locale={locale} className="mt-5" />
+    </LegalPolicyPage>
   );
 }

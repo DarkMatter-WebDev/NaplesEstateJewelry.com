@@ -128,6 +128,8 @@ interface Props {
   pickup?: OrderPickupState;
   /** The pickup hours in Spanish (`formatPickupHours(schedule, 'es')`), for Spanish previews and prints. */
   pickupHoursEs?: string;
+  /** Upcoming closures as the email will print them, for the preview. */
+  pickupClosures?: { en: string[]; es: string[] };
   /**
    * The customer's receipt language (lib/order-language.ts, 2026-11-21) and
    * whether its SQL has run (the switch is hidden until then).
@@ -176,6 +178,7 @@ export default function OrderDetailPanel({
   deliveryEmails: initialDeliveryEmails = DEFAULT_DELIVERY_EMAIL_SETTING,
   pickup = { supported: true, row: null },
   pickupHoursEs,
+  pickupClosures,
   customerLanguage: initialCustomerLanguage = { value: 'en', ready: false },
   spanishTitles = {},
   saleForm = null,
@@ -283,6 +286,7 @@ export default function OrderDetailPanel({
   const emailOrder = withInvoiceLineDiscounts(order, numericItemDiscounts);
   const emailContent = buildInvoiceEmailContent(emailOrder, invoiceNumber, {
     pickupHours: customerLanguage === 'es' && pickupHoursEs ? pickupHoursEs : pickupHours,
+    pickupClosures: pickupClosures?.[customerLanguage],
     language: customerLanguage,
     spanishTitles: new Map(Object.entries(spanishTitles)),
   });

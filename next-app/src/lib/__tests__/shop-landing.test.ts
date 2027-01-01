@@ -12,11 +12,13 @@ let scrollY = 0;
 let catalogTop = 0; // on the page
 let resultsTop = 0;
 let sticky = true;
+let pinnedRow = 0;
 
 beforeEach(() => {
   scrollY = 2600;
   catalogTop = resultsTop = 900;
   sticky = true;
+  pinnedRow = 0;
   const g = globalThis as unknown as Record<string, unknown>;
   const at = (top: () => number) => ({ getBoundingClientRect: () => ({ top: top() - scrollY }) });
   g.window = {
@@ -27,6 +29,7 @@ beforeEach(() => {
   g.getComputedStyle = () => ({ position: sticky ? 'sticky' : 'static', top: '104px' });
   g.document = {
     querySelector: (q: string) => q === 'header' ? { getBoundingClientRect: () => ({ bottom: HEADER }) }
+      : q === '.shop-filter-toggle-row' ? { offsetHeight: pinnedRow }
       : q === '.shop-gallery-toolbar' ? at(() => resultsTop)
         : { ...at(() => catalogTop), querySelector: () => ({}) },
   };
@@ -61,6 +64,15 @@ describe('where the shop lands after a filter (2026-12-26 (4))', () => {
     askShopLanding('/shop?metal=gold');
     landShopResults();
     expect(scrollY).toBe(1400);
+  });
+
+  it('phones: results half under the pinned filter buttons count as passed', () => {
+    sticky = false;
+    pinnedRow = 57;
+    scrollY = 900 - HEADER - 20;
+    askShopLanding('/shop?metal=gold');
+    landShopResults();
+    expect(scrollY).toBe(900 - HEADER - 12);
   });
 
   it('only once, only for its own address, and never unasked (Back, first visit)', () => {

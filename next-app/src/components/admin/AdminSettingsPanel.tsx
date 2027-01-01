@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { copyTextToClipboard } from '@/lib/clipboard';
 import AdminCarouselSettingsPanel from './AdminCarouselSettingsPanel';
 import AdminShopVisibilityPanel from './AdminShopVisibilityPanel';
+import AdminClosuresPanel from '@/components/admin/AdminClosuresPanel';
 import AdminStoreHoursPanel from './AdminStoreHoursPanel';
 import AdminHomeBannerPanel from './AdminHomeBannerPanel';
 import AdminWireDetailsPanel from './AdminWireDetailsPanel';
@@ -345,6 +346,7 @@ export default function AdminSettingsPanel() {
         </section>
         <AdminShopVisibilityPanel />
         <AdminStoreHoursPanel />
+        <AdminClosuresPanel />
         <AdminHomeBannerPanel />
         <AdminWireDetailsPanel />
         <AdminPaymentSecurityPanel />

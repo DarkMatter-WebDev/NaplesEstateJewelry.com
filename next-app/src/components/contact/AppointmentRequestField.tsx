@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import type { StoreHoursSchedule } from '@/lib/business-location';
+import { appointmentHoursOn, type PublicClosure } from '@/lib/store-closures';
 import { CONTACT_PHONE_DISPLAY, TEL_HREF } from '@/lib/contact-links';
 import {
   APPOINTMENT_ANY_TIME,
@@ -15,7 +16,6 @@ import {
   showroomTodayIso,
   slotLabel,
   weekdayHeadings,
-  weekdayOf,
   type MonthKey,
 } from '@/lib/appointment-request';
 
@@ -65,14 +65,17 @@ function MonthArrow({ dir, disabled, label, onClick }: {
   );
 }
 
-export default function AppointmentRequestField({ locale, schedule, idPrefix, checked, onCheckedChange }: {
+export default function AppointmentRequestField({ locale, schedule, closures = [], idPrefix, checked, onCheckedChange }: {
   locale: string;
   schedule: StoreHoursSchedule;
+  /** Closures & special hours that may be shown today; later ones are caught when the request arrives. */
+  closures?: PublicClosure[];
   idPrefix: string;
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
 }) {
   const isEs = locale === 'es';
+  const hoursFor = (iso: string) => appointmentHoursOn(iso, schedule, closures);
   const [date, setDate] = useState('');
   const [time, setTime] = useState('');
   // The month on show; null = the first pickable month. The picked day is
@@ -83,15 +86,15 @@ export default function AppointmentRequestField({ locale, schedule, idPrefix, ch
   const today = useMemo(() => (checked ? showroomTodayIso() : ''), [checked]);
   const range = today ? appointmentMonthRange(today) : null;
   const view = shown ?? range?.first ?? null;
-  const cells = today && view ? appointmentMonth(today, schedule, view) : [];
+  const cells = today && view ? appointmentMonth(today, schedule, view, hoursFor) : [];
   const atFirst = !range || !view || sameMonth(view, range.first);
   const atLast = !range || !view || sameMonth(view, range.last);
-  const slots = date ? appointmentSlots(schedule[weekdayOf(date)]) : [];
+  const slots = date ? appointmentSlots(hoursFor(date)) : [];
 
   function pickDate(next: string) {
     setDate(next);
     // A time the new day doesn't have would post a slot outside its hours.
-    const nextSlots = appointmentSlots(schedule[weekdayOf(next)]);
+    const nextSlots = appointmentSlots(hoursFor(next));
     if (time !== APPOINTMENT_ANY_TIME && !nextSlots.includes(time)) setTime('');
   }
 

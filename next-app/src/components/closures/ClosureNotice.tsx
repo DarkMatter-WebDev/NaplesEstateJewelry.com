@@ -1,0 +1,128 @@
+'use client';
+
+import { useSyncExternalStore } from 'react';
+import { showroomTodayIso, weekdayOf } from '@/lib/appointment-request';
+import {
+  closureOn,
+  closureWords,
+  currentClosures,
+  pickupWords,
+  shippingWords,
+  specialHoursLabel,
+  type PublicClosure,
+} from '@/lib/store-closures';
+
+/**
+ * Closure notices for customers (owner, 2026-12-31, mockup 3). The server hands
+ * over the entries that may be shown; the visitor's browser picks the words by
+ * today's date in Naples, so a saved page is right after midnight too.
+ *
+ * Wording: `lib/store-closures.ts`. Text size: `larger-text.css`.
+ */
+export interface ClosureProps {
+  closures: PublicClosure[];
+  /** Naples date the server used: the first paint, so nothing jumps or mismatches. */
+  renderedOn: string;
+  locale: string;
+}
+
+/** A page left open overnight catches up when it is looked at again. */
+function subscribe(onChange: () => void) {
+  const timer = window.setInterval(onChange, 300_000);
+  document.addEventListener('visibilitychange', onChange);
+  return () => {
+    window.clearInterval(timer);
+    document.removeEventListener('visibilitychange', onChange);
+  };
+}
+
+export function useShowroomToday(renderedOn: string): string {
+  return useSyncExternalStore(subscribe, () => showroomTodayIso(), () => renderedOn);
+}
+
+/** The gold box above the weekly hours. */
+export default function ClosureNotice({ closures, renderedOn, locale, className = '' }: ClosureProps & { className?: string }) {
+  const today = useShowroomToday(renderedOn);
+  const isEs = locale === 'es';
+  const shown = currentClosures(closures, today);
+  if (shown.length === 0) return null;
+  return (
+    <div className={`hours-notice ${className}`} role="note">
+      {shown.map((closure) => {
+        const full = closureWords(closure, today, isEs);
+        const short = closureWords(closure, today, isEs, true);
+        return (
+          <div key={`${closure.startDate}-${closure.endDate}-${closure.kind}`} className="hours-notice-entry">
+            {/* Full day names; the short ones only where the box is too narrow for its text (CSS). */}
+            {[full, short].map((words, index) => (
+              <div key={index} className={index === 0 ? 'hours-notice-full' : 'hours-notice-short'}>
+                <p className="hours-notice-main">{words.main}</p>
+                {words.reopening && <p>{words.reopening}</p>}
+              </div>
+            ))}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** The time beside one weekday; only today's row can differ from the weekly hours. */
+export function ClosureDayTime({ closures, renderedOn, locale, dayKey, time }: ClosureProps & {
+  dayKey: string | undefined;
+  time: string;
+}) {
+  const today = useShowroomToday(renderedOn);
+  const isEs = locale === 'es';
+  const entry = dayKey && weekdayOf(today) === dayKey ? closureOn(closures, today) : null;
+  if (!entry) return <>{time}</>;
+  if (entry.kind === 'custom' && entry.opens && entry.closes) {
+    return <span style={{ color: 'var(--color-primary)' }}>{specialHoursLabel(entry.opens, entry.closes, isEs)}</span>;
+  }
+  return <span style={{ color: 'var(--color-error)' }}>{isEs ? 'Cerrado hoy' : 'Closed today'}</span>;
+}
+
+/** Under Local Pickup at checkout and on offers. Spans, because it sits inside a <label>. */
+export function PickupClosureNote({ closures, renderedOn, locale }: ClosureProps) {
+  const today = useShowroomToday(renderedOn);
+  const shown = currentClosures(closures, today);
+  if (shown.length === 0) return null;
+  return (
+    <span className="closure-note">
+      {shown.map((closure) => {
+        const words = pickupWords(closure, today, locale === 'es');
+        return (
+          <span key={`${closure.startDate}-${closure.endDate}-${closure.kind}`} className="closure-note-entry">
+            <b>{words.title}</b>
+            {words.detail && <span>{words.detail}</span>}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+/** The same facts as plain sentences, for the item page's pickup lines. */
+export function PickupClosureText({ closures, renderedOn, locale }: ClosureProps) {
+  const today = useShowroomToday(renderedOn);
+  const text = currentClosures(closures, today).map((closure) => {
+    const words = pickupWords(closure, today, locale === 'es');
+    return ` ${words.title}.${words.detail ? ` ${words.detail}` : ''}`;
+  }).join('');
+  return text ? <>{text}</> : null;
+}
+
+/** "Orders ship starting …": only while an entry has shipping paused. */
+export function ShippingClosureNote({ closures, renderedOn, locale, className = '' }: ClosureProps & { className?: string }) {
+  const today = useShowroomToday(renderedOn);
+  const words = shippingWords(closures, today, locale === 'es');
+  if (!words) return null;
+  return (
+    <span className={`closure-note ${className}`}>
+      <span className="closure-note-entry">
+        <b>{words.title}</b>
+        <span>{words.detail}</span>
+      </span>
+    </span>
+  );
+}

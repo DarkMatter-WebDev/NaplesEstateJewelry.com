@@ -1,5 +1,7 @@
 import Link from 'next/link';
 import { AppIcon } from '@/components/AppIcon';
+import { PickupClosureText } from '@/components/closures/ClosureNotice';
+import type { PublicClosure } from '@/lib/store-closures';
 import TextUsLink from '@/components/cta/TextUsLink';
 import { addressOneLine, streetLine } from '@/lib/business-location';
 
@@ -25,9 +27,11 @@ type Props = {
    * the product page so both exports read the schedule exactly once.
    */
   pickupHoursLine: string;
+  /** Closures & special hours that may be shown today. */
+  closures: { closures: PublicClosure[]; renderedOn: string };
 };
 
-export function ProductPolicyAccordions({ isEs, prefix, pickupHoursLine }: Props) {
+export function ProductPolicyAccordions({ isEs, prefix, pickupHoursLine, closures }: Props) {
   const accordions: Array<{ id: string; title: string; body: React.ReactNode }> = [
     {
       id: 'shipping-returns',
@@ -38,6 +42,7 @@ export function ProductPolicyAccordions({ isEs, prefix, pickupHoursLine }: Props
             {isEs
               ? 'Cada pedido enviado viaja totalmente asegurado con confirmación de firma — las tarifas según el valor se muestran al pagar, y los pedidos de $5,000+ se envían por USPS Registered Mail, el servicio más seguro del Servicio Postal. ¿Prefiere evitar el envío? La recogida local es gratuita en ' + addressOneLine() + ', ' + pickupHoursLine + '.'
               : 'Every shipped order travels fully insured with signature confirmation — value-based rates are shown at checkout, and orders of $5,000+ ship USPS Registered Mail, the most secure service the Postal Service offers. Prefer to skip shipping entirely? Local pickup is free at ' + addressOneLine() + ', ' + pickupHoursLine + '.'}
+            <PickupClosureText {...closures} locale={isEs ? 'es' : 'en'} />
           </p>
           <p className="mt-2">
             {isEs ? 'Detalles completos: ' : 'Full details: '}
@@ -179,7 +184,7 @@ export function ProductPolicyAccordions({ isEs, prefix, pickupHoursLine }: Props
 // The "why buy from us" band. Rendered full-width beneath the two product
 // columns, so its three badges stay on one row instead of stacking inside a
 // half-width column.
-export function ProductTrustBadges({ isEs, pickupHoursLine }: Pick<Props, 'isEs' | 'pickupHoursLine'>) {
+export function ProductTrustBadges({ isEs, pickupHoursLine, closures }: Pick<Props, 'isEs' | 'pickupHoursLine' | 'closures'>) {
   const badges = [
     {
       icon: 'recycling',
@@ -230,6 +235,7 @@ export function ProductTrustBadges({ isEs, pickupHoursLine }: Pick<Props, 'isEs'
           </p>
           <p className="text-xs leading-snug" style={{ color: 'var(--color-on-surface-variant)' }}>
             {badge.text}
+            {badge.icon === 'location_on' && <PickupClosureText {...closures} locale={isEs ? 'es' : 'en'} />}
           </p>
         </div>
       ))}

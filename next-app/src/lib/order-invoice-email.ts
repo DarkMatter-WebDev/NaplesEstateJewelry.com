@@ -49,6 +49,8 @@ export interface InvoicePickupBlock {
   hoursLabel: string;
   hours: string;
   byAppointment: string;
+  /** Closures & special hours coming up, one sentence each (2026-12-31 (17)). */
+  closures: string[];
 }
 
 /**
@@ -183,6 +185,8 @@ export function buildInvoiceEmailContent(
   fallbackInvoiceNumber?: string | null,
   opts?: {
     pickupHours?: string;
+    /** `closureEmailLines(...)`, read when the email is sent. */
+    pickupClosures?: string[];
     payment?: InvoicePaymentBlock | null;
     taxExempt?: TaxExemptSnapshot | null;
     gift?: OrderGift | null;
@@ -285,6 +289,7 @@ export function buildInvoiceEmailContent(
       hoursLabel: es ? 'Horario' : 'Hours',
       hours: opts?.pickupHours ?? formatPickupHours(DEFAULT_STORE_HOURS, language),
       byAppointment: byAppointmentLabel(es),
+      closures: opts?.pickupClosures ?? [],
     }
     : null;
 
@@ -397,6 +402,7 @@ export function buildInvoiceEmailContent(
           pickup.hoursLabel.toUpperCase(),
           pickup.hours,
           pickup.byAppointment,
+          ...pickup.closures,
           '',
         ]
         : []),
@@ -568,7 +574,8 @@ function pickupBlockHtml(pickup: InvoicePickupBlock) {
                         <div style="margin-top:12px;padding-top:12px;border-top:1px solid #eadfbd;">
                           <strong style="${caps}margin:0 0 5px;">${escapeHtml(pickup.hoursLabel)}</strong>
                           <span style="${line}">${escapeHtml(pickup.hours)}</span>
-                          <span style="${muted}">${escapeHtml(pickup.byAppointment)}</span>
+                          <span style="${muted}">${escapeHtml(pickup.byAppointment)}</span>${pickup.closures.map((closure) => `
+                          <strong style="${line}margin-top:6px;">${escapeHtml(closure)}</strong>`).join('')}
                         </div>
                       </td>
                     </tr>

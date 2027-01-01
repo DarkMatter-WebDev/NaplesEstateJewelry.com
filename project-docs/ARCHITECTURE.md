@@ -42,6 +42,8 @@ secret-guarded Next route with the `x-cron-secret` read from Supabase Vault at
 fire time. Run history: Supabase dashboard → Integrations → Cron, plus the
 app's own run-summary log rows.
 
+`nej-store-closures` (2026-12-31 (17), :05 hourly) → `/api/admin/store-closures/refresh` (`TEXT_ALERTS_CRON_SECRET`): refreshes pages when a closure notice starts, changes or ends.
+
 **pg_cron is the ONLY scheduler since 2026-09-13.** Netlify's scheduler started
 executing the old `next-app/netlify/functions/*.mts` around 2026-09-11 and
 GitHub's `schedule:` kept firing late, so every job ran three times; the social

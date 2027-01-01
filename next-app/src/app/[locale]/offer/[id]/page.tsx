@@ -8,6 +8,7 @@ import { loadOfferProduct, type OfferProduct } from '@/lib/offers-server';
 import { getProductImages } from '@/lib/sales';
 import { hoursLine } from '@/lib/business-location';
 import { getStoreHours } from '@/lib/store-hours';
+import { getPublicClosures } from '@/lib/store-closures-server';
 
 interface Props {
   params: Promise<{ locale: string; id: string }>;
@@ -41,6 +42,7 @@ export default async function OfferPage({ params }: Props) {
   }
   const productHref = `${isEs ? '/es' : ''}/shop/${encodeURIComponent(productId)}`;
   const pickupHoursLine = hoursLine(await getStoreHours(), isEs);
+  const closures = await getPublicClosures();
 
   return (
     <>
@@ -52,6 +54,7 @@ export default async function OfferPage({ params }: Props) {
             locale={locale}
             paypalClientId={process.env.PAYPAL_CLIENT_ID ?? null}
             pickupHoursLine={pickupHoursLine}
+            closures={closures}
             item={{
               id: loaded.product.id,
               title: (isEs ? loaded.product.title_es : null) || loaded.product.title,

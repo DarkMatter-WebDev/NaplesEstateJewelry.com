@@ -36,6 +36,8 @@ import {
   type AppointmentRequest,
 } from '@/lib/appointment-request';
 import { getStoreHours } from '@/lib/store-hours';
+import { getServerClosures } from '@/lib/store-closures-server';
+import { appointmentHoursOn } from '@/lib/store-closures';
 
 export const runtime = 'nodejs';
 
@@ -192,9 +194,11 @@ export async function POST(req: Request) {
   const adClick = parseAdClickIds((param) => form.get(param));
   // Never refused for not fitting the hours (they may have changed since the
   // page loaded) — the owner sees the note and sorts it out on the call.
-  const appt: AppointmentAsk | null = appointment
-    ? { request: appointment, issue: appointmentIssue(appointment, showroomTodayIso(), await getStoreHours()) }
-    : null;
+  let appt: AppointmentAsk | null = null;
+  if (appointment) {
+    const [schedule, closures] = await Promise.all([getStoreHours(), getServerClosures()]);
+    appt = { request: appointment, issue: appointmentIssue(appointment, showroomTodayIso(), schedule, (iso) => appointmentHoursOn(iso, schedule, closures)) };
+  }
 
   // Service-role client: required to upload photos (Storage RLS) and to write the
   // admin_notifications row (admin-only RLS). Runs server-side so the key is never
