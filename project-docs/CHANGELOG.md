@@ -3,6 +3,17 @@
 
 > Entries from 2026-12-13 on. Older ones are word for word in the monthly files listed at the end.
 
+## 2026-12-31 (21) — 💲 Shop: Price opens only the price, slider ends at $5,000+ — BUILT, NOT PUSHED, no SQL, no env vars
+
+- **Owner:** "when the user chooses price, it opens the full filters. Can we have it just open the specific filter"; picked A from mockup 8, with "the top end … something like 5000+ instead of the most valuable piece's exact price".
+- **Before:** on phones and tablets Price opened the whole filter panel and scrolled to its slider. The slider ran to the dearest piece, so $200 and $900 sat on top of each other. **Now:** Price drops its own box under the pinned row: slider, Min, Max, Reset, and a gold "Show 16 pieces". The gold button, Price again, a tap outside or Escape closes it. Sort, Metal and Type already opened only their own list. Filters still opens everything.
+- **Slider, everywhere (computers and the full panel too):** ends at "$5,000+", which means no top price, so dearer pieces stay in the list. If nothing costs more than $5,000 it ends at the real top price. A higher Max can still be typed.
+- Found on a second check before the push and fixed: on a slow connection, typing Max then Min quickly could lose the Max; after Clear or Back the slider could still show the old range (that one is older than (21)).
+- Min and Max keep what is typed until the visitor leaves the box (they used to jump while typing). Leaving the slider or a box unchanged no longer reloads the list.
+- **Files:** new `lib/shop-price-slider.ts`, `ShopPriceBox.tsx`, `shop-price-slider.test.ts`; `ShopFilters.tsx`.
+- **Verified:** dev server, headless Chrome at 320 (ES), 390, 820 and 1366, plus Larger Text at 1.6: open, drag both handles to each end and back, type, Reset, Escape, tap outside, Filters while open; no sideways overflow, no console errors. tsc 0; vitest 296 files, 3,520 tests; lint 0 errors (4 old warnings); build OK. Then on the finished build: 1.5 s slow connection, finger drags, Min above Max, 8000, Back, no matches, phone sideways; homepage and contact hours list in both languages. **Not tried:** a real iPhone.
+- **To reverse:** put `ShopFilters.tsx` back and delete the three new files.
+
 ## 2026-12-31 (20) — 📅 Hours list: one line per day, small TODAY tag, gold stripe on a holiday — BUILT, NOT PUSHED, no SQL, no env vars
 
 - **Owner:** "I don't like how it looks wrapped too much"; picked from mockups 6 and 7 ("Build it that way").

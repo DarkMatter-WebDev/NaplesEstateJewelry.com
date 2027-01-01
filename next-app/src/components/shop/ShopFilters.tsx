@@ -1,10 +1,11 @@
 'use client';
 
 import { usePathname, useSearchParams } from 'next/navigation';
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { PRODUCT_METAL_VARIANTS, type SpotData } from '@/types/product';
 import RollingPrice from '@/components/shop/RollingPrice';
+import ShopPriceBox from '@/components/shop/ShopPriceBox';
 import ShopSortSelect from '@/components/shop/ShopSortSelect';
 import SpotRefreshPill from '@/components/shop/SpotRefreshPill';
 import { useShopNavigation } from '@/components/shop/ShopNavigationProgress';
@@ -21,6 +22,7 @@ import {
   shopItemTypeSupportsLinkType,
 } from '@/lib/shop-filter-state';
 import { scrollToShopCatalog } from '@/lib/shop-landing';
+import { priceFromSliderMax, priceRangeLabel, priceSliderTop } from '@/lib/shop-price-slider';
 import { shopResume } from '@/lib/shop-resume';
 import { AppIcon } from '@/components/AppIcon';
 import { usePhoneLargerText } from '@/components/layout/PhoneTextSize';
@@ -201,9 +203,12 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
     min: selectedPriceMin,
     max: selectedPriceMax,
   });
+  // A new range arrived (or Clear, or Back): drop the draft for good, or it comes back
+  // the next time the same range does.
   const activeDraftPrice = draftPrice.source === selectedPriceSource
     ? draftPrice
     : { source: selectedPriceSource, min: selectedPriceMin, max: selectedPriceMax };
+  if (activeDraftPrice !== draftPrice) setDraftPrice(activeDraftPrice);
   const draftPriceMin = activeDraftPrice.min;
   const draftPriceMax = activeDraftPrice.max;
   const liveSearchParams = useCallback(
@@ -492,18 +497,15 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
     color: GOLD,
   };
 
-  const formatPrice = (value: number) => new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    maximumFractionDigits: 0,
-  }).format(value);
-
   const commitPriceRange = useCallback(
     (low: number, high: number) => {
       if (!priceRange) return;
       const nextLow = clampPrice(Math.min(low, high), priceFloor, priceCeiling);
       const nextHigh = clampPrice(Math.max(low, high), priceFloor, priceCeiling);
+      // Shown at once, and kept for the next box, while the list is still loading.
+      setDraftPrice({ source: selectedPriceSource, min: nextLow, max: nextHigh });
       const params = liveSearchParams();
+      const before = params.toString();
       if (nextLow > priceFloor) {
         params.set('priceMin', String(nextLow));
       } else {
@@ -514,11 +516,13 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
       } else {
         params.delete('priceMax');
       }
+      // Leaving a handle or box untouched must not reload the list or lose the page.
+      if (params.toString() === before) return;
       params.delete('page');
       const qs = params.toString();
       push(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
     },
-    [liveSearchParams, pathname, priceCeiling, priceFloor, priceRange, push],
+    [liveSearchParams, pathname, priceCeiling, priceFloor, priceRange, push, selectedPriceSource],
   );
   // Phones: the panel is taller than the screen, so folding it away would leave the
   // visitor far down the page. Land on the start of the results instead.
@@ -553,13 +557,35 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
       if (hidden > 1) window.scrollBy({ top: -hidden, behavior: 'instant' });
     }));
   };
-  const openPriceFilter = () => {
-    setFiltersOpen(true);
-    // Once the panel is drawn, or its slider has no place to go to yet.
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      rootRef.current?.querySelector('.shop-price-filter')?.scrollIntoView({ block: 'center', behavior: 'instant' });
-    }));
+  // Price opens only its own box, under the button row (owner, 2026-12-31 (21)).
+  const [priceOpen, setPriceOpen] = useState(false);
+  const priceDropRef = useRef<HTMLDivElement>(null);
+  const pricePillRef = useRef<HTMLButtonElement>(null);
+  const closePrice = () => {
+    // A price still being typed counts: leaving the box applies it.
+    const typing = document.activeElement;
+    if (typing instanceof HTMLElement && priceDropRef.current?.contains(typing)) typing.blur();
+    setPriceOpen(false);
   };
+  useEffect(() => {
+    if (!priceOpen) return;
+    const box = priceDropRef.current;
+    const row = box?.parentElement;
+    const header = document.querySelector('header');
+    if (box && row && header) {
+      // Before the row is pinned it can sit low on the screen: bring the whole box into view.
+      const below = box.getBoundingClientRect().bottom + 12 - window.innerHeight;
+      const room = row.getBoundingClientRect().top - header.getBoundingClientRect().bottom;
+      if (below > 0 && room > 0) window.scrollBy({ top: Math.min(below, room), behavior: 'instant' });
+    }
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setPriceOpen(false);
+      pricePillRef.current?.focus();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [priceOpen]);
   const applyAndCloseFilters = useCallback(() => {
     if (priceRange) commitPriceRange(draftPriceMin, draftPriceMax);
     appliedRef.current = true;
@@ -579,18 +605,106 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
     lastTypedAt.current = performance.now();
     updateFilter('q', value);
   };
-  const priceTrackSpan = priceRange && priceCeiling > priceFloor ? priceCeiling - priceFloor : 1;
-  const priceTrackLeft = ((draftPriceMin - priceFloor) / priceTrackSpan) * 100;
-  const priceTrackRight = 100 - ((draftPriceMax - priceFloor) / priceTrackSpan) * 100;
+  const showPriceFilter = !!priceRange && priceCeiling > priceFloor;
+  const priceLimits = { floor: priceFloor, ceiling: priceCeiling };
+  const sliderTop = priceSliderTop(priceLimits);
+  const sliderMin = Math.min(draftPriceMin, sliderTop);
+  const sliderMax = Math.min(draftPriceMax, sliderTop);
+  const priceTrackSpan = sliderTop > priceFloor ? sliderTop - priceFloor : 1;
+  const priceTrackLeft = ((sliderMin - priceFloor) / priceTrackSpan) * 100;
+  const priceTrackRight = 100 - ((sliderMax - priceFloor) / priceTrackSpan) * 100;
+  const noTopPrice = draftPriceMax >= priceCeiling;
+  // The same controls in the full panel and in the box under the Price button.
+  const priceControls = () => (
+    <div className="shop-price-filter">
+      <div className="shop-price-filter-header">
+        <div>
+          <span style={labelStyle}>{isEs ? 'Precio' : 'Price'}</span>
+          <strong>{priceRangeLabel(draftPriceMin, draftPriceMax, priceLimits)}</strong>
+        </div>
+        {priceFilterActive && (
+          <button
+            type="button"
+            onClick={() => commitPriceRange(priceFloor, priceCeiling)}
+          >
+            {isEs ? 'Restablecer' : 'Reset'}
+          </button>
+        )}
+      </div>
+      <div
+        className="shop-price-slider"
+        style={{
+          '--price-left': `${priceTrackLeft}%`,
+          '--price-right': `${priceTrackRight}%`,
+        } as CSSProperties}
+      >
+        <input
+          type="range"
+          min={priceFloor}
+          max={sliderTop}
+          step={PRICE_STEP}
+          value={sliderMin}
+          aria-label={isEs ? 'Precio mínimo' : 'Minimum price'}
+          aria-valuetext={priceRangeLabel(draftPriceMin, priceCeiling, priceLimits).split(' - ')[0]}
+          // Both handles at the far end: the left one goes on top, or neither could move.
+          style={sliderMin > (priceFloor + sliderTop) / 2 ? { zIndex: 3 } : undefined}
+          onChange={(event) => setDraftPrice({
+            source: selectedPriceSource,
+            min: Math.min(Number(event.target.value), draftPriceMax),
+            max: draftPriceMax,
+          })}
+          onMouseUp={() => commitPriceRange(draftPriceMin, draftPriceMax)}
+          onTouchEnd={() => commitPriceRange(draftPriceMin, draftPriceMax)}
+          onBlur={() => commitPriceRange(draftPriceMin, draftPriceMax)}
+        />
+        <input
+          type="range"
+          min={priceFloor}
+          max={sliderTop}
+          step={PRICE_STEP}
+          value={sliderMax}
+          aria-label={isEs ? 'Precio máximo' : 'Maximum price'}
+          aria-valuetext={priceRangeLabel(priceFloor, draftPriceMax, priceLimits).split(' - ').at(-1)}
+          onChange={(event) => setDraftPrice({
+            source: selectedPriceSource,
+            min: draftPriceMin,
+            max: priceFromSliderMax(Math.max(Number(event.target.value), draftPriceMin), priceLimits),
+          })}
+          onMouseUp={() => commitPriceRange(draftPriceMin, draftPriceMax)}
+          onTouchEnd={() => commitPriceRange(draftPriceMin, draftPriceMax)}
+          onBlur={() => commitPriceRange(draftPriceMin, draftPriceMax)}
+        />
+      </div>
+      <div className="shop-price-input-row">
+        <ShopPriceBox
+          label="Min"
+          value={String(draftPriceMin)}
+          onCommit={(price) => commitPriceRange(price ?? priceFloor, draftPriceMax)}
+        />
+        <ShopPriceBox
+          label="Max"
+          value={noTopPrice && priceCeiling > sliderTop ? '' : String(draftPriceMax)}
+          placeholder={`${sliderTop}+`}
+          onCommit={(price) => commitPriceRange(draftPriceMin, price ?? priceCeiling)}
+        />
+      </div>
+    </div>
+  );
 
   return (
     <div ref={rootRef} className={`shop-filters${isModern ? ' shop-filters-modern' : ''}`} style={{ marginBottom: '1.5rem' }} data-filters-open={filtersOpen ? 'true' : 'false'}>
 
       {/* Phones and tablets: one row of buttons under the search bar (owner, 2026-12-31,
           shop rows mockup 3). Sort, Metal and Type are the phone's own picker laid over
-          the words, like the toolbar's sort box; Price opens the panel at its slider. */}
+          the words, like the toolbar's sort box; Price opens its own box under the row. */}
       <div className="shop-filter-toggle-row">
-        <div className="shop-pills">
+        {priceOpen && <div className="shop-price-backdrop" aria-hidden="true" onClick={closePrice} />}
+        <div
+          className="shop-pills"
+          onClickCapture={(event) => {
+            if (priceOpen && !pricePillRef.current?.contains(event.target as Node)) closePrice();
+          }}
+        >
           <button
             type="button"
             className="shop-pill"
@@ -603,9 +717,20 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
             {activeDrawerFilterCount > 0 && <span className="shop-pill-count">{activeDrawerFilterCount}</span>}
           </button>
           <ShopSortSelect locale={locale} currentSort={currentFilters.sort} appearance="pill" />
-          {priceRange && priceCeiling > priceFloor && (
-            <button type="button" className="shop-pill" data-active={priceFilterActive ? '' : undefined} onClick={openPriceFilter}>
-              {priceFilterActive ? `${formatPrice(selectedPriceMin)} - ${formatPrice(selectedPriceMax)}` : (isEs ? 'Precio' : 'Price')}
+          {showPriceFilter && (
+            <button
+              ref={pricePillRef}
+              type="button"
+              className="shop-pill shop-pill-price"
+              aria-expanded={priceOpen}
+              aria-controls="shop-price-drop"
+              data-active={priceOpen || priceFilterActive ? '' : undefined}
+              onClick={() => {
+                if (priceOpen) closePrice();
+                else setPriceOpen(true);
+              }}
+            >
+              {priceFilterActive ? priceRangeLabel(selectedPriceMin, selectedPriceMax, priceLimits) : (isEs ? 'Precio' : 'Price')}
               <AppIcon name="arrow_drop_down" aria-hidden="true" />
             </button>
           )}
@@ -629,6 +754,18 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
           </label>
         </div>
         {clearFiltersButton(isEs ? 'Limpiar' : 'Clear')}
+        {priceOpen && showPriceFilter && (
+          <div ref={priceDropRef} id="shop-price-drop" className="shop-price-drop" role="group" aria-label={isEs ? 'Precio' : 'Price'}>
+            {priceControls()}
+            <button type="button" className="gold-button shop-price-done" onClick={closePrice}>
+              {filteredCount === 0
+                ? (isEs ? 'Ninguna pieza en este rango' : 'No pieces in this range')
+                : isEs
+                  ? `Ver ${filteredCount} ${filteredCount === 1 ? 'pieza' : 'piezas'}`
+                  : `Show ${filteredCount} ${filteredCount === 1 ? 'piece' : 'pieces'}`}
+            </button>
+          </div>
+        )}
       </div>
 
       <div id="shop-filter-panel" className={`shop-filter-panel${filtersOpen ? ' is-open' : ''}`}>
@@ -1017,104 +1154,7 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
 
           </div>
 
-          {priceRange && priceCeiling > priceFloor && (
-            <div className="shop-price-filter">
-              <div className="shop-price-filter-header">
-                <div>
-                  <span style={labelStyle}>{isEs ? 'Precio' : 'Price'}</span>
-                  <strong>{formatPrice(draftPriceMin)} - {formatPrice(draftPriceMax)}</strong>
-                </div>
-                {priceFilterActive && (
-                  <button
-                    type="button"
-                    onClick={() => commitPriceRange(priceFloor, priceCeiling)}
-                  >
-                    {isEs ? 'Restablecer' : 'Reset'}
-                  </button>
-                )}
-              </div>
-              <div
-                className="shop-price-slider"
-                style={{
-                  '--price-left': `${priceTrackLeft}%`,
-                  '--price-right': `${priceTrackRight}%`,
-                } as CSSProperties}
-              >
-                <input
-                  type="range"
-                  min={priceFloor}
-                  max={priceCeiling}
-                  step={PRICE_STEP}
-                  value={draftPriceMin}
-                  aria-label={isEs ? 'Precio mínimo' : 'Minimum price'}
-                  onChange={(event) => setDraftPrice({
-                    source: selectedPriceSource,
-                    min: Math.min(Number(event.target.value), draftPriceMax),
-                    max: draftPriceMax,
-                  })}
-                  onMouseUp={() => commitPriceRange(draftPriceMin, draftPriceMax)}
-                  onTouchEnd={() => commitPriceRange(draftPriceMin, draftPriceMax)}
-                  onBlur={() => commitPriceRange(draftPriceMin, draftPriceMax)}
-                />
-                <input
-                  type="range"
-                  min={priceFloor}
-                  max={priceCeiling}
-                  step={PRICE_STEP}
-                  value={draftPriceMax}
-                  aria-label={isEs ? 'Precio máximo' : 'Maximum price'}
-                  onChange={(event) => setDraftPrice({
-                    source: selectedPriceSource,
-                    min: draftPriceMin,
-                    max: Math.max(Number(event.target.value), draftPriceMin),
-                  })}
-                  onMouseUp={() => commitPriceRange(draftPriceMin, draftPriceMax)}
-                  onTouchEnd={() => commitPriceRange(draftPriceMin, draftPriceMax)}
-                  onBlur={() => commitPriceRange(draftPriceMin, draftPriceMax)}
-                />
-              </div>
-              <div className="shop-price-input-row">
-                <label>
-                  <span>{isEs ? 'Min' : 'Min'}</span>
-                  <input
-                    type="number"
-                    min={priceFloor}
-                    max={priceCeiling}
-                    step={PRICE_STEP}
-                    value={draftPriceMin}
-                    onChange={(event) => setDraftPrice({
-                      source: selectedPriceSource,
-                      min: clampPrice(Number(event.target.value), priceFloor, draftPriceMax),
-                      max: draftPriceMax,
-                    })}
-                    onBlur={() => commitPriceRange(draftPriceMin, draftPriceMax)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter') commitPriceRange(draftPriceMin, draftPriceMax);
-                    }}
-                  />
-                </label>
-                <label>
-                  <span>{isEs ? 'Max' : 'Max'}</span>
-                  <input
-                    type="number"
-                    min={priceFloor}
-                    max={priceCeiling}
-                    step={PRICE_STEP}
-                    value={draftPriceMax}
-                    onChange={(event) => setDraftPrice({
-                      source: selectedPriceSource,
-                      min: draftPriceMin,
-                      max: clampPrice(Number(event.target.value), draftPriceMin, priceCeiling),
-                    })}
-                    onBlur={() => commitPriceRange(draftPriceMin, draftPriceMax)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter') commitPriceRange(draftPriceMin, draftPriceMax);
-                    }}
-                  />
-                </label>
-              </div>
-            </div>
-          )}
+          {showPriceFilter && priceControls()}
 
           {/* Exactly one public inventory status is active at a time. */}
           <fieldset
@@ -1394,6 +1434,57 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
           .shop-filter-toggle-row .shop-clear-button .app-icon {
             display: none;
           }
+        }
+        .shop-pill-price .app-icon {
+          transition: transform 160ms ease;
+        }
+        .shop-pill-price[aria-expanded='true'] .app-icon {
+          transform: rotate(180deg);
+        }
+        /* Catches the tap that closes the box. Under the row's own buttons, over the page. */
+        .shop-price-backdrop {
+          position: fixed;
+          inset: 0;
+          z-index: -1;
+        }
+        .shop-price-drop {
+          position: absolute;
+          top: 100%;
+          left: 0;
+          right: 0;
+          max-height: calc(var(--app-vh) - var(--site-header-height) - 3.25rem);
+          overflow-y: auto;
+          overscroll-behavior: contain;
+          padding: 1rem var(--shop-gutter) 1.1rem;
+          border-bottom: 1px solid #e3ddca;
+          border-radius: 0 0 14px 14px;
+          background: #ffffff;
+          box-shadow: 0 18px 30px rgba(42, 34, 12, 0.18);
+          animation: shop-price-drop-in 160ms ease-out;
+        }
+        @keyframes shop-price-drop-in {
+          from { opacity: 0; transform: translateY(-0.5rem); }
+        }
+        .shop-price-drop > .shop-price-filter {
+          margin: 0 auto;
+          padding: 0;
+          border: 0;
+          box-shadow: none;
+        }
+        .shop-price-drop .shop-price-input-row input {
+          min-height: 2.75rem;
+        }
+        .shop-price-drop > .shop-price-done {
+          display: flex;
+          width: 100%;
+          max-width: 38rem;
+          min-height: 2.9rem;
+          margin: 0.9rem auto 0;
+          border-radius: 8px;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .shop-price-drop { animation: none; }
+          .shop-pill-price .app-icon { transition: none; }
         }
         /* Phones: tight enough that part of the next button shows, so the row reads as scrollable. */
         @media (max-width: 480px) {

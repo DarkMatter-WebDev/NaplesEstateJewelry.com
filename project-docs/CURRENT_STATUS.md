@@ -7,6 +7,7 @@
 
 ## Start Here
 
+- **🔴 BUILT 2026-12-31 (21), ON STAGING, NOT PUSHED, no SQL:** shop Price button opens only the price; slider ends at $5,000+ everywhere.
 - **🔴 BUILT 2026-12-31 (20), ON STAGING, NOT PUSHED, no SQL:** hours list on one line per day: small TODAY tag; gold stripe and "Closed today" when today is the holiday.
 - **🔴 BUILT 2026-12-31 (19), ON STAGING, push not confirmed, no SQL:** the holiday's name after the closed day in the hours list: "Friday (New Year's Day)".
 - **✅ PUSHED 2026-12-31 (18) (deployed, owner), no SQL:** in the week of a closure, that day reads "Closed" in the hours list (short days show their short hours).
