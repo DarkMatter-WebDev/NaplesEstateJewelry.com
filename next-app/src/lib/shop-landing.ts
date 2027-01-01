@@ -9,24 +9,38 @@ import { currentShopHref, shiftShopGridSnapshot } from '@/lib/shop-reflow';
 // - its start has scrolled away under the header → bring it back;
 // - its start is on screen, or still below (a phone with the filters open) → stay put.
 //
+// The Price box under the pinned buttons asks to keep the visitor's place (owner,
+// 2026-12-31 (22)): nothing moves as long as the new list still reaches that far.
+//
 // Paging and the per-page box scroll by themselves and never ask.
 
 const MAX_AGE_MS = 15000;
-let asked: { href: string; at: number } | null = null;
+let asked: { href: string; at: number; keepPlace: boolean } | null = null;
 
-export function askShopLanding(href: string): void {
+export function askShopLanding(href: string, keepPlace = false): void {
   if (typeof window === 'undefined') return;
   const url = new URL(href, window.location.origin);
-  asked = { href: `${url.pathname}${url.search}`, at: Date.now() };
+  asked = { href: `${url.pathname}${url.search}`, at: Date.now(), keepPlace };
 }
 
-/** Puts the start of the catalog just under the header (on computers, level with the sticky filters). */
+/**
+ * Puts the start of the results on screen: level with the sticky filters on computers,
+ * right under the pinned filter buttons on phones. Landing higher there un-pinned the
+ * buttons and brought the search bar back (owner, 2026-12-31 (22)).
+ */
 export function scrollToShopCatalog(): void {
   const catalog = document.querySelector<HTMLElement>('.shop-catalog-layout');
   if (!catalog) return;
   const sidebar = catalog.querySelector<HTMLElement>('.shop-filter-sidebar');
   const style = sidebar && getComputedStyle(sidebar);
-  const offset = style?.position === 'sticky' ? parseFloat(style.top) : headerBottom() + 12;
+  const onComputer = style?.position === 'sticky';
+  const results = document.querySelector<HTMLElement>('.shop-gallery-toolbar');
+  if (!onComputer && results && pinnedRowHeight() > 0) {
+    const under = headerBottom() + pinnedRowHeight() + 8;
+    window.scrollTo({ top: Math.max(0, results.getBoundingClientRect().top + window.scrollY - under), behavior: 'instant' });
+    return;
+  }
+  const offset = onComputer ? parseFloat(style!.top) : headerBottom() + 12;
   const top = Math.max(0, catalog.getBoundingClientRect().top + window.scrollY - offset);
   window.scrollTo({ top, behavior: 'instant' });
 }
@@ -36,7 +50,9 @@ export function landShopResults(): void {
   if (!asked) return;
   if (Date.now() - asked.at > MAX_AGE_MS) asked = null;
   if (asked?.href !== currentShopHref()) return;
+  const { keepPlace } = asked;
   asked = null;
+  if (keepPlace && resultsReachHere()) return;
   if (landPassedResults()) shiftShopGridSnapshot(window.scrollY);
 }
 
@@ -46,6 +62,12 @@ export function landPassedResults(): boolean {
   if (!results || results.getBoundingClientRect().top >= headerBottom() + pinnedRowHeight() - 1) return false;
   scrollToShopCatalog();
   return true;
+}
+
+/** The new list still fills most of the screen where the visitor is. */
+function resultsReachHere(): boolean {
+  const list = document.querySelector<HTMLElement>('[data-shop-reflow]');
+  return !!list && list.getBoundingClientRect().bottom >= window.innerHeight * 0.7;
 }
 
 /** Phones and tablets keep the filter buttons pinned under the header (ShopFilters); 0 on computers. */

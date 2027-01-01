@@ -1,24 +1,12 @@
 'use client';
 
-import { useCallback, useMemo, useState, type CSSProperties } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { getJewelryEras, getJewelryEraBoundaries, getJewelryEraLevels } from '@/lib/jewelry-eras';
+import ShopRangeSlider from '@/components/shop/ShopRangeSlider';
 import { useShopNavigation } from '@/components/shop/ShopNavigationProgress';
-import { AppIcon } from '@/components/AppIcon';
 
 const GOLD = '#735c00';
-
-// These 4 eras get labels on mobile.
-const MOBILE_PRIMARY_KEYS = new Set(['victorian', 'art-deco', 'modern', 'contemporary']);
-
-// On mobile, alternate era labels above/below the center divider so they don't overlap.
-// Victorian + Modern sit above; Art Deco + Contemporary sit below.
-const MOBILE_ROW: Record<string, 'top' | 'bottom'> = {
-  victorian: 'top',
-  'art-deco': 'bottom',
-  modern: 'top',
-  contemporary: 'bottom',
-};
 
 interface Props {
   locale: string;
@@ -33,13 +21,21 @@ export default function ShopYearFilter({ locale, minYear, maxYear, selectedMin, 
   const { getSearchParams, push } = useShopNavigation();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const [open, setOpen] = useState(false);
 
-  // Drafts initialize from the committed selection. The parent remounts this
-  // component (via key) whenever the committed range changes, so navigation
-  // re-seeds the drafts without a state-syncing effect.
+  // A newly applied range replaces the drafts. No remount for it: that cut off a drag
+  // already under way when the list answered (2026-12-31 (23)).
+  const applied = `${selectedMin ?? minYear}:${selectedMax ?? maxYear}`;
+  const [draftSource, setDraftSource] = useState(applied);
   const [draftMin, setDraftMin] = useState(selectedMin ?? minYear);
   const [draftMax, setDraftMax] = useState(selectedMax ?? maxYear);
+  const backToApplied = () => {
+    setDraftMin(selectedMin ?? minYear);
+    setDraftMax(selectedMax ?? maxYear);
+  };
+  if (draftSource !== applied) {
+    setDraftSource(applied);
+    backToApplied();
+  }
 
   const span = Math.max(1, maxYear - minYear);
   const eras = useMemo(() => getJewelryEras(maxYear), [maxYear]);
@@ -51,6 +47,7 @@ export default function ShopYearFilter({ locale, minYear, maxYear, selectedMin, 
       const lo = Math.min(min, max);
       const hi = Math.max(min, max);
       const params = getSearchParams(searchParams.toString());
+      const before = params.toString();
       if (lo <= minYear && hi >= maxYear) {
         params.delete('yearMin');
         params.delete('yearMax');
@@ -58,6 +55,7 @@ export default function ShopYearFilter({ locale, minYear, maxYear, selectedMin, 
         params.set('yearMin', String(lo));
         params.set('yearMax', String(hi));
       }
+      if (params.toString() === before) return;
       params.delete('page');
       push(`${pathname}?${params.toString()}`, { scroll: false });
     },
@@ -83,14 +81,12 @@ export default function ShopYearFilter({ locale, minYear, maxYear, selectedMin, 
     push(`${pathname}?${params.toString()}`, { scroll: false });
   }, [getSearchParams, pathname, push, searchParams, minYear, maxYear]);
 
-  const leftPct = ((draftMin - minYear) / span) * 100;
-  const rightPct = 100 - ((draftMax - minYear) / span) * 100;
   const isFullSpan = draftMin <= minYear && draftMax >= maxYear;
 
-  const trackStyle = {
-    '--year-left': `${leftPct}%`,
-    '--year-right': `${rightPct}%`,
-  } as CSSProperties;
+  const moveHandle = (handle: 'min' | 'max', year: number) => {
+    if (handle === 'min') setDraftMin(year);
+    else setDraftMax(year);
+  };
 
   const readout = isFullSpan
     ? (isEs ? 'Todos los años' : 'All years')
@@ -100,7 +96,6 @@ export default function ShopYearFilter({ locale, minYear, maxYear, selectedMin, 
     <section
       className="shop-year-filter shop-entry-reveal shop-entry-reveal-hero"
       aria-label={isEs ? 'Filtrar por época o año' : 'Filter by era or year'}
-      data-open={open ? 'true' : 'false'}
     >
       <div className="shop-year-head">
         <span className="shop-year-title">{isEs ? 'Época / Año' : 'Era / Year'}</span>
@@ -113,17 +108,6 @@ export default function ShopYearFilter({ locale, minYear, maxYear, selectedMin, 
           aria-label={isEs ? 'Restablecer rango de año' : 'Reset year range'}
         >
           {isEs ? 'Restablecer' : 'Reset'}
-        </button>
-        <button
-          type="button"
-          className="shop-year-toggle"
-          onClick={() => setOpen((o) => !o)}
-          aria-expanded={open}
-          aria-label={open
-            ? (isEs ? 'Ocultar filtro de año' : 'Collapse year filter')
-            : (isEs ? 'Mostrar filtro de año' : 'Expand year filter')}
-        >
-          <AppIcon name={open ? 'expand_less' : 'expand_more'}  aria-hidden="true" style={{ fontSize: '1.15rem', lineHeight: 1 }} />
         </button>
       </div>
 
@@ -139,7 +123,6 @@ export default function ShopYearFilter({ locale, minYear, maxYear, selectedMin, 
                   const label = isEs ? era.labelEs : era.label;
                   const isActive = selectedMin === era.start && selectedMax === era.end;
                   const isOverlap = era.level > 1;
-                  const isMobilePrimary = MOBILE_PRIMARY_KEYS.has(era.key);
                   return (
                     <button
                       type="button"
@@ -151,12 +134,9 @@ export default function ShopYearFilter({ locale, minYear, maxYear, selectedMin, 
                         ? `Filtrar a ${label}, ${era.start} a ${era.end}`
                         : `Filter to ${label}, ${era.start} to ${era.end}`}
                       onClick={() => selectEra(era.start, era.end)}
-                      data-mobile-primary={isMobilePrimary ? 'true' : undefined}
-                      data-mobile-row={isMobilePrimary ? (MOBILE_ROW[era.key] ?? 'top') : undefined}
                     >
                       {isOverlap && <span className="shop-year-era-cap shop-year-era-cap-start" aria-hidden="true" />}
                       <span className="shop-year-era-full">{label}</span>
-                      <span className="shop-year-era-short">{isEs ? era.shortLabelEs : era.shortLabel}</span>
                       {isOverlap && <span className="shop-year-era-cap shop-year-era-cap-end" aria-hidden="true" />}
                     </button>
                   );
@@ -165,32 +145,23 @@ export default function ShopYearFilter({ locale, minYear, maxYear, selectedMin, 
           ))}
         </div>
 
-        <div className="shop-year-slider" style={trackStyle}>
-          <input
-            type="range"
-            min={minYear}
-            max={maxYear}
-            step={1}
-            value={draftMin}
-            aria-label={isEs ? 'Año mínimo' : 'Minimum year'}
-            onChange={(event) => setDraftMin(Math.min(Number(event.target.value), draftMax))}
-            onMouseUp={() => commit(draftMin, draftMax)}
-            onTouchEnd={() => commit(draftMin, draftMax)}
-            onBlur={() => commit(draftMin, draftMax)}
-          />
-          <input
-            type="range"
-            min={minYear}
-            max={maxYear}
-            step={1}
-            value={draftMax}
-            aria-label={isEs ? 'Año máximo' : 'Maximum year'}
-            onChange={(event) => setDraftMax(Math.max(Number(event.target.value), draftMin))}
-            onMouseUp={() => commit(draftMin, draftMax)}
-            onTouchEnd={() => commit(draftMin, draftMax)}
-            onBlur={() => commit(draftMin, draftMax)}
-          />
-        </div>
+        <ShopRangeSlider
+          className="shop-year-slider"
+          step={1}
+          floor={minYear}
+          top={maxYear}
+          min={draftMin}
+          max={draftMax}
+          labels={isEs ? { min: 'Año mínimo', max: 'Año máximo' } : { min: 'Minimum year', max: 'Maximum year' }}
+          valueTexts={{ min: String(draftMin), max: String(draftMax) }}
+          onMove={moveHandle}
+          onDone={(handle, year) => {
+            moveHandle(handle, year);
+            commit(handle === 'min' ? year : draftMin, handle === 'max' ? year : draftMax);
+          }}
+          onCancel={backToApplied}
+          onBlur={() => commit(draftMin, draftMax)}
+        />
 
         <div className="shop-year-ticks" aria-hidden="true">
           {boundaries.map((year, index) => {
@@ -265,26 +236,6 @@ export default function ShopYearFilter({ locale, minYear, maxYear, selectedMin, 
           transform: scale(0.92);
           transition-duration: 0.05s;
         }
-        .shop-year-toggle {
-          display: none;
-          align-items: center;
-          justify-content: center;
-          width: 1.6rem;
-          height: 1.6rem;
-          padding: 0;
-          border: none;
-          background: none;
-          cursor: pointer;
-          color: var(--color-on-surface-variant);
-          flex-shrink: 0;
-          border-radius: 4px;
-          transition: background 160ms ease, transform 100ms ease;
-        }
-        .shop-year-toggle:hover { background: rgba(115, 92, 0, 0.08); }
-        .shop-year-toggle:active {
-          transform: scale(0.88);
-          transition-duration: 0.05s;
-        }
         .shop-year-eras {
           display: flex;
           flex-direction: column;
@@ -335,8 +286,7 @@ export default function ShopYearFilter({ locale, minYear, maxYear, selectedMin, 
         .shop-year-era-active .shop-year-era-cap {
           background: ${GOLD};
         }
-        .shop-year-era-full,
-        .shop-year-era-short {
+        .shop-year-era-full {
           color: var(--color-on-surface-variant);
           font-family: var(--font-label);
           font-size: 0.56rem;
@@ -345,30 +295,21 @@ export default function ShopYearFilter({ locale, minYear, maxYear, selectedMin, 
           text-transform: uppercase;
           transition: color 0.15s ease, transform 0.15s ease;
         }
-        .shop-year-era-short { display: none; }
         .shop-year-era:hover .shop-year-era-full,
-        .shop-year-era:hover .shop-year-era-short,
-        .shop-year-era:focus-visible .shop-year-era-full,
-        .shop-year-era:focus-visible .shop-year-era-short {
+        .shop-year-era:focus-visible .shop-year-era-full {
           color: ${GOLD};
           transform: translateY(-3px);
         }
         @media (prefers-reduced-motion: reduce) {
           .shop-year-era-full,
-          .shop-year-era-short,
           .shop-year-era,
-          .shop-year-reset,
-          .shop-year-toggle { transition: none; }
+          .shop-year-reset { transition: none; }
           .shop-year-era:hover .shop-year-era-full,
-          .shop-year-era:hover .shop-year-era-short,
           .shop-year-era:focus-visible .shop-year-era-full,
-          .shop-year-era:focus-visible .shop-year-era-short,
           .shop-year-era:active,
-          .shop-year-reset:active,
-          .shop-year-toggle:active { transform: none; }
+          .shop-year-reset:active { transform: none; }
         }
-        .shop-year-era-active .shop-year-era-full,
-        .shop-year-era-active .shop-year-era-short {
+        .shop-year-era-active .shop-year-era-full {
           color: ${GOLD};
           text-decoration: underline;
           text-underline-offset: 2px;
@@ -378,73 +319,13 @@ export default function ShopYearFilter({ locale, minYear, maxYear, selectedMin, 
           outline-offset: -2px;
           border-radius: 4px;
         }
-        .shop-year-slider {
-          position: relative;
-          height: 1.7rem;
+        /* Half a dot wider on each side, so a dot's middle sits on its year's mark. */
+        .shop-range-slider.shop-year-slider {
+          margin: 0 calc(var(--range-dot) / -2);
         }
-        .shop-year-slider::before,
-        .shop-year-slider::after {
-          content: '';
-          position: absolute;
-          left: 0;
-          right: 0;
-          top: 50%;
-          height: 0.28rem;
-          border-radius: 999px;
-          transform: translateY(-50%);
-        }
-        .shop-year-slider::before {
-          background: rgba(115, 92, 0, 0.16);
-        }
-        .shop-year-slider::after {
-          left: var(--year-left);
-          right: var(--year-right);
-          background: linear-gradient(90deg, #d8ad2d, #9c7608);
-        }
-        .shop-year-slider input[type='range'] {
-          position: absolute;
-          inset: 0;
-          z-index: 2;
-          width: 100%;
-          height: 1.7rem;
-          margin: 0;
-          appearance: none;
-          background: transparent;
-          pointer-events: none;
-        }
-        .shop-year-slider input[type='range']::-webkit-slider-runnable-track {
-          height: 0.28rem;
-          background: transparent;
-        }
-        .shop-year-slider input[type='range']::-webkit-slider-thumb {
-          width: 1rem;
-          height: 1rem;
-          margin-top: -0.36rem;
-          appearance: none;
-          border: 2px solid #fffdf7;
-          border-radius: 999px;
-          background: ${GOLD};
-          box-shadow: 0 3px 10px rgba(42, 34, 12, 0.24);
-          cursor: grab;
-          pointer-events: auto;
-        }
-        .shop-year-slider input[type='range']::-moz-range-track {
-          height: 0.28rem;
-          background: transparent;
-        }
-        .shop-year-slider input[type='range']::-moz-range-thumb {
-          width: 1rem;
-          height: 1rem;
-          border: 2px solid #fffdf7;
-          border-radius: 999px;
-          background: ${GOLD};
-          box-shadow: 0 3px 10px rgba(42, 34, 12, 0.24);
-          cursor: grab;
-          pointer-events: auto;
-        }
-        .shop-year-slider input[type='range']:focus-visible::-webkit-slider-thumb {
-          outline: 2px solid rgba(115, 92, 0, 0.34);
-          outline-offset: 3px;
+        .shop-range-slider.shop-year-slider::before {
+          left: calc(var(--range-dot) / 2);
+          right: calc(var(--range-dot) / 2);
         }
         .shop-year-ticks {
           position: relative;
@@ -475,66 +356,66 @@ export default function ShopYearFilter({ locale, minYear, maxYear, selectedMin, 
           white-space: nowrap;
         }
 
-        /* ── Mobile ─────────────────────────────────────────── */
-        @media (max-width: 767px) {
-          .shop-year-toggle { display: flex; }
-          .shop-year-reset { margin-left: auto; margin-right: 0; }
-          .shop-year-filter[data-open="false"] .shop-year-head { margin-bottom: 0; }
-          .shop-year-filter[data-open="false"] .shop-year-body { display: none; }
-
-          /* Hide Art Nouveau overlap row */
-          .shop-year-era-row-overlap { display: none; }
-
-          /* Taller era row to hold staggered labels above + below the center line */
-          .shop-year-era-row { height: 2.9rem; }
-
-          /* Horizontal divider line at the vertical midpoint of the era row */
-          .shop-year-era-row::after {
-            content: '';
-            position: absolute;
-            top: 50%;
-            left: 0;
-            right: 0;
-            height: 1px;
-            background: rgba(115, 92, 0, 0.2);
-            pointer-events: none;
+        /* Fits by the bar's own width, not the screen's (owner, 2026-12-31 (24)). */
+        .shop-year-filter { container-type: inline-size; }
+        /* Smaller computers: capitals made the longest names wider than their stretch of the line. */
+        @container (max-width: 1239.98px) {
+          .shop-year-era { padding: 0; }
+          .shop-year-era .shop-year-era-full {
+            font-size: 0.8125rem;
+            letter-spacing: 0;
+            text-transform: none;
           }
-
-          /* Era buttons: span full row height, allow labels to overflow bounds */
-          .shop-year-era { overflow: visible; height: 100%; }
-
-          /* Hide all era label text by default */
-          .shop-year-era-full { display: none; }
-          .shop-year-era-short { display: none; }
-
-          /* Featured era labels: absolutely positioned within the button */
-          .shop-year-era[data-mobile-primary] .shop-year-era-short {
-            display: block;
-            position: absolute;
-            left: 0;
-            right: 0;
+        }
+        /* Too narrow to name every stretch of the line: the eras become small buttons. */
+        @container (max-width: 1039.98px) {
+          .shop-year-eras { margin-bottom: 0.35rem; }
+          .shop-year-era-row {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 0.45rem;
+            height: auto;
+          }
+          .shop-year-era-row .shop-year-era {
+            position: static;
+            width: auto !important;
+            height: auto;
+            min-height: 2rem;
+            padding: 0 0.75rem;
+            border: 1px solid #b9b19a;
+            border-radius: 999px;
+            background: #ffffff;
+          }
+          .shop-year-era-row .shop-year-era-active {
+            border-color: #b5890c;
+            background: #f8ecc4;
+          }
+          .shop-year-era-row .shop-year-era .shop-year-era-full {
+            color: var(--color-on-surface);
+            font-size: 0.875rem;
+            font-weight: 500;
+            letter-spacing: 0;
+            text-decoration: none;
+            text-transform: none;
+            transform: none;
+          }
+        }
+        /* Phones: the years picked get their own line, and only the two ends are marked. */
+        @container (max-width: 559.98px) {
+          .shop-year-head {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 0.4rem 0.85rem;
+          }
+          .shop-year-readout {
+            grid-row: 2;
+            grid-column: 1 / -1;
             text-align: center;
-            white-space: nowrap;
-            pointer-events: none;
-            font-size: 0.46rem;
-            letter-spacing: 0.1em;
           }
-          /* Victorian + Modern: label above the center line */
-          .shop-year-era[data-mobile-row="top"] .shop-year-era-short {
-            top: 0.28rem;
-            bottom: auto;
-          }
-          /* Art Deco + Contemporary: label below the center line */
-          .shop-year-era[data-mobile-row="bottom"] .shop-year-era-short {
-            bottom: 0.28rem;
-            top: auto;
-          }
-
-          /* Tick section: show only the leftmost (1837) and rightmost (maxYear) labels */
+          .shop-year-era-row .shop-year-era { min-height: 2.25rem; }
           .shop-year-ticks { height: 1.25rem; }
-          .shop-year-tick:not(.shop-year-tick-start):not(.shop-year-tick-end) .shop-year-tick-label {
-            display: none;
-          }
+          .shop-year-tick-mid { display: none; }
         }
       `}</style>
     </section>

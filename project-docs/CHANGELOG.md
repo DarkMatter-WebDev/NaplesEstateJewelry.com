@@ -3,7 +3,37 @@
 
 > Entries from 2026-12-13 on. Older ones are word for word in the monthly files listed at the end.
 
-## 2026-12-31 (21) — 💲 Shop: Price opens only the price, slider ends at $5,000+ — BUILT, NOT PUSHED, no SQL, no env vars
+## 2026-12-31 (24) — 🗂️ Computer shop filters: one line each; year bar fits every width — BUILT, NOT PUSHED, no SQL, no env vars
+
+- **Owner:** accordions, "as neat and condensed as possible", version A (year bar stays on top; "I may change my mind down the line"); year bar must fit "on all screen sizes"; brands must scroll in their own box so the bar stays small.
+- **Before:** the computer column showed every control at once (1,088px tall at 1366), with two large metal price boxes on top and the piece count under it. On phones the year bar named 4 of 7 eras at 7px; at 768 to 1180 era names were cut or ran together; Spanish at 320 was wider than the screen.
+- **Now:** Filters + Clear, search, then one line per filter, all closed (about 515px). A closed line shows what is picked. Any number can be open. Lists over 7 choices (brands, item types) scroll inside a 6½-line box, never the page. Metal prices are one small line at the bottom. The piece count sits beside the grid/list buttons. Sort is only in the toolbar on computers.
+- **Year bar:** names above the line when it is wide; normal letters on smaller computers; small era buttons when it is narrow, so all 7 eras can be picked on phones. The buttons are centered, and so are the picked years on phones (owner). Fits by its own width (container query).
+- **Phones and tablets:** same Filters panel as before, apart from the year bar.
+- **Files:** `ShopFilterAccordion.tsx` (new), `ShopFilters.tsx`, `ShopYearFilter.tsx`, `shop-page-renderer.tsx`, `AppIcon.tsx` (search icon), `SpotRefreshPill.tsx` (comment), `larger-text.css`, tests `shop-filter-accordion` (new), `shop-landing`.
+- **Verified:** real clicks at 1366 through every kind of filter; brand list by mouse wheel at 1280×640, 1366×860, 1920×1080; year bar measured at 12 widths from 320 to 1920 in English and Spanish: nothing cut, touching or wider than the screen. Spanish clicks, phone panel and both sliders rechecked on the finished build. tsc 0; vitest 297 files, 3,529 tests; lint 0 errors (4 old warnings); build OK. **Not tried:** a real iPhone or tablet.
+- **To reverse:** put (23)'s files back and delete `ShopFilterAccordion.tsx` and its test. **Version B later** (year inside the list): add one section in `ShopFilters.tsx` and drop the standalone bar in `shop-page-renderer.tsx`.
+
+## 2026-12-31 (23) — 📆 Shop year slider: as easy to grab as the price slider — BUILT, NOT PUSHED, no SQL, no env vars
+
+- **Owner:** "Make it the same way" (as (22)).
+- **Before:** only the 16px dots took the finger, and each applied range rebuilt the slider, so on a slow connection a second drag was cut off. **Now:** the whole line grabs or taps, 26px dots on phones and tablets, a second drag carries on. Each dot's middle sits exactly on its year's mark (it was up to 8px off). Leaving the slider unchanged no longer reloads the list.
+- One shared slider for price and years: `ShopRangeSlider.tsx` and `lib/shop-range-slider.ts` replace `ShopPriceSlider.tsx` from (22). Styles stay in `ShopFilters.tsx`.
+- **Files:** also `ShopYearFilter.tsx`, `shop-page-renderer.tsx` (no more `key` on the year filter), `lib/shop-price-slider.ts`, one test.
+- **Verified:** headless Chrome with touch events at 390: drag from beside a dot, tap the line, two drags at 1.5 s delay, Reset; mouse and era button at 1366 in Spanish; the price slider again. Swiping up across either slider in the full panel only scrolls. tsc 0; vitest 296 files, 3,524 tests; lint 0 errors (4 old warnings); build OK, finished build tried too. **Not tried:** a real iPhone.
+- **To reverse:** put (22)'s files back.
+
+## 2026-12-31 (22) — 👆 Shop price slider: easy to grab, and the page stays still — BUILT, NOT PUSHED, no SQL, no env vars
+
+- **Owner, after using (21) live:** "it tends to reset the page a bit and show the search field again"; "the slider is really hard to grab"; then "touch a point on the line, too and make the closest dot jump to it".
+- **Before:** each price change sent the shop to the start of the catalog, which un-pinned the buttons and showed the search bar. Only the 16px dots took the finger. **Now:** the page does not move while the Price box is open. If the new list ends before the visitor's place, it goes to the first match with the buttons still pinned.
+- **Slider (phones, tablets, full panel, computers):** the whole bar responds: near a dot picks it up, anywhere else brings the closer dot. Fingers get 26px dots on a 48px bar. Both dots on one spot: the direction of the pull decides. In the full panel, up and down still scrolls.
+- **Also changed:** after Metal, Type, Sort or closing Filters from far down, phones land on the results with the buttons pinned, no search bar. Chrome's own scroll shifting is off for the shop list (`overflow-anchor: none`), so it behaves like an iPhone.
+- **Files:** new `ShopPriceSlider.tsx`; `ShopFilters.tsx`, `ShopProductGrid.tsx`, `ShopNavigationProgress.tsx`, `lib/shop-landing.ts`, `lib/shop-price-slider.ts`, three tests.
+- **Verified:** headless Chrome with touch events at 390, list and grid, from far down the list: grab 22px beside a dot, tap the line, tap beside a dot, no matches, Reset; mouse at 1366. On the finished build the pinned row's position was read in every frame during Price, Reset, Clear, Metal, Type and Sort: it never moved. tsc 0; vitest 296 files, 3,524 tests; lint 0 errors (4 old warnings); build OK. **Not tried:** a real iPhone.
+- **To reverse:** put these files back and delete `ShopPriceSlider.tsx`.
+
+## 2026-12-31 (21) — 💲 Shop: Price opens only the price, slider ends at $5,000+ — pushed 12-31, deployed (owner's word, not checked live by Claude), no SQL, no env vars
 
 - **Owner:** "when the user chooses price, it opens the full filters. Can we have it just open the specific filter"; picked A from mockup 8, with "the top end … something like 5000+ instead of the most valuable piece's exact price".
 - **Before:** on phones and tablets Price opened the whole filter panel and scrolled to its slider. The slider ran to the dearest piece, so $200 and $900 sat on top of each other. **Now:** Price drops its own box under the pinned row: slider, Min, Max, Reset, and a gold "Show 16 pieces". The gold button, Price again, a tap outside or Escape closes it. Sort, Metal and Type already opened only their own list. Filters still opens everything.
@@ -14,7 +44,7 @@
 - **Verified:** dev server, headless Chrome at 320 (ES), 390, 820 and 1366, plus Larger Text at 1.6: open, drag both handles to each end and back, type, Reset, Escape, tap outside, Filters while open; no sideways overflow, no console errors. tsc 0; vitest 296 files, 3,520 tests; lint 0 errors (4 old warnings); build OK. Then on the finished build: 1.5 s slow connection, finger drags, Min above Max, 8000, Back, no matches, phone sideways; homepage and contact hours list in both languages. **Not tried:** a real iPhone.
 - **To reverse:** put `ShopFilters.tsx` back and delete the three new files.
 
-## 2026-12-31 (20) — 📅 Hours list: one line per day, small TODAY tag, gold stripe on a holiday — BUILT, NOT PUSHED, no SQL, no env vars
+## 2026-12-31 (20) — 📅 Hours list: one line per day, small TODAY tag, gold stripe on a holiday — pushed 12-31, deployed (owner's word, not checked live by Claude), no SQL, no env vars
 
 - **Owner:** "I don't like how it looks wrapped too much"; picked from mockups 6 and 7 ("Build it that way").
 - **Before:** on a phone, a holiday that is today wrapped onto a second line beside a large TODAY tag. **Now:** ordinary day = a small TODAY tag. Today is a closed or short day = no tag, a gold stripe, and "Closed today" or "10 AM – 1 PM today". Each line shares its own width, so a holiday's name uses the room a short "Closed" leaves.

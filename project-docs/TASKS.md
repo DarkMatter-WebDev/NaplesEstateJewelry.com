@@ -7,8 +7,9 @@
 ## 📅 Closures & special hours (2026-12-31 (17), `features/store-closures.md`)
 
 - ✅ SQL run, pushed and checked live 12-31: the New Year's Day notice shows in English and Spanish.
-- ✅ (18) "Closed" in the hours list pushed 12-31. 🔴 ◻ **(19) the holiday's name after the day and (20) small tag and gold stripe: Owner: push** (no SQL).
-- 🔴 ◻ **(21) shop Price box: Owner: push** (no SQL). 📅 After the push, by 2027-01-07: try Price on a real iPhone (open, drag, type, close).
+- ✅ (18) "Closed" in the hours list pushed 12-31. ✅ (19), (20), (21) pushed 12-31. 📅 2027-01-01: look at the gold stripe on the live homepage.
+- 🔴 ◻ **(22) easy price slider, page stays still, (23) year slider, and (24) computer filters as single lines: Owner: push** (no SQL).
+  - 📅 By 2027-01-07: does the owner still want version A (year bar on top), or B (year inside the list)? 📅 After the push, by 2027-01-07: on a real iPhone, drag and tap the price line from far down the list, and the year line in Filters.
 - ◻ Owner: Google Business Profile → Edit profile → Hours → Special hours: January 1, 2027, closed.
 - ◻ Owner, January 2: change the homepage banner back by hand ("Closed New Year's Day" does not end by itself).
 - 📅 2027-01-02: is the New Year's notice gone from the homepage and footer by itself (the hourly check works)?

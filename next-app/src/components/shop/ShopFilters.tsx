@@ -2,10 +2,11 @@
 
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { PRODUCT_METAL_VARIANTS, type SpotData } from '@/types/product';
-import RollingPrice from '@/components/shop/RollingPrice';
+import { ShopFilterAccordion, ShopFilterChoices, type ShopFilterSection } from '@/components/shop/ShopFilterAccordion';
 import ShopPriceBox from '@/components/shop/ShopPriceBox';
+import ShopRangeSlider from '@/components/shop/ShopRangeSlider';
 import ShopSortSelect from '@/components/shop/ShopSortSelect';
 import SpotRefreshPill from '@/components/shop/SpotRefreshPill';
 import { useShopNavigation } from '@/components/shop/ShopNavigationProgress';
@@ -18,7 +19,6 @@ import {
   normalizeShopWidthRanges,
   SHOP_LINK_TYPE_OPTIONS,
   SHOP_WIDTH_RANGE_OPTIONS,
-  shopCountRest,
   shopItemTypeSupportsLinkType,
 } from '@/lib/shop-filter-state';
 import { scrollToShopCatalog } from '@/lib/shop-landing';
@@ -29,7 +29,6 @@ import { usePhoneLargerText } from '@/components/layout/PhoneTextSize';
 
 const GOLD = '#735c00';
 const BORDER = 'rgba(115, 92, 0, 0.35)';
-const PRICE_STEP = 50;
 
 type LengthOption = {
   value: string;
@@ -113,7 +112,6 @@ interface Props {
   };
   brandOptions: string[];
   filteredCount: number;
-  allCount: number;
   spotData: SpotData | null;
   priceRange: { min: number; max: number } | null;
   itemTypeOptions?: ItemTypeOption[];
@@ -147,7 +145,7 @@ const ITEM_TYPE_OPTIONS = [
 
 type ItemTypeOption = (typeof ITEM_TYPE_OPTIONS)[number];
 
-export default function ShopFilters({ locale, currentFilters, brandOptions, filteredCount, allCount, spotData, priceRange, itemTypeOptions, variant = 'classic', yearFilterNode }: Props) {
+export default function ShopFilters({ locale, currentFilters, brandOptions, filteredCount, spotData, priceRange, itemTypeOptions, variant = 'classic', yearFilterNode }: Props) {
   const { getSearchParams, push } = useShopNavigation();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -274,6 +272,16 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
     },
     [liveSearchParams, pathname, push, visibleMetalColor, visiblePurity]
   );
+
+  const updateMetalColorFilter = (value: string) => {
+    const params = liveSearchParams();
+    if (value) params.set('metalColor', value);
+    else params.delete('metalColor');
+    params.delete('metalType');
+    params.delete('page');
+    const qs = params.toString();
+    push(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  };
 
   const updateItemGroupFilter = useCallback(
     (value: 'jewelry' | 'everything-else') => {
@@ -402,19 +410,23 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
     });
   })();
   const pickedItemType = allItemTypeOptions.find((option) => option.value === visibleItemType);
-  const itemTypeSelectOptions = (
-    <>
-      <option value="">{isEs ? 'Todos' : 'All items'}</option>
-      {allItemTypeOptions.map((option) => (
-        <option key={option.value} value={option.value}>{isEs ? option.labelEs : option.label}</option>
-      ))}
-    </>
-  );
+  const itemTypeChoices = [
+    { value: '', label: isEs ? 'Todos' : 'All items' },
+    ...allItemTypeOptions.map((option) => ({ value: option.value, label: isEs ? option.labelEs : option.label })),
+  ];
+  const itemTypeSelectOptions = itemTypeChoices.map((option) => (
+    <option key={option.value} value={option.value}>{option.label}</option>
+  ));
+  const metalChoices = [
+    ...(silverwareOnlyMetal ? [] : [
+      { value: '', label: isEs ? 'Todos los metales' : 'All metals' },
+      { value: 'gold', label: isEs ? 'Oro' : 'Gold' },
+    ]),
+    { value: 'silver', label: isEs ? 'Plata' : 'Silver' },
+  ];
   const metalOptions = (
     <>
-      {!silverwareOnlyMetal && <option value="">{isEs ? 'Todos los metales' : 'All metals'}</option>}
-      {!silverwareOnlyMetal && <option value="gold">{isEs ? 'Oro' : 'Gold'}</option>}
-      <option value="silver">{isEs ? 'Plata' : 'Silver'}</option>
+      {metalChoices.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
     </>
   );
   const itemGroupOptions = [
@@ -445,58 +457,8 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
     outline: 'none',
   };
 
-  const priceBadgeBaseStyle: CSSProperties = {
-    minWidth: '8.75rem',
-    padding: '0.42rem 0.7rem',
-    textAlign: 'center',
-    fontFamily: 'var(--font-label)',
-  };
-
-  const silverBadgeStyle: CSSProperties = {
-    ...priceBadgeBaseStyle,
-    border: '1px solid rgba(129, 138, 146, 0.46)',
-    background:
-      'linear-gradient(135deg, rgba(255,255,255,0.96), rgba(232,236,239,0.82) 48%, rgba(247,248,248,0.96))',
-    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.88), 0 8px 22px rgba(95,105,113,0.08)',
-  };
-
-  const goldBadgeStyle: CSSProperties = {
-    ...priceBadgeBaseStyle,
-    border: '1px solid rgba(181, 137, 12, 0.46)',
-    background:
-      'linear-gradient(135deg, rgba(255,253,247,0.98), rgba(250,240,201,0.86) 48%, rgba(255,250,235,0.98))',
-    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.9), 0 8px 22px rgba(143,108,6,0.1)',
-  };
-
-  const silverLabelStyle: CSSProperties = {
-    display: 'block',
-    color: '#58626a',
-    fontSize: 'var(--larger-spot-label, 0.52rem)',
-    fontWeight: 700,
-    letterSpacing: '0.14em',
-    lineHeight: 1,
-    marginBottom: '0.22rem',
-    textTransform: 'uppercase',
-  };
-
-  const goldLabelStyle: CSSProperties = {
-    ...silverLabelStyle,
-    color: '#735c00',
-  };
-
-  const silverPriceStyle: CSSProperties = {
-    display: 'block',
-    color: '#3f4a52',
-    fontSize: 'var(--larger-spot-price, 0.86rem)',
-    fontWeight: 800,
-    lineHeight: 1.05,
-  };
-
-  const goldPriceStyle: CSSProperties = {
-    ...silverPriceStyle,
-    color: GOLD,
-  };
-
+  // Price opens only its own box, under the button row (owner, 2026-12-31 (21)).
+  const [priceOpen, setPriceOpen] = useState(false);
   const commitPriceRange = useCallback(
     (low: number, high: number) => {
       if (!priceRange) return;
@@ -520,9 +482,10 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
       if (params.toString() === before) return;
       params.delete('page');
       const qs = params.toString();
-      push(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+      // From the box under the button row the page must not move (owner, 2026-12-31 (22)).
+      push(qs ? `${pathname}?${qs}` : pathname, { scroll: false, keepPlace: priceOpen });
     },
-    [liveSearchParams, pathname, priceCeiling, priceFloor, priceRange, push, selectedPriceSource],
+    [liveSearchParams, pathname, priceCeiling, priceFloor, priceOpen, priceRange, push, selectedPriceSource],
   );
   // Phones: the panel is taller than the screen, so folding it away would leave the
   // visitor far down the page. Land on the start of the results instead.
@@ -557,8 +520,6 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
       if (hidden > 1) window.scrollBy({ top: -hidden, behavior: 'instant' });
     }));
   };
-  // Price opens only its own box, under the button row (owner, 2026-12-31 (21)).
-  const [priceOpen, setPriceOpen] = useState(false);
   const priceDropRef = useRef<HTMLDivElement>(null);
   const pricePillRef = useRef<HTMLButtonElement>(null);
   const closePrice = () => {
@@ -610,9 +571,9 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
   const sliderTop = priceSliderTop(priceLimits);
   const sliderMin = Math.min(draftPriceMin, sliderTop);
   const sliderMax = Math.min(draftPriceMax, sliderTop);
-  const priceTrackSpan = sliderTop > priceFloor ? sliderTop - priceFloor : 1;
-  const priceTrackLeft = ((sliderMin - priceFloor) / priceTrackSpan) * 100;
-  const priceTrackRight = 100 - ((sliderMax - priceFloor) / priceTrackSpan) * 100;
+  const movedPrice = (handle: 'min' | 'max', value: number) => handle === 'min'
+    ? { min: value, max: draftPriceMax }
+    : { min: draftPriceMin, max: priceFromSliderMax(value, priceLimits) };
   const noTopPrice = draftPriceMax >= priceCeiling;
   // The same controls in the full panel and in the box under the Price button.
   const priceControls = () => (
@@ -631,50 +592,28 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
           </button>
         )}
       </div>
-      <div
-        className="shop-price-slider"
-        style={{
-          '--price-left': `${priceTrackLeft}%`,
-          '--price-right': `${priceTrackRight}%`,
-        } as CSSProperties}
-      >
-        <input
-          type="range"
-          min={priceFloor}
-          max={sliderTop}
-          step={PRICE_STEP}
-          value={sliderMin}
-          aria-label={isEs ? 'Precio mínimo' : 'Minimum price'}
-          aria-valuetext={priceRangeLabel(draftPriceMin, priceCeiling, priceLimits).split(' - ')[0]}
-          // Both handles at the far end: the left one goes on top, or neither could move.
-          style={sliderMin > (priceFloor + sliderTop) / 2 ? { zIndex: 3 } : undefined}
-          onChange={(event) => setDraftPrice({
-            source: selectedPriceSource,
-            min: Math.min(Number(event.target.value), draftPriceMax),
-            max: draftPriceMax,
-          })}
-          onMouseUp={() => commitPriceRange(draftPriceMin, draftPriceMax)}
-          onTouchEnd={() => commitPriceRange(draftPriceMin, draftPriceMax)}
-          onBlur={() => commitPriceRange(draftPriceMin, draftPriceMax)}
-        />
-        <input
-          type="range"
-          min={priceFloor}
-          max={sliderTop}
-          step={PRICE_STEP}
-          value={sliderMax}
-          aria-label={isEs ? 'Precio máximo' : 'Maximum price'}
-          aria-valuetext={priceRangeLabel(priceFloor, draftPriceMax, priceLimits).split(' - ').at(-1)}
-          onChange={(event) => setDraftPrice({
-            source: selectedPriceSource,
-            min: draftPriceMin,
-            max: priceFromSliderMax(Math.max(Number(event.target.value), draftPriceMin), priceLimits),
-          })}
-          onMouseUp={() => commitPriceRange(draftPriceMin, draftPriceMax)}
-          onTouchEnd={() => commitPriceRange(draftPriceMin, draftPriceMax)}
-          onBlur={() => commitPriceRange(draftPriceMin, draftPriceMax)}
-        />
-      </div>
+      <ShopRangeSlider
+        step={50}
+        floor={priceFloor}
+        top={sliderTop}
+        min={sliderMin}
+        max={sliderMax}
+        labels={isEs ? { min: 'Precio mínimo', max: 'Precio máximo' } : { min: 'Minimum price', max: 'Maximum price' }}
+        valueTexts={{
+          min: priceRangeLabel(draftPriceMin, priceCeiling, priceLimits).split(' - ')[0],
+          max: priceRangeLabel(priceFloor, draftPriceMax, priceLimits).split(' - ').at(-1)!,
+        }}
+        onMove={(handle, value) => {
+          const next = movedPrice(handle, value);
+          setDraftPrice({ source: selectedPriceSource, min: next.min, max: next.max });
+        }}
+        onDone={(handle, value) => {
+          const next = movedPrice(handle, value);
+          commitPriceRange(next.min, next.max);
+        }}
+        onCancel={() => setDraftPrice({ source: selectedPriceSource, min: selectedPriceMin, max: selectedPriceMax })}
+        onBlur={() => commitPriceRange(draftPriceMin, draftPriceMax)}
+      />
       <div className="shop-price-input-row">
         <ShopPriceBox
           label="Min"
@@ -690,6 +629,109 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
       </div>
     </div>
   );
+
+  // Computers: one line per filter, all closed at first (owner, 2026-12-31 (24)).
+  const pickOne = (key: string, label: string, options: { value: string; label: string }[], value: string, onPick: (value: string) => void): ShopFilterSection => ({
+    key,
+    label,
+    value: value ? options.find((option) => option.value === value)?.label : undefined,
+    content: <ShopFilterChoices options={options} selected={[value]} onPick={onPick} />,
+  });
+  const pickMany = (key: string, label: string, options: { value: string; label: string }[], values: string[], onPick: (value: string) => void): ShopFilterSection => ({
+    key,
+    label,
+    value: options.filter((option) => values.includes(option.value)).map((option) => option.label).join(', '),
+    content: <ShopFilterChoices multiple options={options} selected={values} onPick={onPick} />,
+  });
+  const inLanguage = (option: { value: string; label: string; labelEs?: string }) => ({
+    value: option.value,
+    label: isEs ? option.labelEs ?? option.label : option.label,
+  });
+  const sections: ShopFilterSection[] = [
+    ...(isModern ? [pickOne(
+      'category',
+      isEs ? 'Categoría' : 'Category',
+      [{ value: '', label: isEs ? 'Todo' : 'Everything' }, ...itemGroupOptions],
+      currentItemGroup ?? '',
+      (value) => {
+        // Asking for the picked one again is what takes it off.
+        const group = itemGroupOptions.find((option) => option.value === (value || currentItemGroup));
+        if (group) updateItemGroupFilter(group.value);
+      },
+    )] : []),
+    pickOne('type', isEs ? 'Artículo' : 'Item Type', itemTypeChoices, visibleItemType, updateItemTypeFilter),
+    ...(showLinkTypeFilter ? [pickOne(
+      'link',
+      isEs ? 'Tipo de enlace' : 'Link Type',
+      [{ value: '', label: isEs ? 'Todos los enlaces' : 'All link types' }, ...SHOP_LINK_TYPE_OPTIONS.map(inLanguage)],
+      currentFilters.chainType ?? '',
+      (value) => updateFilter('chainType', value),
+    )] : []),
+    ...(showLengthFilter ? [pickMany(
+      'length',
+      isEs ? 'Longitud' : 'Length',
+      lengthOptions.map((option) => ({ value: option.value, label: option.label })),
+      visibleSelectedLengths,
+      toggleLengthFilter,
+    )] : []),
+    ...(showWidthFilter ? [pickMany(
+      'width',
+      isEs ? 'Ancho' : 'Width',
+      SHOP_WIDTH_RANGE_OPTIONS.map(inLanguage),
+      selectedWidthRanges,
+      toggleWidthFilter,
+    )] : []),
+    ...(showPriceFilter ? [{
+      key: 'price',
+      label: isEs ? 'Precio' : 'Price',
+      value: priceFilterActive ? priceRangeLabel(selectedPriceMin, selectedPriceMax, priceLimits) : undefined,
+      content: priceControls(),
+    }] : []),
+    ...(showMetalFilter ? [pickOne('metal', 'Metal', metalChoices, currentFilters.metal ?? '', updateMetalFilter)] : []),
+    pickOne(
+      'color',
+      isEs ? 'Color del metal' : 'Metal Color',
+      [{ value: '', label: isEs ? 'Todos los colores' : 'All colors' }, ...metalColorOptions.map(inLanguage)],
+      visibleMetalColor ?? '',
+      updateMetalColorFilter,
+    ),
+    pickOne(
+      'purity',
+      isEs ? 'Pureza' : 'Purity',
+      [{ value: '', label: isEs ? 'Todas' : 'All purities' }, ...purityOptions.map(inLanguage)],
+      visiblePurity ?? '',
+      (value) => updateFilter('purity', value),
+    ),
+    pickOne(
+      'brand',
+      isEs ? 'Marca' : 'Brand',
+      [{ value: '', label: isEs ? 'Todas las marcas' : 'All brands' }, ...brandOptions.map((brand) => ({ value: brand, label: brand }))],
+      currentFilters.brand ?? '',
+      (value) => updateFilter('brand', value),
+    ),
+    ...(showGenderFilter ? [pickOne(
+      'gender',
+      isEs ? 'Género' : 'Gender',
+      [
+        { value: '', label: isEs ? 'Todos' : 'All' },
+        { value: 'Women', label: isEs ? 'Mujeres' : 'Women' },
+        { value: 'Men', label: isEs ? 'Hombres' : 'Men' },
+        { value: 'Unisex', label: 'Unisex' },
+      ],
+      currentFilters.gender ?? '',
+      (value) => updateFilter('gender', value),
+    )] : []),
+    pickOne(
+      'status',
+      isEs ? 'Disponibilidad' : 'Availability',
+      [
+        { value: 'available', label: isEs ? 'Disponible' : 'Available' },
+        { value: 'sold', label: isEs ? 'Vendido' : 'Sold' },
+      ],
+      selectedStatus,
+      (value) => updateFilter('status', value),
+    ),
+  ];
 
   return (
     <div ref={rootRef} className={`shop-filters${isModern ? ' shop-filters-modern' : ''}`} style={{ marginBottom: '1.5rem' }} data-filters-open={filtersOpen ? 'true' : 'false'}>
@@ -768,61 +810,51 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
         )}
       </div>
 
-      <div id="shop-filter-panel" className={`shop-filter-panel${filtersOpen ? ' is-open' : ''}`}>
+      {/* Computers: every filter on its own line. */}
+      <div className="shop-acc">
         <div className="shop-clear-bar">
           <span className="shop-clear-bar-title">
             {isEs ? 'Filtros' : 'Filters'}
-            {activeFilterCount > 0 && ` (${activeFilterCount})`}
+            {activeFilterCount > 0 && <span className="shop-pill-count">{activeFilterCount}</span>}
           </span>
-          {clearFiltersButton(isEs ? 'Limpiar filtros' : 'Clear filters')}
+          {clearFiltersButton(isEs ? 'Limpiar' : 'Clear')}
         </div>
-
-        {/* Search + live metal prices */}
-        <div className="shop-search-spot-row">
-          <SpotRefreshPill
-            isEs={isEs}
-            label={isEs ? 'Plata / oz' : 'Silver / oz'}
-            ariaLabel={isEs ? 'Precio de plata en vivo por onza troy' : 'Live silver price per troy ounce'}
-            metal="silver"
-            initialSpot={spotData}
-            containerStyle={silverBadgeStyle}
-            labelStyle={silverLabelStyle}
-            priceStyle={silverPriceStyle}
+        <div className="shop-acc-search">
+          <AppIcon name="search" aria-hidden="true" />
+          <input
+            type="search"
+            defaultValue={currentFilters.q ?? ''}
+            placeholder={isEs ? 'Buscar' : 'Search'}
+            aria-label={isEs ? 'Buscar productos' : 'Search products'}
+            onChange={(e) => typeSearch(e.target.value)}
           />
-
-          <div style={{ width: '100%', maxWidth: '24rem' }}>
-            <input
-              type="search"
-              defaultValue={currentFilters.q ?? ''}
-              placeholder={searchHint}
-              aria-label={isEs ? 'Buscar productos' : 'Search products'}
-              onChange={(e) => typeSearch(e.target.value)}
-              style={{
-                width: '100%',
-                padding: '0.45rem 0.8rem',
-                border: `1px solid rgba(115, 92, 0, 0.5)`,
-                borderRadius: '2px',
-                background: 'var(--color-background)',
-                color: 'var(--color-on-surface)',
-                fontFamily: 'var(--font-label)',
-                fontSize: '0.875rem',
-              }}
-            />
-          </div>
-
+        </div>
+        <ShopFilterAccordion sections={sections} />
+        <div className="shop-acc-spot">
           <SpotRefreshPill
             isEs={isEs}
-            label={isEs ? 'Oro / oz' : 'Gold / oz'}
+            label={isEs ? 'Oro' : 'Gold'}
+            suffix="/oz"
             ariaLabel={isEs ? 'Precio de oro en vivo por onza troy' : 'Live gold price per troy ounce'}
             metal="gold"
             initialSpot={spotData}
-            containerStyle={goldBadgeStyle}
-            labelStyle={goldLabelStyle}
-            priceStyle={goldPriceStyle}
+            priceStyle={{ color: GOLD, fontWeight: 700 }}
+          />
+          <SpotRefreshPill
+            isEs={isEs}
+            label={isEs ? 'Plata' : 'Silver'}
+            suffix="/oz"
+            ariaLabel={isEs ? 'Precio de plata en vivo por onza troy' : 'Live silver price per troy ounce'}
+            metal="silver"
+            initialSpot={spotData}
+            priceStyle={{ color: '#4b565e', fontWeight: 700 }}
           />
         </div>
+      </div>
 
-        {/* ERA/Year slider — mobile/tablet only; desktop shows it above the catalog */}
+      {/* Phones and tablets: the full panel behind the Filters button. */}
+      <div id="shop-filter-panel" className={`shop-filter-panel${filtersOpen ? ' is-open' : ''}`}>
+        {/* Computers show the year slider above the catalog */}
         {yearFilterNode && (
           <div className="shop-year-filter-in-panel">
             {yearFilterNode}
@@ -1104,18 +1136,7 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
               <select
                 value={visibleMetalColor ?? ''}
                 aria-label={isEs ? 'Color del metal' : 'Metal Color'}
-                onChange={(e) => {
-                  const params = liveSearchParams();
-                  if (e.target.value) {
-                    params.set('metalColor', e.target.value);
-                  } else {
-                    params.delete('metalColor');
-                  }
-                  params.delete('metalType');
-                  params.delete('page');
-                  const qs = params.toString();
-                  push(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
-                }}
+                onChange={(e) => updateMetalColorFilter(e.target.value)}
                 style={selectStyle}
               >
                 <option value="">{isEs ? 'Todos los colores' : 'All colors'}</option>
@@ -1190,14 +1211,8 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
           </div>
         </div>
 
-      {/* Meta row. Desktop: piece-count pill (+ clear) in the sidebar.
-          Mobile/tablet: this long field becomes the always-visible search bar
-          and the piece count moves down to the results toolbar. */}
+      {/* Phones and tablets: the search bar that is always in view. */}
       <div className="shop-filters-meta">
-        <span className="shop-filters-meta-count">
-          <RollingPrice text={String(filteredCount)} />
-          {shopCountRest(filteredCount, allCount, isEs)}
-        </span>
         <div className="shop-filters-meta-search">
           <input
             type="search"
@@ -1207,32 +1222,15 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
             aria-label={isEs ? 'Buscar productos' : 'Search products'}
           />
         </div>
-        {hasFilters && (
-          <button type="button" onClick={clearAll} className="shop-filters-meta-clear">
-            {isEs ? 'Limpiar filtros' : 'Clear filters'}
-          </button>
-        )}
       </div>
 
       <style>{`
-        .shop-search-spot-row {
-          display: grid;
-          grid-template-columns: minmax(8.75rem, 0.45fr) minmax(16rem, 24rem) minmax(8.75rem, 0.45fr);
-          align-items: center;
-          justify-content: center;
-          gap: 0.75rem;
-          margin: 0 auto 0.85rem;
-          max-width: 48rem;
-        }
         .shop-filter-panel {
           display: none;
         }
         .shop-filter-panel.is-open {
           display: block;
         }
-        /* Results meta. Mobile/tablet: the field is a full-width search bar
-           (the piece count moves to the results toolbar). Desktop: restores the
-           count pill in the sidebar. */
         .shop-filters-meta {
           display: flex;
           flex-wrap: wrap;
@@ -1242,9 +1240,6 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
           font-size: 0.8125rem;
           color: var(--color-on-surface-variant);
           font-family: var(--font-label);
-        }
-        .shop-filters-meta-count {
-          display: none;
         }
         .shop-filters-meta-search {
           flex: 1 1 100%;
@@ -1260,39 +1255,213 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
           font-family: var(--font-label);
           font-size: 0.9rem;
         }
-        .shop-filters-meta-clear {
-          font-size: 0.6875rem;
-          letter-spacing: 0.12em;
-          text-transform: uppercase;
-          text-decoration: underline;
-          text-underline-offset: 3px;
-          color: ${GOLD};
-          background: none;
-          border: none;
-          cursor: pointer;
-          padding: 0;
-          font-family: var(--font-label);
-        }
-        /* Phones and tablets have the button beside Filters instead. */
-        @media (max-width: 1023.98px) {
-          .shop-filters-meta-clear {
-            display: none;
-          }
+        .shop-acc {
+          display: none;
         }
         @media (min-width: 1024px) {
-          .shop-filters-meta {
-            gap: 0.75rem 1.25rem;
-            border: 1px solid rgba(115, 92, 0, 0.12);
-            border-radius: var(--radius-xl);
-            background: rgba(255, 255, 255, 0.72);
-            padding: 0.55rem 0.85rem;
+          .shop-acc {
+            display: block;
+            font-family: var(--font-label);
           }
-          .shop-filters-meta-count {
-            display: inline;
-          }
-          .shop-filters-meta-search {
+          .shop-filters .shop-filters-meta,
+          .shop-filter-panel.is-open {
             display: none;
           }
+        }
+        .shop-acc .shop-clear-bar-title {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.5rem;
+          color: var(--color-on-surface);
+          font-size: 1.0625rem;
+          font-weight: 600;
+          letter-spacing: 0;
+          text-transform: none;
+        }
+        .shop-acc .shop-clear-bar .shop-clear-button {
+          min-height: 1.875rem;
+          padding: 0 0.85rem;
+        }
+        .shop-acc .shop-clear-bar .shop-clear-button .app-icon {
+          display: none;
+        }
+        .shop-acc-search {
+          position: relative;
+        }
+        .shop-acc-search .app-icon {
+          position: absolute;
+          top: 50%;
+          left: 0.8rem;
+          font-size: 1rem;
+          color: #77705c;
+          transform: translateY(-50%);
+          pointer-events: none;
+        }
+        .shop-filters .shop-acc-search input[type='search'] {
+          width: 100%;
+          min-height: 2.4rem;
+          padding: 0 0.9rem 0 2.25rem;
+          border: 1px solid transparent !important;
+          border-radius: 999px !important;
+          background: #f3f2ed !important;
+          box-shadow: none;
+          color: var(--color-on-surface);
+          font-family: var(--font-label);
+          font-size: 0.9375rem;
+        }
+        .shop-filters .shop-acc-search input[type='search']:focus-visible {
+          outline: 2px solid ${GOLD};
+          outline-offset: 1px;
+        }
+        .shop-acc-list {
+          margin-top: 0.5rem;
+        }
+        .shop-acc-section {
+          border-bottom: 1px solid #ebe7da;
+        }
+        .shop-acc-row {
+          display: flex;
+          width: 100%;
+          min-height: 2.625rem;
+          align-items: center;
+          gap: 0.6rem;
+          padding: 0;
+          border: 0;
+          background: none;
+          color: var(--color-on-surface);
+          cursor: pointer;
+          font-family: var(--font-label);
+          font-size: 0.9375rem;
+          font-weight: 600;
+          line-height: 1.2;
+          text-align: left;
+          transition: color 140ms ease;
+        }
+        .shop-acc-label {
+          flex: none;
+        }
+        .shop-acc-value {
+          min-width: 0;
+          margin-left: auto;
+          overflow: hidden;
+          color: ${GOLD};
+          font-size: 0.875rem;
+          font-weight: 500;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        .shop-acc-row .app-icon {
+          flex: none;
+          margin-left: auto;
+          color: ${GOLD};
+          font-size: 1rem;
+          transition: transform 160ms ease;
+        }
+        .shop-acc-value + .app-icon {
+          margin-left: 0;
+        }
+        .shop-acc-row[aria-expanded='true'] .app-icon {
+          transform: rotate(180deg);
+        }
+        .shop-acc-row:active .app-icon {
+          transform: translateY(2px);
+        }
+        .shop-acc-row[aria-expanded='true']:active .app-icon {
+          transform: rotate(180deg) translateY(2px);
+        }
+        .shop-acc-row:focus-visible {
+          border-radius: 4px;
+          outline: 2px solid ${GOLD};
+          outline-offset: -2px;
+        }
+        .shop-acc-body {
+          padding-bottom: 0.7rem;
+          animation: shop-acc-in 160ms ease-out;
+        }
+        @keyframes shop-acc-in {
+          from { opacity: 0; transform: translateY(-0.3rem); }
+        }
+        .shop-acc-choices {
+          margin-inline: -0.4rem;
+        }
+        /* Brands and item types scroll in their own box, so the bar stays small (owner,
+           2026-12-31 (24)). Six and a half lines: the cut one shows there is more. */
+        .shop-acc-choices[data-long] {
+          max-height: 12.2rem;
+          overflow-y: auto;
+          overscroll-behavior: contain;
+          scrollbar-color: rgba(115, 92, 0, 0.34) transparent;
+          scrollbar-width: thin;
+        }
+        .shop-acc-choice {
+          display: flex;
+          align-items: center;
+          gap: 0.6rem;
+          min-height: 1.875rem;
+          padding: 0.2rem 0.4rem;
+          border-radius: 6px;
+          color: var(--color-on-surface);
+          cursor: pointer;
+          font-size: 0.9375rem;
+          line-height: 1.25;
+        }
+        .shop-acc-choice input {
+          flex: none;
+          width: 1rem;
+          height: 1rem;
+          margin: 0;
+          accent-color: ${GOLD};
+          cursor: pointer;
+        }
+        .shop-acc-choice:has(input:checked) {
+          color: #4d3d00;
+          font-weight: 600;
+        }
+        .shop-acc-choice:has(input:focus-visible) {
+          outline: 2px solid ${GOLD};
+          outline-offset: -1px;
+        }
+        @media (hover: hover) {
+          .shop-acc-row:hover {
+            color: ${GOLD};
+          }
+          .shop-acc-choice:hover {
+            background: #fbf3da;
+          }
+        }
+        .shop-acc .shop-price-filter {
+          margin: 0;
+          padding: 0;
+          border: 0;
+          background: none;
+          box-shadow: none;
+        }
+        /* The line above already says Price. */
+        .shop-acc .shop-price-filter-header span {
+          display: none !important;
+        }
+        .shop-acc .shop-price-filter-header {
+          margin-bottom: 0.3rem;
+        }
+        .shop-acc-spot {
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: space-between;
+          gap: 0.4rem 0.75rem;
+          padding-top: 0.75rem;
+          color: var(--color-on-surface-variant);
+          font-size: 0.8125rem;
+          line-height: 1.2;
+        }
+        .shop-acc-spot > div {
+          display: inline-flex;
+          gap: 0.3rem;
+          white-space: nowrap;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .shop-acc-body { animation: none; }
+          .shop-acc-row,
+          .shop-acc-row .app-icon { transition: none; }
         }
         .shop-filter-toggle-row {
           display: flex;
@@ -1417,10 +1586,6 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
           .shop-filters .shop-filters-meta-search input[type='search']:focus-visible {
             outline: 2px solid ${GOLD};
             outline-offset: 1px;
-          }
-          /* The search bar above does this job. */
-          .shop-filter-panel .shop-search-spot-row {
-            display: none;
           }
           .shop-filter-panel.is-open {
             margin-top: 0.9rem;
@@ -1574,24 +1739,20 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
             align-items: center;
             justify-content: space-between;
             gap: 0.5rem;
-            margin-bottom: 0.75rem;
             padding: 0.7rem 0;
-            border-bottom: 1px solid rgba(115, 92, 0, 0.14);
-            background: #fffefb;
+            background: #ffffff;
           }
           /* Out to the edges of the white panel (its padding is 1rem). */
           .shop-filters-modern .shop-clear-bar {
             top: -1rem;
-            margin: -1rem -1rem 0.75rem;
+            margin: -1rem -1rem 0;
             padding: 0.7rem 1rem;
           }
         }
-        .shop-filters-meta-clear,
         .shop-length-button,
         .shop-price-filter-header button {
           transition: transform 100ms ease, opacity 100ms ease;
         }
-        .shop-filters-meta-clear:active,
         .shop-length-button:active,
         .shop-price-filter-header button:active {
           transform: scale(0.93);
@@ -1679,13 +1840,21 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
           text-transform: uppercase;
           text-underline-offset: 3px;
         }
-        .shop-price-slider {
+        .shop-range-slider {
+          --range-dot: 16px;
           position: relative;
           height: 1.7rem;
           margin: 0.15rem 0 0.75rem;
+          cursor: pointer;
+          /* Up and down still scrolls the filters; sideways moves a dot. */
+          touch-action: pan-y;
+          user-select: none;
+          -webkit-user-select: none;
+          -webkit-touch-callout: none;
+          -webkit-tap-highlight-color: transparent;
         }
-        .shop-price-slider::before,
-        .shop-price-slider::after {
+        .shop-range-slider::before,
+        .shop-range-slider::after {
           content: '';
           position: absolute;
           left: 0;
@@ -1695,58 +1864,74 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
           border-radius: 999px;
           transform: translateY(-50%);
         }
-        .shop-price-slider::before {
+        .shop-range-slider::before {
           background: rgba(115, 92, 0, 0.16);
         }
-        .shop-price-slider::after {
-          left: var(--price-left);
-          right: var(--price-right);
+        .shop-range-slider::after {
+          left: calc(var(--range-dot) / 2 + (100% - var(--range-dot)) * var(--range-from));
+          right: calc(var(--range-dot) / 2 + (100% - var(--range-dot)) * (1 - var(--range-to)));
           background: linear-gradient(90deg, #d8ad2d, #9c7608);
         }
-        .shop-price-slider input[type='range'] {
+        /* The bar handles the finger (ShopRangeSlider); these draw the dots and serve the keyboard. */
+        .shop-range-slider input[type='range'] {
           position: absolute;
           inset: 0;
           z-index: 2;
           width: 100%;
-          height: 1.7rem;
+          height: 100%;
           margin: 0;
+          padding: 0 !important;
           appearance: none;
           background: transparent;
+          outline: none;
           pointer-events: none;
         }
-        .shop-price-slider input[type='range']::-webkit-slider-runnable-track {
+        .shop-range-slider input[type='range']::-webkit-slider-runnable-track {
           height: 0.28rem;
           background: transparent;
         }
-        .shop-price-slider input[type='range']::-webkit-slider-thumb {
-          width: 1rem;
-          height: 1rem;
-          margin-top: -0.36rem;
+        .shop-range-slider input[type='range']::-webkit-slider-thumb {
+          box-sizing: border-box;
+          width: var(--range-dot);
+          height: var(--range-dot);
+          margin-top: calc((0.28rem - var(--range-dot)) / 2);
           appearance: none;
           border: 2px solid #fffdf7;
           border-radius: 999px;
           background: ${GOLD};
           box-shadow: 0 3px 10px rgba(42, 34, 12, 0.24);
-          cursor: grab;
-          pointer-events: auto;
         }
-        .shop-price-slider input[type='range']::-moz-range-track {
+        .shop-range-slider input[type='range']::-moz-range-track {
           height: 0.28rem;
           background: transparent;
         }
-        .shop-price-slider input[type='range']::-moz-range-thumb {
-          width: 1rem;
-          height: 1rem;
+        .shop-range-slider input[type='range']::-moz-range-thumb {
+          box-sizing: border-box;
+          width: var(--range-dot);
+          height: var(--range-dot);
           border: 2px solid #fffdf7;
           border-radius: 999px;
           background: ${GOLD};
           box-shadow: 0 3px 10px rgba(42, 34, 12, 0.24);
-          cursor: grab;
-          pointer-events: auto;
         }
-        .shop-price-slider input[type='range']:focus-visible::-webkit-slider-thumb {
+        .shop-range-slider input[type='range']:focus-visible::-webkit-slider-thumb {
           outline: 2px solid rgba(115, 92, 0, 0.34);
           outline-offset: 3px;
+        }
+        .shop-range-slider input[type='range']:focus-visible::-moz-range-thumb {
+          outline: 2px solid rgba(115, 92, 0, 0.34);
+          outline-offset: 3px;
+        }
+        /* Fingers: bigger dots, and a bar tall enough to hit without aiming. */
+        @media (max-width: 1023.98px), (pointer: coarse) {
+          .shop-range-slider {
+            --range-dot: 26px;
+            height: 3rem;
+            margin: 0 0 0.35rem;
+          }
+        }
+        .shop-price-drop .shop-range-slider {
+          touch-action: none;
         }
         .shop-price-input-row {
           display: grid;
@@ -1785,64 +1970,11 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
           .shop-filter-toggle-row {
             display: none !important;
           }
-          .shop-filter-panel {
-            display: block;
-          }
-          .shop-search-spot-row {
-            grid-template-columns: 1fr;
-            max-width: none;
-            gap: 0.5rem;
-            margin-bottom: 0.9rem;
-          }
-          .shop-search-spot-row > div {
-            width: 100% !important;
-            max-width: none !important;
-          }
-          .shop-search-spot-row > div:nth-child(2) {
-            grid-row: 1;
-          }
-          .shop-filter-grid {
-            grid-template-columns: 1fr !important;
-            max-width: none !important;
-            margin-bottom: 0.9rem !important;
-          }
-          .shop-length-multi {
-            display: grid !important;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-          }
-          .shop-length-button {
-            width: 100%;
-            min-width: 0 !important;
-          }
-          .shop-status-row {
-            justify-content: flex-start !important;
-          }
-          .shop-apply-filters-row {
-            display: none;
-          }
         }
         .shop-filters-modern {
           border: none !important;
           background: transparent !important;
           padding: 0 !important;
-        }
-        .shop-filters-modern .shop-search-spot-row {
-          gap: 0.55rem;
-        }
-        .shop-filters-modern .shop-search-spot-row > div {
-          border-radius: 7px !important;
-          box-shadow: 0 10px 24px rgba(42, 34, 12, 0.06);
-        }
-        /* Stacked sidebar order, top to bottom: gold, silver, search.
-           DOM order is silver(1), search(2), gold(3); rows reorder them. */
-        .shop-filters-modern .shop-search-spot-row > div:nth-child(1) {
-          grid-row: 2;
-        }
-        .shop-filters-modern .shop-search-spot-row > div:nth-child(2) {
-          grid-row: 3;
-        }
-        .shop-filters-modern .shop-search-spot-row > div:nth-child(3) {
-          grid-row: 1;
         }
         .shop-filters-modern input[type="search"] {
           min-height: 2.75rem;
@@ -1945,14 +2077,6 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
           .shop-filter-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
         }
         @media (max-width: 600px) {
-          .shop-search-spot-row {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            max-width: 24rem;
-          }
-          .shop-search-spot-row > div:nth-child(2) {
-            grid-column: 1 / -1;
-            grid-row: 1;
-          }
           .shop-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
           .shop-length-button { flex: 1 1 calc(33.333% - 0.4rem); min-width: 0 !important; }
           .shop-price-filter {
@@ -1963,56 +2087,13 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
           .shop-filter-grid { grid-template-columns: 1fr !important; }
           .shop-length-button { flex-basis: calc(50% - 0.4rem); }
         }
-        @media (max-width: 767px) {
-          /* Spot prices moved above the era slider; show only search bar here */
-          .shop-filters-modern .shop-search-spot-row > div:nth-child(1),
-          .shop-filters-modern .shop-search-spot-row > div:nth-child(3) {
-            display: none;
-          }
-          .shop-filters-modern .shop-search-spot-row {
-            grid-template-columns: 1fr;
-            max-width: none;
-          }
-          .shop-filters-modern .shop-search-spot-row > div:nth-child(2) {
-            grid-row: 1;
-            grid-column: 1;
-          }
-        }
-        @media (min-width: 768px) and (max-width: 1023px) {
-          /* Tablet: spot prices moved above the era slider; show only search bar here */
-          .shop-filters-modern .shop-search-spot-row > div:nth-child(1),
-          .shop-filters-modern .shop-search-spot-row > div:nth-child(3) {
-            display: none;
-          }
-          .shop-filters-modern .shop-search-spot-row {
-            grid-template-columns: 1fr;
-            max-width: none;
-          }
-          .shop-filters-modern .shop-search-spot-row > div:nth-child(2) {
-            grid-row: 1;
-            grid-column: 1;
-            max-width: none !important;
-          }
-        }
         /* ERA/Year slider embedded in the filter panel (mobile/tablet only) */
         .shop-year-filter-in-panel {
           margin-bottom: 0.85rem;
         }
-        .shop-year-filter-in-panel .shop-year-toggle {
-          display: none !important;
-        }
-        .shop-year-filter-in-panel .shop-year-body {
-          display: block !important;
-        }
-        @media (min-width: 1024px) {
-          .shop-year-filter-in-panel {
-            display: none;
-          }
-        }
         @media (prefers-reduced-motion: reduce) {
           .modern-sidebar-gender-button,
           .shop-clear-button,
-          .shop-filters-meta-clear,
           .shop-length-button,
           .shop-price-filter-header button,
           .shop-apply-filters-button {
@@ -2022,7 +2103,6 @@ export default function ShopFilters({ locale, currentFilters, brandOptions, filt
           .modern-sidebar-gender-button:active,
           .shop-clear-button[aria-disabled='false']:hover:not(:active),
           .shop-clear-button[aria-disabled='false']:active,
-          .shop-filters-meta-clear:active,
           .shop-length-button:active,
           .shop-price-filter-header button:active,
           .shop-apply-filters-button:hover,

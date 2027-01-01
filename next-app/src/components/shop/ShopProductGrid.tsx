@@ -55,9 +55,11 @@ export default function ShopProductGrid({ products, spotData, locale, hideSoldIt
     return onLayoutAffectingResize(updateColumnCount);
   }, []);
 
+  // overflowAnchor 'none', both views: Chrome scrolls by itself when cards above the
+  // screen go away; where the page lands is lib/shop-landing.ts's job (2026-12-31 (22)).
   if (view === 'list') {
     return (
-      <div ref={containerRef} className="shop-product-list" data-shop-reflow="list" data-reflow-ids={reflowIds}>
+      <div ref={containerRef} className="shop-product-list" style={{ overflowAnchor: 'none' }} data-shop-reflow="list" data-reflow-ids={reflowIds}>
         {products.map((product, index) => (
           <ProductListRow
             key={product.id}
@@ -80,7 +82,7 @@ export default function ShopProductGrid({ products, spotData, locale, hideSoldIt
     <div
       ref={containerRef}
       className="shop-product-grid grid gap-2 sm:gap-5"
-      style={{ alignContent: 'start' }}
+      style={{ alignContent: 'start', overflowAnchor: 'none' }}
       data-shop-reflow="gallery"
       data-reflow-ids={reflowIds}
     >

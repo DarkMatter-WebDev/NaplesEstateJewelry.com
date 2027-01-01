@@ -117,7 +117,7 @@ describe('shop reflow wiring', () => {
 
   it('the gallery rows keep their own height while the old grid height is held (no stretched lone card)', () => {
     const grid = read('components/shop/ShopProductGrid.tsx');
-    expect(grid).toMatch(/className="shop-product-grid grid[^"]*"\s+style=\{\{ alignContent: 'start' \}\}/);
+    expect(grid).toMatch(/className="shop-product-grid grid[^"]*"\s+style=\{\{ alignContent: 'start', overflowAnchor: 'none' \}\}/);
   });
 
   it('both the gallery and the list mark their cards and play after each new list', () => {

@@ -988,7 +988,6 @@ export async function renderShopPage({
                   suspends here. */}
               <Suspense fallback={<div style={{ minHeight: '3.25rem' }} aria-hidden="true" />}>
                 <ShopYearFilter
-                  key={`${selectedYearMin ?? 'min'}-${selectedYearMax ?? 'max'}`}
                   locale={locale}
                   minYear={yearMinBound}
                   maxYear={yearMaxBound}
@@ -1007,14 +1006,12 @@ export async function renderShopPage({
                     currentFilters={filters}
                     brandOptions={brandOptions}
                     filteredCount={sorted.length}
-                    allCount={totalInventoryCount ?? collectionProducts.length}
                     spotData={spotData}
                     priceRange={priceRange}
                     itemTypeOptions={itemTypeOptions}
                     variant={isModern ? 'modern' : 'classic'}
                     yearFilterNode={
                       <ShopYearFilter
-                        key={`mobile-${selectedYearMin ?? 'min'}-${selectedYearMax ?? 'max'}`}
                         locale={locale}
                         minYear={yearMinBound}
                         maxYear={yearMaxBound}
@@ -1201,13 +1198,6 @@ export async function renderShopPage({
             .modern-shop-page .shop-filters {
               margin-bottom: 0 !important;
             }
-            .modern-shop-page .shop-filter-toggle-row {
-              display: none !important;
-            }
-            .modern-shop-page .shop-filter-panel {
-              display: block !important;
-            }
-            .modern-shop-page .shop-search-spot-row > div,
             .modern-shop-page .shop-filter-panel {
               border-radius: var(--radius-xl) !important;
             }
@@ -1238,16 +1228,6 @@ export async function renderShopPage({
               /* Hide the gender tabs on mobile (gender stays available in the filters panel) */
               .shop-gender-tabs {
                 display: none !important;
-              }
-              /* Collapse filters behind the toggle button on mobile */
-              .modern-shop-page .shop-filter-toggle-row {
-                display: flex !important;
-              }
-              .modern-shop-page .shop-filter-panel {
-                display: none !important;
-              }
-              .modern-shop-page .shop-filter-panel.is-open {
-                display: block !important;
               }
             }
             .shop-catalog-layout {
@@ -1291,8 +1271,7 @@ export async function renderShopPage({
               gap: 0.7rem;
               min-width: 0;
             }
-            /* Piece count sits beside the view toggle on mobile/tablet; hidden on
-               desktop, where the count lives in the filter sidebar instead. */
+            /* Piece count, beside the view toggle. */
             .shop-toolbar-count {
               font-family: var(--font-label);
               font-size: 0.75rem;
@@ -1439,9 +1418,6 @@ export async function renderShopPage({
               color: var(--color-primary);
             }
             @media (min-width: 1024px) {
-              .shop-toolbar-count {
-                display: none;
-              }
               .shop-catalog-layout {
                 display: grid;
                 grid-template-columns: minmax(17rem, 19rem) minmax(0, 1fr);
@@ -1499,15 +1475,6 @@ export async function renderShopPage({
                 display: none !important;
               }
               /* Tablet: collapse the filters behind the toggle button (same as mobile) */
-              .modern-shop-page .shop-filter-toggle-row {
-                display: flex !important;
-              }
-              .modern-shop-page .shop-filter-panel {
-                display: none !important;
-              }
-              .modern-shop-page .shop-filter-panel.is-open {
-                display: block !important;
-              }
               /* Tablet: denser product grid */
               .shop-product-grid {
                 grid-template-columns: repeat(3, minmax(0, 1fr)) !important;

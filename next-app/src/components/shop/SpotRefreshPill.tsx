@@ -48,7 +48,7 @@ function keepOnScreen(note: HTMLSpanElement | null) {
  * timestamped note then says what happened.
  *
  * The root element stays a styled DIV on purpose: the shop layouts target the
- * pills with `.shop-search-spot-row > div:nth-child(...)` (grid reordering,
+ * pills with `.shop-acc-spot > div` (grid reordering,
  * responsive hide, radius overrides), so the click behavior lives on an
  * invisible stretched button INSIDE the div rather than changing the tag.
  *

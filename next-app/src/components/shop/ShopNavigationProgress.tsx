@@ -46,7 +46,7 @@ import {
 interface ShopNavigationContextValue {
   isPending: boolean;
   getSearchParams: (fallback: string) => URLSearchParams;
-  push: (href: string, options?: { scroll?: boolean; reflow?: boolean }) => void;
+  push: (href: string, options?: { scroll?: boolean; reflow?: boolean; keepPlace?: boolean }) => void;
   reportLinkPending: (pending: boolean) => void;
 }
 
@@ -68,7 +68,7 @@ export function ShopNavigationProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const push = useCallback(
-    (href: string, options?: { scroll?: boolean; reflow?: boolean }) => {
+    (href: string, options?: { scroll?: boolean; reflow?: boolean; keepPlace?: boolean }) => {
       const currentHref = typeof window === 'undefined'
         ? null
         : `${window.location.pathname}${window.location.search}`;
@@ -78,7 +78,7 @@ export function ShopNavigationProvider({ children }: { children: ReactNode }) {
       // Paging passes reflow: false (it jumps to the top of the results).
       if (href !== currentHref && options?.reflow !== false) snapshotShopGrid(href);
       // A shorter list must not leave the visitor at the footer (lib/shop-landing.ts).
-      if (href !== currentHref && options?.reflow !== false) askShopLanding(href);
+      if (href !== currentHref && options?.reflow !== false) askShopLanding(href, options?.keepPlace);
       // If this turns into a full page load, the place is carried over (lib/shop-resume.ts).
       if (href !== currentHref && options?.reflow !== false) expectShopList(href);
       // Every shop control reaches the router through here, and none of them is

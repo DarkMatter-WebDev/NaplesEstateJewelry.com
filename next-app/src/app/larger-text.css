@@ -440,7 +440,7 @@
     .reviews-grid .testimonial-card blockquote { font-size: 1.03125rem; }
 
     /* Shop: filters, sorting and page numbers. */
-    .modern-sidebar-gender-button, .modern-sidebar-label, .shop-clear-bar-title,
+    .modern-sidebar-gender-button, .modern-sidebar-label,
     .shop-gallery-sort-label, .shop-price-input-row label, .shop-year-reset,
     .shop-year-title { font-size: 0.84375rem; }
     .shop-gallery-sort-control, .shop-page-control, .shop-pagination-count,

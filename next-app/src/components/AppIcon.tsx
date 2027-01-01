@@ -64,6 +64,7 @@ import {
   Recycle,
   RefreshCw,
   Scale,
+  Search,
   Share,
   ShieldCheck,
   ShoppingBag,
@@ -167,6 +168,7 @@ export const APP_ICONS = {
   savings: PiggyBank,
   scale: Scale,
   science: FlaskConical,
+  search: Search,
   sell: BadgeDollarSign,
   shopping_bag: ShoppingBag,
   // Text-message action on the /card page (the QR landing page).
